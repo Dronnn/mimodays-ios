@@ -17,6 +17,20 @@ enum HelpArticle: String, CaseIterable, Hashable {
     case selfieWindow
     case permissions
     case newIPhone
+    case cameraShortcut
+    case widgets
+    case hideFromMemories
+    case remindLater
+    case tagsAndMood
+    case momentsFromPhotos
+    case thenNow
+    case oneSecond
+    case exportInBackground
+    case smallerVideos
+    case writeMoment
+    case journalingSuggestions
+    case voiceControl
+    case fallbackReminder
 
     var title: Text {
         switch self {
@@ -24,6 +38,20 @@ enum HelpArticle: String, CaseIterable, Hashable {
         case .selfieWindow: Text("The selfie window", bundle: .module)
         case .permissions: Text("Permissions", bundle: .module)
         case .newIPhone: Text("Moving to a new iPhone", bundle: .module)
+        case .cameraShortcut: Text("Open the camera quickly", bundle: .module)
+        case .widgets: Text("Widgets", bundle: .module)
+        case .hideFromMemories: Text("Hide from memories", bundle: .module)
+        case .remindLater: Text("Remind me later", bundle: .module)
+        case .tagsAndMood: Text("Tags and mood", bundle: .module)
+        case .momentsFromPhotos: Text("Moments from Photos", bundle: .module)
+        case .thenNow: Text("Then & Now", bundle: .module)
+        case .oneSecond: Text("One second per day", bundle: .module)
+        case .exportInBackground: Text("Export in the background", bundle: .module, comment: "Help topic title (P8.13): a movie export that goes on after MimoDays is left")
+        case .smallerVideos: Text("Make videos smaller", bundle: .module)
+        case .writeMoment: Text("Write a moment", bundle: .module)
+        case .journalingSuggestions: Text("Journaling Suggestions", bundle: .module)
+        case .voiceControl: Text("Voice Control", bundle: .module, comment: "Help topic title: the iOS feature, by its name in Settings")
+        case .fallbackReminder: Text("Fallback reminder", bundle: .module)
         }
     }
 
@@ -44,7 +72,7 @@ enum HelpArticle: String, CaseIterable, Hashable {
             Text("Camera and microphone: for photos, videos and voice notes.", bundle: .module),
             Text("Location, if you allow it: to save where a moment happened and to show where you are on the map.", bundle: .module),
             Text("Notifications, if you allow them: for surprises, and to tell you when a movie is ready or a backup is due.", bundle: .module),
-            Text("Photos: only to save what you export. Importing uses the system picker and needs no access.", bundle: .module),
+            Text("Photos: to save what you export and, if you allow it, to find moments from a day you choose. Importing through the system picker needs no access.", bundle: .module),
             Text("Face ID, if you turn on App Lock.", bundle: .module),
             Text("You can change any of them in iOS Settings.", bundle: .module),
         ]
@@ -52,6 +80,79 @@ enum HelpArticle: String, CaseIterable, Hashable {
             Text("On this iPhone, open Settings › Backup and make a backup. Save it to iCloud Drive, another place in Files, or a computer.", bundle: .module),
             Text("On the new iPhone, install MimoDays and, after the introduction, open Settings › Backup, tap Restore from a backup and choose that file.", bundle: .module),
             Text("Your moments come back with their notes, voice notes, places, collections and movie projects. Settings aren't included; set them again.", bundle: .module),
+        ]
+        // P8.1: the steps as iOS names them.
+        case .cameraShortcut: [
+            Text("Add MimoDays Camera once, then open the camera with one press, without looking for the app.", bundle: .module),
+            Text("Shortcuts & Siri: say “Open MimoDays Camera”, or add it in the Shortcuts app.", bundle: .module),
+            Text("Control Center: swipe down from the top right, tap +, Add a Control, MimoDays Camera.", bundle: .module),
+            Text("Lock Screen: touch and hold the Lock Screen, tap Customize, Lock Screen, tap a button at the bottom, then MimoDays Camera.", bundle: .module),
+            Text("Action button (iPhone 15 Pro and later): Settings › Action Button › Shortcut › Open MimoDays Camera.", bundle: .module),
+            Text("If the iPhone or App Lock is locked, Face ID comes first.", bundle: .module),
+        ]
+        // P8.2 (P8.15): the steps as iOS names them.
+        case .widgets: [
+            Text("Touch and hold the Home Screen, tap Edit, then Add Widget, and choose MimoDays.", bundle: .module),
+            Text("On this day shows moments from this date in past years. Random memory shows one moment at a time; tap Another for a different one.", bundle: .module),
+            Text("Photos appear only if you turn on Settings › Privacy & App Lock › Show photos in widgets. With App Lock on, widgets show only MimoDays.", bundle: .module),
+        ]
+        // P8.3, P8.7 (P8.15): the names as the menus show them.
+        case .hideFromMemories: [
+            Text("Open a moment, tap •••, then Hide from memories.", bundle: .module),
+            Text("To hide a whole day, open the day, tap •••, then Hide this day from memories.", bundle: .module),
+            Text("Hidden moments stay in your archive, Search and Map. They just don't come back in On this day, widgets or automatic movies.", bundle: .module),
+            Text("To show them again, use the same menu.", bundle: .module),
+        ]
+        case .remindLater: [
+            Text("When a surprise arrives at a bad time, touch and hold its notification, then tap Remind me later.", bundle: .module),
+            Text("The same surprise comes back once, later today, inside your surprise hours.", bundle: .module),
+        ]
+        // P8.15: the rest of 1.0.7, the names as the screens show them.
+        case .tagsAndMood: [
+            Text("When you save or edit a moment, tap Tags to add words to search for later, up to 10, and Mood to pick how it felt.", bundle: .module),
+            Text("In Search, tap Filters, then Tags or Mood, to narrow the results.", bundle: .module),
+            Text("Only you set the mood. MimoDays never guesses it.", bundle: .module),
+        ]
+        case .momentsFromPhotos: [
+            Text("On a day with no moments, Today and the calendar show Find moments in Photos. Pick photos and videos taken that day, tap Review, then Import.", bundle: .module),
+            Text("MimoDays looks only at that date, and only after you allow Photos access. Browse Photos opens the system picker for any date, with no access needed.", bundle: .module),
+            Text("Live Photos keep their motion: on the card, tap Play Live Photo.", bundle: .module),
+        ]
+        case .thenNow: [
+            Text("Open an old moment, tap •••, then Capture this again, and take the same picture today.", bundle: .module),
+            Text("On the back of the card, Then & Now shows both side by side. With several repeats, choose the one to compare.", bundle: .module),
+        ]
+        case .oneSecond: [
+            Text("In Movies, tap New movie, then One second per day, and pick a month or a year.", bundle: .module),
+            Text("Each day with moments gives one second: its first surprise, or else its earliest moment. Tap Change on a day to pick another.", bundle: .module),
+        ]
+        case .exportInBackground: [
+            Text("Start exporting a movie, then leave MimoDays: on iOS 26 the export goes on, with its progress on the Lock Screen.", bundle: .module, comment: "Help topic: Export in the background (P8.13)"),
+            Text("Back in MimoDays, tap View export in Movies to watch or save the movie.", bundle: .module, comment: "Help topic: Export in the background (P8.13)"),
+            Text("On earlier versions of iOS, keep MimoDays open while the movie is made.", bundle: .module, comment: "Help topic: Export in the background (P8.13)"),
+        ]
+        case .smallerVideos: [
+            Text("In Settings › Camera, Video size sets how big new videos are. Balanced and Compact take less space than High.", bundle: .module, comment: "Help topic: Make videos smaller (P3)"),
+            Text("To make older videos smaller, open Settings › Storage › Make videos smaller, choose the videos and the new size, then tap Make smaller. For one video, open it, tap ••• and Make smaller.", bundle: .module, comment: "Help topic: Make videos smaller (P3.5)"),
+            Text("Each original is replaced only after its smaller copy is checked, and both cameras of a moment stay together. A smaller video can't be made big again.", bundle: .module, comment: "Help topic: Make videos smaller (P3.5)"),
+            Text("To keep the full-size originals, use Settings › Storage › Move originals: they go to a folder you choose, and a smaller copy stays here. To bring one back, open the moment, tap ••• and Bring back the original.", bundle: .module, comment: "Help topic: Make videos smaller (P3.6)"),
+        ]
+        case .writeMoment: [
+            Text("On Today, tap Add a moment, then Write a moment.", bundle: .module),
+            Text("Write what you want to remember, and add a place, tags and mood if you like. It becomes a paper card among your photos and videos.", bundle: .module),
+        ]
+        case .journalingSuggestions: [
+            Text("On Today, tap Add a moment, then Add from Journaling Suggestions, and pick a suggestion.", bundle: .module, comment: "Help topic: Journaling Suggestions (P8.12)"),
+            Text("iOS makes the suggestions on your iPhone. MimoDays sees only the one you pick: its photo becomes a moment, or its question is a hint for writing one.", bundle: .module, comment: "Help topic: Journaling Suggestions (P8.12)"),
+            Text("You choose what iOS may suggest in Settings › Privacy & Security › Journaling Suggestions.", bundle: .module, comment: "Help topic: Journaling Suggestions (P8.12)"),
+        ]
+        case .voiceControl: [
+            Text("Turn on Voice Control in Settings › Accessibility › Voice Control, then use MimoDays with your voice.", bundle: .module, comment: "Help topic: Voice Control; the path as iOS Settings names it"),
+            Text("Ask Voice Control to show names: every button in MimoDays shows the name to say for it.", bundle: .module, comment: "Help topic: Voice Control"),
+        ]
+        case .fallbackReminder: [
+            Text("In Settings › Surprises, turn on Fallback reminder and choose a time.", bundle: .module),
+            Text("On days with no surprise planned, MimoDays reminds you at that time. It stays off unless you turn it on.", bundle: .module),
         ]
         }
     }

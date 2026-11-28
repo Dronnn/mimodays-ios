@@ -85,8 +85,54 @@ public actor SimulatedCaptureEngine: CaptureEngine {
 
     public func backLenses() -> [BackLens] { lenses }
 
+    /// Every size asked for, in order (P3.4).
+    public private(set) var videoSizes: [VideoSize] = []
+
+    public func setVideoSize(_ size: VideoSize) { videoSizes.append(size) }
+
+    /// P3.3: a budget that holds both cameras below the size (tests).
+    public var simulatedReducedWidth: Int32?
+    public func setSimulatedReducedWidth(_ width: Int32?) { simulatedReducedWidth = width }
+    public func reducedWidth() -> Int32? { simulatedReducedWidth }
+
     public func setBackLens(_ lens: BackLens) {
         backLens = lenses.contains(lens) ? lens : .wide
+        // Like a virtual camera: the lens is a zoom stop.
+        if let index = lenses.firstIndex(of: backLens) { zoomFactors[.back] = backStops[index] }
+    }
+
+    // MARK: Zoom and focus, like a phone whose virtual rear camera starts at its ultra wide lens
+
+    /// Each camera's zoom now (tests).
+    public private(set) var zoomFactors: [CameraPosition: Double] = [:]
+    /// Every focus tap, in order (tests).
+    public private(set) var focusTaps: [(position: CameraPosition, point: CGPoint, lock: Bool)] = []
+
+    private var backStops: [Double] { lenses.indices.map { pow(2, Double($0)) } }
+    private var backMultiplier: Double { lenses.first == .ultraWide ? 0.5 : 1 }
+
+    public func zoom(on position: CameraPosition) -> CameraZoom? {
+        guard let setup, setup.positions.contains(position) else { return nil }
+        let back = position == .back
+        let stops = back ? backStops : [1]
+        let multiplier = back ? backMultiplier : 1
+        let fallback = back ? lenses.firstIndex(of: backLens).map { backStops[$0] } ?? 1 : 1
+        return CameraZoom(
+            stops: stops, lenses: back ? lenses : [], minFactor: 1, maxFactor: CameraZoom.maxShown / multiplier,
+            shownMultiplier: multiplier, factor: zoomFactors[position] ?? fallback
+        )
+    }
+
+    public func setZoom(_ factor: Double, on position: CameraPosition, smoothly _: Bool) {
+        guard let zoom = zoom(on: position) else { return }
+        zoomFactors[position] = zoom.clamped(factor)
+    }
+
+    /// The rear camera focuses and exposes; the front one only exposes, as on most phones.
+    public func focus(at point: CGPoint, on position: CameraPosition, lock: Bool) -> FocusResult {
+        guard let setup, setup.positions.contains(position) else { return .none }
+        focusTaps.append((position, point, lock))
+        return FocusResult(focuses: position == .back, exposes: true, locks: lock)
     }
 
     public func setMicrophone(_ enabled: Bool) {
@@ -110,9 +156,15 @@ public actor SimulatedCaptureEngine: CaptureEngine {
     }
 
     public func record(limit: Duration?) async throws -> CapturedVideo {
+        try await record(limit: limit, only: nil)
+    }
+
+    public func record(limit: Duration?, only: CameraPosition?) async throws -> CapturedVideo {
         guard isRunning, interruption == nil, let setup else { throw CaptureError.notRunning }
         guard !isRecording else { throw CaptureError.alreadyRecording }
-        if let freeBytes, CaptureStorage.budgetPerStream(freeBytes: freeBytes, streams: setup.positions.count) == nil {
+        let wanted = setup.positions.filter { only == nil || $0 == only }
+        let positions = wanted.isEmpty ? setup.positions : wanted
+        if let freeBytes, CaptureStorage.budgetPerStream(freeBytes: freeBytes, streams: positions.count) == nil {
             throw CaptureError.lowStorage
         }
         isRecording = true
@@ -123,22 +175,26 @@ public actor SimulatedCaptureEngine: CaptureEngine {
         let clock = ContinuousClock()
         let started = clock.now
         let startedAt = Date.now
+        // The limit's timer belongs to this take: stopped early, it can't stop the next one (rev-capture).
+        var timer: Task<Void, Never>?
         await withCheckedContinuation { continuation in
             stopSignal = continuation
             if let limit {
-                Task { [weak self] in
-                    try? await Task.sleep(for: limit)
+                timer = Task { [weak self] in
+                    do { try await Task.sleep(for: limit) } catch { return }
+                    guard !Task.isCancelled else { return }
                     await self?.signalStop()
                 }
             }
         }
+        timer?.cancel()
         var elapsed = started.duration(to: clock.now)
         if let limit { elapsed = min(elapsed, limit) }
         let seconds = max(0.5, Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18)
 
         var urls: [URL] = []
         do {
-            for position in setup.positions {
+            for position in positions {
                 if let footage {
                     urls.append(try await footage.clip(position, from: startedAt, seconds: seconds))
                 } else {
@@ -150,7 +206,7 @@ public actor SimulatedCaptureEngine: CaptureEngine {
             throw CaptureError.recordingFailed
         }
         return CapturedVideo(
-            mainURL: urls[0], mainPosition: setup.positions[0], selfieURL: urls.dropFirst().first,
+            mainURL: urls[0], mainPosition: positions[0], selfieURL: urls.dropFirst().first,
             duration: seconds, selfieOffset: 0, hasAudio: false, interruption: stopReason
         )
     }

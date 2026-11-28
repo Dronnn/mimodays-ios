@@ -7,6 +7,8 @@ import SwiftUI
 /// `Navigation / Editor bar` on the editor's sheets: Cancel, the title, Done.
 struct SheetBar: View {
     let title: Text
+    /// Done can be used (P8.9 HH02: not while the period has no days).
+    var canFinish = true
     var done: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
 
@@ -41,6 +43,8 @@ struct SheetBar: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .disabled(!canFinish)
+                .opacity(canFinish ? 1 : 0.4)
                 .accessibilityIdentifier("sheet.done")
             }
         }
@@ -165,11 +169,13 @@ private struct TrimRange: View {
                     }
                 }
                 .background(Color(hex: 0xC9B8AA))
-                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .clipShape(HandCutCard(cornerRadius: 9, wobble: 1.5))
                 ColorToken.mediaScrim.color.frame(width: x0)
                 ColorToken.mediaScrim.color.frame(width: max(width - x1, 0)).offset(x: x1)
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .strokeBorder(ColorToken.actionCoral.color, lineWidth: 3)
+                // The kept part, cut like the strip.
+                HandCutCard(cornerRadius: 9, wobble: 1.5)
+                    .stroke(ColorToken.actionCoral.color, lineWidth: 6)
+                    .clipShape(HandCutCard(cornerRadius: 9, wobble: 1.5))
                     .frame(width: max(x1 - x0, 0))
                     .offset(x: x0)
                 handle.offset(x: x0 - 10)
@@ -288,7 +294,7 @@ struct TitleSheet: View {
                 .frame(minHeight: 52)
                 .accessibilityIdentifier("title.shows")
             }
-            .background(ColorToken.surfaceCard.color, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .background(ColorToken.surfaceCard.color, in: HandCutCard())
             .padding(.horizontal, 16)
             .padding(.top, 20)
             Spacer(minLength: 0)

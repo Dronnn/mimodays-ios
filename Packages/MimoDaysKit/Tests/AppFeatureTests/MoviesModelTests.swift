@@ -216,6 +216,29 @@ struct MoviesModelTests {
         #expect(model.title == "Oakland")
     }
 
+    /// P8.3: hidden moments and days are left out of periods, collections and places, and their counts;
+    /// choosing by hand still offers them.
+    @Test func anAutomaticPickLeavesHiddenMomentsOut() async throws {
+        let ids = try await save([20261001, 20261002, 20261003, 20261004, 20261005, 20261006, 20261007])
+        let first = ids[0]
+        try MemoryVisibility.setHidden(true, try context.fetch(FetchDescriptor<Moment>(predicate: #Predicate { $0.id == first })).first!, in: context)
+        try MemoryVisibility.setDayHidden(true, 20261002, in: context)
+        let model = wizard()
+        #expect(model.count(of: .lastMonth) == 5)
+        #expect(model.loadCandidates())
+        #expect(Set(model.candidates.map(\.id)) == Set(ids.dropFirst(2)))
+        let place = wizard(MovieSourceRule(kind: .place, momentIDs: ids))
+        #expect(place.loadCandidates())
+        #expect(place.candidates.count == 5)
+        let byHand = wizard()
+        byHand.source = .moments
+        #expect(byHand.loadCandidates())
+        #expect(byHand.candidates.count == 7)
+        let chosen = wizard(MovieSourceRule(kind: .selection, momentIDs: ids))
+        #expect(chosen.loadCandidates())
+        #expect(chosen.candidates.count == 7)
+    }
+
     @Test func choosingMomentsByHandStartsWithNone() async throws {
         try await save([20260101, 20260202, 20260303, 20260404, 20260505, 20261010])
         let model = wizard()
@@ -263,5 +286,117 @@ struct MoviesModelTests {
         let model = wizard()
         model.source = .lastYear
         #expect(model.title == "2025, the whole year")
+    }
+
+    /// P8.9: each day of the period with a moment, a surprise first; hidden moments and lost files left out.
+    @Test func oneSecondDaysUseTheArchive() async throws {
+        let ids = try await save([20261102, 20261102, 20261103, 20261104, 20261201])
+        let moments = try context.fetch(FetchDescriptor<Moment>())
+        let byID = Dictionary(uniqueKeysWithValues: moments.map { ($0.id, $0) })
+        byID[ids[1]]!.origin = .randomPrompt
+        try MemoryVisibility.setHidden(true, byID[ids[2]]!, in: context)
+        for media in byID[ids[3]]!.media { try store.remove(media.relativePath) }
+        let days = try MoviesModel.oneSecondDays(in: context, store: store, days: OneSecondPerDay.days(ofMonth: 202611))
+        #expect(days.map(\.day) == [20261102])
+        #expect(days.first?.picked == ids[1] && days.first?.choices == [ids[1], ids[0]])
+    }
+
+    /// P8.9: one clip a day in order, a second each with cuts; Change moment swaps a day's clip and keeps it a second.
+    @Test func aOneSecondMovieHasASecondADay() async throws {
+        let ids = try await save([20261103, 20261102, 20261102])
+        let days = try MoviesModel.oneSecondDays(in: context, store: store, days: OneSecondPerDay.days(ofMonth: 202611))
+        let store = MovieStore(context: context, store: self.store, now: { Date(timeIntervalSince1970: 0) })
+        let project = try store.createOneSecond(
+            title: "November 2026", period: OneSecondPerDay.days(ofMonth: 202611), days: days, aspectRatio: .portrait9x16, fit: .fill
+        )
+        #expect(project.sourceRule.kind == .oneSecondPerDay)
+        #expect(project.orderedClips.compactMap(\.moment?.localDay) == [20261102, 20261103])
+        #expect(project.orderedClips.allSatisfy { $0.trimStart == 0 && $0.trimEnd == 1 && $0.transition == .cut })
+        let plan = MoviePlan(project, store: self.store)
+        #expect(plan.clips.map(\.duration) == [1, 1])
+        let firstDay = try #require(days.first)
+        let other = try #require(firstDay.choices.first { $0 != firstDay.picked })
+        #expect(Set([ids[1], ids[2]]) == Set(firstDay.choices))
+        try store.changeMoment(of: project.orderedClips[0], to: other)
+        #expect(project.orderedClips[0].moment?.id == other && project.orderedClips[0].trimEnd == 1)
+        #expect(project.sourceRule.momentIDs == [other, ids[0]])
+    }
+
+    /// HH02: the last full month at first; months and years step back and forth across the year's end.
+    @Test func oneSecondPeriods() {
+        let model = wizard()
+        #expect(model.oneSecondPeriod == .month(202610))
+        #expect(NewMovieModel.OneSecondPeriod.month(202601).shifted(by: -1) == .month(202512))
+        #expect(NewMovieModel.OneSecondPeriod.month(202612).shifted(by: 1) == .month(202701))
+        #expect(NewMovieModel.OneSecondPeriod.year(2026).shifted(by: -1) == .year(2025))
+        #expect(NewMovieModel.OneSecondPeriod.month(202602).days == 20260201...20260228)
+    }
+
+    /// HH04-HH06: one day is enough; a day changed by hand keeps its pick and Build makes a second a day.
+    @Test func oneSecondWizardBuildsADraft() async throws {
+        let ids = try await save([20261003, 20261003, 20261010])
+        let model = wizard()
+        model.source = .oneSecond
+        #expect(model.loadCandidates())
+        #expect(model.oneSecondDays.map(\.day) == [20261003, 20261010])
+        #expect(model.oneSecondLength == 2)
+        let day = try #require(model.oneSecondDays.first)
+        let other = try #require(day.choices.first { $0 != day.picked })
+        model.choose(other, forDay: day.day)
+        #expect(model.changedDays == [20261003])
+        // Back and Next again: the hand-made pick stays.
+        #expect(model.loadCandidates())
+        #expect(model.oneSecondDays.first?.picked == other)
+        let id = try #require(model.build())
+        let project = try #require(try context.fetch(FetchDescriptor<MovieProject>(predicate: #Predicate { $0.id == id })).first)
+        #expect(project.sourceRule.kind == .oneSecondPerDay)
+        #expect(project.orderedClips.compactMap(\.moment?.id) == [other, ids[2]])
+        #expect(project.title == "October 2026, one second a day")
+    }
+
+    /// A period with no moments: nothing to build.
+    @Test func oneSecondWithoutMoments() throws {
+        let model = wizard()
+        model.source = .oneSecond
+        model.oneSecondPeriod = .year(2020)
+        #expect(!model.loadCandidates())
+        #expect(!model.canBuild)
+        #expect(try model.oneSecondDays(of: .year(2020)).isEmpty)
+    }
+
+    /// Opened from a One second per day movie: its year and picks come back.
+    @Test func oneSecondRuleComesBack() async throws {
+        let ids = try await save([20250303, 20250303])
+        let days = try MoviesModel.oneSecondDays(in: context, store: store, days: OneSecondPerDay.days(ofYear: 2025))
+        let other = try #require(days.first?.choices.first { $0 != days.first?.picked })
+        let rule = MovieSourceRule(
+            kind: .oneSecondPerDay, start: MemoriesView.dayDate(20250101), end: MemoriesView.dayDate(20251231), momentIDs: [other]
+        )
+        let model = wizard(rule)
+        #expect(model.source == .oneSecond && model.oneSecondPeriod == .year(2025))
+        #expect(model.loadCandidates())
+        #expect(model.oneSecondDays.first?.picked == other && Set(ids).contains(other))
+    }
+
+    /// rev-library: a movie made 9:16 still says 9:16 after its draft turns square, until it is made again.
+    @Test func aMovieIsLabelledWithTheShapeItsFileWasMadeIn() async throws {
+        let movieStore = MovieStore(context: context, store: store, now: { Date(timeIntervalSince1970: 0) })
+        let project = try movieStore.create(
+            title: "September", source: MovieSourceRule(kind: .selection), length: .short, aspectRatio: .portrait9x16, fit: .fill, momentIDs: []
+        )
+        let file = try store.store(copyOf: Fixture.clip.url, in: .derived)
+        try movieStore.attach(
+            MovieRender(relativePath: file.relativePath, renderedAt: Date(timeIntervalSince1970: 0), duration: 2, resolution: .p1080, byteCount: file.byteCount),
+            to: project
+        )
+        project.aspectRatio = .square1x1
+        try context.save()
+
+        let model = movies()
+        model.refresh()
+        let movie = try #require(model.movies.first)
+        #expect(model.shape(of: movie) == .square1x1)
+        await model.loadShape(of: movie)
+        #expect(model.shape(of: movie) == .portrait9x16)
     }
 }

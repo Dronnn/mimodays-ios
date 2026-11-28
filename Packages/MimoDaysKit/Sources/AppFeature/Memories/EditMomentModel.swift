@@ -35,6 +35,9 @@ final class EditMomentModel: Identifiable, PlaceChoosing {
     var caption: String
     var note: String
     var isFavorite: Bool
+    /// P8.4, P8.10.
+    var tags: [String]
+    var mood: Mood?
     private(set) var place: ReviewPlace?
     private(set) var placeWasChosen = false
     private(set) var voice: Voice?
@@ -52,6 +55,8 @@ final class EditMomentModel: Identifiable, PlaceChoosing {
 
     private let original: (caption: String, note: String, isFavorite: Bool, place: ReviewPlace?, voice: Voice?)
     private let originalCollections: Set<UUID>
+    private let originalTags: [String]
+    private let originalMood: Mood?
     private let thumbnailPath: String?
     private let voiceServices: VoiceServices
     private let places: PlaceServices
@@ -84,6 +89,10 @@ final class EditMomentModel: Identifiable, PlaceChoosing {
         isFavorite = original.isFavorite
         self.place = place
         self.voice = saved
+        originalTags = moment.tags
+        originalMood = moment.mood
+        tags = originalTags
+        mood = originalMood
         originalCollections = Set(moment.memberships.compactMap(\.collection?.id))
         collectionIDs = originalCollections
     }
@@ -91,6 +100,12 @@ final class EditMomentModel: Identifiable, PlaceChoosing {
     var hasChanges: Bool {
         caption != original.caption || note != original.note || isFavorite != original.isFavorite
             || (placeWasChosen && place != original.place) || voice != original.voice || collectionIDs != originalCollections
+            || tags != originalTags || mood != originalMood
+    }
+
+    /// P8.11: a written moment keeps words in its body.
+    var canSave: Bool {
+        mediaType != .text || !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     func loadThumbnail() async {
@@ -233,6 +248,7 @@ final class EditMomentModel: Identifiable, PlaceChoosing {
     /// save is already running or the changes were discarded while this one waited: nothing was written by it.
     func save() async throws {
         guard !isSaving, !isDiscarded else { throw CancellationError() }
+        guard canSave else { throw SaveError.failed }
         isSaving = true
         defer { isSaving = false }
         await transcription?.value
@@ -251,6 +267,8 @@ final class EditMomentModel: Identifiable, PlaceChoosing {
             let note = note.trimmingCharacters(in: .whitespacesAndNewlines)
             moment.note = note.isEmpty ? nil : note
             moment.isFavorite = isFavorite
+            moment.tags = tags
+            moment.mood = mood
             if placeWasChosen, place != original.place {
                 if let location = moment.location { library.context.delete(location) }
                 moment.location = place.map {
@@ -286,6 +304,13 @@ final class EditMomentModel: Identifiable, PlaceChoosing {
             try? library.store.remove(path)
             try? library.store.remove(LoopPreviews.path(for: path))
         }
-        if case let .recorded(recorded) = voice { try? FileManager.default.removeItem(at: recorded.url) }
+        if case let .recorded(recorded) = voice {
+            try? FileManager.default.removeItem(at: recorded.url)
+            // Recorded before iOS had the speech model: its words come into the saved note later (rev-capture 18).
+            if recorded.transcript == nil {
+                let context = library.context, store = library.store, transcriber = voiceServices.transcriber
+                Task { await SavedTranscripts.fill(id, context: context, store: store, transcriber: transcriber) }
+            }
+        }
     }
 }

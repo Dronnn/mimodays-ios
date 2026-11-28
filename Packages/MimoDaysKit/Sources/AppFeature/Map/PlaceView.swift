@@ -105,7 +105,7 @@ private struct PlaceContent: View {
     private var strip: some View {
         Map(initialPosition: .region(MKCoordinateRegion(center: place.coordinate, latitudinalMeters: 1200, longitudinalMeters: 1200)), interactionModes: []) {
             Annotation("", coordinate: place.coordinate) {
-                MapMarker(image: image, count: place.moments.count, isSelected: false)
+                MapMarker(image: image, count: place.moments.count, isSelected: false, isPaper: place.moments.first?.item.mediaType == .text)
             }
             .annotationTitles(.hidden)
         }
@@ -119,7 +119,7 @@ private struct PlaceContent: View {
         let ids = place.moments.map(\.id)
         return Group {
             if selection != nil {
-                SelectableTile(selection: $selection, id: moment.id) {
+                SelectableTile(selection: $selection, id: moment.id, shape: StripTile.shape(moment.item.capturedAt)) {
                     MemoryTile(item: moment.item, detail: tiles.details[moment.id], image: tiles.images[moment.id], leavesRoomForMark: true)
                 }
             } else {

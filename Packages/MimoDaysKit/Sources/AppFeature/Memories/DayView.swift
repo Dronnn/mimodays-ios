@@ -13,6 +13,12 @@ import SwiftUI
 final class DayModel {
     let day: Int
     private(set) var moments: [MomentSummary] = []
+    /// P8.3: the whole day hidden from memories.
+    private(set) var isHidden = false
+    /// The moments an automatic movie of the day takes: hidden ones stay out (P8.3).
+    private(set) var movieMoments = 0
+    /// A hide or show of the day that couldn't be saved, for "Try again".
+    private(set) var failedVisibility: Bool?
     private(set) var images: [String: UIImage] = [:]
 
     static let photoPixels = 1000
@@ -46,8 +52,12 @@ final class DayModel {
             predicate: #Predicate { $0.deletedAt == nil && $0.localDay == day },
             sortBy: [SortDescriptor(\.capturedAt)]
         )
+        let visibility = MemoryVisibility(context: context)
+        isHidden = visibility.isDayHidden(day)
         do {
-            moments = try context.fetch(descriptor).map(MomentSummary.init)
+            let fetched = try context.fetch(descriptor)
+            moments = fetched.map(MomentSummary.init)
+            movieMoments = visibility.visible(fetched).count
         } catch {
             logger.error("Reading the day failed: \(error.localizedDescription, privacy: .public)")
         }
@@ -55,6 +65,29 @@ final class DayModel {
             await load(moment.picturePath, Self.photoPixels)
             await load(moment.windowPath, Self.selfiePixels)
         }
+    }
+
+    /// Hide this day from memories (after BB04's confirmation), or Show this day in memories.
+    func setHidden(_ hidden: Bool) {
+        failedVisibility = nil
+        do {
+            try MemoryVisibility.setDayHidden(hidden, day, in: context)
+            isHidden = hidden
+        } catch {
+            context.rollback()
+            failedVisibility = hidden
+            logger.error("Hiding the day failed: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    /// After the alert's own dismissal, which clears the failure: a second one brings a fresh alert.
+    func retryVisibility() {
+        guard let hidden = failedVisibility else { return }
+        Task { self.setHidden(hidden) }
+    }
+
+    func dismissVisibilityFailure() {
+        failedVisibility = nil
     }
 
     func image(_ path: String?) -> UIImage? {
@@ -95,6 +128,9 @@ struct DayView: View {
     let model: DayModel
     /// The title leaves the year out within this one.
     let thisYear: Int
+    @Environment(AppRouter.self) private var router: AppRouter?
+    /// BB04: "Hide this day from memories?".
+    @State private var confirmsHiding = false
 
     var body: some View {
         ScrollView {
@@ -102,6 +138,12 @@ struct DayView: View {
                 summary
                     .padding(.horizontal, 16)
                     .padding(.top, 10)
+                if model.isHidden {
+                    HiddenFromMemoriesChip()
+                        .padding(.horizontal, 16)
+                        .padding(.top, 8)
+                        .accessibilityIdentifier("day.hiddenState")
+                }
                 ForEach(model.moments) { moment in
                     MomentTileLink(MemoriesRoute.moment(MomentPager(ids: model.moments.map(\.id), start: moment.id))) {
                         card(moment)
@@ -127,11 +169,61 @@ struct DayView: View {
                     .foregroundStyle(ColorToken.textPrimary.color)
                     .accessibilityAddTraits(.isHeader)
             }
+            ToolbarItem(placement: .topBarTrailing) { options }
+        }
+        .alert(Text("Hide this day from memories?", bundle: .module), isPresented: $confirmsHiding) {
+            Button(role: .cancel) {} label: { Text("Cancel", bundle: .module) }
+            Button { model.setHidden(true) } label: { Text("Hide day", bundle: .module) }
+        } message: {
+            Text("Your moments stay in the archive.", bundle: .module)
+        }
+        .alert(
+            Text("Couldn't change what you see in memories", bundle: .module),
+            isPresented: Binding(get: { model.failedVisibility != nil }, set: { if !$0 { model.dismissVisibilityFailure() } })
+        ) {
+            Button { model.retryVisibility() } label: { Text("Try again", bundle: .module) }
+            Button(role: .cancel) { model.dismissVisibilityFailure() } label: { Text("Dismiss", bundle: .module) }
         }
         .task { await model.refresh() }
         .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { _ in
             Task { await model.refresh() }
         }
+    }
+
+    /// BB03: the day's ••• menu. Hiding asks first; showing again is at once.
+    private var options: some View {
+        Menu {
+            Button {
+                if model.isHidden { model.setHidden(false) } else { confirmsHiding = true }
+            } label: {
+                Label {
+                    if model.isHidden {
+                        Text("Show this day in memories", bundle: .module, comment: "Day ••• (P8.3)")
+                    } else {
+                        Text("Hide this day from memories", bundle: .module, comment: "Day ••• (P8.3): every moment of the day, also ones added later")
+                    }
+                } icon: { Icon.glyphArchive.image }
+            }
+            .accessibilityIdentifier("day.hideFromMemories")
+            if model.movieMoments >= MovieSelection.minimumMoments {
+                Button {
+                    let date = MemoriesView.dayDate(model.day)
+                    router?.open(.newMovie(MovieSourceRule(kind: .dateRange, start: date, end: date)))
+                } label: {
+                    Label { Text("Make a movie of this day", bundle: .module) } icon: { Icon.glyphFilm.image }
+                }
+                .accessibilityIdentifier("day.movie")
+            }
+        } label: {
+            Icon.glyphMore.image
+                .resizable()
+                .frame(width: 24, height: 24)
+                .foregroundStyle(ColorToken.textPrimary.color)
+                .frame(width: Size.minimumTapTarget, height: Size.minimumTapTarget)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(Text("Day options", bundle: .module))
+        .accessibilityIdentifier("day.options")
     }
 
     /// "Wed, Nov 11", with the year when it isn't this one.
@@ -179,9 +271,16 @@ struct DayView: View {
     private func picture(_ moment: MomentSummary) -> some View {
         Color(hex: 0x9C8573)
             .overlay {
-                if let image = model.image(moment.picturePath) { Image(uiImage: image).filling() }
+                if moment.mediaType == .text {
+                    PaperTileFace(excerpt: moment.excerpt, glyphSize: 20, isLarge: true)
+                } else if let image = model.image(moment.picturePath) {
+                    Image(uiImage: image).filling()
+                }
             }
             .aspectRatio(370 / 250, contentMode: .fit)
+            // Videos play here as on Memories' other tiles (Andrew, 2026-11-23); held, the card lifts in its own shape.
+            .contentShape(.contextMenuPreview, DayCardBlob())
+            .tileMotion(moment.id, isVideo: moment.mediaType == .video, still: model.image(moment.picturePath))
             .clipShape(DayCardBlob())
             .overlay(alignment: .topTrailing) {
                 if let selfie = moment.windowPath {
@@ -213,7 +312,7 @@ struct DayView: View {
 
     /// "Video, voice note".
     private func pictureLabel(_ moment: MomentSummary) -> Text {
-        let kind = moment.mediaType == .video ? Text("Video", bundle: .module) : Text("Photo", bundle: .module)
+        let kind = MemoryTile.kind(moment.mediaType)
         return moment.hasVoiceNote ? kind + Text(verbatim: ", ") + Text("Description has voice note", bundle: .module) : kind
     }
 

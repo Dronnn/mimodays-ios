@@ -14,10 +14,16 @@ import UserNotifications
 final class MovieExportModel {
     enum Phase: Equatable {
         case options
+        /// P8.13: handed to iOS, waiting for its turn.
+        case waiting
         /// `progress` 0...1; `remaining` seconds, once there's enough to guess from.
         case rendering(progress: Double, remaining: Double?)
         case ready(MovieRender)
         case failed(Failure)
+        /// P8.13 JJ05: Cancel export tapped while it waited or rendered.
+        case canceled
+        /// P8.13 JJ05: iOS stopped it (the system's Cancel, low battery, background time ran out).
+        case stopped
     }
 
     enum Failure: Equatable {
@@ -38,17 +44,28 @@ final class MovieExportModel {
     private let freeSpace: () -> Int64?
     private(set) var task: Task<Void, Never>?
     private var background = UIBackgroundTaskIdentifier.invalid
+    /// P8.13: iOS 26 keeps the export going after MimoDays is left.
+    private let continuation: (any ContinuedExportScheduler)?
+    private var continued: (any ContinuedExportTask)?
+    /// iOS took this export on: F12 offers Back to Movies.
+    private(set) var runsInBackground = false
+    /// iOS turned it down: "Keep MimoDays open to finish this export."
+    private(set) var foregroundOnly = false
+    /// P8.13: the export's `ExportJob` row, so a relaunch knows one was cut short.
+    private(set) var job: ExportJob?
     private let logger = Logger(subsystem: "MimoDays", category: "Movies")
 
     /// Starts with the quality and place set in Settings (S06); a movie made before keeps its own quality.
     init(
         project: MovieProject, library: MediaLibrary, defaults: MovieDefaults = MovieDefaults(),
-        clock: any DateProvider = SystemDateProvider(), freeSpace: @escaping () -> Int64? = MovieExportModel.deviceFreeSpace
+        clock: any DateProvider = SystemDateProvider(), freeSpace: @escaping () -> Int64? = MovieExportModel.deviceFreeSpace,
+        continuation: (any ContinuedExportScheduler)? = nil
     ) {
         self.project = project
         self.library = library
         self.clock = clock
         self.freeSpace = freeSpace
+        self.continuation = continuation
         plan = MoviePlan(project, store: library.store)
         resolution = project.render?.resolution ?? defaults.resolution
         placeInFile = defaults.exactPlaceInFiles
@@ -80,15 +97,128 @@ final class MovieExportModel {
 
     // MARK: Render
 
+    /// F11's "You can leave MimoDays while the movie is being made."
+    var canLeave: Bool { continuation?.isAvailable == true }
+
+    /// Waiting for iOS or rendering: another export has to wait, and nothing may take its files.
+    var isBusy: Bool {
+        switch phase {
+        case .waiting, .rendering: true
+        default: false
+        }
+    }
+
+    /// Notes where the export is; a new start begins a new row.
+    private func record(_ state: ExportState) {
+        let context = library.context
+        if job == nil || job?.state.isOver == true {
+            let row = ExportJob(kind: .movie, sourceIDs: [project.id], destination: .files, createdAt: clock.now())
+            context.insert(row)
+            job = row
+        }
+        guard let job else { return }
+        job.state = state
+        if state == .finished { job.progress = 1 }
+        if state.isOver { job.finishedAt = clock.now() }
+        try? context.save()
+    }
+
+    /// Jobs a quit or a crash cut short (doc: P8.13): stopped, never finished without their file.
+    static func reconcileJobs(in context: ModelContext, now: Date) {
+        let movie = ExportKind.movie.rawValue
+        let queued = ExportState.queued.rawValue
+        let running = ExportState.running.rawValue
+        let open = (try? context.fetch(FetchDescriptor<ExportJob>(
+            predicate: #Predicate { $0.kindRaw == movie && ($0.stateRaw == queued || $0.stateRaw == running) }
+        ))) ?? []
+        guard !open.isEmpty else { return }
+        for job in open {
+            job.state = .failed
+            job.errorMessage = "interrupted"
+            job.finishedAt = now
+        }
+        try? context.save()
+    }
+
     func start() {
         // Two taps before the options make way: one render, or Cancel would stop only the second.
         if case .rendering = phase { return }
+        if phase == .waiting { return }
         let needed = estimatedBytes(resolution)
         if let free = freeSpace(), free < needed + needed / 5 {
             phase = .failed(.space(needed: needed + needed / 5 - free))
             return
         }
+        runsInBackground = false
+        foregroundOnly = false
+        if let continuation, continuation.isAvailable {
+            phase = .waiting
+            record(.queued)
+            let submission = UUID()
+            self.submission = submission
+            let accepted = continuation.submit(title: String(appLocalized: "Exporting a movie", bundle: .module)) { [weak self] task in
+                // One cancelled while it waited, then started by iOS after a new one: not this export (rev-movies 2).
+                guard let self, self.submission == submission else { return task.finish(success: false) }
+                runContinued(task)
+            }
+            if accepted {
+                runsInBackground = true
+                return
+            }
+            foregroundOnly = true
+        }
+        runInForeground()
+    }
+
+    /// iOS's turn came: the same render, its progress shown by iOS too.
+    private func runContinued(_ handed: any ContinuedExportTask) {
+        // Cancelled while it waited.
+        guard phase == .waiting, runsInBackground else { return handed.finish(success: false) }
+        continued = handed
+        handed.stopped = { [weak self, weak handed] in
+            guard let self, let handed, continued === handed else { return }
+            stoppedByIOS()
+        }
         phase = .rendering(progress: 0, remaining: nil)
+        record(.running)
+        let started = clock.now()
+        task = Task { [weak self] in
+            guard let self else { return }
+            do {
+                let render = try await render(started: started)
+                guard !Task.isCancelled else {
+                    try? library.store.remove(render.relativePath)
+                    return
+                }
+                try store.attach(render, to: project)
+                phase = .ready(render)
+                record(.finished)
+                handed.finish(success: true)
+                notifyIfAway()
+            } catch {
+                guard !Task.isCancelled, !(error is CancellationError) else { return }
+                logger.error("Exporting the movie failed: \(error.localizedDescription, privacy: .public)")
+                phase = .failed(.other)
+                record(.failed)
+                handed.finish(success: false)
+            }
+            if continued === handed { continued = nil }
+        }
+    }
+
+    /// The system's Cancel, or iOS needed the time back: the render stops, the draft stays, F14 offers to try again.
+    private func stoppedByIOS() {
+        task?.cancel()
+        task = nil
+        continued?.finish(success: false)
+        continued = nil
+        phase = .stopped
+        record(.failed)
+    }
+
+    private func runInForeground() {
+        phase = .rendering(progress: 0, remaining: nil)
+        record(.running)
         let started = clock.now()
         task = Task { [weak self] in
             guard let self else { return }
@@ -107,29 +237,42 @@ final class MovieExportModel {
                 }
                 try store.attach(render, to: project)
                 phase = .ready(render)
+                record(.finished)
                 notifyIfAway()
             } catch {
                 // A cancel has already said where to go: back to the options, or F14 when time ran out.
                 guard !Task.isCancelled, !(error is CancellationError) else { return }
                 logger.error("Exporting the movie failed: \(error.localizedDescription, privacy: .public)")
                 phase = .failed(.other)
+                record(.failed)
             }
         }
     }
 
+    /// The export handed to iOS last; a cancel forgets it.
+    private var submission: UUID?
+
     func cancel() {
+        if continued == nil, runsInBackground { continuation?.cancelWaiting() }
+        submission = nil
+        let wasBusy = isBusy
         task?.cancel()
         task = nil
-        phase = .options
+        phase = wasBusy ? .canceled : .options
+        if wasBusy { record(.cancelled) }
+        continued?.finish(success: false)
+        continued = nil
+        runsInBackground = false
         endBackgroundTask()
     }
 
     /// iOS gives an app in the background a few minutes. When they run out, the render stops, the draft stays as it
-    /// was and F14 offers to try again; left running, iOS would end the app.
+    /// was and "Export stopped" offers to try again; left running, iOS would end the app.
     private func backgroundTimeRanOut() {
         task?.cancel()
         task = nil
-        phase = .failed(.other)
+        phase = .stopped
+        record(.failed)
         endBackgroundTask()
     }
 
@@ -181,6 +324,8 @@ final class MovieExportModel {
         let elapsed = clock.now().timeIntervalSince(started)
         let remaining = fraction > 0.05 ? elapsed / fraction * (1 - fraction) : nil
         phase = .rendering(progress: fraction, remaining: remaining)
+        continued?.report(fraction)
+        job?.progress = fraction
     }
 
     static func preset(_ resolution: MovieResolution) -> String {

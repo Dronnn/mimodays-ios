@@ -95,12 +95,13 @@ struct BackupTests {
     }
 
     private func restore(
-        _ url: URL, into library: MediaLibrary, mode: BackupService.Mode = .addMissing, losing lost: Int = 0, damaging: Set<String> = []
+        _ url: URL, into library: MediaLibrary, mode: BackupService.Mode = .addMissing, losing lost: Int = 0, damaging: Set<String> = [],
+        moved: [MovedOriginal] = []
     ) throws -> BackupService.Outcome {
         let service = BackupService(library: library, now: { [clock] in clock.now() })
         var check = try BackupArchive.check(url)
         check.damaged.formUnion(damaging)
-        let wanted = service.files(for: check, mode: mode)
+        let wanted = service.files(for: check, mode: mode, moved: moved)
         let folder = temporary("unpacked")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         var unpacked: [String: URL] = [:]
@@ -109,7 +110,38 @@ struct BackupTests {
         }
         // Files that couldn't be unpacked (no space).
         for path in unpacked.keys.sorted().prefix(lost) { unpacked[path] = nil }
-        return try service.restore(check, mode: mode, unpacked: unpacked)
+        return try service.restore(check, mode: mode, unpacked: unpacked, moved: moved)
+    }
+
+    /// P3.6: an original moved to a folder comes back from a backup made before the move, in place of its small copy.
+    @Test func addingBringsBackMovedOriginals() async throws {
+        let phone = try library()
+        _ = try await fill(phone)
+        let (url, _) = try backUp(phone)
+        let moment = try #require(try phone.context.fetch(FetchDescriptor<Moment>(predicate: #Predicate { $0.deletedAt == nil })).first)
+        let media = try #require(moment.media.first { $0.role == .rearSource })
+        let original = (path: media.relativePath, checksum: media.checksum, bytes: media.byteCount)
+        // Its Compact copy stands in.
+        let small = temporary("small.mov")
+        try Data(repeating: 1, count: 100).write(to: small)
+        let stored = try phone.store.store(moving: small, in: .originals, fileExtension: "mov")
+        try phone.store.remove(original.path)
+        media.relativePath = stored.relativePath
+        media.checksum = stored.checksum
+        media.byteCount = stored.byteCount
+        try phone.context.save()
+        let entry = MovedOriginal(
+            mediaID: media.id, momentID: moment.id, fileName: "x.mov", checksum: original.checksum, byteCount: original.bytes,
+            pixelWidth: media.pixelWidth, pixelHeight: media.pixelHeight, codec: media.codec, movedAt: clock.now()
+        )
+        let outcome = try restore(url, into: phone, moved: [entry])
+        #expect(outcome.broughtBack == [media.id])
+        #expect(outcome.restored == 0)
+        #expect(media.checksum == original.checksum && media.byteCount == original.bytes)
+        #expect(try MediaStore.sha256(of: try phone.store.url(for: media.relativePath)) == original.checksum)
+        #expect(!FileManager.default.fileExists(atPath: try phone.store.url(for: stored.relativePath).path))
+        // Done once: nothing more to bring.
+        #expect(try restore(url, into: phone, moved: [entry]).broughtBack.isEmpty)
     }
 
     /// V7: replacing with a backup one of whose files can't come in keeps the library as it is.
@@ -176,6 +208,8 @@ struct BackupTests {
         track.kind = .voiceover
         track.name = nil
         track.gain = 0.4
+        let shown = [UUID(), UUID()]
+        track.recordedOver = shown
         try phone.context.save()
         let (url, _) = try backUp(phone)
 
@@ -183,6 +217,7 @@ struct BackupTests {
         _ = try restore(url, into: newPhone)
         let restored = try #require(try newPhone.context.fetch(FetchDescriptor<MovieAudioTrack>()).first)
         #expect(restored.kind == .voiceover && restored.name == nil && restored.gain == 0.4 && restored.startOffset == 0)
+        #expect(restored.recordedOver == shown)
         #expect(newPhone.store.fileExists(restored.relativePath))
         #expect(records(newPhone) == records(phone))
     }
@@ -235,6 +270,79 @@ struct BackupTests {
         #expect(ownFiles.allSatisfy { !FileManager.default.fileExists(atPath: (try? other.store.url(for: $0).path) ?? "") })
         let newFiles = try other.context.fetch(FetchDescriptor<Moment>()).flatMap { $0.media.map(\.relativePath) }
         #expect(newFiles.allSatisfy { FileManager.default.fileExists(atPath: (try? other.store.url(for: $0).path) ?? "/") })
+    }
+
+    private func hiddenDays(_ library: MediaLibrary) throws -> [Int] {
+        try library.context.fetch(FetchDescriptor<HiddenDay>()).map(\.localDay).sorted()
+    }
+
+    /// P8.3, P8.8, P8.10 on 1.0.5: a backup using none of them stays version 1, so 1.0.5 can still restore it.
+    @Test func aBackupWithNothingNewStaysVersionOne() async throws {
+        let phone = try library()
+        _ = try await fill(phone)
+        let (_, document) = try backUp(phone)
+        #expect(document.formatVersion == 1 && document.hiddenDays == nil)
+    }
+
+    /// Hidden moments and days, moods and Then & Now links come back; the backup is version 2.
+    @Test func hidingMoodsAndRepeatsComeBack() async throws {
+        let phone = try library()
+        let ids = try await fill(phone)
+        let moments = try phone.context.fetch(FetchDescriptor<Moment>())
+        let byID = Dictionary(uniqueKeysWithValues: moments.map { ($0.id, $0) })
+        byID[ids[0]]?.isHiddenFromMemories = true
+        byID[ids[1]]?.mood = .calm
+        byID[ids[2]]?.repeatOfMomentID = ids[0]
+        try MemoryVisibility.setDayHidden(true, 2026_11_13, in: phone.context)
+        try MemoryVisibility.setDayHidden(true, 2025_01_01, in: phone.context)
+        let (url, document) = try backUp(phone)
+        #expect(document.formatVersion == 2 && document.hiddenDays == [2025_01_01, 2026_11_13])
+
+        let empty = try library()
+        _ = try restore(url, into: empty)
+        let back = Dictionary(uniqueKeysWithValues: try empty.context.fetch(FetchDescriptor<Moment>()).map { ($0.id, $0) })
+        #expect(back[ids[0]]?.isHiddenFromMemories == true && back[ids[1]]?.isHiddenFromMemories == false)
+        #expect(back[ids[1]]?.mood == .calm && back[ids[0]]?.mood == nil)
+        #expect(back[ids[2]]?.repeatOfMomentID == ids[0])
+        #expect(try hiddenDays(empty) == [2025_01_01, 2026_11_13])
+        #expect(records(empty) == records(phone))
+    }
+
+    /// P8.11: a written moment comes back with its words and no files; the backup is version 2. Without words it's no moment.
+    @Test func aWrittenMomentComesBack() async throws {
+        let phone = try library()
+        _ = try await fill(phone)
+        let saver = MomentSaver(context: phone.context, store: phone.store, clock: clock, freeBytes: { nil })
+        let written = try saver.saveText(TextMomentDraft(capturedAt: CaptureTime(instant: clock.now().addingTimeInterval(10 * 86_400), timeZone: .gmt), caption: "Rain", body: "Rain all day"))
+        let (url, document) = try backUp(phone)
+        #expect(document.formatVersion == 2)
+        let record = try #require(document.moments.first { $0.id == written.id })
+        #expect(record.hasContent && record.paths.isEmpty)
+        var blank = record
+        blank.note = "  "
+        #expect(!blank.hasContent)
+
+        let empty = try library()
+        _ = try restore(url, into: empty)
+        let back = try #require(try empty.context.fetch(FetchDescriptor<Moment>()).first { $0.id == written.id })
+        #expect(back.mediaType == .text && back.note == "Rain all day" && back.title == "Rain" && back.media.isEmpty)
+        #expect(records(empty) == records(phone))
+    }
+
+    /// Adding brings a hidden day only for a day new to this iPhone; replacing brings back every one as backed up.
+    @Test func addingKeepsThisIPhonesChoiceForItsOwnDays() async throws {
+        let phone = try library()
+        _ = try await fill(phone)
+        try MemoryVisibility.setDayHidden(true, 2026_11_13, in: phone.context)
+        try MemoryVisibility.setDayHidden(true, 2025_01_01, in: phone.context)
+        let (url, _) = try backUp(phone)
+        let other = try library()
+        _ = try await fill(other)
+        try MemoryVisibility.setDayHidden(true, 2026_11_12, in: other.context)
+        _ = try restore(url, into: other)
+        #expect(try hiddenDays(other) == [2025_01_01, 2026_11_12])
+        _ = try restore(url, into: other, mode: .replaceEverything)
+        #expect(try hiddenDays(other) == [2025_01_01, 2026_11_13])
     }
 
     /// A backup none of whose moments can come in whole can't replace the library: that would leave nothing.

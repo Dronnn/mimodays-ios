@@ -43,6 +43,12 @@ public struct MediaStore: Sendable {
 
     /// Copies `source` into `area`. The copy is written to a temporary name first and moved into place,
     /// so a crash never leaves a half-written file under a real name.
+    /// The same, off the caller's actor: a minute of video from two cameras copies and hashes for seconds, which
+    /// mustn't hold the main thread (rev-capture 25).
+    public func storeDetached(copyOf source: URL, in area: Area, fileExtension: String? = nil) async throws -> StoredFile {
+        try await Task.detached(priority: .userInitiated) { try store(copyOf: source, in: area, fileExtension: fileExtension) }.value
+    }
+
     public func store(copyOf source: URL, in area: Area, fileExtension: String? = nil) throws -> StoredFile {
         let relativePath = newRelativePath(area, fileExtension ?? source.pathExtension)
         let destination = url(forUnchecked: relativePath)
@@ -139,6 +145,30 @@ public struct MediaStore: Sendable {
     public func markErasePending() {
         guard !isErasePending else { return }
         FileManager.default.createFile(atPath: root.appending(path: Self.erasePending).path, contents: nil)
+    }
+
+    /// How far a Delete All that isn't done yet got, kept in its marker: the wall clock can be set back, so what is
+    /// still its to take is read from here, not from times (P5.2).
+    public enum EraseStage: String, Sendable {
+        /// Its records may still be here (also a marker from before stages were kept).
+        case started = ""
+        /// Its records are gone; the capture in review and the moment being written may still be there.
+        case records
+        /// Only files are left.
+        case drafts
+    }
+
+    /// Nil when no Delete All is pending.
+    public var eraseStage: EraseStage? {
+        guard isErasePending else { return nil }
+        let text = (try? String(contentsOf: root.appending(path: Self.erasePending), encoding: .utf8)) ?? ""
+        return EraseStage(rawValue: text) ?? .started
+    }
+
+    /// Written over the marker in place, so it keeps the time the erase began.
+    public func setEraseStage(_ stage: EraseStage) {
+        guard isErasePending else { return }
+        try? Data(stage.rawValue.utf8).write(to: root.appending(path: Self.erasePending))
     }
 
     /// The erase didn't happen after all (its records stayed).

@@ -23,14 +23,19 @@ final class OnThisDayModel {
     private(set) var years: [OnThisDayYear] = []
     private(set) var isLoaded = false
     private(set) var images: [String: UIImage] = [:]
-    /// yyyymmdd of today, in the device's zone.
-    let today: Int
+    /// yyyymmdd of today, in the device's zone; read again on every refresh, so a screen kept open past midnight
+    /// moves on to the new day (rev-library).
+    private(set) var today: Int
 
     private let library: MediaLibrary
+    private let clock: any DateProvider
+    private let calendar: Calendar
     private let logger = Logger(subsystem: "MimoDays", category: "OnThisDay")
 
     init(library: MediaLibrary, clock: any DateProvider = SystemDateProvider(), calendar: Calendar = .current) {
         self.library = library
+        self.clock = clock
+        self.calendar = calendar
         today = LocalDay(clock.now(), in: calendar.timeZone).key
     }
 
@@ -38,6 +43,7 @@ final class OnThisDayModel {
     var ids: [UUID] { years.flatMap { $0.moments.map(\.id) } }
 
     func refresh() async {
+        today = LocalDay(clock.now(), in: calendar.timeZone).key
         let monthDay = today % 10_000
         let year = today / 10_000
         let keys = (1...100).map { (year - $0) * 10_000 + monthDay }
@@ -46,7 +52,7 @@ final class OnThisDayModel {
             sortBy: [SortDescriptor(\.localDay, order: .reverse), SortDescriptor(\.capturedAt)]
         )
         do {
-            let moments = try library.context.fetch(descriptor)
+            let moments = MemoryVisibility(context: library.context).visible(try library.context.fetch(descriptor))
             years = Dictionary(grouping: moments) { $0.localDay / 10_000 }
                 .map { OnThisDayYear(year: $0.key, yearsAgo: year - $0.key, moments: $0.value.map(MomentSummary.init)) }
                 .sorted { $0.year > $1.year }
@@ -150,6 +156,10 @@ struct OnThisDayView: View {
         .toolbarBackground(.hidden, for: .navigationBar)
         .task { await model.refresh() }
         .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { _ in Task { await model.refresh() } }
+        // Midnight or a new time zone while it stays open.
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
+            Task { await model.refresh() }
+        }
     }
 
     /// "1 YEAR AGO · 2025".
@@ -161,7 +171,11 @@ struct OnThisDayView: View {
         VStack(alignment: .leading, spacing: 6) {
             Color(hex: 0x9C8573)
                 .overlay {
-                    if let image = model.image(moment.picturePath) { Image(uiImage: image).filling() }
+                    if moment.mediaType == .text {
+                        PaperTileFace(excerpt: moment.excerpt, glyphSize: 20, isLarge: true)
+                    } else if let image = model.image(moment.picturePath) {
+                        Image(uiImage: image).filling()
+                    }
                 }
                 .aspectRatio(370 / 210, contentMode: .fit)
                 .clipShape(DayCardBlob())
@@ -175,7 +189,7 @@ struct OnThisDayView: View {
                 }
                 .environment(\.layoutDirection, .leftToRight)
                 .accessibilityElement()
-                .accessibilityLabel(moment.mediaType == .video ? Text("Video", bundle: .module) : Text("Photo", bundle: .module))
+                .accessibilityLabel(MemoryTile.kind(moment.mediaType))
                 .accessibilityAddTraits(.isImage)
                 .padding(.horizontal, 16)
             if let caption = moment.title ?? moment.place {

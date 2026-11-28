@@ -345,7 +345,8 @@ struct SurpriseCoordinatorTests {
         await coordinator.settingsChanged()
         #expect(try prompts(.pending).first?.id == now.id)
         let pending = await notifications.pending()
-        #expect(pending.first?.id == now.id.uuidString)
+        #expect(pending.first?.id == SurpriseCoordinator.sendNowPrefix + now.id.uuidString)
+        #expect(pending.first?.promptID == now.id.uuidString)
         #expect(pending.first?.fireDate == now.plannedAt)
         clock.set(now.plannedAt.addingTimeInterval(5))
         #expect(coordinator.open(promptID: now.id))
@@ -373,6 +374,23 @@ struct SurpriseCoordinatorTests {
         #expect(try prompts(.pending).count { $0.plannedAt <= soon } == 1)
     }
 
+    /// P5.2: one due within the second that iOS never took won't come: it is dropped, not left beside the new one.
+    /// One whose second has begun may just have been shown, so it stays.
+    @Test func aSurpriseIOSNeverTookDueWithinTheSecondIsDropped() async throws {
+        let now = date("2026-11-11 23:30").addingTimeInterval(0.7)
+        clock.set(now)
+        let coordinator = coordinator()
+        await coordinator.refresh()
+        let lost = SurprisePrompt(plannedAt: now.addingTimeInterval(0.5), expiresAt: now.addingTimeInterval(900), notificationRequestID: "lost")
+        let shown = SurprisePrompt(plannedAt: now.addingTimeInterval(0.2), expiresAt: now.addingTimeInterval(900), notificationRequestID: "shown")
+        context.insert(lost)
+        context.insert(shown)
+        try context.save()
+        #expect(await coordinator.sendNow())
+        #expect(lost.outcome == .cancelled)
+        #expect(shown.outcome == .pending)
+    }
+
     /// iOS turned the request down: Settings doesn't say it's on its way, and Today doesn't wait for it.
     @Test func aSendIOSRefusesIsNotReportedAsSent() async throws {
         clock.set(date("2026-11-11 23:30"))
@@ -387,6 +405,132 @@ struct SurpriseCoordinatorTests {
     @Test func sendingOneNowNeedsNotifications() async throws {
         #expect(await coordinator(.denied).sendNow() == false)
         #expect(try prompts().isEmpty)
+    }
+
+    /// "Send a surprise now" is extra: a replan later that day (a new language, new settings) still plans the day's own.
+    @Test func aSurpriseSentNowDoesntTakeTheDaysPlace() async throws {
+        clock.set(date("2026-11-11 10:00"))
+        let coordinator = coordinator()
+        await coordinator.refresh()
+        #expect(await coordinator.sendNow())
+        clock.set(date("2026-11-11 10:05"))
+        await coordinator.settingsChanged()
+        let today = try prompts(.pending).filter { device.calendar.isDate($0.plannedAt, inSameDayAs: date("2026-11-11 10:00")) }
+        #expect(today.contains { $0.plannedAt > date("2026-11-11 10:05") })
+    }
+
+    /// A replan keeps what already came today and plans the rest of the day's count.
+    @Test func aReplanTopsUpADayThatHadOneAlready() async throws {
+        schedule.frequency = .threeADay
+        clock.set(date("2026-11-11 07:00"))
+        let coordinator = coordinator()
+        await coordinator.refresh()
+        let first = try #require(try prompts(.pending).first)
+        clock.set(first.expiresAt.addingTimeInterval(60))
+        await coordinator.settingsChanged()
+        let day = try prompts().filter { $0.outcome != .cancelled && device.calendar.isDate($0.plannedAt, inSameDayAs: first.plannedAt) }
+        #expect(day.count > 1)
+        let times = day.map(\.plannedAt).sorted()
+        #expect(zip(times, times.dropFirst()).allSatisfy { $1.timeIntervalSince($0) >= 120 * 60 })
+    }
+
+    // MARK: The first surprise (P2)
+
+    /// P2.1-P2.3: seconds after the reminders step, counted for its day: once a day, nothing else comes today.
+    @Test func theFirstSurpriseComesInSecondsAndIsTheDaysOne() async throws {
+        clock.set(date("2026-11-11 10:00"))
+        let coordinator = coordinator()
+        #expect(await coordinator.remindersChosen(firstSurprise: true))
+        let first = try #require(coordinator.firstSurprise())
+        #expect(first.plannedAt == date("2026-11-11 10:00").addingTimeInterval(SurpriseCoordinator.sendNowDelay))
+        #expect(first.expiresAt == first.plannedAt.addingTimeInterval(15 * 60))
+        let today = try prompts(.pending).filter { device.calendar.isDate($0.plannedAt, inSameDayAs: first.plannedAt) }
+        #expect(today.map(\.id) == [first.promptID])
+        #expect(await notifications.pending().contains { $0.id == SurpriseCoordinator.firstPrefix + first.promptID.uuidString })
+        #expect(try prompts(.pending).count == 14)
+        // Settings saved again later keep it and still count it.
+        await coordinator.settingsChanged()
+        #expect(coordinator.firstSurprise() == first)
+        #expect(try prompts(.pending).filter { device.calendar.isDate($0.plannedAt, inSameDayAs: first.plannedAt) }.count == 1)
+    }
+
+    @Test func thereIsOnlyEverOneFirstSurprise() async throws {
+        clock.set(date("2026-11-11 10:00"))
+        let coordinator = coordinator()
+        _ = await coordinator.remindersChosen(firstSurprise: true)
+        let first = coordinator.firstSurprise()
+        _ = await coordinator.remindersChosen(firstSurprise: true)
+        #expect(coordinator.firstSurprise() == first)
+        #expect(try prompts().count { $0.notificationRequestID.hasPrefix(SurpriseCoordinator.firstPrefix) } == 1)
+        _ = await coordinator.remindersChosen(firstSurprise: false)
+        #expect(coordinator.firstSurprise() == first)
+    }
+
+    /// P2.4: "Maybe later" (surprises off) or notifications off: the first surprise stays, for the app to show.
+    /// With notifications allowed but surprises off, iOS doesn't bring it either.
+    @Test(arguments: [PermissionStatus.denied, .notDetermined, .granted])
+    func withoutNotificationsTheFirstSurpriseStaysInTheApp(permission: PermissionStatus) async throws {
+        clock.set(date("2026-11-11 10:00"))
+        schedule.isEnabled = false
+        let coordinator = coordinator(permission)
+        #expect(await !coordinator.remindersChosen(firstSurprise: true))
+        await coordinator.refresh()
+        let first = try #require(coordinator.firstSurprise())
+        #expect(try prompts(.pending).map(\.id) == [first.promptID])
+        #expect(await notifications.pending().isEmpty)
+        clock.set(first.plannedAt.addingTimeInterval(1))
+        #expect(coordinator.open(promptID: first.promptID))
+    }
+
+    @Test func aFirstSurpriseIOSRefusesIsShownInTheApp() async throws {
+        clock.set(date("2026-11-11 10:00"))
+        await notifications.setScheduleError(.unavailable)
+        let coordinator = coordinator()
+        #expect(await !coordinator.remindersChosen(firstSurprise: true))
+        #expect(coordinator.firstSurprise() != nil)
+    }
+
+    /// Relaunched between the reminders step and the surprise: it's still there, and gone once it expires.
+    @Test func theFirstSurpriseOutlivesARelaunchUntilItExpires() async throws {
+        clock.set(date("2026-11-11 10:00"))
+        _ = await coordinator().remindersChosen(firstSurprise: true)
+        let relaunched = coordinator(seed: 2)
+        await relaunched.refresh()
+        let first = try #require(relaunched.firstSurprise())
+        clock.set(first.expiresAt)
+        #expect(relaunched.firstSurprise() == nil)
+        clock.set(first.plannedAt.addingTimeInterval(5))
+        #expect(relaunched.open(promptID: first.promptID))
+    }
+
+    /// Another language rewords what iOS has and keeps the plan: late in the day a redraw would find no time left.
+    @Test func aNewLanguageKeepsThePlan() async throws {
+        clock.set(date("2026-11-11 21:50"))
+        let coordinator = coordinator()
+        await coordinator.refresh()
+        let before = try prompts(.pending).map(\.id)
+        await coordinator.languageChanged()
+        #expect(try prompts(.pending).map(\.id) == before)
+        #expect(try prompts(.cancelled).isEmpty)
+        #expect(await notifications.pending().map(\.id) == before.map(\.uuidString))
+    }
+
+    /// A narrow window keeps its count through a replan: the top-up uses the day's gap, not the full two hours.
+    @Test func aReplanInANarrowWindowKeepsTheCount() async throws {
+        schedule.frequency = .threeADay
+        schedule.earliestMinute = 8 * 60
+        schedule.latestMinute = 9 * 60
+        clock.set(date("2026-11-11 07:00"))
+        let coordinator = coordinator()
+        await coordinator.refresh()
+        let first = try #require(try prompts(.pending).first)
+        clock.set(first.plannedAt.addingTimeInterval(60))
+        schedule.expiryMinutes = 30
+        await coordinator.settingsChanged()
+        let day = try prompts().filter { $0.outcome != .cancelled && device.calendar.isDate($0.plannedAt, inSameDayAs: first.plannedAt) }
+        #expect(day.count == 3)
+        let later = try prompts(.pending).filter { !device.calendar.isDate($0.plannedAt, inSameDayAs: first.plannedAt) }
+        #expect(Set(later.map { minute(of: $0.plannedAt) }).count > 3) // still random, not the same three times
     }
 
     @Test func newSettingsReplaceTheFuturePlan() async throws {
@@ -457,28 +601,60 @@ struct OnboardingSurprisesTests {
             generator: SeededRandomNumberGenerator(seed: 1)
         )
         let flow = OnboardingFlow(
-            permissions: permissions, store: SwiftDataOnboardingStore(context: container.mainContext)
-        ) { await surprises.settingsChanged() }
+            permissions: permissions, store: SwiftDataOnboardingStore(context: container.mainContext),
+            surprises: OnboardingSurprises(surprises)
+        )
         flow.finishIntro()
         return flow
     }
 
     private var prompts: [SurprisePrompt] { (try? container.mainContext.fetch(FetchDescriptor<SurprisePrompt>())) ?? [] }
 
+    /// The plan and the first surprise, which takes one of its day's places.
     @Test func enablingRemindersPlansTheFirstSurprises() async {
         let flow = flow(answer: .granted)
         flow.schedule.frequency = .twiceADay
         await flow.enableReminders()
         #expect(prompts.count == 28)
         #expect(await notifications.pending().count == 28)
+        #expect(prompts.count { $0.notificationRequestID.hasPrefix(SurpriseCoordinator.firstPrefix) } == 1)
     }
 
-    @Test func deniedOrLaterPlansNothing() async {
+    /// A replay (Help › "Show the introduction again") saves the schedule as it's changed; "Maybe later" there plans
+    /// the new one, so the old plan's surprises don't keep coming (rev-surprises 1).
+    @Test func maybeLaterOnAReplayPlansTheChangedSchedule() async {
+        let first = flow(answer: .granted)
+        first.schedule.frequency = .threeADay
+        await first.enableReminders()
+        first.firstMomentSaved(SavedMoment(photo: .placeholder, selfie: nil, capturedAt: .now))
+        let before = await notifications.pending().count
+        let permissions = PresetPermissionService(status: .granted, requestResult: .granted)
+        let surprises = SurpriseCoordinator(
+            context: container.mainContext, notifications: notifications, permissions: permissions,
+            clock: TestDateProvider(), calendar: { DeviceCalendar("Europe/Berlin").calendar },
+            generator: SeededRandomNumberGenerator(seed: 2)
+        )
+        let replay = OnboardingFlow(
+            permissions: permissions, store: SwiftDataOnboardingStore(context: container.mainContext),
+            surprises: OnboardingSurprises(surprises)
+        )
+        replay.restart()
+        replay.finishIntro()
+        replay.schedule.frequency = .onceADay
+        replay.remindLater()
+        for _ in 0..<200 { await Task.yield() }
+        let after = await notifications.pending().count
+        #expect(before == 42 && after == 14, "before \(before), after \(after)")
+    }
+
+    /// Denied or "Maybe later": no plan, only the first surprise, shown in the app.
+    @Test func deniedOrLaterPlansOnlyTheFirstSurprise() async {
         await flow(answer: .denied).enableReminders()
-        #expect(prompts.isEmpty)
+        #expect(prompts.count == 1)
         flow(answer: .granted).remindLater()
-        #expect(prompts.isEmpty)
-        #expect(await notifications.pending().isEmpty)
+        for _ in 0..<50 { await Task.yield() }
+        #expect(prompts.count == 1)
+        #expect(prompts.allSatisfy { $0.notificationRequestID.hasPrefix(SurpriseCoordinator.firstPrefix) })
     }
 }
 
@@ -495,5 +671,15 @@ struct SurpriseNotificationHandlerTests {
         let next = UUID()
         handler.deliver(next)
         #expect(opened == [id, next])
+    }
+}
+
+/// rev-app 10: the background wake-up the app asks iOS for, to plan surprises while it isn't opened.
+struct SurpriseBackgroundRefreshTests {
+    @Test func theWakeUpIsAskedForHalfADayOnUnderItsPermittedName() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let request = SurpriseBackgroundRefresh.request(now: now)
+        #expect(request.identifier == "com.mrmaier.MimoDays.surprises")
+        #expect(request.earliestBeginDate == now.addingTimeInterval(12 * 60 * 60))
     }
 }

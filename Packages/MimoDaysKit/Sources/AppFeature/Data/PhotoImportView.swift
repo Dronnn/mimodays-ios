@@ -1,5 +1,6 @@
 import Core
 import DesignSystem
+import Photos
 import PhotosUI
 import SwiftUI
 
@@ -9,6 +10,8 @@ struct PhotoImportView: View {
     let close: () -> Void
     let imported: () -> Void
     @State private var failed = false
+    /// "Keep motion" didn't take.
+    @State private var motionNotKept = false
     /// False once the screen is gone (a notification took over): a batch that ends then doesn't move the app.
     @State private var isShown = true
 
@@ -35,9 +38,12 @@ struct PhotoImportView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     tiles
                     if case let .loading(progress) = model.phase {
-                        ProgressView(value: progress)
-                            .tint(ColorToken.actionCoral.color)
-                            .padding(.top, 24)
+                        // Nothing in yet (one Live Photo can take seconds): a spinner, not an empty bar.
+                        Group {
+                            if progress == 0 { ProgressView().frame(maxWidth: .infinity) } else { ProgressView(value: progress) }
+                        }
+                        .tint(ColorToken.actionCoral.color)
+                        .padding(.top, 24)
                     } else {
                         summary
                     }
@@ -54,6 +60,9 @@ struct PhotoImportView: View {
             } label: {
                 if case let .importing(progress) = model.phase {
                     Text("Importing \(progress.formatted(.percent.precision(.fractionLength(0)).locale(AppLanguage.shared.locale)))", bundle: .module)
+                } else if case .loading = model.phase {
+                    // No count while the files come: "Import 0" read as nothing picked.
+                    Text("Import", bundle: .module)
                 } else {
                     Text("Import \(model.new.count)", bundle: .module)
                 }
@@ -66,6 +75,8 @@ struct PhotoImportView: View {
         }
         .background(ColorToken.canvas.color.ignoresSafeArea())
         .interactiveDismissDisabled(isImporting)
+        // P8.20: a long import runs on without a touch.
+        .keepsScreenOn(model.phase != .ready && model.phase != .failed)
         .onDisappear { isShown = false }
         .alert(Text("Some files couldn't be imported", bundle: .module), isPresented: $failed) {
             Button(action: imported) { Text("OK", bundle: .module) }
@@ -94,6 +105,25 @@ struct PhotoImportView: View {
                     .overlay(alignment: .bottomLeading) {
                         if item.isVideo, let duration = item.duration { VideoBadge(duration: duration).padding(6) }
                     }
+                    .overlay(alignment: .topLeading) {
+                        // P8.6: a Live Photo with its motion.
+                        if item.motionURL != nil { LiveBadge().scaleEffect(0.85, anchor: .topLeading).padding(5) }
+                    }
+                    .overlay {
+                        // Its motion didn't come: waiting for Try again, Import as still or Skip.
+                        if model.motionFailed.contains(item.id) {
+                            StripTile.shape(item.id)
+                                .stroke(ColorToken.actionCoral.color, lineWidth: 5)
+                                .clipShape(StripTile.shape(item.id))
+                                .overlay(alignment: .topTrailing) {
+                                    Icon.glyphWarning.image
+                                        .resizable()
+                                        .frame(width: 18, height: 18)
+                                        .foregroundStyle(ColorToken.actionCoral.color)
+                                        .padding(6)
+                                }
+                        }
+                    }
                     .overlay {
                         if item.id == model.picked.prefix(8).last?.id, model.count > 8 {
                             ZStack {
@@ -102,7 +132,8 @@ struct PhotoImportView: View {
                             }
                         }
                     }
-                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    // Hand-cut like every tile.
+                    .clipShape(StripTile.shape(item.id))
                     .accessibilityHidden(true)
             }
         }
@@ -138,9 +169,84 @@ struct PhotoImportView: View {
                     .frame(minHeight: 52)
                     .accessibilityElement(children: .combine)
                 }
+                if !model.motionToAttach.isEmpty {
+                    DataSeparator()
+                    HStack(spacing: 10) {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("Already here without motion", bundle: .module).textStyle(.rowTitle).foregroundStyle(ColorToken.textPrimary.color)
+                            Text("Its motion can join the moment that's here.", bundle: .module)
+                                .textStyle(.rowCaption)
+                                .foregroundStyle(ColorToken.textSecondary.color)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        Spacer(minLength: 8)
+                        Button {
+                            Task { if await !model.attachAllMotion() { motionNotKept = true } }
+                        } label: { Text("Keep motion", bundle: .module) }
+                            .buttonStyle(ChipButtonStyle())
+                            .disabled(isImporting)
+                            .accessibilityIdentifier("import.keepMotion")
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .frame(minHeight: 52)
+                }
             }
             .padding(.top, 20)
+            if !model.motionFailed.isEmpty {
+                motionFailedCard.padding(.top, 14)
+                Text("Still loading or failed items aren't counted until resolved.", bundle: .module)
+                    .textStyle(.rowCaption)
+                    .foregroundStyle(ColorToken.textSecondary.color)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 14)
+            }
         }
+        .alert(Text("Motion couldn't be kept", bundle: .module), isPresented: $motionNotKept) {
+            Button(role: .cancel) {} label: { Text("OK", bundle: .module) }
+        } message: {
+            Text("The moment that's here stays as it was.", bundle: .module)
+        }
+    }
+
+    /// P8.6 EE05: Live Photos whose motion didn't come.
+    private var motionFailedCard: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                Icon.glyphWarning.image
+                    .resizable()
+                    .frame(width: 20, height: 20)
+                    .foregroundStyle(ColorToken.actionCoral.color)
+                    .accessibilityHidden(true)
+                Text("Motion couldn't be loaded", bundle: .module)
+                    .textStyle(.rowTitle)
+                    .foregroundStyle(ColorToken.textPrimary.color)
+            }
+            Text("The still picture can come in now, without its motion.", bundle: .module)
+                .textStyle(.rowCaption)
+                .foregroundStyle(ColorToken.textSecondary.color)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 4)
+            ChipFlow(spacing: 8, lineSpacing: 8) {
+                Button { Task { await model.retryMotion() } } label: {
+                    if model.isRetrying { Text("Loading motion…", bundle: .module) } else { Text("Try again", bundle: .module) }
+                }
+                .accessibilityIdentifier("import.liveRetry")
+                Button { model.motionFailed.forEach(model.importAsStill) } label: { Text("Import as still", bundle: .module) }
+                    .accessibilityIdentifier("import.liveStill")
+                Button { model.motionFailed.forEach(model.skip) } label: { Text("Skip", bundle: .module) }
+                    .accessibilityIdentifier("import.liveSkip")
+            }
+            .buttonStyle(ChipButtonStyle())
+            .disabled(model.isRetrying || isImporting)
+            .padding(.top, 14)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(InfoCardBlob().fill(ColorToken.surfaceCard.color))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("import.livePhoto")
     }
 
     /// "8 photos and videos", "3 photos", "1 video".
@@ -154,8 +260,22 @@ struct PhotoImportView: View {
 }
 
 extension PhotosPickerItem: PhotoPickerItemLoading {
+    /// A Live Photo comes as its still and motion (P8.6): the picker's bundle, else its resources; if neither loads,
+    /// the still alone, marked so E05 asks before importing it without motion.
     func loadFile() async throws -> PickedFile? {
-        try await loadTransferable(type: PickedFile.self)
+        // Photos' picker lists only the still's types for a Live Photo, yet hands over its bundle: every photo is asked.
+        let isVideo = supportedContentTypes.contains { $0.conforms(to: .movie) }
+        if !isVideo, let bundle = try? await loadTransferable(type: LivePhotoBundleFile.self) { return bundle.file }
+        var isLive = supportedContentTypes.contains { $0.conforms(to: .livePhotoBundle) || $0.conforms(to: .livePhoto) }
+        if !isVideo, let livePhoto = try? await loadTransferable(type: PHLivePhoto.self),
+           PHAssetResource.assetResources(for: livePhoto).contains(where: { $0.type == .pairedVideo }) {
+            if let file = try? await LivePhotoFiles.write(livePhoto) { return file }
+            isLive = true
+        }
+        // The still alone; a Live Photo's is marked so E05 asks before importing it without motion.
+        var still = try await loadTransferable(type: PickedFile.self)
+        if isLive { still?.isLivePhoto = true }
+        return still
     }
 }
 

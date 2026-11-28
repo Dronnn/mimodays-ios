@@ -98,6 +98,8 @@ final class MovieEditorModel {
         var gain: Double
         /// Seconds into the movie where it starts: a voice recorded as the movie played.
         var startOffset = 0.0
+        /// A voice: the moments the movie showed as it was recorded.
+        var recordedOver: [UUID]?
     }
 
     let project: MovieProject
@@ -173,12 +175,22 @@ final class MovieEditorModel {
     }
 
     /// The clip playing at `time`, and how far into it (0...1).
-    var playhead: (index: Int, fraction: Double)? {
+    var playhead: (index: Int, fraction: Double)? { position(at: time) }
+
+    /// The clip playing `seconds` into the movie, and how far into it (0...1).
+    func position(at seconds: Double) -> (index: Int, fraction: Double)? {
         guard !plan.clips.isEmpty else { return nil }
         let starts = starts
-        let index = starts.lastIndex { $0 <= time + 0.0001 } ?? 0
+        let index = starts.lastIndex { $0 <= seconds + 0.0001 } ?? 0
         let length = plan.clips[index].duration
-        return (index, length > 0 ? min(max((time - starts[index]) / length, 0), 1) : 0)
+        return (index, length > 0 ? min(max((seconds - starts[index]) / length, 0), 1) : 0)
+    }
+
+    /// How long the voice over the movie runs, from its file; nil for a song, which spans the whole movie (P5.3).
+    func voiceLength() async -> Double? {
+        guard let track, track.kind == .voiceover, let url = try? library.store.url(for: track.relativePath),
+              let seconds = try? await AVURLAsset(url: url).load(.duration).seconds, seconds.isFinite else { return nil }
+        return seconds
     }
 
     var selectedItem: Item? { items.indices.contains(selected) ? items[selected] : nil }
@@ -545,6 +557,7 @@ final class MovieEditorModel {
         guard let new else { return }
         let track = MovieAudioTrack(kind: new.kind, relativePath: new.relativePath, startOffset: new.startOffset, gain: new.gain)
         track.name = new.name
+        track.recordedOver = new.recordedOver
         track.project = project
         library.context.insert(track)
     }
@@ -557,11 +570,20 @@ final class MovieEditorModel {
     private var voiceoverStart = 0.0
     /// The movie's end finishes the take.
     private var voiceoverEnd: (any NSObjectProtocol)?
+    /// A take that couldn't start or be kept for lack of space: the editor says so (P5.3).
+    var noRoomForVoice = false
+    /// Free bytes for a take, as the camera counts them; tests set it.
+    var freeBytes: () -> Int64? = CaptureStorage.freeBytes
 
     /// A take getting ready: the stage stops and goes silent, so the movie's sound isn't recorded into the voice.
     /// Its sheet comes up at once and starts it (`startVoiceover`). Nil while another one is on.
     func newVoiceover() -> VoiceRecording? {
-        guard voiceover == nil, duration > 0, let url = try? CaptureFiles.temporaryURL("m4a") else { return nil }
+        guard voiceover == nil, duration > 0 else { return nil }
+        if let free = freeBytes(), CaptureStorage.budgetPerStream(freeBytes: free, streams: 1) == nil {
+            noRoomForVoice = true
+            return nil
+        }
+        guard let url = try? CaptureFiles.temporaryURL("m4a") else { return nil }
         let take = VoiceRecording(recorder: voice.makeRecorder(), url: url, limit: duration)
         voiceover = take
         voiceoverStart = 0
@@ -614,9 +636,11 @@ final class MovieEditorModel {
         voiceoverEnd = nil
     }
 
-    /// Up to three seconds for `condition`; false at once when `take` is finished meanwhile or the stage failed.
+    /// Until `condition`, as long as the stage takes (a big movie on a busy phone took over three seconds; its sheet
+    /// shows it getting ready and Stop ends the wait); false at once when `take` is finished meanwhile or the stage
+    /// failed, and after half a minute of a stage that never gets there.
     private func wait(for take: VoiceRecording, until condition: () -> Bool) async -> Bool {
-        for _ in 0 ..< 100 {
+        for _ in 0 ..< 1000 {
             guard voiceover === take, !failed, player.currentItem?.status != .failed else { return false }
             if condition() { return true }
             try? await Task.sleep(for: .milliseconds(30))
@@ -666,11 +690,25 @@ final class MovieEditorModel {
         do {
             let file = try library.store.store(moving: url, in: .originals, fileExtension: "m4a")
             audioFiles.insert(file.relativePath)
-            edit { put(Track(kind: .voiceover, relativePath: file.relativePath, name: nil, gain: Self.voiceoverGain, startOffset: start)) }
+            let shown = plan.clips.filter { !$0.isCard }.map(\.momentID)
+            edit {
+                put(Track(
+                    kind: .voiceover, relativePath: file.relativePath, name: nil, gain: Self.voiceoverGain, startOffset: start,
+                    recordedOver: Array(Set(shown))
+                ))
+            }
         } catch {
             try? FileManager.default.removeItem(at: url)
             logger.error("Adding the voice failed: \(error.localizedDescription, privacy: .public)")
+            if Self.isOutOfSpace(error) { noRoomForVoice = true }
         }
+    }
+
+    static func isOutOfSpace(_ error: any Error) -> Bool {
+        let error = error as NSError
+        return (error.domain == NSCocoaErrorDomain && error.code == NSFileWriteOutOfSpaceError)
+            || (error.domain == NSPOSIXErrorDomain && error.code == Int(ENOSPC))
+            || (error.userInfo[NSUnderlyingErrorKey] as? NSError).map(isOutOfSpace) == true
     }
 
     private static func seconds(of url: URL) -> Double? {
@@ -785,14 +823,21 @@ final class MovieEditorModel {
         reload()
     }
 
+    /// rev-library: moments whose picture can't be read, left out here as the export leaves them out; each moment is
+    /// checked once.
+    private var unreadable: Set<UUID> = []
+    private var checkedMoments: Set<UUID> = []
+
     /// Reads the clips back and rebuilds what the stage plays, keeping its place.
     func reload() {
-        plan = MoviePlan(project, store: library.store)
+        let full = MoviePlan(project, store: library.store)
+        plan = full.leavingOut(unreadable)
         // The plan has the same order: each of its entries is a card by its id or the next clip of that moment.
         var clips = MovieStore.liveClips(of: project)
         let cards = Dictionary(project.textCards.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         items = plan.clips.compactMap { planned in
-            if planned.isCard { return cards[planned.momentID].map(Item.card) }
+            if planned.isCard, let card = cards[planned.momentID] { return .card(card) }
+            // A written moment is a paper card in the plan but a clip here, like any other moment (rev-movies 1).
             guard let index = clips.firstIndex(where: { $0.moment?.id == planned.momentID }) else { return nil }
             return .clip(clips.remove(at: index))
         }
@@ -801,6 +846,14 @@ final class MovieEditorModel {
         let plan = plan
         rebuild?.cancel()
         rebuild = Task {
+            let found = await full.unreadableMoments(skipping: checkedMoments)
+            guard !Task.isCancelled else { return }
+            checkedMoments.formUnion(full.clips.filter { !$0.isCard }.map(\.momentID))
+            if !found.isEmpty {
+                unreadable.formUnion(found)
+                rebuild = nil
+                return reload()
+            }
             do {
                 let composed = try await MovieComposer.compose(plan, renderSize: plan.aspectRatio.renderSize(Self.previewResolution))
                 guard !Task.isCancelled else { return }
@@ -819,7 +872,13 @@ final class MovieEditorModel {
     }
 
     /// Waits for the stage to catch up with the last change (tests, export).
-    func settled() async { await rebuild?.value }
+    func settled() async {
+        // A build that found an unreadable clip starts the next one itself.
+        while let task = rebuild {
+            await task.value
+            if rebuild == task { return }
+        }
+    }
 
     /// A take still on ends with it, kept as recorded. Music and voice files no project uses any more go when the
     /// editor closes. Ones Undo can still bring back stay: going to Export closes it too, and the editor is still there
@@ -836,6 +895,9 @@ final class MovieEditorModel {
 
 private extension MovieEditorModel.Track {
     init(_ track: MovieAudioTrack) {
-        self.init(kind: track.kind, relativePath: track.relativePath, name: track.name, gain: track.gain, startOffset: track.startOffset)
+        self.init(
+            kind: track.kind, relativePath: track.relativePath, name: track.name, gain: track.gain, startOffset: track.startOffset,
+            recordedOver: track.recordedOver
+        )
     }
 }

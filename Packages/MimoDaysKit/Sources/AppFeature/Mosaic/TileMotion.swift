@@ -426,13 +426,13 @@ struct HeroVideo: View {
     }
 }
 
-/// The selfie window's outline where the composed picture has it: rounded and tilted.
+/// The selfie window's outline where the composed picture has it: hand-cut and tilted.
 private struct WindowShape: View {
     let rect: CGRect
 
     var body: some View {
         let style = SelfieWindowStyle.self
-        RoundedRectangle(cornerRadius: style.cornerRadius * min(rect.width, rect.height) / style.size.width, style: .continuous)
+        SelfieWindowShape()
             .frame(width: rect.width, height: rect.height)
             .rotationEffect(style.tilt)
             .position(x: rect.midX, y: rect.midY)
@@ -459,7 +459,9 @@ extension MediaLibrary {
             let (main, duration) = try await Self.picture(of: mainURL)
             var selfie: AVPlayerItem?
             if withSelfie, let path = video.selfiePath, let selfieURL = try? store.url(for: path) {
-                selfie = AVPlayerItem(asset: try await VideoComposer.selfieStream(selfieURL, offset: video.timing.selfieOffset, mainDuration: duration))
+                // A selfie that can't be placed leaves the tile its main picture.
+                selfie = (try? await VideoComposer.selfieStream(selfieURL, offset: video.timing.selfieOffset, mainDuration: duration))
+                    .map { AVPlayerItem(asset: $0) }
             }
             return (video, AVPlayerItem(asset: main), selfie)
         } catch {

@@ -3,6 +3,7 @@ import Core
 import Foundation
 import ImageIO
 import Observation
+import Persistence
 import UIKit
 
 /// Review (C07), or C13d after a recording that stopped early: the capture before it is kept.
@@ -21,6 +22,17 @@ final class ReviewModel {
     let capture: CaptureResult
     /// The surprise this capture answers, if it was opened in time.
     let promptID: UUID?
+    /// The saved moment's id, from the start (rev-capture 19).
+    let momentID: UUID
+    /// P8.8: the moment this captures again.
+    let repeatOf: UUID?
+    /// P8.4, P8.10.
+    var tags: [String] = [] {
+        didSet { keepDraft() }
+    }
+    var mood: Mood? {
+        didSet { keepDraft() }
+    }
     /// The review's own placement: moving the window here doesn't change the camera's default.
     var window: CameraSettings.SelfieWindow {
         didSet { keepDraft() }
@@ -77,24 +89,30 @@ final class ReviewModel {
     private(set) var selfie: UIImage?
     /// Both streams in step on the card, round and round, as the viewer plays them (U42).
     private(set) var playback: ViewerVideoPlayer?
+    /// A video plays on the card on its own; snapshots keep its first frame, whenever they're taken (P5.5).
+    var autoplays = true
     /// C10 waveform, one level (0...1) per bar.
     private(set) var voiceLevels: [Float] = []
     private(set) var playsVoice = false
+    /// The voice note being recorded, while its sheet is up.
+    @ObservationIgnored private weak var voiceRecording: VoiceRecording?
     let voicePlayer = AVPlayer()
     private var voiceEndObserver: (any NSObjectProtocol)?
     private var transcription: Task<Void, Never>?
 
     /// A new capture; with `drafts` it is kept on disk until saved or retaken.
     init(
-        capture: CaptureResult, promptID: UUID? = nil, drafts: ReviewDraftStore? = nil,
+        capture: CaptureResult, promptID: UUID? = nil, repeatOf: UUID? = nil, drafts: ReviewDraftStore? = nil,
         voice services: VoiceServices = .simulated, places: PlaceServices = .simulated
     ) {
         self.capture = capture
         self.promptID = promptID
+        self.repeatOf = repeatOf
         self.drafts = drafts
         self.services = services
         self.places = places
         fillsPlace = true
+        momentID = UUID()
         window = capture.window ?? CameraSettings.SelfieWindow()
         drafts?.claim.writer = self
         keepDraft()
@@ -104,10 +122,14 @@ final class ReviewModel {
     init(draft: ReviewDraft, drafts: ReviewDraftStore?, voice services: VoiceServices = .simulated, places: PlaceServices = .simulated) {
         capture = draft.capture
         promptID = draft.promptID
+        repeatOf = draft.repeatOf
+        tags = draft.tags ?? []
+        mood = draft.mood
         self.drafts = drafts
         self.services = services
         self.places = places
         fillsPlace = false
+        momentID = draft.momentID ?? UUID()
         place = draft.place
         placeWasChosen = draft.placeWasChosen
         window = draft.window
@@ -139,8 +161,9 @@ final class ReviewModel {
         // Nor bring back one whose files are gone.
         guard FileManager.default.fileExists(atPath: capture.mainURL.path) else { return }
         drafts.save(ReviewDraft(
-            capture: capture, caption: caption, note: note, window: window, promptID: promptID, voice: voice,
-            place: place, placeWasChosen: placeWasChosen
+            capture: capture, caption: caption, note: note, window: window, promptID: promptID, repeatOf: repeatOf,
+            tags: tags.isEmpty ? nil : tags, mood: mood, voice: voice, place: place, placeWasChosen: placeWasChosen,
+            momentID: momentID
         ))
     }
 
@@ -198,7 +221,9 @@ final class ReviewModel {
     func makeVoiceRecording() throws -> VoiceRecording {
         let url = try drafts?.newVoiceURL() ?? CaptureFiles.temporaryURL("m4a")
         Task { [transcriber = services.transcriber] in await transcriber.prepare() }
-        return VoiceRecording(recorder: services.makeRecorder(), url: url, limit: Self.voiceLimit)
+        let recording = VoiceRecording(recorder: services.makeRecorder(), url: url, limit: Self.voiceLimit)
+        voiceRecording = recording
+        return recording
     }
 
     /// A finished C09 recording becomes the voice note, in place of any earlier one. Under half a second is dropped.
@@ -222,9 +247,15 @@ final class ReviewModel {
         voiceLevels = []
     }
 
-    /// Save waits for this: seconds on device, since the model is never downloaded here.
+    /// Save doesn't wait for the words: what isn't done yet is worked out into the saved note (rev-capture 18).
+    /// The words as Review shows them, once worked out.
     func finishTranscription() async {
         await transcription?.value
+    }
+
+    func cancelTranscription() {
+        transcription?.cancel()
+        transcription = nil
     }
 
     private func transcribe() {
@@ -260,10 +291,19 @@ final class ReviewModel {
         playsVoice = true
     }
 
+    private func pauseVoice() {
+        guard playsVoice else { return }
+        voicePlayer.pause()
+        playsVoice = false
+    }
+
     func stopVoice() {
         voicePlayer.pause()
         voicePlayer.replaceCurrentItem(with: nil)
         playsVoice = false
+        // Its item is gone: the observer for its end goes too, not left behind with each Review (rev-capture).
+        if let voiceEndObserver { NotificationCenter.default.removeObserver(voiceEndObserver) }
+        voiceEndObserver = nil
     }
 
     /// How much of the voice note has played, 0...1.
@@ -299,7 +339,7 @@ final class ReviewModel {
 
     /// Plays a video on the card from the start, with sound, once both streams are ready.
     func startPlayback() async {
-        guard let video, playback == nil else { return }
+        guard autoplays, let video, playback == nil else { return }
         let player = ViewerVideoPlayer(duration: video.duration)
         playback = player
         let main = AVURLAsset(url: video.mainURL)
@@ -308,9 +348,13 @@ final class ReviewModel {
            let stream = try? await VideoComposer.selfieStream(selfieURL, offset: video.selfieOffset, mainDuration: duration) {
             selfie = AVPlayerItem(asset: stream)
         }
+        // The voice note pauses whenever the video starts, however it was started.
+        player.willPlay = { [weak self] in self?.pauseVoice() }
         await player.load(main: AVPlayerItem(asset: main), selfie: selfie)
-        // Saved, retaken or recording a voice note meanwhile.
-        guard playback === player, !playsVoice else { return }
+        // Saved or retaken meanwhile: this player is done with.
+        guard playback === player else { return player.stop() }
+        // Not over a voice note playing or being recorded: its audio session stays as it is.
+        guard !playsVoice, voiceRecording?.isFinished != false else { return }
         player.play()
     }
 
@@ -321,7 +365,10 @@ final class ReviewModel {
 
     /// What Save keeps.
     var momentDraft: MomentDraft {
-        MomentDraft(capture: capture, caption: caption, note: note, window: hasSelfie ? windowFrame : nil, promptID: promptID, voice: voice, place: place)
+        MomentDraft(
+            capture: capture, caption: caption, note: note, window: hasSelfie ? windowFrame : nil, promptID: promptID, voice: voice,
+            place: place, repeatOf: repeatOf, tags: tags, mood: mood, momentID: momentID
+        )
     }
 
     /// Retake / Record again: nothing is kept.

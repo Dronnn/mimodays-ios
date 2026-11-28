@@ -50,6 +50,9 @@ struct BackupService {
         document.collections = ((try? context.fetch(FetchDescriptor<MomentCollection>(sortBy: [SortDescriptor(\.sortOrder)]))) ?? [])
             .map(BackupDocument.CollectionRecord.init)
         document.movies = projects().map { BackupDocument.MovieRecord($0, includesRender: includesRenders) }
+        let hiddenDays = ((try? context.fetch(FetchDescriptor<HiddenDay>())) ?? []).map(\.localDay).sorted()
+        document.hiddenDays = hiddenDays.isEmpty ? nil : hiddenDays
+        document.formatVersion = document.neededVersion
         let paths = document.moments.flatMap(\.paths) + document.movies.flatMap(\.paths)
         var seen: Set<String> = []
         let files = paths.compactMap { path -> (path: String, url: URL)? in
@@ -122,7 +125,7 @@ struct BackupService {
             return record.members.contains { !members.contains($0.momentID) && here.contains($0.momentID) }
         }
         // A record with no picture is no moment: it isn't counted, so Add doesn't offer it.
-        let moments = document.moments.filter(\.hasPicture)
+        let moments = document.moments.filter(\.hasContent)
         return Summary(
             createdAt: document.createdAt, moments: moments.count, collections: document.collections.count,
             projects: document.movies.count, alreadyHere: moments.count { here.contains($0.id) }, isClean: check.damaged.isEmpty,
@@ -130,13 +133,28 @@ struct BackupService {
         )
     }
 
-    /// The files a restore unpacks: those of the moments and projects it adds, left out the damaged ones.
-    func files(for check: BackupArchive.Check, mode: Mode) -> Set<String> {
+    /// The files a restore unpacks: those of the moments and projects it adds, left out the damaged ones; adding,
+    /// also the originals moved to a folder that the backup holds (P3.6).
+    func files(for check: BackupArchive.Check, mode: Mode, moved: [MovedOriginal] = []) -> Set<String> {
         let here = mode == .addMissing ? existingMomentIDs() : []
         let projectsHere = mode == .addMissing ? existingProjectIDs() : []
-        let moments = check.document.moments.filter { $0.hasPicture && !here.contains($0.id) }.flatMap(\.paths)
+        let moments = check.document.moments.filter { $0.hasContent && !here.contains($0.id) }.flatMap(\.paths)
         let projects = check.document.movies.filter { !projectsHere.contains($0.id) }.flatMap(\.paths)
-        return Set(moments + projects).subtracting(check.damaged)
+        let originals = mode == .addMissing ? Array(Self.originals(in: check, moved: moved).keys) : []
+        return Set(moments + projects + originals).subtracting(check.damaged)
+    }
+
+    /// P3.6 X06: "To bring originals back, use Backup › Add what's missing": a stream whose original went to a folder,
+    /// when the backup holds that very file (by its checksum before the move). Backup path -> what was moved.
+    static func originals(in check: BackupArchive.Check, moved: [MovedOriginal]) -> [String: MovedOriginal] {
+        let byID = Dictionary(moved.map { ($0.mediaID, $0) }, uniquingKeysWith: { first, _ in first })
+        var found: [String: MovedOriginal] = [:]
+        for record in check.document.moments {
+            for media in record.media where !check.damaged.contains(media.path) {
+                if let entry = byID[media.id], entry.checksum == media.checksum { found[media.path] = entry }
+            }
+        }
+        return found
     }
 
     func bytes(of paths: Set<String>, in document: BackupDocument) -> Int64 {
@@ -151,11 +169,13 @@ struct BackupService {
         var alreadyHere: Int
         /// When the moments left out were taken, so the person knows which.
         var skipped: [Date] = []
+        /// P3.6: streams whose originals came back from the backup.
+        var broughtBack: Set<UUID> = []
     }
 
     /// Puts the records back, their files moved in from `unpacked` (backup path -> unpacked file). A moment
     /// any of whose files is damaged is skipped whole; links to it are dropped.
-    func restore(_ check: BackupArchive.Check, mode: Mode, unpacked: [String: URL]) throws -> Outcome {
+    func restore(_ check: BackupArchive.Check, mode: Mode, unpacked: [String: URL], moved: [MovedOriginal] = []) throws -> Outcome {
         let document = check.document
         // Replacing: what is here goes in the same save as the backup comes in, so a failed save keeps it all; its
         // files go only after that save. Until then the fetches below leave it out.
@@ -164,7 +184,7 @@ struct BackupService {
         // iPhone's than none.
         let here = replacing
             ? existingMomentIDs().intersection(
-                document.moments.filter { !$0.hasPicture || $0.paths.contains(where: check.damaged.contains) }.map(\.id)
+                document.moments.filter { !$0.hasContent || $0.paths.contains(where: check.damaged.contains) }.map(\.id)
             )
             : existingMomentIDs()
         let projectsHere = replacing ? [] : existingProjectIDs()
@@ -198,7 +218,7 @@ struct BackupService {
         // Files first: nothing in the library changes until every file that should come in is here, so a
         // replacement that can't bring one in leaves the library untouched (no records to roll back).
         // A moment comes in whole or not at all: none of its files move unless all of them were unpacked.
-        for record in document.moments where record.hasPicture && !here.contains(record.id) && !record.paths.contains(where: check.damaged.contains) {
+        for record in document.moments where record.hasContent && !here.contains(record.id) && !record.paths.contains(where: check.damaged.contains) {
             if record.paths.allSatisfy({ unpacked[$0] != nil }) {
                 for path in record.paths { _ = move(path) }
             } else {
@@ -222,13 +242,21 @@ struct BackupService {
             throw error
         }
 
+        // P8.3: replacing restores every hidden day; adding brings one only for a day that had no moments here, so
+        // a choice made on this iPhone stays.
+        let daysHere = replacing ? [] : Set(((try? context.fetch(FetchDescriptor<Moment>())) ?? []).map(\.localDay))
+        let rulesHere = replacing ? [] : Set(((try? context.fetch(FetchDescriptor<HiddenDay>())) ?? []).map(\.localDay))
+        for day in Set(document.hiddenDays ?? []) where !daysHere.contains(day) && !rulesHere.contains(day) {
+            context.insert(HiddenDay(localDay: day))
+        }
+
         var wanted = 0
         var restored = 0
         var damagedFiles = 0
         var skipped: [Date] = []
         var moments: [UUID: Moment] = [:]
         // A record with no picture is no moment: not counted, not brought in.
-        for record in document.moments where record.hasPicture && !here.contains(record.id) {
+        for record in document.moments where record.hasContent && !here.contains(record.id) {
             wanted += 1
             let damaged = record.paths.filter { check.damaged.contains($0) }
             damagedFiles += damaged.count
@@ -315,8 +343,26 @@ struct BackupService {
                 let new = MovieAudioTrack(id: track.id, kind: AudioTrackKind(rawValue: track.kind) ?? .soundtrack, relativePath: path, startOffset: track.startOffset, gain: track.gain)
                 new.name = track.name
                 new.gainEnvelope = track.gainEnvelope
+                new.recordedOver = track.recordedOver
                 new.project = project
                 context.insert(new)
+            }
+        }
+
+        // P3.6: adding, a moved original the backup holds takes its Compact copy's place, in the same save.
+        var broughtBack: Set<UUID> = []
+        if !replacing {
+            let media = Dictionary(((try? context.fetch(FetchDescriptor<MomentMedia>())) ?? []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            for (path, entry) in Self.originals(in: check, moved: moved) {
+                guard let current = media[entry.mediaID], current.checksum != entry.checksum, move(path), let new = paths[path] else { continue }
+                oldFiles.insert(current.relativePath)
+                current.relativePath = new
+                current.checksum = entry.checksum
+                current.byteCount = entry.byteCount
+                current.pixelWidth = entry.pixelWidth
+                current.pixelHeight = entry.pixelHeight
+                current.codec = entry.codec
+                broughtBack.insert(entry.mediaID)
             }
         }
 
@@ -339,7 +385,8 @@ struct BackupService {
         context.insert(manifest)
         try? context.save()
         return Outcome(
-            restored: restored, wanted: wanted, damagedFiles: damagedFiles, alreadyHere: document.moments.count(where: \.hasPicture) - wanted, skipped: skipped.sorted()
+            restored: restored, wanted: wanted, damagedFiles: damagedFiles, alreadyHere: document.moments.count(where: \.hasContent) - wanted,
+            skipped: skipped.sorted(), broughtBack: broughtBack
         )
     }
 
@@ -357,8 +404,10 @@ struct BackupService {
         let collections = try context.fetch(FetchDescriptor<MomentCollection>())
         let paths = moments.flatMap { $0.media.map(\.relativePath) + $0.voiceNotes.map(\.relativePath) }
             + projects.flatMap { $0.audioTracks.map(\.relativePath) + ($0.render.map { [$0.relativePath] } ?? []) }
+        let hiddenDays = try context.fetch(FetchDescriptor<HiddenDay>())
         for project in projects { context.delete(project) }
         for collection in collections { context.delete(collection) }
+        for day in hiddenDays { context.delete(day) }
         for moment in moments { context.delete(moment) }
         return (Set(paths), kept)
     }

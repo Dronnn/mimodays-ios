@@ -8,6 +8,8 @@ struct MemoriesCalendarView: View {
     @Bindable var model: MemoriesModel
     @Environment(\.calendar) private var calendar
     @Environment(\.locale) private var locale
+    /// P8.5: the empty day Find moments in Photos is open for.
+    @State private var photosDay: Int?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -16,6 +18,7 @@ struct MemoriesCalendarView: View {
             case .year: year
             }
         }
+        .photoDaySuggestions(day: $photosDay)
         .contentShape(Rectangle())
         // Like Photos: pinch closed for the whole year, open for a month. The month title does the same with a tap.
         .simultaneousGesture(MagnifyGesture().onEnded { value in
@@ -91,48 +94,63 @@ struct MemoriesCalendarView: View {
         let cover = items.first
         let isSelected = model.selectedDay == key
         let isFuture = key > model.today
-        return Button { model.selectedDay = key } label: {
-            ZStack(alignment: .bottomLeading) {
-                if let cover {
-                    Color(hex: 0xC9B8AA)
-                        .overlay {
-                            if let image = model.images[cover.id] { Image(uiImage: image).filling() }
+        let label = ZStack(alignment: .bottomLeading) {
+            if let cover {
+                Color(hex: 0xC9B8AA)
+                    .overlay {
+                        if cover.mediaType == .text {
+                            PaperTileFace(glyphSize: 12)
+                        } else if let image = model.images[cover.id] {
+                            Image(uiImage: image).filling()
                         }
-                        .overlay(alignment: .bottom) {
-                            LinearGradient(colors: [.clear, ColorToken.mediaScrim.color], startPoint: .top, endPoint: .bottom)
-                                .frame(height: 26)
-                        }
-                        .clipShape(StripTile.shape(key))
-                        .background(StripTile.shadow(StripTile.shape(key)))
-                        .task { await model.load(cover.id) }
-                    Text(key % 100, format: .number)
-                        .textStyle(.calendarDayOnPhoto)
-                        .foregroundStyle(ColorToken.mediaFrame.color)
-                        .padding(.leading, 6)
-                        .padding(.bottom, 4)
-                } else {
-                    Text(key % 100, format: .number)
-                        .textStyle(.calendarDay)
-                        .foregroundStyle(ColorToken.textSecondary.color)
-                        .opacity(isFuture ? 0.45 : 1)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
+                    }
+                    .overlay(alignment: .bottom) {
+                        LinearGradient(colors: [.clear, ColorToken.mediaScrim.color], startPoint: .top, endPoint: .bottom)
+                            .frame(height: 26)
+                    }
+                    .clipShape(StripTile.shape(key))
+                    .background(StripTile.shadow(StripTile.shape(key)))
+                    .task { await model.load(cover.id) }
+                Text(key % 100, format: .number)
+                    .textStyle(.calendarDayOnPhoto)
+                    .foregroundStyle(ColorToken.mediaFrame.color)
+                    .padding(.leading, 6)
+                    .padding(.bottom, 4)
+            } else {
+                Text(key % 100, format: .number)
+                    .textStyle(.calendarDay)
+                    .foregroundStyle(ColorToken.textSecondary.color)
+                    .opacity(isFuture ? 0.45 : 1)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .aspectRatio(47 / 52, contentMode: .fit)
-            .padding(4)
-            .overlay {
-                if isSelected {
-                    // The day's own hand-cut shape, around it.
-                    StripTile.shape(key).stroke(ColorToken.actionCoral.color, lineWidth: 2.5).padding(1.25)
-                }
+        }
+        .aspectRatio(47 / 52, contentMode: .fit)
+        .padding(4)
+        .overlay {
+            if isSelected {
+                // The day's own hand-cut shape, around it.
+                StripTile.shape(key).stroke(ColorToken.actionCoral.color, lineWidth: 2.5).padding(1.25)
             }
-            .padding(-4)
-            .contentShape(Rectangle())
+        }
+        .padding(-4)
+        .contentShape(Rectangle())
+        // A second tap on the selected day opens it (Andrew, 2026-11-23); the first one selects it.
+        return Group {
+            if isSelected, !items.isEmpty {
+                NavigationLink(value: MemoriesRoute.day(key)) { label }
+            } else {
+                Button { model.selectedDay = key } label: { label }
+            }
         }
         .buttonStyle(.plain)
         .disabled(isFuture)
         .environment(\.layoutDirection, .leftToRight)
         .accessibilityLabel(Text("Calendar day: \(Text(MemoriesView.dayDate(key), format: Date.FormatStyle(timeZone: .gmt).weekday(.wide).month(.wide).day())) · \(count(items.count))", bundle: .module))
+        // P4.2: Voice Control by the number shown, or the date.
+        .accessibilityInputLabels([
+            Text(key % 100, format: .number),
+            Text(MemoriesView.dayDate(key), format: Date.FormatStyle(timeZone: .gmt).month(.wide).day()),
+        ])
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier("calendar.day.\(key % 100)")
     }
@@ -164,6 +182,12 @@ struct MemoriesCalendarView: View {
             } else {
                 label
                     .frame(maxWidth: .infinity, minHeight: Size.minimumTapTarget, alignment: .leading)
+                // EE01: an empty day that has been, its photos in Photos.
+                if day <= model.today {
+                    PhotosSuggestionsLink { photosDay = day }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityIdentifier("calendar.photosSuggestions")
+                }
             }
         }
     }
@@ -218,6 +242,10 @@ struct MemoriesCalendarView: View {
         .buttonStyle(.plain)
         .disabled(isFuture || key < model.earliestMonth)
         .accessibilityLabel(Text("Calendar month: \(Text(MemoriesView.monthDate(key), format: Date.FormatStyle(timeZone: .gmt).month(.wide))) · \(Text("\(withMoments) days with moments", bundle: .module))", bundle: .module))
+        .accessibilityInputLabels([
+            Text(MemoriesView.monthDate(key), format: Date.FormatStyle(timeZone: .gmt).month(.abbreviated)),
+            Text(MemoriesView.monthDate(key), format: Date.FormatStyle(timeZone: .gmt).month(.wide)),
+        ])
         .accessibilityIdentifier("calendar.month.\(key % 100)")
     }
 
@@ -310,6 +338,8 @@ enum MemoriesRoute: Hashable {
     case deletedMoment(UUID)
     /// M14.
     case onThisDay
+    /// P8.8 GG04: a moment taken then and again.
+    case thenNow(UUID)
 }
 
 extension View {
@@ -324,6 +354,7 @@ extension View {
             case .recentlyDeleted: RecentlyDeletedScreen()
             case let .deletedMoment(id): DeletedMomentScreen(id: id)
             case .onThisDay: OnThisDayScreen()
+            case let .thenNow(id): ThenNowScreen(momentID: id)
             }
         }
     }

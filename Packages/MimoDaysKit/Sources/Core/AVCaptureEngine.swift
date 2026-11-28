@@ -12,8 +12,12 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
     private static let logger = Logger(subsystem: "MimoDays", category: "Camera")
     private let session: AVCaptureSession
     private let isMultiCam: Bool
-    /// The video quality setting: no camera format wider than this.
-    private let maxFormatWidth: Int32
+    /// P3.4: the video size setting. Touched on `queue` only, once `init` has run.
+    private var videoSize: VideoSize
+    /// No camera format wider than the video size allows.
+    private var maxFormatWidth: Int32 { videoSize.maxFormatWidth }
+    /// A size asked for during a recording: the cameras change once it ends.
+    private var resizesAfterRecording = false
     private let previews: [CameraPosition: AVCaptureVideoPreviewLayer]
 
     // Touched on `queue` only.
@@ -21,8 +25,23 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
     private var cameras: [CameraPosition: Camera] = [:]
     private var microphone: AVCaptureDeviceInput?
     private var backLens = BackLens.wide
+    /// Each camera's shown multiplier, worked out once (on `queue`).
+    private var multipliers: [String: Double] = [:]
+    /// The rear camera may be the phone's virtual camera, which changes lens by itself as it zooms (P1.1). Off for the
+    /// tier that tries the lens's own camera instead.
+    private var usesVirtualBack = true
+    /// Cameras whose focus and exposure the person locked: a new scene doesn't undo them.
+    private var focusLocked: Set<CameraPosition> = []
+    private var subjectObservers: [CameraPosition: any NSObjectProtocol] = [:]
+    /// Where a zoom ramp is heading, so the label reads the stop, not a point on the way.
+    private var rampTargets: [ObjectIdentifier: Double] = [:]
     private var recording: RecordingDelegate?
     private var pressure: [CameraPosition: CapturePressurePolicy.Level] = [:]
+    /// The angles last asked for: connections made later (a lens change, a flip) start at them, not at portrait.
+    private let previewAngle = Mutex<CGFloat>(90)
+    private let captureAngle = Mutex<CGFloat>(90)
+    /// The frame rate the current setup needed to fit the system pressure budget; pressure relief stays below it.
+    private var frameRateCap = 30
     private var pressureObservations: [CameraPosition: NSKeyValueObservation] = [:]
     /// Between `start()` and `stop()`: the session should be running.
     private var isActive = false
@@ -40,11 +59,11 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
     }
 
     @MainActor
-    public init(maxFormatWidth: Int32 = CapturePressurePolicy.dualFormatWidths[0]) {
+    public init(videoSize: VideoSize = .high) {
         let isMultiCam = AVCaptureMultiCamSession.isMultiCamSupported
         let session = isMultiCam ? AVCaptureMultiCamSession() : AVCaptureSession()
         self.isMultiCam = isMultiCam
-        self.maxFormatWidth = maxFormatWidth
+        self.videoSize = videoSize
         self.session = session
         previews = Dictionary(uniqueKeysWithValues: CameraPosition.allCases.map { position in
             let layer = AVCaptureVideoPreviewLayer(sessionWithNoConnection: session)
@@ -56,6 +75,7 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
 
     deinit {
         observers.forEach(NotificationCenter.default.removeObserver)
+        subjectObservers.values.forEach(NotificationCenter.default.removeObserver)
     }
 
     private func observeSystem() {
@@ -64,6 +84,7 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
             center.addObserver(forName: AVCaptureSession.wasInterruptedNotification, object: session, queue: nil) { [weak self] note in
                 let raw = (note.userInfo?[AVCaptureSessionInterruptionReasonKey] as? NSNumber)?.intValue
                 let reason = raw.flatMap(AVCaptureSession.InterruptionReason.init(rawValue:)).map(CaptureInterruption.init) ?? .other
+                Self.logger.info("Session interrupted, reason \(raw ?? -1, privacy: .public)")
                 guard let engine = self else { return }
                 engine.queue.async {
                     engine.lastInterruption = reason
@@ -71,11 +92,14 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
                 }
             },
             center.addObserver(forName: AVCaptureSession.interruptionEndedNotification, object: session, queue: nil) { [weak self] _ in
+                Self.logger.info("Session interruption ended")
                 guard let engine = self else { return }
                 engine.queue.async { engine.eventSink.yield(.resumed) }
             },
             center.addObserver(forName: AVCaptureSession.runtimeErrorNotification, object: session, queue: nil) { [weak self] note in
-                let reset = (note.userInfo?[AVCaptureSessionErrorKey] as? AVError)?.code == .mediaServicesWereReset
+                let error = note.userInfo?[AVCaptureSessionErrorKey] as? AVError
+                let reset = error?.code == .mediaServicesWereReset
+                Self.logger.error("Session runtime error \(error?.code.rawValue ?? 0, privacy: .public)")
                 guard let engine = self else { return }
                 engine.queue.async { engine.runtimeError(mediaServicesWereReset: reset) }
             },
@@ -157,12 +181,31 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
     }
 
     public func backLenses() async -> [BackLens] {
-        (try? await onQueue { BackLens.allCases.filter { self.backDevice($0) != nil } }) ?? [.wide]
+        (try? await onQueue {
+            let paired = self.setup == .dual
+            let own = BackLens.allCases.filter { self.physicalBackDevice($0, paired: paired) != nil }
+            guard let device = self.cameras[.back]?.input.device, device.isVirtualDevice else { return own }
+            // A lens the virtual camera lacks runs on its own: an iPhone 16 Pro has no triple camera beside the front
+            // one, only the 0.5x/1x pair, so 5x is its telephoto alone (Andrew, 2026-11-23).
+            let lenses = Self.lenses(of: device)
+            return BackLens.allCases.filter { lenses.contains($0) || own.contains($0) }
+        }) ?? [.wide]
     }
 
     public func setBackLens(_ lens: BackLens) async throws {
         try await onQueue {
-            guard lens != self.backLens else { return }
+            // A virtual camera has the lens already: it zooms to it, no new session (P1.2). Also when it is the chosen
+            // lens: a pinch may have taken the camera to another one.
+            if let device = self.cameras[.back]?.input.device, device.isVirtualDevice, Self.lenses(of: device).contains(lens) {
+                self.backLens = lens
+                if let factor = Self.stop(of: lens, on: device) { self.zoom(device, to: factor, smoothly: true) }
+                return
+            }
+            // The lens's own camera chosen again: back to its own view from wherever a pinch left it.
+            guard lens != self.backLens else {
+                if let device = self.cameras[.back]?.input.device { self.zoom(device, to: 1, smoothly: true) }
+                return
+            }
             self.backLens = lens
             guard let setup = self.setup, self.recording == nil, setup.positions.contains(.back) else { return }
             // Another lens costs the hardware differently: the setup is worked out again.
@@ -186,18 +229,60 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
         }
     }
 
-    /// The rear lens's device, if the phone has it and, with two cameras, it pairs with the front one.
-    private func backDevice(_ lens: BackLens) -> AVCaptureDevice? {
-        let type: AVCaptureDevice.DeviceType = switch lens {
+    /// The phone's virtual rear cameras, the most lenses first.
+    private static let virtualBackTypes: [AVCaptureDevice.DeviceType] = [.builtInTripleCamera, .builtInDualWideCamera, .builtInDualCamera]
+
+    private static func lensType(_ lens: BackLens) -> AVCaptureDevice.DeviceType {
+        switch lens {
         case .ultraWide: .builtInUltraWideCamera
         case .wide: .builtInWideAngleCamera
         case .telephoto: .builtInTelephotoCamera
         }
-        guard let device = AVCaptureDevice.default(type, for: .video, position: .back) else { return nil }
-        guard isMultiCam, let front = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .front) else { return device }
-        let discovery = AVCaptureDevice.DiscoverySession(deviceTypes: [type, .builtInWideAngleCamera], mediaType: .video, position: .unspecified)
-        let pairs = discovery.supportedMultiCamDeviceSets.contains { $0.contains(device) && $0.contains(front) }
-        return pairs ? device : nil
+    }
+
+    /// With two cameras, a rear device counts only in a multi-camera set with the front one (P1.1).
+    private func pairs(_ device: AVCaptureDevice, paired: Bool) -> Bool {
+        guard paired, isMultiCam else { return true }
+        guard let front = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .front) else { return false }
+        let discovery = AVCaptureDevice.DiscoverySession(deviceTypes: [device.deviceType, .builtInWideAngleCamera], mediaType: .video, position: .unspecified)
+        return discovery.supportedMultiCamDeviceSets.contains { $0.contains(device) && $0.contains(front) }
+    }
+
+    private func physicalBackDevice(_ lens: BackLens, paired: Bool) -> AVCaptureDevice? {
+        AVCaptureDevice.default(Self.lensType(lens), for: .video, position: .back).flatMap { pairs($0, paired: paired) ? $0 : nil }
+    }
+
+    /// The rear camera: the virtual one when this tier allows it and it pairs, else the chosen lens's own.
+    private func backDevice(_ lens: BackLens, paired: Bool) -> AVCaptureDevice? {
+        if usesVirtualBack, let virtual = Self.virtualBackTypes.lazy
+            .compactMap({ AVCaptureDevice.default($0, for: .video, position: .back) })
+            .first(where: { self.pairs($0, paired: paired) }) {
+            return virtual
+        }
+        return physicalBackDevice(lens, paired: paired)
+    }
+
+    /// A virtual camera's lenses in zoom order.
+    private static func lenses(of device: AVCaptureDevice) -> [BackLens] {
+        device.constituentDevices.compactMap { constituent in
+            switch constituent.deviceType {
+            case .builtInUltraWideCamera: .ultraWide
+            case .builtInWideAngleCamera: .wide
+            case .builtInTelephotoCamera: .telephoto
+            default: nil
+            }
+        }
+    }
+
+    /// The device zoom factors of a camera's lenses: 1, then where a virtual camera switches to each next lens.
+    private static func stops(of device: AVCaptureDevice) -> [Double] {
+        guard device.isVirtualDevice else { return [1] }
+        return [1] + device.virtualDeviceSwitchOverVideoZoomFactors.map { Double(truncating: $0) }
+    }
+
+    private static func stop(of lens: BackLens, on device: AVCaptureDevice) -> Double? {
+        let stops = stops(of: device)
+        return lenses(of: device).firstIndex(of: lens).flatMap { $0 < stops.count ? stops[$0] : nil }
     }
 
     public func flip() async throws -> CameraSetup {
@@ -205,17 +290,18 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
             guard let setup = self.setup else { throw CaptureError.notRunning }
             guard case let .single(position) = setup, self.recording == nil else { return setup }
             let flipped = CameraSetup.single(position.other)
+            self.frameRateCap = 30
             self.session.beginConfiguration()
             defer { self.session.commitConfiguration() }
             self.removeCamera(position)
             // The new camera is the first one while it's added: it may take the plain microphone.
             self.setup = flipped
             do {
-                try self.addCamera(position.other, formatWidth: self.maxFormatWidth)
+                try self.addCamera(position.other, formatWidth: self.maxFormatWidth, paired: false)
             } catch {
                 self.setup = setup
                 // Not even the old one back: no setup, so the shutter says the camera isn't there instead of waiting.
-                if (try? self.addCamera(position, formatWidth: self.maxFormatWidth)) == nil { self.setup = nil }
+                if (try? self.addCamera(position, formatWidth: self.maxFormatWidth, paired: false)) == nil { self.setup = nil }
                 throw error
             }
             return flipped
@@ -278,20 +364,34 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
         }
     }
 
+    /// What a photo or movie connection of the camera at `position` is turned by for the hold's `angle`. The front
+    /// camera's captures are mirrored before they're turned, so sideways they take the other half turn: with the back
+    /// camera's angle its photos and videos came out upside down (Andrew's device, 2026-11-23). Upright both are 90.
+    static func recordingAngle(_ angle: CGFloat, for position: CameraPosition) -> CGFloat {
+        guard position == .front, angle == 0 || angle == 180 else { return angle }
+        return 180 - angle
+    }
+
     @MainActor
     public func setPreviewHold(_ hold: DeviceHold) {
         let angle = Self.rotationAngle(hold)
-        for preview in previews.values {
-            if let connection = preview.connection, connection.isVideoRotationAngleSupported(angle) {
-                connection.videoRotationAngle = angle
+        // Under the lock, so a connection made on the session queue at the same time can't apply an older angle after this.
+        previewAngle.withLock { stored in
+            stored = angle
+            for preview in previews.values {
+                if let connection = preview.connection, connection.isVideoRotationAngleSupported(angle) {
+                    connection.videoRotationAngle = angle
+                }
             }
         }
     }
 
     public func setCaptureHold(_ hold: DeviceHold) async {
         let angle = Self.rotationAngle(hold)
+        captureAngle.withLock { $0 = angle }
         try? await onQueue {
-            for camera in self.cameras.values {
+            for (position, camera) in self.cameras {
+                let angle = Self.recordingAngle(angle, for: position)
                 for connection in [camera.photo.connection(with: .video), camera.movie.connection(with: .video)].compactMap(\.self)
                 where connection.isVideoRotationAngleSupported(angle) {
                     connection.videoRotationAngle = angle
@@ -357,6 +457,10 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
     // MARK: Video
 
     public func record(limit: Duration?) async throws -> CapturedVideo {
+        try await record(limit: limit, only: nil)
+    }
+
+    public func record(limit: Duration?, only: CameraPosition?) async throws -> CapturedVideo {
         try await withCheckedThrowingContinuation { continuation in
             queue.async {
                 guard let setup = self.setup, self.session.isRunning else {
@@ -367,7 +471,9 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
                     continuation.resume(throwing: CaptureError.alreadyRecording)
                     return
                 }
-                let outputs = setup.positions.compactMap { position in self.cameras[position].map { (position, $0.movie) } }
+                let wanted = setup.positions.filter { only == nil || $0 == only }
+                let outputs = (wanted.isEmpty ? setup.positions : wanted)
+                    .compactMap { position in self.cameras[position].map { (position, $0.movie) } }
                 // Each stream stops cleanly before the disk is full, keeping what it has.
                 guard let budget = CaptureStorage.freeBytes().flatMap({ CaptureStorage.budgetPerStream(freeBytes: $0, streams: outputs.count) })
                 else {
@@ -391,6 +497,11 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
                 ) { result in
                     self.queue.async {
                         self.recording = nil
+                        self.setSmoothAutoFocus(false)
+                        if self.resizesAfterRecording {
+                            self.resizesAfterRecording = false
+                            self.reconfigureForSize()
+                        }
                         // Pressure that rose while recording can drop the selfie camera now.
                         self.applyPressure()
                         // The session tells why it was interrupted; the movie output only that it was.
@@ -402,10 +513,12 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
                     }
                 }
                 self.recording = delegate
+                self.setSmoothAutoFocus(true)
                 let maximum = limit.map { CMTime(seconds: TimeInterval($0.components.seconds), preferredTimescale: 600) } ?? .invalid
                 for (position, movie) in outputs {
                     movie.maxRecordedDuration = maximum
                     movie.maxRecordedFileSize = budget
+                    self.applyCompression(to: movie)
                     do {
                         movie.startRecording(to: try CaptureFiles.temporaryURL("mov"), recordingDelegate: delegate)
                     } catch {
@@ -426,28 +539,133 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
         }
     }
 
+    public func setVideoSize(_ size: VideoSize) async {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            queue.async {
+                defer { continuation.resume() }
+                let widthChanged = size.maxFormatWidth != self.videoSize.maxFormatWidth
+                self.videoSize = size
+                // The bit rate applies from the next take; another width needs the cameras set up again.
+                guard widthChanged, self.setup != nil else { return }
+                if self.recording != nil {
+                    self.resizesAfterRecording = true
+                } else {
+                    self.reconfigureForSize()
+                }
+            }
+        }
+    }
+
+    public func reducedWidth() async -> Int32? {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Int32?, Never>) in
+            queue.async {
+                guard self.setup == .dual, let device = self.cameras[.back]?.input.device else { return continuation.resume(returning: nil) }
+                let width = CMVideoFormatDescriptionGetDimensions(device.activeFormat.formatDescription).width
+                continuation.resume(returning: width < self.maxFormatWidth ? width : nil)
+            }
+        }
+    }
+
+    /// The cameras again at the video size's width, keeping what the setup can (P3.3).
+    private func reconfigureForSize() {
+        guard let setup else { return }
+        removeAllCameras()
+        if !isMultiCam { session.sessionPreset = maxFormatWidth < 1920 ? .hd1280x720 : .high }
+        do {
+            // The selfie camera alone (flipped where one camera runs at a time) stays the selfie camera.
+            let changed: CameraSetup
+            if setup == .single(.front) {
+                frameRateCap = 30
+                do {
+                    try configure(setup, formatWidth: maxFormatWidth)
+                    changed = setup
+                } catch {
+                    // The selfie camera can't come back at this size: what runs within the budget, rather than none.
+                    removeAllCameras()
+                    changed = try configureWithinBudget()
+                }
+            } else {
+                changed = try configureWithinBudget()
+            }
+            self.setup = changed
+            applyPressure()
+            // Also the same setup: its cameras are new, at their first zoom and with no lock (rev-camera 2).
+            eventSink.yield(.setupChanged(changed))
+        } catch {
+            // No camera left: no setup, so captures fail instead of waiting for outputs that are gone.
+            Self.logger.error("Video size: no camera fits, \(error.localizedDescription, privacy: .public)")
+            self.setup = nil
+        }
+    }
+
+    /// P3.2: HEVC where the output offers it, and the video size's bit rate where the output takes one. Only keys the
+    /// output lists are set: any other is an exception, not an error. Without them the size changes the width alone.
+    private func applyCompression(to movie: AVCaptureMovieFileOutput) {
+        guard let connection = movie.connection(with: .video) else { return }
+        let keys = movie.supportedOutputSettingsKeys(for: connection)
+        let codecs = movie.availableVideoCodecTypes
+        guard keys.contains(AVVideoCodecKey), let codec = codecs.contains(.hevc) ? .hevc : codecs.first else { return }
+        var settings: [String: Any] = [AVVideoCodecKey: codec]
+        if let bitRate = videoSize.averageBitRate, keys.contains(AVVideoCompressionPropertiesKey) {
+            settings[AVVideoCompressionPropertiesKey] = [AVVideoAverageBitRateKey: bitRate]
+        }
+        movie.setOutputSettings(settings, for: connection)
+        Self.logger.info("Video size \(self.videoSize.rawValue, privacy: .public): \(codec.rawValue, privacy: .public), bit rate \(self.videoSize.averageBitRate ?? 0, privacy: .public), keys \(keys, privacy: .public)")
+    }
+
     // MARK: Configuration (on `queue`)
 
     /// Both cameras at the largest formats the hardware budget allows, then a lower frame rate if the
     /// system pressure cost is too high; the rear camera alone when nothing fits.
     private func configureWithinBudget() throws -> CameraSetup {
+        frameRateCap = 30
+        usesVirtualBack = true
         guard let multiCam = session as? AVCaptureMultiCamSession else {
-            try configure(.single(.back), formatWidth: nil)
+            try configureSingleBack(formatWidth: nil)
             return .single(.back)
         }
-        for width in CapturePressurePolicy.dualFormatWidths where width <= maxFormatWidth {
-            // A selfie camera that can't be added (busy, broken) leaves the rear camera alone, not no camera.
-            guard (try? configure(.dual, formatWidth: width)) != nil else { break }
-            if multiCam.hardwareCost <= 1 {
-                for frameRate in [30, 24, 15] where multiCam.systemPressureCost > 1 {
-                    setFrameRate(frameRate)
-                }
-                if multiCam.systemPressureCost <= 1 { return .dual }
-            }
-            removeAllCameras()
+        // The virtual rear camera with the front one; then the lens's own camera with it, at the same tiers; then one
+        // camera (P1.1). A pair that can't be added at one size (busy, over budget) tries the next size down.
+        // A lens the virtual camera lacks (the 5x telephoto beside the selfie) goes straight to its own camera, when it
+        // has one that pairs; a saved lens that doesn't (a backup from another phone) keeps the virtual one.
+        let hasVirtualPair = backDevice(backLens, paired: true).map {
+            $0.isVirtualDevice && (Self.lenses(of: $0).contains(backLens) || physicalBackDevice(backLens, paired: true) == nil)
+        } == true
+        for tier in CapturePressurePolicy.dualTiers(hasVirtualPair: hasVirtualPair, maxWidth: maxFormatWidth) {
+            usesVirtualBack = tier.virtualBack
+            if negotiateDual(multiCam, width: tier.width) { return .dual }
         }
-        try configure(.single(.back), formatWidth: maxFormatWidth)
+        try configureSingleBack(formatWidth: maxFormatWidth)
         return .single(.back)
+    }
+
+    /// The rear camera alone: the virtual one, else the lens's own camera when the virtual one can't run here.
+    private func configureSingleBack(formatWidth: Int32?) throws {
+        usesVirtualBack = true
+        do {
+            try configure(.single(.back), formatWidth: formatWidth)
+        } catch where backDevice(backLens, paired: false)?.isVirtualDevice == true {
+            usesVirtualBack = false
+            try configure(.single(.back), formatWidth: formatWidth)
+        }
+    }
+
+    /// Both cameras at `width`, at the highest frame rate within the budget; false leaves no camera added.
+    private func negotiateDual(_ multiCam: AVCaptureMultiCamSession, width: Int32) -> Bool {
+        guard (try? configure(.dual, formatWidth: width)) != nil else { return false }
+        for frameRate in CapturePressurePolicy.dualFrameRates {
+            // The session prices a camera at its format's top rate unless the input caps it; both costs count,
+            // and both cameras must take the rate.
+            session.beginConfiguration()
+            for camera in cameras.values { camera.input.videoMinFrameDurationOverride = CMTime(value: 1, timescale: CMTimeScale(frameRate)) }
+            session.commitConfiguration()
+            if setFrameRate(frameRate), multiCam.hardwareCost <= 1, multiCam.systemPressureCost <= 1 {
+                frameRateCap = frameRate
+                return true
+            }
+        }
+        removeAllCameras()
+        return false
     }
 
     private func configure(_ setup: CameraSetup, formatWidth: Int32?) throws {
@@ -455,7 +673,11 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
         defer { session.commitConfiguration() }
         if !isMultiCam { session.sessionPreset = maxFormatWidth < 1920 ? .hd1280x720 : .high }
         do {
-            for position in setup.positions { try addCamera(position, formatWidth: formatWidth) }
+            // Both cameras record at one size: the views swap, and Halves shows them side by side (P1.0a).
+            let shared = setup == .dual ? formatWidth.flatMap(sharedDimensions) : nil
+            for position in setup.positions {
+                try addCamera(position, formatWidth: formatWidth, paired: setup == .dual, dimensions: shared)
+            }
         } catch {
             removeAllCameras()
             throw error
@@ -468,17 +690,24 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
         session.commitConfiguration()
     }
 
-    private func setFrameRate(_ frameRate: Int) {
+    /// Whether every camera took the rate; one that can't keeps its own.
+    @discardableResult
+    private func setFrameRate(_ frameRate: Int) -> Bool {
+        var all = true
         for camera in cameras.values {
             let device = camera.input.device
             let supported = device.activeFormat.videoSupportedFrameRateRanges.contains {
                 $0.minFrameRate <= Double(frameRate) && Double(frameRate) <= $0.maxFrameRate
             }
-            guard supported, (try? device.lockForConfiguration()) != nil else { continue }
+            guard supported, (try? device.lockForConfiguration()) != nil else {
+                all = false
+                continue
+            }
             device.activeVideoMinFrameDuration = CMTime(value: 1, timescale: CMTimeScale(frameRate))
             device.activeVideoMaxFrameDuration = CMTime(value: 1, timescale: CMTimeScale(frameRate))
             device.unlockForConfiguration()
         }
+        return all
     }
 
     /// Heat or load on a camera: lower the frame rate, and drop the selfie camera when it gets critical.
@@ -492,24 +721,31 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
         guard let setup else { return }
         let response = CapturePressurePolicy.response(
             to: pressure.values.max() ?? .nominal, lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled,
-            setup: setup, isRecording: recording != nil
+            setup: setup, isRecording: recording != nil, frameRateCap: frameRateCap
         )
         setFrameRate(response.frameRate)
         guard response.dropsSelfie else { return }
         session.beginConfiguration()
         removeCamera(.front)
+        // One camera has no shared budget to stay under: back to the full rate once the heat passes.
+        cameras[.back]?.input.videoMinFrameDurationOverride = .invalid
         session.commitConfiguration()
+        frameRateCap = 30
         self.setup = .single(.back)
+        // The rear camera was slowed for the front one's heat: its own pressure sets its rate now.
+        applyPressure()
         eventSink.yield(.setupChanged(.single(.back)))
     }
 
-    private func addCamera(_ position: CameraPosition, formatWidth: Int32?) throws {
+    private func device(for position: CameraPosition, paired: Bool) -> AVCaptureDevice? {
         let avPosition: AVCaptureDevice.Position = position == .back ? .back : .front
-        let chosen = position == .back ? backDevice(backLens) : nil
-        guard let device = chosen ?? AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: avPosition) else {
-            throw CaptureError.cameraUnavailable
-        }
-        if isMultiCam, let formatWidth { try selectMultiCamFormat(device, maxWidth: formatWidth) }
+        let chosen = position == .back ? backDevice(backLens, paired: paired) : nil
+        return chosen ?? AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: avPosition)
+    }
+
+    private func addCamera(_ position: CameraPosition, formatWidth: Int32?, paired: Bool, dimensions: CMVideoDimensions? = nil) throws {
+        guard let device = device(for: position, paired: paired) else { throw CaptureError.cameraUnavailable }
+        if isMultiCam, let formatWidth { try selectMultiCamFormat(device, maxWidth: formatWidth, dimensions: dimensions) }
         let input = try deviceInput(device)
         guard session.canAddInput(input) else { throw CaptureError.configurationFailed }
         session.addInputWithNoConnections(input)
@@ -541,10 +777,18 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
         }
         if let largest = device.activeFormat.supportedMaxPhotoDimensions.last { photo.maxPhotoDimensions = largest }
         cameras[position] = Camera(input: input, photo: photo, movie: movie)
+        prepareFocus(device, position)
+        if position == .back, let factor = Self.stop(of: backLens, on: device) ?? Self.stop(of: .wide, on: device) {
+            zoom(device, to: factor, smoothly: false)
+        }
         pressureObservations[position] = device.observe(\.systemPressureState, options: [.initial, .new]) { [weak self] device, _ in
             guard let engine = self else { return }
             let level = CapturePressurePolicy.Level(device.systemPressureState.level)
-            engine.queue.async { engine.pressureChanged(level, on: position) }
+            // A camera removed since (the selfie dropped for heat) no longer has a say.
+            engine.queue.async {
+                guard engine.cameras[position]?.input.device === device else { return }
+                engine.pressureChanged(level, on: position)
+            }
         }
     }
 
@@ -552,7 +796,14 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
     private func connect(_ connection: AVCaptureConnection, _ position: CameraPosition) throws {
         guard session.canAddConnection(connection) else { throw CaptureError.configurationFailed }
         session.addConnection(connection)
-        if connection.isVideoRotationAngleSupported(90) { connection.videoRotationAngle = 90 }
+        func rotate(_ angle: CGFloat) {
+            if connection.isVideoRotationAngleSupported(angle) { connection.videoRotationAngle = angle }
+        }
+        if connection.videoPreviewLayer == nil {
+            captureAngle.withLock { rotate(Self.recordingAngle($0, for: position)) }
+        } else {
+            previewAngle.withLock { rotate($0) }
+        }
         if position == .front, connection.isVideoMirroringSupported {
             connection.automaticallyAdjustsVideoMirroring = false
             connection.isVideoMirrored = true
@@ -579,23 +830,187 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
     private func removeCamera(_ position: CameraPosition) {
         pressureObservations[position] = nil
         pressure[position] = nil
+        focusLocked.remove(position)
+        subjectObservers.removeValue(forKey: position).map(NotificationCenter.default.removeObserver)
         guard let camera = cameras.removeValue(forKey: position) else { return }
         session.removeInput(camera.input)
         session.removeOutput(camera.photo)
         session.removeOutput(camera.movie)
     }
 
-    /// The largest multi-camera format up to `maxWidth` pixels wide, so two cameras fit the hardware budget.
-    private func selectMultiCamFormat(_ device: AVCaptureDevice, maxWidth: Int32) throws {
+    /// The largest multi-camera format up to `maxWidth` pixels wide, so two cameras fit the hardware budget; with
+    /// `dimensions`, one of exactly that size when the camera has it.
+    private func selectMultiCamFormat(_ device: AVCaptureDevice, maxWidth: Int32, dimensions: CMVideoDimensions? = nil) throws {
         let formats = device.formats.filter(\.isMultiCamSupported)
-        func width(_ format: AVCaptureDevice.Format) -> Int32 { CMVideoFormatDescriptionGetDimensions(format.formatDescription).width }
-        guard let format = formats.filter({ width($0) <= maxWidth }).max(by: { width($0) < width($1) })
-            ?? formats.min(by: { width($0) < width($1) }) else {
+        if let dimensions, let format = formats.first(where: { Self.same(Self.size($0), dimensions) }) {
+            try device.lockForConfiguration()
+            device.activeFormat = format
+            device.unlockForConfiguration()
+            return
+        }
+        guard let format = Self.largest(formats, upTo: maxWidth) ?? formats.min(by: { Self.size($0).width < Self.size($1).width }) else {
             throw CaptureError.configurationFailed
         }
         try device.lockForConfiguration()
         device.activeFormat = format
         device.unlockForConfiguration()
+    }
+
+    private static func size(_ format: AVCaptureDevice.Format) -> CMVideoDimensions {
+        CMVideoFormatDescriptionGetDimensions(format.formatDescription)
+    }
+
+    private static func same(_ a: CMVideoDimensions, _ b: CMVideoDimensions) -> Bool { a.width == b.width && a.height == b.height }
+
+    /// The widest format up to `maxWidth`; of equal widths the first listed, as before (P1.0a keeps today's choice).
+    private static func largest(_ formats: [AVCaptureDevice.Format], upTo maxWidth: Int32) -> AVCaptureDevice.Format? {
+        formats.filter { size($0).width <= maxWidth }.max { size($0).width < size($1).width }
+    }
+
+    /// The size both cameras of a pair record at: the rear camera's usual choice when the front one has it, else the
+    /// biggest size both have up to `maxWidth`; nil leaves each to its own (P1.0a).
+    private func sharedDimensions(_ maxWidth: Int32) -> CMVideoDimensions? {
+        guard let back = device(for: .back, paired: true), let front = device(for: .front, paired: true) else { return nil }
+        let backFormats = back.formats.filter(\.isMultiCamSupported)
+        let frontSizes = front.formats.filter(\.isMultiCamSupported).map(Self.size)
+        func frontHas(_ size: CMVideoDimensions) -> Bool { frontSizes.contains { Self.same($0, size) } }
+        if let usual = Self.largest(backFormats, upTo: maxWidth).map(Self.size), frontHas(usual) { return usual }
+        return backFormats.map(Self.size)
+            .filter { $0.width <= maxWidth && frontHas($0) }
+            .max { Int($0.width) * Int($0.height) < Int($1.width) * Int($1.height) }
+    }
+
+    // MARK: Focus and zoom (on `queue`)
+
+    /// Continuous focus and exposure from the middle, and a new look when the scene changes (P1.5).
+    private func prepareFocus(_ device: AVCaptureDevice, _ position: CameraPosition) {
+        resetFocus(device)
+        subjectObservers.removeValue(forKey: position).map(NotificationCenter.default.removeObserver)
+        subjectObservers[position] = NotificationCenter.default.addObserver(
+            forName: AVCaptureDevice.subjectAreaDidChangeNotification, object: device, queue: nil
+        ) { [weak self] _ in
+            guard let engine = self else { return }
+            engine.queue.async {
+                guard engine.cameras[position]?.input.device === device, !engine.focusLocked.contains(position) else { return }
+                engine.resetFocus(device)
+            }
+        }
+    }
+
+    /// While recording, focus moves slowly instead of hunting in the clip (P1.5); photos keep the quick one.
+    private func setSmoothAutoFocus(_ on: Bool) {
+        for camera in cameras.values {
+            let device = camera.input.device
+            guard device.isSmoothAutoFocusSupported, (try? device.lockForConfiguration()) != nil else { continue }
+            device.isSmoothAutoFocusEnabled = on
+            device.unlockForConfiguration()
+        }
+    }
+
+    private func resetFocus(_ device: AVCaptureDevice) {
+        guard (try? device.lockForConfiguration()) != nil else { return }
+        defer { device.unlockForConfiguration() }
+        let middle = CGPoint(x: 0.5, y: 0.5)
+        if device.isFocusPointOfInterestSupported { device.focusPointOfInterest = middle }
+        if device.isFocusModeSupported(.continuousAutoFocus) { device.focusMode = .continuousAutoFocus }
+        if device.isExposurePointOfInterestSupported { device.exposurePointOfInterest = middle }
+        if device.isExposureModeSupported(.continuousAutoExposure) { device.exposureMode = .continuousAutoExposure }
+        device.isSubjectAreaChangeMonitoringEnabled = true
+    }
+
+    public func focus(at point: CGPoint, on position: CameraPosition, lock: Bool) async -> FocusResult {
+        (try? await onQueue { () -> FocusResult in
+            guard let device = self.cameras[position]?.input.device, (try? device.lockForConfiguration()) != nil else { return .none }
+            defer { device.unlockForConfiguration() }
+            // A lock focuses and exposes once, then holds; a tap keeps following from the new point until the scene changes.
+            let focusMode: AVCaptureDevice.FocusMode = lock ? .autoFocus : .continuousAutoFocus
+            let exposureMode: AVCaptureDevice.ExposureMode = lock ? .autoExpose : .continuousAutoExposure
+            let focuses = device.isFocusPointOfInterestSupported && device.isFocusModeSupported(focusMode)
+            let exposes = device.isExposurePointOfInterestSupported && device.isExposureModeSupported(exposureMode)
+            if focuses {
+                device.focusPointOfInterest = point
+                device.focusMode = focusMode
+            }
+            if exposes {
+                device.exposurePointOfInterest = point
+                device.exposureMode = exposureMode
+            }
+            let locks = lock && (focuses || exposes)
+            if locks { self.focusLocked.insert(position) } else { self.focusLocked.remove(position) }
+            return FocusResult(focuses: focuses, exposes: exposes, locks: locks)
+        }) ?? .none
+    }
+
+    public func zoom(on position: CameraPosition) async -> CameraZoom? {
+        try? await onQueue { () -> CameraZoom? in
+            guard let device = self.cameras[position]?.input.device else { return nil }
+            let multiplier = self.shownMultiplier(device)
+            let minFactor = Double(device.minAvailableVideoZoomFactor)
+            let maxFactor = max(minFactor, min(Double(device.maxAvailableVideoZoomFactor), CameraZoom.maxShown(multiplier: multiplier) / max(multiplier, 0.01)))
+            // Each stop keeps its lens when the ones out of reach go.
+            let lenses: [BackLens?] = device.isVirtualDevice ? Self.lenses(of: device) : []
+            let stops = Self.stops(of: device).enumerated()
+                .map { ($1, $0 < lenses.count ? lenses[$0] : nil) }
+                .filter { $0.0 >= minFactor && $0.0 <= maxFactor }
+            return CameraZoom(
+                stops: stops.map(\.0),
+                lenses: device.isVirtualDevice ? stops.compactMap(\.1) : [],
+                minFactor: minFactor, maxFactor: maxFactor, shownMultiplier: multiplier,
+                factor: device.isRampingVideoZoom ? self.rampTargets[ObjectIdentifier(device)] ?? Double(device.videoZoomFactor) : Double(device.videoZoomFactor)
+            )
+        }
+    }
+
+    /// What people read at the device's 1: its own multiplier, or for a lens running alone (the telephoto beside the
+    /// selfie, which says 1) its place against the wide camera: from a virtual camera's switch-overs, else from the two
+    /// views, to the half. 5×, 3×, 0.5×.
+    private func shownMultiplier(_ device: AVCaptureDevice) -> Double {
+        if let known = multipliers[device.uniqueID] { return known }
+        let multiplier = Self.shownMultiplier(device)
+        multipliers[device.uniqueID] = multiplier
+        return multiplier
+    }
+
+    private static func shownMultiplier(_ device: AVCaptureDevice) -> Double {
+        let given = Double(device.displayVideoZoomFactorMultiplier)
+        guard !device.isVirtualDevice, given == 1, device.deviceType != .builtInWideAngleCamera,
+              let wide = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: device.position)
+        else { return given }
+        // Exact where a virtual camera has both lenses: where it switches to each, against where it switches to the wide.
+        for type in virtualBackTypes {
+            guard let virtual = AVCaptureDevice.default(type, for: .video, position: device.position) else { continue }
+            let lenses = virtual.constituentDevices.map(\.deviceType)
+            let stops = stops(of: virtual)
+            guard let own = lenses.firstIndex(of: device.deviceType), let wideIndex = lenses.firstIndex(of: .builtInWideAngleCamera),
+                  own < stops.count, wideIndex < stops.count, stops[wideIndex] > 0 else { continue }
+            return stops[own] / stops[wideIndex]
+        }
+        func halfWidth(_ device: AVCaptureDevice) -> Double { tan(Double(device.activeFormat.videoFieldOfView) * .pi / 360) }
+        let ratio = halfWidth(wide) / max(halfWidth(device), 0.0001)
+        return ratio > 0 ? max((ratio * 2).rounded() / 2, 0.5) : given
+    }
+
+    public func setZoom(_ factor: Double, on position: CameraPosition, smoothly: Bool) async {
+        _ = try? await onQueue {
+            guard let device = self.cameras[position]?.input.device else { return }
+            self.zoom(device, to: factor, smoothly: smoothly)
+        }
+    }
+
+    private func zoom(_ device: AVCaptureDevice, to factor: Double, smoothly: Bool) {
+        let minFactor = device.minAvailableVideoZoomFactor
+        let multiplier = shownMultiplier(device)
+        let maxFactor = max(minFactor, min(device.maxAvailableVideoZoomFactor, CGFloat(CameraZoom.maxShown(multiplier: multiplier) / max(multiplier, 0.01))))
+        let clamped = min(max(CGFloat(factor), minFactor), maxFactor)
+        guard (try? device.lockForConfiguration()) != nil else { return }
+        defer { device.unlockForConfiguration() }
+        rampTargets[ObjectIdentifier(device)] = Double(clamped)
+        if smoothly {
+            device.ramp(toVideoZoomFactor: clamped, withRate: 8)
+        } else {
+            device.cancelVideoZoomRamp()
+            device.videoZoomFactor = clamped
+        }
     }
 
     /// Only once allowed: an input made before would raise the system prompt itself, without our explainer.
@@ -608,6 +1023,7 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
             throw CaptureError.cameraUnavailable
         }
     }
+
 
     private func onQueue<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async throws -> T {
         try await withCheckedThrowingContinuation { continuation in
@@ -685,7 +1101,10 @@ private final class PhotoDelegate: NSObject, AVCapturePhotoCaptureDelegate, Send
 private final class RecordingDelegate: NSObject, AVCaptureFileOutputRecordingDelegate, Sendable {
     private struct Stream {
         var position: CameraPosition
+        /// Host time of the start callback; also says the stream has begun.
         var started: TimeInterval?
+        /// Its first frame on the session clock (iOS 18.2 and later).
+        var firstFrame: TimeInterval?
         var result: (url: URL, duration: TimeInterval)?
         var finished = false
         var failed = false
@@ -728,12 +1147,25 @@ private final class RecordingDelegate: NSObject, AVCaptureFileOutputRecordingDel
         stopRequested.withLock { $0 = true }
     }
 
+    /// iOS 18.0-18.1: the callback's time stands in for the first frame's.
     func fileOutput(_ output: AVCaptureFileOutput, didStartRecordingTo _: URL, from _: [AVCaptureConnection]) {
+        didStart(output, firstFrame: nil)
+    }
+
+    /// iOS 18.2 and later call only this one: the first frame's time on the session clock, which both cameras share,
+    /// so a late callback under load doesn't shift the selfie.
+    @available(iOS 18.2, *)
+    func fileOutput(_ output: AVCaptureFileOutput, didStartRecordingTo _: URL, startPTS: CMTime, from _: [AVCaptureConnection]) {
+        didStart(output, firstFrame: startPTS.isNumeric ? startPTS.seconds : nil)
+    }
+
+    private func didStart(_ output: AVCaptureFileOutput, firstFrame: TimeInterval?) {
         if stopRequested.withLock({ $0 }) { output.stopRecording() }
         let now = CACurrentMediaTime()
         let isFirst = streams.withLock { streams in
             let first = !streams.values.contains { $0.started != nil }
             streams[ObjectIdentifier(output)]?.started = now
+            streams[ObjectIdentifier(output)]?.firstFrame = firstFrame
             return first
         }
         if isFirst { started() }
@@ -773,7 +1205,12 @@ private final class RecordingDelegate: NSObject, AVCaptureFileOutputRecordingDel
         }
         let selfie = ordered.count > 1 ? ordered[1] : nil
         var offset: TimeInterval = 0
-        if let mainStart = main.started, let selfieStart = selfie?.started { offset = selfieStart - mainStart }
+        // First frames when both streams have one, else both callback times: never one clock against the other.
+        if let mainStart = main.firstFrame, let selfieStart = selfie?.firstFrame {
+            offset = selfieStart - mainStart
+        } else if let mainStart = main.started, let selfieStart = selfie?.started {
+            offset = selfieStart - mainStart
+        }
         return .success(CapturedVideo(
             mainURL: mainResult.url, mainPosition: main.position, selfieURL: selfie?.result?.url,
             duration: mainResult.duration, selfieOffset: offset, hasAudio: hasAudio,

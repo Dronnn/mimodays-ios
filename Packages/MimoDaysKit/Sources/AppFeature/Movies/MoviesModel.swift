@@ -33,6 +33,8 @@ final class MoviesModel {
     private(set) var movies: [MovieCard] = []
     private(set) var suggestion: MovieSuggestion?
     private(set) var isLoaded = false
+    /// Rendered files' own shapes, by path, once read.
+    private(set) var renderedShapes: [String: MovieAspectRatio] = [:]
     let tiles: MemoriesModel
     private let library: MediaLibrary
     private let clock: any DateProvider
@@ -61,6 +63,17 @@ final class MoviesModel {
     private var store: MovieStore { MovieStore(context: library.context, store: library.store, now: { [clock] in clock.now() }) }
 
     var isEmpty: Bool { isLoaded && drafts.isEmpty && movies.isEmpty }
+
+    /// The shape the movie's file was made in, the draft's until the file is read.
+    func shape(of movie: MovieCard) -> MovieAspectRatio {
+        movie.render.flatMap { renderedShapes[$0.relativePath] } ?? movie.aspectRatio
+    }
+
+    func loadShape(of movie: MovieCard) async {
+        guard let path = movie.render?.relativePath, renderedShapes[path] == nil,
+              let url = try? library.store.url(for: path), let shape = await MovieFiles.shape(of: url) else { return }
+        renderedShapes[path] = shape
+    }
 
     /// "Edited 2 days ago" counts from here.
     var now: Date { clock.now() }
@@ -119,19 +132,40 @@ final class MoviesModel {
         return MovieSuggestion(month: month, candidates: candidates, days: Set(candidates.map(\.day)).count, seconds: seconds)
     }
 
-    /// Alive moments on these local days, ready for MovieSelection.
-    static func candidates(in context: ModelContext, from first: Int, through last: Int) throws -> [MovieSelection.Candidate] {
+    /// Alive moments on these local days, ready for MovieSelection. An automatic pick leaves out moments hidden from
+    /// memories (P8.3); choosing by hand offers them too.
+    static func candidates(
+        in context: ModelContext, from first: Int, through last: Int, includingHidden: Bool = false
+    ) throws -> [MovieSelection.Candidate] {
         var descriptor = FetchDescriptor<Moment>(
             predicate: #Predicate { $0.deletedAt == nil && $0.localDay >= first && $0.localDay <= last },
             sortBy: [SortDescriptor(\.capturedAt)]
         )
         descriptor.relationshipKeyPathsForPrefetching = [\.media]
-        return try context.fetch(descriptor).map { moment in
+        let moments = try context.fetch(descriptor)
+        return (includingHidden ? moments : MemoryVisibility(context: context).visible(moments)).map { moment in
             MovieSelection.Candidate(
                 id: moment.id, capturedAt: moment.capturedAt, day: moment.localDay,
-                videoDuration: moment.mediaType == .video ? (moment.media.compactMap(\.duration).max() ?? MovieSelection.photoSeconds) : nil
+                videoDuration: moment.movieVideoDuration
             )
         }
+    }
+
+    /// P8.9: the days of `days` with a moment to show, hidden ones left out (P8.3); a moment whose main file is gone
+    /// gives way to the day's next.
+    static func oneSecondDays(in context: ModelContext, store: MediaStore, days: ClosedRange<Int>) throws -> [OneSecondPerDay.Day] {
+        let first = days.lowerBound
+        let last = days.upperBound
+        var descriptor = FetchDescriptor<Moment>(predicate: #Predicate { $0.deletedAt == nil && $0.localDay >= first && $0.localDay <= last })
+        descriptor.relationshipKeyPathsForPrefetching = [\.media]
+        let moments = MemoryVisibility(context: context).visible(try context.fetch(descriptor))
+        return OneSecondPerDay.days(moments.map { moment in
+            let main = moment.media.first { $0.role == .rearSource || $0.role == .frontSource }
+            return OneSecondPerDay.Candidate(
+                id: moment.id, capturedAt: moment.capturedAt, day: moment.localDay, isSurprise: moment.origin == .randomPrompt,
+                isPlayable: moment.mediaType == .text ? !(moment.note ?? "").isEmpty : main.map { store.fileExists($0.relativePath) } ?? false
+            )
+        })
     }
 
     /// A whole month as a date range, its days as noon UTC like every day key.

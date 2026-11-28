@@ -130,6 +130,17 @@ struct TodayModelTests {
         try context.fetch(FetchDescriptor<SurpriseSchedule>()).first
     }
 
+    /// rev-app 17: kept open past midnight, the next refresh moves Today on to the new day.
+    @Test func aRefreshAfterMidnightMovesTodayOn() async {
+        let today = model()
+        clock.set(Self.date(2026, 11, 11, 23, 59))
+        await today.refresh()
+        #expect(today.day == 2026_11_11)
+        clock.set(Self.date(2026, 11, 12, 0, 1))
+        await today.refresh()
+        #expect(today.day == 2026_11_12)
+    }
+
     @Test func anEmptyStoreShowsNothingMadeUp() async {
         let today = model()
         await today.refresh()
@@ -198,6 +209,17 @@ struct TodayModelTests {
         let today = model()
         await today.refresh()
         #expect(today.onThisDay == OnThisDay(yearsAgo: 2, count: 2, cover: try #require(today.onThisDay?.cover)))
+        #expect(today.onThisDay?.cover.id == cover)
+    }
+
+    /// P8.3: a hidden day doesn't come back on Today; the next earlier year does.
+    @Test func onThisDaySkipsAHiddenDay() async throws {
+        let cover = try await save(at: Self.date(2023, 11, 11))
+        try await save(at: Self.date(2024, 11, 11, 19))
+        try MemoryVisibility.setDayHidden(true, 2024_11_11, in: context)
+        let today = model()
+        await today.refresh()
+        #expect(today.onThisDay?.yearsAgo == 3)
         #expect(today.onThisDay?.cover.id == cover)
     }
 

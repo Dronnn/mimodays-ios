@@ -111,8 +111,19 @@ struct WeekdayPicker: View {
     @Environment(\.locale) private var locale
 
     var body: some View {
-        HStack(spacing: 8) {
-            ForEach(calendar.orderedWeekdays, id: \.self) { day in
+        // Seven 44 pt days in a row as drawn; where they don't fit (a narrow window), two rows (rev-app 19).
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { days(calendar.orderedWeekdays) }
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) { days(Array(calendar.orderedWeekdays.prefix(4))) }
+                HStack(spacing: 8) { days(Array(calendar.orderedWeekdays.dropFirst(4))) }
+            }
+        }
+        .accessibilityElement(children: .contain)
+    }
+
+    private func days(_ weekdays: [Int]) -> some View {
+        ForEach(weekdays, id: \.self) { day in
                 let isOn = schedule.isOn(day)
                 Button {
                     schedule.toggle(day)
@@ -125,10 +136,13 @@ struct WeekdayPicker: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text(verbatim: calendar.speaking(locale).standaloneWeekdaySymbols[day - 1]))
+                // P4.2: the letter shown, then the day's name.
+                .accessibilityInputLabels([
+                    Text(verbatim: calendar.speaking(locale).veryShortStandaloneWeekdaySymbols[day - 1]),
+                    Text(verbatim: calendar.speaking(locale).standaloneWeekdaySymbols[day - 1]),
+                ])
                 .accessibilityAddTraits(isOn ? .isSelected : [])
-            }
         }
-        .accessibilityElement(children: .contain)
     }
 }
 
@@ -151,7 +165,7 @@ struct TimeWindowCard: View {
                 .padding(.leading, 16)
             row(.latest)
         }
-        .background(inSettings ? .clear : ColorToken.surfaceCard.color, in: RoundedRectangle(cornerRadius: Radius.card))
+        .background(inSettings ? .clear : ColorToken.surfaceCard.color, in: HandCutCard(cornerRadius: Radius.card))
     }
 
     @ViewBuilder

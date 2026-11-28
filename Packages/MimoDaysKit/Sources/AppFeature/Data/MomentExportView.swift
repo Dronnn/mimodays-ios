@@ -26,6 +26,8 @@ final class MomentExportModel: Identifiable {
     var failure: Failure?
 
     private let exporter: MomentExporter
+    /// P3.5: Make smaller waits while the files are written.
+    private let use: MediaUse?
     private(set) var folder: URL?
     private var work: Task<[URL], any Error>?
 
@@ -33,6 +35,7 @@ final class MomentExportModel: Identifiable {
     init(ids: [UUID], library: MediaLibrary, exactPlace: Bool = false, freeSpace: () -> Int64? = BackupModel.deviceFreeSpace) {
         self.ids = ids
         exporter = MomentExporter(library: library)
+        use = library.use
         contents = exporter.contents(ids)
         available = freeSpace()
         options.exactPlace = exactPlace
@@ -66,7 +69,11 @@ final class MomentExportModel: Identifiable {
         let items = exporter.items(ids, options: options)
         let archive = archive
         progress = 0
-        defer { progress = nil }
+        let reading = use?.begin()
+        defer {
+            progress = nil
+            use?.end(reading)
+        }
         let report: @Sendable (Double) -> Void = { [weak self] value in Task { @MainActor in self?.report(value) } }
         let work = Task {
             try await detachedWork {
@@ -135,6 +142,28 @@ struct MomentExportSheet: View {
     @State private var height: CGFloat = 520
 
     var body: some View {
+        // As drawn while it fits; at the largest text sizes on a short screen it scrolls, so Share stays reachable
+        // (rev-library).
+        ViewThatFits(in: .vertical) {
+            content
+            ScrollView { content }.scrollBounceBehavior(.basedOnSize)
+        }
+        .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { height = $0 }
+        .presentationDetents([.height(height)])
+        .presentationDragIndicator(.visible)
+        .presentationCornerRadius(28)
+        .presentationBackground(ColorToken.canvas.color)
+        // While Photos reads the files, the save removes them itself when it's done.
+        .onDisappear { if !savingToPhotos { model.cancel() } }
+        .sheet(isPresented: Binding(get: { sharing != nil }, set: { if !$0 { sharing = nil; model.removeFiles() } })) {
+            ShareSheet(items: sharing ?? [])
+        }
+        .exportFailureAlert(model)
+        .permissionExplainers(asker)
+        .photosSaveAlert($photosProblem)
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("Export moment", bundle: .module)
                 .textStyle(.sheetTitle)
@@ -189,19 +218,6 @@ struct MomentExportSheet: View {
         .padding(.horizontal, 16)
         .padding(.top, 30)
         .padding(.bottom, 26)
-        .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { height = $0 }
-        .presentationDetents([.height(height)])
-        .presentationDragIndicator(.visible)
-        .presentationCornerRadius(28)
-        .presentationBackground(ColorToken.canvas.color)
-        // While Photos reads the files, the save removes them itself when it's done.
-        .onDisappear { if !savingToPhotos { model.cancel() } }
-        .sheet(isPresented: Binding(get: { sharing != nil }, set: { if !$0 { sharing = nil; model.removeFiles() } })) {
-            ShareSheet(items: sharing ?? [])
-        }
-        .exportFailureAlert(model)
-        .permissionExplainers(asker)
-        .photosSaveAlert($photosProblem)
     }
 
     private var kindNote: Text {

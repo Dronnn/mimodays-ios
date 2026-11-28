@@ -117,15 +117,30 @@ struct MemoryCardPage: View {
     private func twoSided(_ card: CGSize) -> some View {
         let showsBack = flip.showsBack
         return ZStack {
-            MemoryCardFront(
-                pictures: MemoryCardFront.Pictures(
-                    main: model.image(moment.mainPath), selfie: model.image(moment.selfiePath),
-                    isVideo: moment.mediaType == .video, duration: moment.video?.timing.duration ?? 0
-                ),
-                playback: playback, size: card, window: window,
-                swapped: swapped, cornerOnRight: cornerOnRight, controlsShown: $controlsShown,
-                actions: cardActions
-            )
+            Group {
+                if moment.mediaType == .text {
+                    PaperCardFront(moment: moment, size: card, cornerOnRight: cornerOnRight, actions: cardActions)
+                } else {
+                    MemoryCardFront(
+                        pictures: MemoryCardFront.Pictures(
+                            main: model.image(moment.mainPath), selfie: model.image(moment.selfiePath),
+                            isVideo: moment.mediaType == .video, duration: moment.video?.timing.duration ?? 0
+                        ),
+                        playback: playback, size: card, window: window,
+                        swapped: swapped, cornerOnRight: cornerOnRight, controlsShown: $controlsShown,
+                        actions: cardActions
+                    )
+                    .overlay {
+                        // EE06: a Live Photo's still first, its motion on request.
+                        if let path = moment.motionPath {
+                            LivePhotoPlayback(
+                                url: model.url(path).flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil },
+                                isCurrent: isCurrent && !showsBack
+                            )
+                        }
+                    }
+                }
+            }
             .modifier(CardFace(angle: reduceMotion ? (showsBack ? 180 : 0) : flip.angle, isBack: false))
             .allowsHitTesting(!showsBack)
             .accessibilityHidden(showsBack)
@@ -143,7 +158,7 @@ struct MemoryCardPage: View {
         .background {
             MemoryCardOutline()
                 .scale(x: showsBack && !reduceMotion ? -1 : 1)
-                .fill((showsBack ? ColorToken.surfaceCard : .mediaFrame).color)
+                .fill((showsBack || moment.mediaType == .text ? ColorToken.surfaceCard : .mediaFrame).color)
                 .shadow(color: Color(hex: 0x2A1B21).opacity(0.16), radius: 9, y: 6)
         }
         .modifier(CardTurn(angle: reduceMotion ? 0 : flip.angle, cornerOnRight: cornerOnRight))
@@ -167,7 +182,10 @@ struct MemoryCardPage: View {
         MemoryCardActions(
             flip: { flipOver() },
             swap: hasWindow && !flip.showsBack ? { swap() } : nil,
-            step: step
+            step: step,
+            canStep: { [model, id = moment.id] offset in
+                model.ids.firstIndex(of: id).map { model.ids.indices.contains($0 + offset) } ?? false
+            }
         )
     }
 
@@ -214,16 +232,27 @@ struct MemoryCardPage: View {
 /// What VoiceOver can do on a card (U25): flip it, swap its cameras, go to the next or previous moment.
 struct MemoryCardActions {
     let flip: () -> Void
+    /// Nil on a one-camera moment and on the back: no Swap cameras then.
     let swap: (() -> Void)?
     let step: (Int) -> Void
+    /// Next and Previous are offered only where there is a moment to go to (rev-library).
+    var canStep: (Int) -> Bool = { _ in true }
 }
 
 extension View {
     /// The card's VoiceOver actions on this element.
     func memoryCardActions(_ actions: MemoryCardActions) -> some View {
-        accessibilityAction(named: Text("Flip card", bundle: .module), actions.flip)
-            .accessibilityAction(named: Text("Swap cameras", bundle: .module)) { actions.swap?() }
-            .accessibilityAction(named: Text("Next moment", bundle: .module)) { actions.step(1) }
-            .accessibilityAction(named: Text("Previous moment", bundle: .module)) { actions.step(-1) }
+        accessibilityActions {
+            Button(action: actions.flip) { Text("Flip card", bundle: .module) }
+            if let swap = actions.swap {
+                Button(action: swap) { Text("Swap cameras", bundle: .module) }
+            }
+            if actions.canStep(1) {
+                Button { actions.step(1) } label: { Text("Next moment", bundle: .module) }
+            }
+            if actions.canStep(-1) {
+                Button { actions.step(-1) } label: { Text("Previous moment", bundle: .module) }
+            }
+        }
     }
 }

@@ -44,6 +44,14 @@ struct MomentViewer: View {
     @Bindable var model: MomentViewerModel
     @Environment(\.camera) private var camera
     @Environment(MoviePreferences.self) private var moviePreferences: MoviePreferences?
+    @Environment(AppRouter.self) private var router: AppRouter?
+    @Environment(ShrinkRun.self) private var shrinks: ShrinkRun?
+    /// P3.5: Make smaller's sizes for this moment, while the choice is up.
+    @State private var shrinking: ShrinkOffer?
+    /// P3.6: the moment to move once a folder is picked.
+    @State private var movingTo: UUID?
+    /// P3.6: why Bring back the original didn't.
+    @State private var bringBackFailure: ShrinkRun.BringBack?
     /// M07 while it is open.
     @State private var editing: EditMomentModel?
     /// M15 while it is open, for this moment.
@@ -52,6 +60,8 @@ struct MomentViewer: View {
     @State private var collecting: CollectingMoment?
     /// E01, from Share.
     @State private var exporting: MomentExportModel?
+    /// P8.11: Share text, a written moment's words.
+    @State private var sharingText: SharedText?
     /// The status bar's height and the screen's width: the selfie window is laid out from them, as on the camera.
     @State private var screenWidth: CGFloat = 0
     @Environment(\.dismiss) private var dismiss
@@ -104,6 +114,20 @@ struct MomentViewer: View {
                 model.delete(moment.id)
             }
         }
+        .confirmationDialog(
+            Text("Make this video smaller?", bundle: .module, comment: "Memory Card ••• Make smaller (P3.5): the choice of size"),
+            isPresented: Binding { shrinking != nil } set: { if !$0 { shrinking = nil } }, titleVisibility: .visible, presenting: shrinking
+        ) { offer in
+            ForEach(offer.sizes, id: \.size) { option in
+                Button {
+                    shrinks?.start(.chosen([offer.id]), size: option.size)
+                } label: {
+                    Text("\(option.size.label): about \(StorageView.bytes(option.bytes))", bundle: .module, comment: "Memory Card ••• Make smaller (P3.5): a size and what the video takes at it, e.g. Balanced: about 40 MB")
+                }
+            }
+        } message: { offer in
+            Text("Now \(StorageView.bytes(offer.bytes)). The original is replaced only after its smaller copy is checked; you can follow it in Settings › Storage.", bundle: .module)
+        }
         .sheet(item: $collecting) { collecting in
             CollectionPickerSheet(library: model.library, selection: Binding(
                 get: { collecting.selection },
@@ -112,6 +136,31 @@ struct MomentViewer: View {
             .onDisappear { model.setCollections(self.collecting?.selection ?? collecting.selection, for: collecting.id) }
         }
         .sheet(item: $exporting) { MomentExportSheet(model: $0) }
+        .sheet(item: $sharingText) { ShareSheet(items: [$0.text]).presentationDetents([.medium, .large]) }
+        .fileImporter(isPresented: Binding { movingTo != nil } set: { if !$0 { movingTo = nil } }, allowedContentTypes: [.folder]) { result in
+            guard let id = movingTo, case let .success(url) = result, let shrinks, (try? shrinks.archive?.setFolder(url)) != nil else { return }
+            shrinks.start(.chosen([id]), size: .compact, moving: true)
+        }
+        .alert(
+            Text("Couldn't bring the original back", bundle: .module, comment: "Memory Card ••• Bring back the original (P3.6): it failed"),
+            isPresented: Binding { bringBackFailure != nil } set: { if !$0 { bringBackFailure = nil } }, presenting: bringBackFailure
+        ) { _ in
+            Button(role: .cancel) { bringBackFailure = nil } label: { Text("OK", bundle: .module) }
+        } message: { failure in
+            switch failure {
+            case .busy: Text("A backup, an export or a run in Storage is using the files. Try again when it's done.", bundle: .module)
+            case .noFolder, .folderUnavailable: Text("The folder can't be opened. Connect the drive or choose the folder again in Settings › Storage › Move originals.", bundle: .module)
+            case .notFound: Text("The folder doesn't have this moment's originals, or they changed there.", bundle: .module)
+            case .done, .failed: Text("There may not be enough free space. Free some space and try again.", bundle: .module)
+            }
+        }
+        .alert(
+            Text("Couldn't change what you see in memories", bundle: .module),
+            isPresented: Binding(get: { model.failedVisibility != nil }, set: { if !$0 { model.dismissVisibilityFailure() } })
+        ) {
+            Button { model.retryVisibility() } label: { Text("Try again", bundle: .module) }
+            Button(role: .cancel) { model.dismissVisibilityFailure() } label: { Text("Dismiss", bundle: .module) }
+        }
         .onChange(of: model.ids.isEmpty) { _, isEmpty in if isEmpty { dismiss() } }
         .onChange(of: model.current) { model.stopVoice() }
         .onDisappear { model.stopVoice() }
@@ -208,8 +257,56 @@ struct MomentViewer: View {
                     Button { collecting = CollectingMoment(id: moment.id, selection: Set(moment.collections.map(\.id))) } label: {
                         Label { Text("Add to collection", bundle: .module) } icon: { Icon.glyphCollection.image }
                     }
-                    NavigationLink(value: MemoriesRoute.day(LocalDay(moment.captured.instant, in: moment.captured.timeZone).key)) {
+                    NavigationLink(value: MemoriesRoute.day(moment.localDay)) {
                         Label { Text("Show the whole day", bundle: .module) } icon: { Icon.glyphClock.image }
+                    }
+                    // P8.3: hidden with its day, showing it again is the day's choice (Show the whole day).
+                    if !moment.isHiddenWithDay {
+                        Button { model.setHidden(!moment.isHidden, moment.id) } label: {
+                            Label {
+                                if moment.isHidden {
+                                    Text("Show in memories", bundle: .module, comment: "Memory Card ••• (P8.3): back into On this day, widgets and automatic movies")
+                                } else {
+                                    Text("Hide from memories", bundle: .module, comment: "Memory Card ••• (P8.3): out of On this day, widgets and automatic movies; stays in the archive")
+                                }
+                            } icon: { Icon.glyphArchive.image }
+                        }
+                        .accessibilityIdentifier("viewer.hideFromMemories")
+                    }
+                    // P3.5 X07: one moment, from its card.
+                    if moment.mediaType == .video, shrinks?.isRunning == false, let offer = ShrinkOffer(moment.id, context: model.library.context) {
+                        Button { shrinking = offer } label: {
+                            Label { Text("Make smaller", bundle: .module) } icon: { Icon.glyphFilm.image }
+                        }
+                        .accessibilityIdentifier("viewer.makeSmaller")
+                    }
+                    // P3.6 X07: one moment's originals to the folder, and back.
+                    if moment.mediaType == .video, let shrinks, !shrinks.isRunning, let archive = shrinks.archive {
+                        if !archive.moved(moment.id).isEmpty {
+                            Button {
+                                Task {
+                                    let result = await shrinks.bringBack(moment.id)
+                                    if result != .done { bringBackFailure = result }
+                                }
+                            } label: {
+                                Label { Text("Bring back the original", bundle: .module) } icon: { Icon.glyphUndo.image }
+                            }
+                            .accessibilityIdentifier("viewer.bringBack")
+                        } else if (try? ShrinkPolicy.candidates(.chosen([moment.id]), size: .compact, in: model.library.context).isEmpty) == false {
+                            Button {
+                                if archive.hasFolder { shrinks.start(.chosen([moment.id]), size: .compact, moving: true) } else { movingTo = moment.id }
+                            } label: {
+                                Label { Text("Move original", bundle: .module, comment: "Memory Card ••• (P3.6): the full-size files to the chosen folder, a smaller copy stays") } icon: { Icon.glyphFolder.image }
+                            }
+                            .accessibilityIdentifier("viewer.moveOriginal")
+                        }
+                    }
+                    // P8.8 GG01: the camera, to take it again; photos and videos.
+                    if moment.mediaType != .text {
+                        Button { router?.open(.captureAgain(moment.id)) } label: {
+                            Label { Text("Capture this again", bundle: .module) } icon: { Icon.glyphCamera.image }
+                        }
+                        .accessibilityIdentifier("viewer.captureAgain")
                     }
                     if moment.selfiePath != nil, moment.format != .square,
                        let layout = moment.video?.layout ?? moment.photo?.layout {
@@ -248,13 +345,20 @@ struct MomentViewer: View {
         let tint = ColorToken.textPrimary.color
         return HStack {
             // E01: as seen or as the camera's files, with what the moment has.
-            Button { exporting = MomentExportModel(ids: [moment.id], library: model.library, exactPlace: moviePreferences?.value.exactPlaceInFiles ?? false) } label: {
+            // P8.11: a written moment shares its words as plain text; no image is made.
+            Button {
+                if moment.mediaType == .text {
+                    sharingText = SharedText(text: TextMoment.shareText(title: moment.title, body: moment.note))
+                } else {
+                    exporting = MomentExportModel(ids: [moment.id], library: model.library, exactPlace: moviePreferences?.value.exactPlaceInFiles ?? false)
+                }
+            } label: {
                 Icon.glyphShare.image.resizable().frame(width: 24, height: 24).foregroundStyle(tint)
                     .frame(width: Size.minimumTapTarget, height: Size.minimumTapTarget)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(Text("Share", bundle: .module))
+            .accessibilityLabel(moment.mediaType == .text ? Text("Share text", bundle: .module) : Text("Share", bundle: .module))
             .accessibilityIdentifier("viewer.share")
             .frame(maxWidth: .infinity)
             Button { model.toggleFavorite(moment.id) } label: {
@@ -393,6 +497,7 @@ struct VoicePill: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text("Voice note · \(length)", bundle: .module))
+        .accessibilityInputLabels([Text("Voice note", bundle: .module)])
         .accessibilityValue(isPlaying ? Text(Duration.seconds(model.voiceTime.rounded()), format: .time(pattern: .minuteSecond)) : Text(verbatim: ""))
         .accessibilityHint(Text(isPlaying ? "Stops it" : "Plays it", bundle: .module))
         .accessibilityIdentifier("viewer.voice")
@@ -403,6 +508,12 @@ struct VoicePill: View {
 struct CollectingMoment: Identifiable {
     let id: UUID
     var selection: Set<UUID>
+}
+
+/// P8.11: words for the share sheet.
+struct SharedText: Identifiable {
+    let id = UUID()
+    let text: String
 }
 
 /// The system share sheet for files. Its Save Image / Save Video would raise the Photos prompt without our

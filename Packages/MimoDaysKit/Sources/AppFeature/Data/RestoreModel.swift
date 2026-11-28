@@ -35,12 +35,30 @@ final class RestoreModel {
     private let service: BackupService
     private let freeSpace: () -> Int64?
     private var check: BackupArchive.Check?
-    private var task: Task<Void, Never>?
+    private var task: Task<Void, Never>? {
+        // P3.5: Make smaller waits while this reads the files, and keeps the ones it replaces.
+        didSet {
+            if task == nil {
+                library.use?.end(reading)
+                reading = nil
+            } else if reading == nil {
+                reading = library.use?.begin()
+            }
+        }
+    }
+    private var reading: UUID?
     private static let logger = Logger(subsystem: "MimoDays", category: "Restore")
 
-    init(url: URL, library: MediaLibrary, now: @escaping () -> Date = Date.init, freeSpace: @escaping () -> Int64? = BackupModel.deviceFreeSpace) {
+    /// S09 on this iPhone: restored moments get their day by it, not the one the sending phone stored (rev-library).
+    private let days: MemoriesSettings.Days
+
+    init(
+        url: URL, library: MediaLibrary, days: MemoriesSettings.Days = .whereTaken, now: @escaping () -> Date = Date.init,
+        freeSpace: @escaping () -> Int64? = BackupModel.deviceFreeSpace
+    ) {
         self.url = url
         self.library = library
+        self.days = days
         self.freeSpace = freeSpace
         service = BackupService(library: library, now: now)
     }
@@ -94,7 +112,8 @@ final class RestoreModel {
     /// E07's button: unpack what's needed, then put the records back.
     func restore() {
         guard task == nil, let check, case .ready = phase else { return }
-        let wanted = service.files(for: check, mode: mode)
+        let moved = library.archive?.entries ?? []
+        let wanted = service.files(for: check, mode: mode, moved: moved)
         let needed = Int64(Double(service.bytes(of: wanted, in: check.document)) * 1.05)
         if let free = freeSpace(), free < needed {
             phase = .failed(.space(needed: needed - free))
@@ -129,7 +148,15 @@ final class RestoreModel {
                 return
             }
             do {
-                phase = .done(try service.restore(check, mode: mode, unpacked: unpacked))
+                let outcome = try service.restore(check, mode: mode, unpacked: unpacked, moved: moved)
+                do {
+                    try MomentDays.relabel(library.context, days: days)
+                } catch {
+                    Self.logger.error("Relabelling restored days failed: \(error.localizedDescription, privacy: .public)")
+                }
+                // P3.6: those are on the phone again.
+                if !outcome.broughtBack.isEmpty { try? await library.archive?.forget(outcome.broughtBack, in: nil) }
+                phase = .done(outcome)
             } catch {
                 Self.logger.error("Restoring failed: \(error.localizedDescription, privacy: .public)")
                 phase = .failed(.other)

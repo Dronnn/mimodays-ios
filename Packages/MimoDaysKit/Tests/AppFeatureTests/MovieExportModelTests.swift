@@ -144,7 +144,8 @@ struct MovieExportModelTests {
         model.start()
         model.cancel()
         await model.waitForRender()
-        #expect(model.phase == .options)
+        // JJ05: Export canceled, with Export again.
+        #expect(model.phase == .canceled)
         #expect(project.render == nil)
     }
 
@@ -182,5 +183,213 @@ struct MovieExportModelTests {
     @Test func placeIsWrittenOnlyWhenAskedFor() {
         #expect(MovieExportModel.iso6709(latitude: 37.8044, longitude: -122.2712) == "+37.8044-122.2712/")
         #expect(MovieExportModel.iso6709(latitude: -3.5, longitude: 7.25) == "-03.5000+007.2500/")
+    }
+
+    // MARK: P8.13 continued export
+
+    /// Takes or refuses exports; runs them when told to.
+    @MainActor
+    final class FakeContinuation: ContinuedExportScheduler {
+        var isAvailable = true
+        var accepts = true
+        private(set) var titles: [String] = []
+        private(set) var cancelledWaiting = 0
+        private var waiting: [@MainActor (any ContinuedExportTask) -> Void] = []
+
+        func submit(title: String, run: @escaping @MainActor (any ContinuedExportTask) -> Void) -> Bool {
+            titles.append(title)
+            guard accepts else { return false }
+            waiting.append(run)
+            return true
+        }
+
+        func cancelWaiting() { cancelledWaiting += 1 }
+
+        /// iOS's turn comes for the oldest waiting export.
+        @discardableResult
+        func runNext() -> FakeTask {
+            let task = FakeTask()
+            waiting.removeFirst()(task)
+            return task
+        }
+    }
+
+    @MainActor
+    final class FakeTask: ContinuedExportTask {
+        var stopped: (@MainActor () -> Void)?
+        private(set) var reported: [Double] = []
+        private(set) var result: Bool?
+        func report(_ fraction: Double) { reported.append(fraction) }
+        func finish(success: Bool) { if result == nil { result = success } }
+    }
+
+    /// Handed to iOS, it waits, then renders when its turn comes; the system sees progress and the end.
+    @Test func iOSTakesTheExportOn() async throws {
+        let project = try await project(photos: 2)
+        let continuation = FakeContinuation()
+        let model = MovieExportModel(project: project, library: library, clock: clock, freeSpace: { nil }, continuation: continuation)
+        model.resolution = .p720
+        #expect(model.canLeave)
+        model.start()
+        #expect(model.phase == .waiting && model.runsInBackground && !model.foregroundOnly)
+        #expect(continuation.titles == ["Exporting a movie"])
+        model.start()
+        #expect(continuation.titles.count == 1)
+        let task = continuation.runNext()
+        await model.waitForRender()
+        guard case .ready = model.phase else {
+            Issue.record("Expected ready, got \(model.phase)")
+            return
+        }
+        #expect(task.result == true)
+        #expect(!task.reported.isEmpty && task.reported.allSatisfy { (0...1).contains($0) })
+        #expect(project.render != nil)
+    }
+
+    /// iOS turns it down: the export runs as before, while MimoDays stays open.
+    @Test func refusedRunsInTheForeground() async throws {
+        let project = try await project(photos: 2)
+        let continuation = FakeContinuation()
+        continuation.accepts = false
+        let model = MovieExportModel(project: project, library: library, clock: clock, freeSpace: { nil }, continuation: continuation)
+        model.resolution = .p720
+        model.start()
+        #expect(model.foregroundOnly && !model.runsInBackground)
+        await model.waitForRender()
+        guard case .ready = model.phase else {
+            Issue.record("Expected ready, got \(model.phase)")
+            return
+        }
+        // Before iOS 26, or not set up: nothing is handed over and nothing is said about leaving.
+        continuation.isAvailable = false
+        let plain = MovieExportModel(project: project, library: library, clock: clock, freeSpace: { nil }, continuation: continuation)
+        #expect(!plain.canLeave)
+        #expect(MovieExportModel(project: project, library: library, clock: clock, freeSpace: { nil }).canLeave == false)
+    }
+
+    /// Cancel while it waits: when iOS's turn comes, nothing renders and iOS hears it's done.
+    @Test func cancelledWhileWaiting() async throws {
+        let project = try await project(photos: 2)
+        let continuation = FakeContinuation()
+        let model = MovieExportModel(project: project, library: library, clock: clock, freeSpace: { nil }, continuation: continuation)
+        model.start()
+        model.cancel()
+        #expect(model.phase == .canceled)
+        let task = continuation.runNext()
+        #expect(task.result == false && model.phase == .canceled && model.task == nil)
+        #expect(project.render == nil)
+    }
+
+    /// Cancelled while it waited, then exported again: the first request, started late by iOS, doesn't take the new
+    /// export over; the new one renders (rev-movies 2).
+    @Test func aCancelledRequestStartedLateLeavesTheNewExport() async throws {
+        let project = try await project(photos: 2)
+        let continuation = FakeContinuation()
+        let model = MovieExportModel(project: project, library: library, clock: clock, freeSpace: { nil }, continuation: continuation)
+        model.start()
+        model.cancel()
+        #expect(continuation.cancelledWaiting == 1)
+        model.start()
+        #expect(model.phase == .waiting)
+        let stale = continuation.runNext()
+        #expect(stale.result == false && model.phase == .waiting)
+        let fresh = continuation.runNext()
+        await model.waitForRender()
+        #expect(fresh.result == true)
+    }
+
+    /// The system's Cancel (or iOS taking the time back) stops the render; the draft stays and Try again is offered.
+    @Test func stoppedByIOSKeepsTheDraft() async throws {
+        let project = try await project(photos: 4)
+        let continuation = FakeContinuation()
+        let model = MovieExportModel(project: project, library: library, clock: clock, freeSpace: { nil }, continuation: continuation)
+        model.start()
+        let task = continuation.runNext()
+        task.stopped?()
+        await model.waitForRender()
+        // JJ05: Export stopped. Your draft is safe.
+        #expect(model.phase == .stopped)
+        #expect(task.result == false)
+        #expect(project.render == nil)
+        #expect(project.orderedClips.count == 4)
+    }
+
+    private func jobs() throws -> [ExportJob] {
+        try context.fetch(FetchDescriptor<ExportJob>(sortBy: [SortDescriptor(\.createdAt)]))
+    }
+
+    /// Each export leaves one row: queued, running, then how it ended; a relaunch closes the ones cut short.
+    @Test func eachExportIsRecorded() async throws {
+        let project = try await project(photos: 2)
+        let continuation = FakeContinuation()
+        let model = MovieExportModel(project: project, library: library, clock: clock, freeSpace: { nil }, continuation: continuation)
+        model.resolution = .p720
+        model.start()
+        #expect(try jobs().map(\.state) == [.queued])
+        #expect(try jobs().first?.sourceIDs == [project.id] && jobs().first?.kind == .movie)
+        continuation.runNext()
+        #expect(try jobs().map(\.state) == [.running])
+        await model.waitForRender()
+        #expect(try jobs().map(\.state) == [.finished])
+        model.start()
+        model.cancel()
+        #expect(try jobs().map(\.state) == [.finished, .cancelled])
+
+        // Quit while one waited: the next launch says it stopped, and never that it finished.
+        model.start()
+        #expect(try jobs().last?.state == .queued)
+        MovieExportModel.reconcileJobs(in: context, now: clock.now())
+        #expect(try jobs().map(\.state) == [.finished, .cancelled, .failed])
+        #expect(try jobs().last?.finishedAt != nil)
+    }
+
+    /// One export at a time: the same movie reopens its export; another one waits until it's done.
+    @Test func oneExportAtATime() async throws {
+        let first = try await project(photos: 2)
+        let second = try await project(photos: 2)
+        let continuation = FakeContinuation()
+        let center = MovieExportCenter()
+        let make = { (project: MovieProject) in
+            { MovieExportModel(project: project, library: self.library, clock: self.clock, freeSpace: { nil }, continuation: continuation) }
+        }
+        let model = try #require(center.model(for: first, make: make(first)))
+        model.start()
+        #expect(center.isExporting)
+        #expect(center.model(for: first, make: make(first)) === model)
+        #expect(center.model(for: second, make: make(second)) == nil)
+        model.cancel()
+        #expect(!center.isExporting)
+        let next = try #require(center.model(for: second, make: make(second)))
+        #expect(next !== model && next.project.id == second.id)
+    }
+
+    /// JJ03: Movies shows the export under way and one that finished away from its screen, until that screen closes.
+    @Test func moviesShowsTheExportUntilItsSeen() async throws {
+        let project = try await project(photos: 2)
+        let continuation = FakeContinuation()
+        let center = MovieExportCenter(continuation: continuation)
+        let model = try #require(center.model(for: project) {
+            MovieExportModel(project: project, library: self.library, clock: self.clock, freeSpace: { nil }, continuation: center.continuation)
+        })
+        #expect(center.row == nil)
+        model.resolution = .p720
+        model.start()
+        #expect(center.row === model)
+        // Back to Movies: the screen closes, the export goes on.
+        center.release(model)
+        #expect(center.row === model)
+        continuation.runNext()
+        await model.waitForRender()
+        #expect(center.row === model)
+        // View export, then Done.
+        center.release(model)
+        #expect(center.row == nil && center.active == nil)
+        // A cancel isn't kept.
+        let again = try #require(center.model(for: project) {
+            MovieExportModel(project: project, library: self.library, clock: self.clock, freeSpace: { nil }, continuation: continuation)
+        })
+        again.start()
+        again.cancel()
+        #expect(center.row == nil)
     }
 }

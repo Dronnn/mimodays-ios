@@ -17,8 +17,8 @@ struct SurpriseRibbon: View {
                 .frame(width: 16, height: 16.5)
                 .foregroundStyle(ColorToken.accentApricot.color)
                 .accessibilityHidden(true)
-            Text(message)
-                .textStyle(status == .passed ? .handSmall : .hand)
+            words
+                .textStyle(isLong ? .handSmall : .hand)
                 .foregroundStyle(ColorToken.textPrimary.color)
                 .fixedSize(horizontal: false, vertical: true)
                 // The words fill the row up to the action, which never wraps.
@@ -50,7 +50,21 @@ struct SurpriseRibbon: View {
         .accessibilityIdentifier("today.ribbon")
     }
 
-    private var isWide: Bool { actionTitle != nil || status == .passed }
+    private var isWide: Bool { actionTitle != nil || isLong }
+
+    /// A whole sentence rather than a few words: smaller, across the width.
+    private var isLong: Bool {
+        switch status {
+        case .passed: true
+        default: false
+        }
+    }
+
+    /// P8.7 (FF02): "A little later · Your surprise will be back today." on one line.
+    private var words: Text {
+        guard status == .later else { return Text(message) }
+        return Text(message) + Text(verbatim: " · ") + Text(resource("Your surprise will be back today."))
+    }
 
     private var message: LocalizedStringResource {
         switch status {
@@ -60,6 +74,9 @@ struct SurpriseRibbon: View {
         case .paused(nil): resource("Surprises are paused")
         case let .paused(until?): pausedUntil(until)
         case .off: resource("Turn on little surprises")
+        case .later: resource("A little later")
+        case .retryFailed(.noTime): resource("No time left for another surprise today.")
+        case .retryFailed(.failed): resource("Couldn't set the reminder.")
         }
     }
 
@@ -68,7 +85,7 @@ struct SurpriseRibbon: View {
         case .ready: resource("Open")
         case .paused: resource("Resume")
         case .off: resource("Turn on")
-        case .onItsWay, .passed: nil
+        case .onItsWay, .passed, .later, .retryFailed: nil
         }
     }
 
@@ -124,11 +141,17 @@ struct StripTile: View {
     /// H.9: a video tile plays.
     var id: UUID?
     var isVideo = false
+    /// P8.11: a written moment's words on paper instead of a picture.
+    var paper: String??
 
     var body: some View {
         Color(hex: 0xC9B8AA)
             .overlay {
-                if let image { Image(uiImage: image).filling() }
+                if let paper {
+                    PaperTileFace(excerpt: paper.map { String($0.prefix(TextMoment.tileExcerptLimit)) })
+                } else if let image {
+                    Image(uiImage: image).filling()
+                }
             }
             .frame(width: style.size.width, height: style.size.height)
             .tileMotion(id ?? UUID(), isVideo: isVideo && id != nil, still: image)

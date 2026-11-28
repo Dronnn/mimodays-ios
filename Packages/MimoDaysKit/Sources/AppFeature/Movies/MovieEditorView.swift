@@ -125,6 +125,12 @@ struct MovieEditorView: View {
             }
         }
         .permissionExplainers(asker)
+        .alert(
+            Text("Not enough space to record. Free up some space on this iPhone and try again.", bundle: .module),
+            isPresented: Binding { model.noRoomForVoice } set: { model.noRoomForVoice = $0 }
+        ) {
+            Button(role: .cancel) {} label: { Text("OK", bundle: .module) }
+        }
         .sheet(isPresented: $microphoneOff) {
             PermissionExplainerView(screen: .movieVoiceOff) {
                 if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
@@ -297,7 +303,7 @@ struct MovieEditorView: View {
                 MoviePlayerSurface(player: model.player)
                     .frame(width: size.width, height: size.height)
                     .background(Color.black)
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .clipShape(HandCutCard(cornerRadius: 12))
                     // The movie is one element and the selfie window over it another, each with its own actions.
                     .accessibilityElement()
                     .accessibilityLabel(Text("Movie preview", bundle: .module))
@@ -351,8 +357,8 @@ struct MovieEditorView: View {
             let scale = stage.width / canvas.width
             let picture = MovieComposer.pictureRect(source: plan.pictureSize ?? canvas, canvas: canvas, fit: model.project.fit)
             if let rect = movingWindow ?? MovieComposer.windowRect(window: plan.window, placement: plan.placement, picture: picture, canvas: canvas) {
-                RoundedRectangle(cornerRadius: 12 * scale * 3, style: .continuous)
-                    .strokeBorder(ColorToken.actionCoral.color, style: StrokeStyle(lineWidth: 2, dash: [7, 5]))
+                SelfieWindowShape()
+                    .stroke(ColorToken.actionCoral.color, style: StrokeStyle(lineWidth: 2, dash: [7, 5]))
                     .frame(width: rect.width * scale, height: rect.height * scale)
                     .rotationEffect(.degrees(-5.4))
                     .contentShape(Rectangle())
@@ -665,7 +671,7 @@ extension MovieEditorModel {
     func selectedMeta(locale: Locale) -> String? {
         if let lead = leadProgress {
             return String(
-                localized: "Atmosphere · \(TransitionSheet.seconds(lead.elapsed)) of \(TransitionSheet.seconds(lead.lead)) lead", bundle: .module,
+                appLocalized: "Atmosphere · \(TransitionSheet.seconds(lead.elapsed)) of \(TransitionSheet.seconds(lead.lead)) lead", bundle: .module,
                 comment: "U54: how far the sound has led, e.g. Atmosphere · 1.4 s of 2.0 s lead"
             )
         }
@@ -676,7 +682,7 @@ extension MovieEditorModel {
         let zone = TimeZone(identifier: moment.timeZoneID) ?? .current
         let when = moment.capturedAt.formatted(Date.FormatStyle(locale: locale, timeZone: zone).month(.abbreviated).day().hour().minute())
         return String(
-            localized: "Clip \(selectedClipNumber) · \(when) · \(MovieEditorView.clock(plan.duration))", bundle: .module,
+            appLocalized: "Clip \(selectedClipNumber) · \(when) · \(MovieEditorView.clock(plan.duration))", bundle: .module,
             comment: "U50: the chosen clip, when it was taken, and how long it plays, e.g. Clip 2 · Nov 11, 6:42 PM · 0:06"
         )
     }
@@ -829,7 +835,7 @@ struct CaptionsPanel: View {
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("editor.title")
         }
-        .background(ColorToken.surfaceCard.color, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .background(ColorToken.surfaceCard.color, in: HandCutCard())
         .padding(.horizontal, 16)
     }
 
@@ -962,6 +968,8 @@ struct LevelSlider: View {
                     .offset(x: x)
             }
             .frame(maxHeight: .infinity)
+            // Left to right in every language, as the preview's scrubber: the fill, the knob and a touch agree.
+            .environment(\.layoutDirection, .leftToRight)
             .contentShape(Rectangle())
             .gesture(
                 DragGesture(minimumDistance: 0)

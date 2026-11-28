@@ -21,6 +21,8 @@ struct AppEraser {
     let drafts: ReviewDraftStore?
     /// Puts every setting of this iPhone back to its first-launch value.
     let resetSettings: @MainActor () -> Void
+    /// P8.11: the moment being written.
+    var writing: WritingDraftStore?
     /// The app's temporary folder, emptied too (exports, backups and picked photos waiting there); nil leaves it.
     var temporaryDirectory: URL?
 
@@ -41,33 +43,64 @@ struct AppEraser {
         await notifications.cancel(ids: pending.map(\.id) + [BackupReminder.notificationID])
         await notifications.removeAll()
         // Before the records go: a quit from here on has the rest done at the next launch.
-        let wasPending = store.isErasePending
+        let earlier = store.eraseStage
         store.markErasePending()
+        store.setEraseStage(.started)
         do {
-            // Children before their parents, so no rule is left pointing at a deleted row.
-            try deleteAll(MovieAudioTrack.self)
-            try deleteAll(MovieClip.self)
-            try deleteAll(ExportJob.self)
-            try deleteAll(MovieProject.self)
-            try deleteAll(CollectionMembership.self)
-            try deleteAll(MomentCollection.self)
-            try deleteAll(MomentVoiceNote.self)
-            try deleteAll(MomentMedia.self)
-            try deleteAll(MomentLocation.self)
-            try deleteAll(SurprisePrompt.self)
-            try deleteAll(SurpriseSchedule.self)
-            try deleteAll(Moment.self)
-            try deleteAll(BackupManifest.self)
-            try deleteAll(AppPreferences.self)
-            try context.save()
+            try deleteRecords()
         } catch {
             context.rollback()
-            if !wasPending { store.clearErasePending() }
+            if let earlier { store.setEraseStage(earlier) } else { store.clearErasePending() }
             throw error
         }
+        finish()
+    }
+
+    /// At launch, before any screen: a Delete All that iOS ended while its records were still being deleted (moments
+    /// from before it are still here) is done now, as the person asked (P5.2). True when it was.
+    @discardableResult
+    func finishCutShortErase() -> Bool {
+        guard store.eraseStage == .started, let since = store.erasePendingSince,
+              ((try? context.fetchCount(FetchDescriptor<Moment>(predicate: #Predicate { $0.createdAt <= since }))) ?? 0) > 0
+        else { return false }
+        do {
+            try deleteRecords()
+        } catch {
+            context.rollback()
+            Self.logger.error("A cut-short Delete All couldn't finish: \(error.localizedDescription, privacy: .public)")
+            return false
+        }
+        finish()
+        return true
+    }
+
+    private func deleteRecords() throws {
+        // Children before their parents, so no rule is left pointing at a deleted row.
+        try deleteAll(MovieAudioTrack.self)
+        try deleteAll(MovieClip.self)
+        try deleteAll(ExportJob.self)
+        try deleteAll(MovieProject.self)
+        try deleteAll(CollectionMembership.self)
+        try deleteAll(MomentCollection.self)
+        try deleteAll(MomentVoiceNote.self)
+        try deleteAll(MomentMedia.self)
+        try deleteAll(MomentLocation.self)
+        try deleteAll(SurprisePrompt.self)
+        try deleteAll(SurpriseSchedule.self)
+        try deleteAll(Moment.self)
+        try deleteAll(HiddenDay.self)
+        try deleteAll(BackupManifest.self)
+        try deleteAll(AppPreferences.self)
+        try context.save()
+        store.setEraseStage(.records)
+    }
+
+    private func finish() {
         // The records are gone, so the erase goes on to the end: what won't go now, or a quit cuts short, the next
         // launch removes (the capture in review first).
         drafts?.clear()
+        writing?.clear()
+        store.setEraseStage(.drafts)
         do { try store.removeAll() } catch {
             Self.logger.error("Some files stayed after Delete All: \(error.localizedDescription, privacy: .public)")
         }
@@ -134,6 +167,10 @@ struct DeleteAllView: View {
     @State var typed = ""
     @State private var isErasing = false
     @State private var failed = false
+    @State private var exportInUse = false
+    @State private var shrinkInUse = false
+    @Environment(MovieExportCenter.self) private var exports: MovieExportCenter?
+    @Environment(ShrinkRun.self) private var shrinks: ShrinkRun?
     @FocusState private var isTyping: Bool
     @Environment(\.dismiss) private var dismiss
 
@@ -216,6 +253,14 @@ struct DeleteAllView: View {
             .scrollDismissesKeyboard(.interactively)
             Button {
                 isTyping = false
+                if exports?.isExporting == true {
+                    exportInUse = true
+                    return
+                }
+                if shrinks?.isRunning == true {
+                    shrinkInUse = true
+                    return
+                }
                 isErasing = true
                 Task {
                     failed = !(await erase())
@@ -232,5 +277,7 @@ struct DeleteAllView: View {
             .padding(.bottom, 16)
         }
         .background(ColorToken.canvas.color.ignoresSafeArea())
+        .exportInUseAlert($exportInUse)
+        .shrinkInUseAlert($shrinkInUse)
     }
 }

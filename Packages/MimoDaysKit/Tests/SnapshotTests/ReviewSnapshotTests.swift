@@ -35,6 +35,8 @@ struct ReviewSnapshotTests {
             media: media, window: window, capturedAt: time, format: format, arrangement: halves ? .halves : nil
         ))
         await model.load()
+        // The still, not wherever the player has got to by the time the picture is taken (CI, run 44784801668).
+        model.autoplays = false
         return model
     }
 
@@ -100,6 +102,61 @@ struct ReviewSnapshotTests {
         defer { model.discard() }
         model.note = "Lena finally rode without training wheels. She shouted \"don't let go\" for the whole street"
         assertScreenSnapshots(of: screen(model), variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .light, .accessibilityExtraLarge)])
+    }
+
+    /// §V8 CC02: tags and a mood chosen, each tag its own chip.
+    @Test func photoWithTagsAndMood() async throws {
+        let model = try await review()
+        defer { model.discard() }
+        await model.locate()
+        model.tags = ["bike", "lena"]
+        model.mood = .joyful
+        assertScreenSnapshots(of: screen(model), variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .light, .accessibilityExtraLarge)] + SnapshotVariant.languages)
+    }
+
+    /// P8.8 GG03: Review says which moment this takes again.
+    @Test func repeating() async throws {
+        let container = try TestStore.container()
+        let root = FileManager.default.temporaryDirectory.appending(path: "ReviewRepeat-\(UUID().uuidString)")
+        let library = MediaLibrary(context: container.mainContext, store: try MediaStore(root: root), thumbnails: ThumbnailPipeline())
+        let then = Moment(
+            captured: CaptureTime(instant: Date(timeIntervalSince1970: 1_762_872_120), timeZoneID: "GMT"), origin: .manual, mediaType: .photo, createdAt: .now
+        )
+        container.mainContext.insert(then)
+        try container.mainContext.save()
+        let engine = SimulatedCaptureEngine()
+        _ = await engine.start()
+        let model = ReviewModel(
+            capture: CaptureResult(media: .photo(try await engine.capturePhoto(flash: .off, silent: true)), window: .init(), capturedAt: time),
+            repeatOf: then.id
+        )
+        await model.load()
+        defer { model.discard() }
+        assertScreenSnapshots(
+            of: screen(model).environment(\.mediaLibrary, library),
+            variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .light, .accessibilityExtraLarge)]
+        )
+        withExtendedLifetime(container) {}
+    }
+
+    /// §V8 CC03: two tags, one typed, the ones used before suggested.
+    @Test func tagSheet() {
+        var tags = ["bike", "lena"]
+        let binding = Binding { tags } set: { tags = $0 }
+        assertScreenSnapshots(
+            of: TagEditorSheet(tags: binding, recent: ["lake", "lena", "lake tahoe", "lakeside picnic"]),
+            variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .dark)] + SnapshotVariant.languages
+        )
+    }
+
+    /// §V8 CC04.
+    @Test func moodSheet() {
+        var mood: Mood? = .joyful
+        let binding = Binding { mood } set: { mood = $0 }
+        assertScreenSnapshots(
+            of: MoodPickerSheet(mood: binding),
+            variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .dark), SnapshotVariant(.iPhone, .light, .accessibilityExtraLarge)] + SnapshotVariant.languages
+        )
     }
 
     /// C08 with the keyboard's space left out (the keyboard doesn't render in snapshots).

@@ -197,7 +197,7 @@ struct MosaicView: View {
         .fixedSize(horizontal: false, vertical: true)
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(ColorToken.surfaceCard.color))
+        .background(HandCutCard(cornerRadius: 24).fill(ColorToken.surfaceCard.color))
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("mosaic.growing")
     }
@@ -220,7 +220,10 @@ struct MosaicPiece: View {
 
     var body: some View {
         Color(hex: 0xC9B8AA)
-            .overlay { picture }
+            .overlay {
+                // II06: a written moment is paper with its first words.
+                if item.mediaType == .text { PaperTileFace(excerpt: detail?.excerpt, glyphSize: 18) } else { picture }
+            }
             .clipShape(MemoryCardOutline())
             .overlay { MemoryCardOutline().strokeBorder(ColorToken.mosaicFrame.color, lineWidth: 4) }
             .background {
@@ -288,7 +291,7 @@ struct MosaicPiece: View {
 
     private var label: Text {
         let time = Text(item.captured.instant, format: .dateTime.month(.wide).day().hour().minute())
-        let kind = item.mediaType == .video ? Text("Video", bundle: .module) : Text("Photo", bundle: .module)
+        let kind = MemoryTile.kind(item.mediaType)
         return item.isFavorite
             ? Text("\(kind) from \(time), favorite", bundle: .module)
             : Text("\(kind) from \(time)", bundle: .module)
@@ -302,7 +305,7 @@ private struct ZoomSource: ViewModifier {
 
     func body(content: Content) -> some View {
         if let namespace {
-            content.matchedTransitionSource(id: id, in: namespace) { $0.clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous)) }
+            content.matchedTransitionSource(id: id, in: namespace) { $0.clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous)) } // the only clip iOS takes here
         } else {
             content
         }

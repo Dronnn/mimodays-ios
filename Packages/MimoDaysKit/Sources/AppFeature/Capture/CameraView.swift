@@ -73,8 +73,10 @@ struct CameraView: View {
         .statusBarHidden(model.layoutHold.isLandscape || followsWindow)
         .task { await model.start() }
         .onDisappear { model.close() }
+        // P8.20: a minute's recording outlasts the auto-lock, which would stop it.
+        .keepsScreenOn(model.isRecording)
         .sheet(isPresented: $showsSettings, onDismiss: explainMicrophone) {
-            CameraSettingsSheet(settings: $model.settings, lenses: model.lenses)
+            CameraSettingsSheet(settings: $model.settings, lenses: model.lenses, chooseLens: model.chooseBackLens, sizeRates: model.videoSizes?.rates() ?? [:], reducedWidth: model.reducedWidth)
         }
         .sheet(isPresented: $adjustsSelfie, onDismiss: explainMicrophone) {
             SelfieWindowSheet(placement: $model.settings.selfieWindow)
@@ -93,6 +95,11 @@ struct CameraView: View {
         Task {
             guard await permissions.status(of: .microphone) == .notDetermined else { return }
             _ = await asker.request(.microphone, screen: .microphone, using: permissions)
+            // Asked as the camera's cover was still coming in, the explainer can be dropped: once more, after it.
+            if asker.wasDropped, await permissions.status(of: .microphone) == .notDetermined,
+               model.mode == .video, model.settings.recordsSound, !showsSettings, !adjustsSelfie {
+                _ = await asker.request(.microphone, screen: .microphone, using: permissions)
+            }
             await model.refreshMicrophone()
         }
     }
@@ -127,8 +134,7 @@ struct CameraView: View {
                 if let selfie = model.selfiePosition, model.showsHalves, !model.needsRotation {
                     halves(turn, shape: shape, selfie: selfie)
                 } else {
-                    CameraPreview(engine: model.engine, position: model.mainPosition)
-                        .accessibilityHidden(true)
+                    InteractivePreview(model: model, position: model.mainPosition, activeArea: fills ? nil : turn.rect(shape))
                 }
                 if !fills {
                     FormatMask(frame: turn.rect(shape))
@@ -149,13 +155,12 @@ struct CameraView: View {
         return ZStack(alignment: .topLeading) {
             ForEach([(model.mainPosition, first), (selfie, second)], id: \.0) { position, half in
                 let rect = turn.rect(half.offsetBy(dx: shape.minX, dy: shape.minY))
-                CameraPreview(engine: model.engine, position: position)
+                InteractivePreview(model: model, position: position)
                     .frame(width: rect.width, height: rect.height)
                     .clipped()
                     .position(x: rect.midX, y: rect.midY)
             }
         }
-        .accessibilityHidden(true)
     }
 
     private func overPreview(_ turn: CameraTurn, _ chrome: CameraChrome, shape: CGRect, windowArea: CGRect, insideShape: Bool) -> some View {
@@ -163,7 +168,7 @@ struct CameraView: View {
         return ZStack {
             // U03/U06: while the phone is held the wrong way the hint has the preview to itself.
             if let selfie = model.selfiePosition, !model.needsRotation, !model.showsHalves {
-                let chipBottom = model.isSurprise ? chipHeight.map { chrome.surpriseChip.minY + $0 } : nil
+                let chipBottom = model.isSurprise || model.repeating != nil ? chipHeight.map { chrome.surpriseChip.minY + $0 } : nil
                 AdjustableSelfieWindow(
                     placement: $model.settings.selfieWindow, showsSheet: $adjustsSelfie,
                     layout: chrome.selfieWindow(in: windowArea, insideShape: insideShape, chipBottom: chipBottom),
@@ -185,10 +190,15 @@ struct CameraView: View {
                 FormatLockedChip(format: model.format)
                     .rotationEffect(spin(turn))
                     .turned(chrome.lockChip, turn, direction: direction)
+                zoomLabel(turn, chrome.zoomLabel(above: chrome.lockChip), direction, spins: true)
             } else {
                 buttons(turn, chrome, direction)
                 if model.isSurprise {
                     SurpriseChip()
+                        .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { chipHeight = $0 }
+                        .turned(chrome.surpriseChip, turn, alignment: chrome.leading(.top), direction: direction)
+                } else if let repeating = model.repeating {
+                    SurpriseChip(title: Text("Then & Now · \(ThenNow.dateText(repeating))", bundle: .module), id: "camera.thenNow")
                         .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { chipHeight = $0 }
                         .turned(chrome.surpriseChip, turn, alignment: chrome.leading(.top), direction: direction)
                 }
@@ -235,13 +245,17 @@ struct CameraView: View {
         let sideways = turn.hold.isLandscape
         let withDuration = model.notice == nil && !model.showsSingleCameraNote && model.mode == .video
         let picker = chrome.formatPicker(withDuration: withDuration)
+        let zoom = chrome.zoomLabel(above: picker)
+        // The notes stand on the zoom label when it shows.
+        let base = showsZoomLabel ? zoom : picker
         if let notice = model.notice {
             CameraNote(notice)
-                .turned(chrome.note(above: picker, gap: model.mode == .video ? 17 : 20), turn, alignment: .bottom, direction: direction)
+                .turned(chrome.note(above: base, gap: model.mode == .video ? 17 : 20), turn, alignment: .bottom, direction: direction)
         } else if model.showsSingleCameraNote {
             CameraNote(icon: .glyphInfo, text: Text("This iPhone can use one camera at a time. Tap ↻ to switch between you and the world.", bundle: .module), id: "camera.singleNote")
-                .turned(chrome.note(above: picker, gap: 20), turn, alignment: .bottom, direction: direction)
+                .turned(chrome.note(above: base, gap: 20), turn, alignment: .bottom, direction: direction)
         }
+        zoomLabel(turn, zoom, direction, spins: false)
         FormatPicker(selection: model.format) { format in
             withAnimation(.easeInOut(duration: 0.3)) { model.setFormat(format) }
         }
@@ -249,6 +263,17 @@ struct CameraView: View {
         if withDuration {
             DurationPicker(selection: $model.settings.videoLength)
                 .turned(chrome.durationPicker, turn, alignment: Alignment(horizontal: sideways ? chrome.physical(right: false) : .center, vertical: .center), direction: direction)
+        }
+    }
+
+    private var showsZoomLabel: Bool { model.mainZoom != nil && !model.needsRotation }
+
+    @ViewBuilder
+    private func zoomLabel(_ turn: CameraTurn, _ box: CGRect, _ direction: LayoutDirection, spins: Bool) -> some View {
+        if showsZoomLabel, let zoom = model.mainZoom {
+            ZoomLabel(zoom: zoom) { model.nextZoomStop() }
+                .rotationEffect(spins ? spin(turn) : .zero)
+                .turned(box, turn, direction: direction)
         }
     }
 
@@ -299,7 +324,9 @@ struct CameraView: View {
 
     /// VoiceOver on the dimmed shutter (U07).
     private var rotateHint: Text {
-        model.format == .landscape
+        // A photo isn't recorded: the line under its shutter (rev-capture).
+        if model.mode == .photo { return RotateReason.text(.photo, model.format) }
+        return model.format == .landscape
             ? Text("Turn your phone sideways to record 16:9.", bundle: .module, comment: "Camera (U07): VoiceOver hint on the dimmed shutter while the phone is upright and 16:9 is picked")
             : Text("Turn your phone upright to record \(model.format.label).", bundle: .module, comment: "Camera (U07): VoiceOver hint on the dimmed shutter while the phone is sideways, e.g. 'Turn your phone upright to record 9:16.'")
     }
@@ -499,8 +526,8 @@ private struct ModeSwitch: View {
                         .opacity(mode == value ? 1 : 0)
                 }
             }
-            // Sideways each row spans the column, so the target stays wide where it is short.
-            .frame(minWidth: isVertical ? 124 : nil, minHeight: isVertical ? 24 : Size.minimumTapTarget, alignment: isVertical ? .center : .top)
+            // Sideways each row spans the column (§V18).
+            .frame(minWidth: isVertical ? 124 : nil, minHeight: Size.minimumTapTarget, alignment: isVertical ? .center : .top)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -537,15 +564,18 @@ private struct DurationPicker: View {
     }
 }
 
-/// C01s: mint hand-cut chip with a coral star.
+/// C01s: mint hand-cut chip with a coral star; P8.8 GG02 says which moment is captured again in it.
 private struct SurpriseChip: View {
+    var title = Text("A little surprise", bundle: .module)
+    var id = "camera.surprise"
+
     var body: some View {
         HStack(spacing: 8) {
             Icon.markStarSmall.image
                 .resizable()
                 .frame(width: 16, height: 16)
                 .foregroundStyle(CameraPalette.star)
-            Text("A little surprise", bundle: .module)
+            title
                 .textStyle(.hand)
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 .foregroundStyle(CameraPalette.chipText)
@@ -555,7 +585,7 @@ private struct SurpriseChip: View {
         .frame(minHeight: 34)
         .background(ChipBlob().fill(CameraPalette.chip))
         .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("camera.surprise")
+        .accessibilityIdentifier(id)
     }
 }
 
@@ -613,7 +643,7 @@ private struct CameraNote: View {
         .padding(.trailing, 16)
         .padding(.top, 14)
         .padding(.bottom, 16)
-        .background(CameraPalette.background.opacity(0.88), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .background(CameraPalette.background.opacity(0.88), in: HandCutCard(cornerRadius: 18))
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(id)
         .onChange(of: announcement, initial: true) { _, announcement in
@@ -622,20 +652,27 @@ private struct CameraNote: View {
     }
 }
 
-/// Hosts an engine's preview layer.
+/// Hosts an engine's preview layer; with `gestures`, it takes taps, long presses and pinches (P1).
 struct CameraPreview: UIViewRepresentable {
     let engine: any CaptureEngine
     let position: CameraPosition
+    var gestures: Gestures?
 
     func makeUIView(context _: Context) -> PreviewView { PreviewView() }
 
     func updateUIView(_ view: PreviewView, context _: Context) {
         view.host(engine, position)
+        view.gestures = gestures
     }
 
     final class PreviewView: UIView {
         private var hosted: CALayer?
         private var hostedPosition: CameraPosition?
+        var previewLayer: CALayer? { hosted }
+        var gestures: Gestures? {
+            didSet { if (gestures == nil) != (oldValue == nil) { installGestures() } }
+        }
+        private var recognizers: [UIGestureRecognizer] = []
 
         func host(_ engine: any CaptureEngine, _ position: CameraPosition) {
             guard position != hostedPosition else { return }
@@ -654,6 +691,45 @@ struct CameraPreview: UIViewRepresentable {
             CATransaction.setDisableActions(true)
             hosted?.frame = bounds
             CATransaction.commit()
+        }
+
+        private func installGestures() {
+            recognizers.forEach(removeGestureRecognizer)
+            recognizers = []
+            guard gestures != nil else { return }
+            let tap = UITapGestureRecognizer(target: self, action: #selector(tapped))
+            let press = UILongPressGestureRecognizer(target: self, action: #selector(pressed))
+            press.minimumPressDuration = 0.6
+            let pinch = UIPinchGestureRecognizer(target: self, action: #selector(pinched))
+            tap.require(toFail: press)
+            [tap, press, pinch].forEach(addGestureRecognizer)
+            recognizers = [tap, press, pinch]
+        }
+
+        /// Only inside the format's frame, where the picture is.
+        override func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
+            guard recognizers.contains(recognizer) else { return super.gestureRecognizerShouldBegin(recognizer) }
+            guard let area = gestures?.activeArea else { return gestures != nil }
+            return area.contains(recognizer.location(in: self))
+        }
+
+        @objc private func tapped(_ recognizer: UITapGestureRecognizer) {
+            let point = recognizer.location(in: self)
+            gestures?.tap(devicePoint(point), point)
+        }
+
+        @objc private func pressed(_ recognizer: UILongPressGestureRecognizer) {
+            guard recognizer.state == .began else { return }
+            let point = recognizer.location(in: self)
+            gestures?.press(devicePoint(point), point)
+        }
+
+        @objc private func pinched(_ recognizer: UIPinchGestureRecognizer) {
+            switch recognizer.state {
+            case .changed: gestures?.pinch(Double(recognizer.scale), false)
+            case .ended, .cancelled, .failed: gestures?.pinch(Double(recognizer.scale), true)
+            default: break
+            }
         }
     }
 }

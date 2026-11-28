@@ -68,6 +68,22 @@ struct SimulatedCaptureEngineTests {
         #expect(clip.selfieURL == nil)
     }
 
+    /// A take stopped early: its limit's timer doesn't stop the next take.
+    @Test func anEarlyStopDoesNotLeaveItsTimerForTheNextTake() async throws {
+        let engine = SimulatedCaptureEngine(multiCam: false)
+        _ = await engine.start()
+        async let first = engine.record(limit: .seconds(1))
+        while await !engine.isRecording { try await Task.sleep(for: .milliseconds(20)) }
+        await engine.stopRecording()
+        _ = try await first
+        async let second = engine.record(limit: nil)
+        while await !engine.isRecording { try await Task.sleep(for: .milliseconds(20)) }
+        try await Task.sleep(for: .seconds(1.5))
+        #expect(await engine.isRecording)
+        await engine.stopRecording()
+        _ = try await second
+    }
+
     @Test func oneRecordingAtATime() async throws {
         let engine = SimulatedCaptureEngine()
         _ = await engine.start()
@@ -80,6 +96,15 @@ struct SimulatedCaptureEngineTests {
 }
 
 struct AVCaptureEngineTests {
+    /// Sideways the front camera's photos and videos take the other half turn (they came out upside down); upright and the back
+    /// camera stay as they were.
+    @Test func sidewaysTheFrontCameraRecordsTheOtherWayRound() {
+        #expect(AVCaptureEngine.recordingAngle(0, for: .front) == 180)
+        #expect(AVCaptureEngine.recordingAngle(180, for: .front) == 0)
+        #expect(AVCaptureEngine.recordingAngle(90, for: .front) == 90)
+        for angle: CGFloat in [0, 90, 180] { #expect(AVCaptureEngine.recordingAngle(angle, for: .back) == angle) }
+    }
+
     /// The simulator has no cameras: starting reports it instead of crashing.
     @Test @MainActor func startWithoutCamerasFails() async {
         let engine = AVCaptureEngine()
@@ -106,6 +131,34 @@ struct CapturePressurePolicyTests {
     @Test func aRecordingIsNeverCutAndOneCameraHasNothingToDrop() {
         #expect(!Policy.response(to: .critical, setup: .dual, isRecording: true).dropsSelfie)
         #expect(!Policy.response(to: .critical, setup: .single(.front), isRecording: false).dropsSelfie)
+    }
+
+    @Test func reliefNeverRaisesTheFrameRateAboveTheBudget() {
+        #expect(Policy.response(to: .nominal, setup: .dual, isRecording: false, frameRateCap: 24).frameRate == 24)
+        #expect(Policy.response(to: .critical, setup: .dual, isRecording: false, frameRateCap: 24).frameRate == 15)
+    }
+
+    /// rev-capture 9: a hidden selfie window records one camera, with all the room the two would have shared.
+    @Test func oneCameraRecordsWithTheWholeBudget() async throws {
+        let engine = SimulatedCaptureEngine(freeBytes: 230_000_000)
+        _ = await engine.start()
+        await #expect(throws: CaptureError.lowStorage) { try await engine.record(limit: .milliseconds(100)) }
+        let video = try await engine.record(limit: .milliseconds(100), only: .back)
+        defer { try? FileManager.default.removeItem(at: video.mainURL) }
+        #expect(video.mainPosition == .back && video.selfieURL == nil)
+        let front = try await engine.record(limit: .milliseconds(100), only: .front)
+        defer { try? FileManager.default.removeItem(at: front.mainURL) }
+        #expect(front.mainPosition == .front && front.selfieURL == nil)
+    }
+
+    /// P1.1: the virtual rear camera at every width first, then the lens's own camera; never wider than the size.
+    @Test func dualTiersTryTheVirtualCameraFirst() {
+        #expect(Policy.dualTiers(hasVirtualPair: true, maxWidth: 1920) == [
+            .init(virtualBack: true, width: 1920), .init(virtualBack: true, width: 1280), .init(virtualBack: true, width: 640),
+            .init(virtualBack: false, width: 1920), .init(virtualBack: false, width: 1280), .init(virtualBack: false, width: 640),
+        ])
+        #expect(Policy.dualTiers(hasVirtualPair: false, maxWidth: 1280) == [.init(virtualBack: false, width: 1280), .init(virtualBack: false, width: 640)])
+        #expect(Policy.dualFrameRates == Policy.dualFrameRates.sorted(by: >))
     }
 
     @Test func dualFormatsStepDown() {
@@ -182,5 +235,15 @@ struct CaptureInterruptionTests {
         await engine.simulateInterruptionEnded()
         #expect(await events.next() == .interrupted(.background))
         #expect(await events.next() == .resumed)
+    }
+}
+
+struct CameraZoomReachTests {
+    /// The 0.5x/1x pair and a 1x lens go to 10×; a 5× telephoto alone to 25×, a 3× one to 15×, as the Camera app.
+    @Test func aLongerLensZoomsToFiveTimesItsOwn() {
+        #expect(CameraZoom.maxShown(multiplier: 0.5) == 10)
+        #expect(CameraZoom.maxShown(multiplier: 1) == 10)
+        #expect(CameraZoom.maxShown(multiplier: 5) == 25)
+        #expect(CameraZoom.maxShown(multiplier: 3) == 15)
     }
 }

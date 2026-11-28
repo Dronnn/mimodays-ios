@@ -11,6 +11,8 @@ public enum MomentOrigin: String, Codable, CaseIterable, Sendable {
 public enum MediaType: String, Codable, CaseIterable, Sendable {
     case photo
     case video
+    /// P8.11: words only, the body in `note` and the caption in `title`; no media. Needs backup version 2.
+    case text
 }
 
 public enum MomentStatus: String, Codable, CaseIterable, Sendable {
@@ -28,6 +30,8 @@ public enum MediaRole: String, Codable, CaseIterable, Sendable {
     case composedPreview
     case thumbnail
     case audioSource
+    /// P8.6: an imported Live Photo's paired motion, next to its still (the main source). Needs backup version 2.
+    case livePhotoMotion
 }
 
 public enum LocationPrecision: String, Codable, CaseIterable, Sendable {
@@ -125,6 +129,9 @@ public enum MovieSourceKind: String, Codable, CaseIterable, Sendable {
     case onThisDay
     /// The moments at one place on the map (`momentIDs`).
     case place
+    /// P8.9: one second per day of `start`...`end` (a month or a year), the moments in `momentIDs` as chosen.
+    /// Needs backup version 2.
+    case oneSecondPerDay
 }
 
 /// Which moments a movie is built from.
@@ -334,4 +341,31 @@ public enum AppearancePreference: String, Codable, CaseIterable, Sendable {
     case system
     case light
     case dark
+}
+
+/// P8.10: a private mark on a moment, set only by the person. Stored by its stable code, never by its name.
+public enum Mood: String, CaseIterable, Codable, Sendable {
+    case joyful
+    case calm
+    case okay
+    case low
+    case heavy
+
+    public var emoji: String {
+        switch self {
+        case .joyful: "😄"
+        case .calm: "😌"
+        case .okay: "🙂"
+        case .low: "😕"
+        case .heavy: "😞"
+        }
+    }
+}
+
+public extension Moment {
+    /// An unknown code (from a newer version's backup) reads as no mood.
+    var mood: Mood? {
+        get { moodRaw.flatMap(Mood.init(rawValue:)) }
+        set { moodRaw = newValue?.rawValue }
+    }
 }

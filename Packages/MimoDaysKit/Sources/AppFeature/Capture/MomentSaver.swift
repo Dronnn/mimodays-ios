@@ -25,6 +25,13 @@ struct MomentDraft {
     var place: ReviewPlace?
     /// E05 marks what came from Photos; nil means a surprise or a manual capture, by `promptID`.
     var origin: MomentOrigin?
+    /// P8.8: the moment this captures again; linked on save if it's still there.
+    var repeatOf: UUID?
+    /// P8.4, P8.10.
+    var tags: [String] = []
+    var mood: Mood?
+    /// The id to save under; a moment already saved with it is the same save again (rev-capture 19).
+    var momentID: UUID?
 }
 
 enum SaveError: Error, Equatable {
@@ -51,7 +58,12 @@ struct MomentSaver {
 
     func save(_ draft: MomentDraft) async throws -> Moment {
         let capture = draft.capture
-        try checkSpace(for: [capture.mainURL, capture.selfieURL, draft.voice?.url].compactMap(\.self))
+        // Saved already, and iOS ended the app before the draft went: nothing is copied twice.
+        if let id = draft.momentID, let saved = try? context.fetch(FetchDescriptor<Moment>(predicate: #Predicate { $0.id == id })).first {
+            capture.discardFiles()
+            return saved
+        }
+        try checkSpace(for: [capture.mainURL, capture.selfieURL, capture.motionURL, draft.voice?.url].compactMap(\.self))
         var written: [String] = []
         var composedPhoto: URL?
         do {
@@ -62,7 +74,7 @@ struct MomentSaver {
                 if let halves {
                     composedPhoto = try? await PhotoComposer.compose(mainURL: capture.mainURL, selfieURL: selfieURL, halves: halves)
                 } else if let window {
-                    composedPhoto = try? await PhotoComposer.compose(mainURL: capture.mainURL, selfieURL: selfieURL, window: window)
+                    composedPhoto = try? await PhotoComposer.compose(mainURL: capture.mainURL, selfieURL: selfieURL, window: window, format: capture.format)
                 }
             }
             let mainRole = role(capture.mainPosition)
@@ -72,16 +84,22 @@ struct MomentSaver {
                 if case let .video(video) = capture.media { selfie.startOffset = video.selfieOffset }
                 media.append(selfie)
             }
+            // A Live Photo's motion must play, or the save fails: it is never dropped quietly.
+            if let motionURL = capture.motionURL {
+                media.append(try await stored(motionURL, role: .livePhotoMotion, isVideo: true, written: &written))
+            }
             if let composedPhoto {
                 media.append(try await stored(composedPhoto, role: .composedPreview, isVideo: false, area: .derived, written: &written))
             }
             if let thumbnail = try? await thumbnail(capture, composedPhoto: composedPhoto, window: window, halves: halves) {
+                // Gone whether it is kept or the copy fails (rev-capture).
+                defer { try? FileManager.default.removeItem(at: thumbnail) }
                 media.append(try await stored(thumbnail, role: .thumbnail, isVideo: false, area: .derived, written: &written))
-                try? FileManager.default.removeItem(at: thumbnail)
             }
 
             let moment = Moment(
-                captured: capture.capturedAt, origin: draft.origin ?? (draft.promptID == nil ? .manual : .randomPrompt),
+                id: draft.momentID ?? UUID(), captured: capture.capturedAt,
+                origin: draft.origin ?? (draft.promptID == nil ? .manual : .randomPrompt),
                 mediaType: isPhoto ? .photo : .video, promptID: draft.promptID, createdAt: clock.now()
             )
             let caption = draft.caption.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -98,11 +116,15 @@ struct MomentSaver {
             }
             moment.pipLayout = layout
             moment.captureFormat = capture.format
-            let voiceNote = try draft.voice.map { voice in
-                let file = try store.store(copyOf: voice.url, in: .originals)
+            moment.repeatOfMomentID = ThenNow.source(for: draft.repeatOf, in: context)
+            moment.tags = draft.tags
+            moment.mood = draft.mood
+            var voiceNote: MomentVoiceNote?
+            if let voice = draft.voice {
+                let file = try await store.storeDetached(copyOf: voice.url, in: .originals)
                 written.append(file.relativePath)
                 let transcript = voice.transcript?.trimmingCharacters(in: .whitespacesAndNewlines)
-                return MomentVoiceNote(
+                voiceNote = MomentVoiceNote(
                     relativePath: file.relativePath, duration: voice.duration, recordedAt: voice.recordedAt,
                     transcript: transcript?.isEmpty == false ? transcript : nil
                 )
@@ -134,6 +156,24 @@ struct MomentSaver {
         }
     }
 
+    /// P8.6 "Keep motion": a Live Photo's motion joins the moment that already has its still. Nothing changes if it
+    /// doesn't play or can't be kept; the picked file stays for the caller to remove.
+    func attachMotion(_ url: URL, to moment: Moment) async throws {
+        guard moment.livePhotoMotion == nil else { return }
+        try checkSpace(for: [url])
+        var written: [String] = []
+        do {
+            let media = try await stored(url, role: .livePhotoMotion, isVideo: true, written: &written)
+            moment.media.append(media)
+            moment.modifiedAt = clock.now()
+            try context.save()
+        } catch {
+            context.rollback()
+            written.forEach { try? store.remove($0) }
+            throw error as? SaveError ?? .failed
+        }
+    }
+
     /// Copies, the composite and a thumbnail need about the sources' size twice, plus the reserve.
     private func checkSpace(for files: [URL]) throws {
         guard let free = freeBytes() else { return }
@@ -151,7 +191,7 @@ struct MomentSaver {
     private func stored(
         _ url: URL, role: MediaRole, isVideo: Bool, area: MediaStore.Area = .originals, written: inout [String]
     ) async throws -> MomentMedia {
-        let file = try store.store(copyOf: url, in: area)
+        let file = try await store.storeDetached(copyOf: url, in: area)
         written.append(file.relativePath)
         let info = isVideo ? try await Self.videoInfo(url) : try Self.imageInfo(url)
         return MomentMedia(
@@ -194,7 +234,7 @@ struct MomentSaver {
         return window.map { PhotoComposer.compose(main: main, selfie: selfie, window: $0) } ?? main
     }
 
-    private struct Info {
+    struct Info {
         var width: Int
         var height: Int
         var orientation = 1
@@ -203,7 +243,7 @@ struct MomentSaver {
         var hasAudio = false
     }
 
-    private static func imageInfo(_ url: URL) throws -> Info {
+    static func imageInfo(_ url: URL) throws -> Info {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
               let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
               let width = properties[kCGImagePropertyPixelWidth] as? Int,
@@ -212,7 +252,7 @@ struct MomentSaver {
     }
 
     /// Upright size, codec FourCC, duration and audio presence.
-    private static func videoInfo(_ url: URL) async throws -> Info {
+    static func videoInfo(_ url: URL) async throws -> Info {
         let asset = AVURLAsset(url: url)
         guard let track = try await asset.loadTracks(withMediaType: .video).first else { throw SaveError.failed }
         let (natural, transform, formats) = try await track.load(.naturalSize, .preferredTransform, .formatDescriptions)

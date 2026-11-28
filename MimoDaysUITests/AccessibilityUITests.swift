@@ -34,7 +34,8 @@ final class AccessibilityUITests: XCTestCase {
         shot.lifetime = .deleteOnSuccess
         add(shot)
         // A busy CI machine can run out of the audit's own time (F3: "Audit failed to complete in time", with the
-        // keyboard up on a full library); that is the machine, not the screen, so it gets one more go.
+        // keyboard up on a full library; or XCTest's "Timed out while running accessibility audit"); that is the
+        // machine, not the screen, so it gets one more go.
         for attempt in 1...2 {
             do {
                 try app.performAccessibilityAudit(for: XCUIAccessibilityAuditType.all.subtracting(.contrast)) { issue in
@@ -44,7 +45,7 @@ final class AccessibilityUITests: XCTestCase {
                     return true
                 }
                 return
-            } catch where attempt == 1 && "\(error)".localizedCaseInsensitiveContains("in time") {
+            } catch where attempt == 1 && ["in time", "timed out"].contains(where: "\(error)".localizedCaseInsensitiveContains) {
                 continue
             }
         }
@@ -53,7 +54,8 @@ final class AccessibilityUITests: XCTestCase {
     /// What the audit reports that isn't so, each checked on screenshots at the default size and at AX3
     /// (2026-11-16): letter-spaced capitals (`labelCaps`) and text fields reported as clipped though shown whole; the
     /// keyboard's own suggestion bar; the system toolbar's Done, which iOS caps; the lens segment "Ultra wide",
-    /// shown whole on one line.
+    /// shown whole on one line. Review's chips since the second row (Tags, Mood): "Voice note" and the Mood chip's
+    /// emoji are reported clipped though drawn whole (screenshots of the failing audit, 2026-11-22).
     @MainActor
     private func isKnownFalsePositive(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
         guard let element = issue.element else { return false }
@@ -61,7 +63,8 @@ final class AccessibilityUITests: XCTestCase {
         case .textClipped:
             let label = element.label
             let isSpacedCaps = label == label.uppercased() && label.contains { $0.isLetter }
-            return isSpacedCaps || element.elementType == .textField || label == "Ultra wide"
+            let isEmoji = !label.isEmpty && label.unicodeScalars.allSatisfy { $0.properties.isEmojiPresentation || $0.value == 0xFE0F }
+            return isSpacedCaps || isEmoji || element.elementType == .textField || ["Ultra wide", "Voice note"].contains(label)
         case .sufficientElementDescription:
             let keyboard = app.keyboards.firstMatch
             return element.label.isEmpty && keyboard.exists && element.frame.minY >= keyboard.frame.minY - 50
@@ -120,6 +123,45 @@ final class AccessibilityUITests: XCTestCase {
         app.tabBars.firstMatch.buttons.element(boundBy: 1).tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "memories.tile").firstMatch.waitForExistence(timeout: 20))
         try audit("memories")
+    }
+
+    /// P4.4: the calendar's month and year, whose days and months Voice Control reaches by the words shown.
+    @MainActor
+    func testTheCalendarPassesTheAudit() throws {
+        launch(.populated)
+        app.tabBars.firstMatch.buttons.element(boundBy: 1).tap()
+        let calendar = app.buttons["Calendar"]
+        XCTAssertTrue(calendar.waitForExistence(timeout: 20))
+        calendar.tap()
+        let title = app.buttons["calendar.title"]
+        XCTAssertTrue(title.waitForExistence(timeout: 10))
+        try audit("calendar month")
+        title.tap()
+        XCTAssertTrue(app.buttons["calendar.month.11"].waitForExistence(timeout: 5))
+        try audit("calendar year")
+    }
+
+    /// P4.4: the movie editor, whose clip trim and timeline gestures have named controls.
+    @MainActor
+    func testTheMovieEditorPassesTheAudit() throws {
+        launch(.movie)
+        app.tabBars.firstMatch.buttons.element(boundBy: 3).tap()
+        let new = app.buttons["movies.new"]
+        XCTAssertTrue(new.waitForExistence(timeout: 10))
+        new.tap()
+        let thisYear = app.buttons["newMovie.source.thisYear"]
+        XCTAssertTrue(thisYear.waitForExistence(timeout: 5))
+        thisYear.tap()
+        app.buttons["newMovie.next"].firstMatch.tap()
+        let full = app.buttons["newMovie.length.full"]
+        XCTAssertTrue(full.waitForExistence(timeout: 5))
+        full.tap()
+        app.buttons["newMovie.next"].firstMatch.tap()
+        let build = app.buttons["newMovie.build"]
+        XCTAssertTrue(build.waitForExistence(timeout: 5))
+        build.tap()
+        XCTAssertTrue(app.buttons["editor.export"].waitForExistence(timeout: 20))
+        try audit("movie editor")
     }
 
     @MainActor

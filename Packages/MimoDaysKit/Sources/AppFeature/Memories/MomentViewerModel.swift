@@ -6,12 +6,17 @@ import os
 import Persistence
 import SwiftData
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// What screens need to read moments and their media; set once at the root.
 struct MediaLibrary {
     let context: ModelContext
     let store: MediaStore
     let thumbnails: ThumbnailPipeline
+    /// P3.5: who reads moments' files now; nil where nothing makes videos smaller.
+    var use: MediaUse? = nil
+    /// P3.6: what was moved to the person's folder.
+    var archive: OriginalArchive? = nil
 }
 
 extension EnvironmentValues {
@@ -70,8 +75,14 @@ struct ViewerMoment: Equatable, Identifiable {
         var aspectRatio: CGFloat { pixelSize.height > 0 ? pixelSize.width / pixelSize.height : 3.0 / 4.0 }
     }
 
+    /// P8.8: how many times this moment, or the one it repeats, was taken again; 0 when never.
+    var thenNowRepeats = 0
+    /// P8.6: an imported Live Photo's motion.
+    var motionPath: String?
     var id: UUID
     var captured: CaptureTime
+    /// The day it's kept under, as Settings › Memories › Days labels it: its day page and hidden day are this one.
+    var localDay: Int
     var origin: MomentOrigin
     var mediaType: MediaType
     /// The shape it was recorded in: the Memory Card takes it (U20).
@@ -80,8 +91,16 @@ struct ViewerMoment: Equatable, Identifiable {
     var title: String?
     var note: String?
     var isFavorite: Bool
+    /// P8.4, P8.10: shown on the card's back.
+    var tags: [String] = []
+    var mood: Mood?
+    /// P8.3: hidden from memories on its own, and hidden because its whole day is.
+    var isHidden: Bool
+    var isHiddenWithDay = false
     var mainPath: String?
     var selfiePath: String?
+    /// The decoded pictures the card shows.
+    var picturePaths: [String] { [mainPath, selfiePath].compactMap(\.self) }
     /// The single picture made for sharing (photos).
     var composedPath: String?
     var voice: Voice?
@@ -104,6 +123,9 @@ struct ViewerMoment: Equatable, Identifiable {
         let summary = MomentSummary(moment)
         id = moment.id
         captured = summary.captured
+        localDay = moment.localDay
+        tags = moment.tags
+        mood = moment.mood
         origin = moment.origin
         mediaType = moment.mediaType
         format = moment.captureFormat
@@ -111,9 +133,11 @@ struct ViewerMoment: Equatable, Identifiable {
         title = moment.title
         note = moment.note.flatMap { $0.isEmpty ? nil : $0 }
         isFavorite = moment.isFavorite
+        isHidden = moment.isHiddenFromMemories
         mainPath = summary.mainPath
         selfiePath = summary.selfiePath
         composedPath = moment.media.first { $0.role == .composedPreview }?.relativePath
+        motionPath = moment.mediaType == .photo ? moment.livePhotoMotion?.relativePath : nil
         collections = moment.memberships.compactMap { $0.collection.map { CollectionLink(id: $0.id, title: $0.title) } }
             .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
         voice = moment.voiceNotes.first.map { Voice(path: $0.relativePath, duration: $0.duration, transcript: $0.transcript) }
@@ -134,8 +158,8 @@ struct ViewerMoment: Equatable, Identifiable {
                 timing: VideoTiming(
                     duration: main.duration ?? 0, selfieOffset: selfie?.startOffset ?? 0, hasAudio: main.hasAudio,
                     mainPosition: main.role == .frontSource ? .front : .back,
-                    window: layout?.windowFrame(in: pixelSize),
-                    halves: layout?.isHalves == true ? moment.captureFormat : nil
+                    window: layout?.windowFrame(in: MomentComposition.formatCrop(pixelSize, moment.captureFormat).size),
+                    halves: layout?.isHalves == true ? moment.captureFormat : nil, format: moment.captureFormat
                 ),
                 pixelSize: pixelSize, layout: layout
             )
@@ -192,17 +216,34 @@ final class MomentViewerModel {
             moments[id] = nil
             return
         }
-        let viewed = ViewerMoment(moment)
+        var viewed = ViewerMoment(moment)
+        viewed.isHiddenWithDay = MemoryVisibility(context: library.context).isDayHidden(moment.localDay)
+        viewed.thenNowRepeats = ThenNow.comparison(for: moment, in: library.context)?.repeats.count ?? 0
         moments[id] = viewed
+        // rev-library: decoded pictures stay for the pages around the one on screen only; a page further away
+        // reads them again when it comes back into view.
+        let near = nearbyIDs
+        images = images.filter { path, _ in near.contains { moments[$0]?.picturePaths.contains(path) == true } }
+        guard near.contains(id) else { return loadVoiceLevels(id, viewed) }
         // The selfie as big as the main picture: swapped, it fills the card (U23).
         for (path, size) in [(viewed.mainPath, Self.photoPixels), (viewed.selfiePath, Self.photoPixels)] {
             guard let path, images[path] == nil, let url = url(path),
                   let image = try? await library.thumbnails.thumbnail(for: url, maxPixelSize: size) else { continue }
             images[path] = UIImage(cgImage: image)
         }
+        loadVoiceLevels(id, viewed)
+    }
+
+    private func loadVoiceLevels(_ id: UUID, _ viewed: ViewerMoment) {
         if let voice = viewed.voice, voiceLevels[id] == nil, let url = url(voice.path) {
             voiceLevels[id] = VoiceWaveform.read(url, bars: Self.voiceBars)?.levels ?? []
         }
+    }
+
+    /// The page on screen and two either side: the lazy pager lays out the next ones before they show.
+    private var nearbyIDs: Set<UUID> {
+        guard let current, let index = ids.firstIndex(of: current) else { return Set(current.map { [$0] } ?? []) }
+        return Set(ids[max(index - 2, 0)...min(index + 2, ids.count - 1)])
     }
 
     /// Moments deleted elsewhere meanwhile (another viewer opened from this one) leave the pager too.
@@ -221,6 +262,33 @@ final class MomentViewerModel {
         } catch {
             logger.error("Saving the favourite failed: \(error.localizedDescription, privacy: .public)")
         }
+    }
+
+    /// P8.3: a hide or show that couldn't be saved, for "Try again".
+    private(set) var failedVisibility: (id: UUID, hidden: Bool)?
+
+    /// Hide from memories, or Show in memories: at once, no question (BB01).
+    func setHidden(_ hidden: Bool, _ id: UUID) {
+        guard let moment = fetch(id) else { return }
+        failedVisibility = nil
+        do {
+            try MemoryVisibility.setHidden(hidden, moment, in: library.context)
+            moments[id]?.isHidden = hidden
+        } catch {
+            library.context.rollback()
+            failedVisibility = (id, hidden)
+            logger.error("Hiding the moment failed: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    /// After the alert's own dismissal, which clears the failure: a second one brings a fresh alert.
+    func retryVisibility() {
+        guard let failed = failedVisibility else { return }
+        Task { self.setHidden(failed.hidden, failed.id) }
+    }
+
+    func dismissVisibilityFailure() {
+        failedVisibility = nil
     }
 
     /// Movie drafts that use the moment (M15's note).
@@ -352,7 +420,7 @@ final class MomentViewerModel {
         }
         if var video = viewed.video {
             video.layout = saved
-            video.timing.window = saved.windowFrame(in: video.pixelSize)
+            video.timing.window = saved.windowFrame(in: MomentComposition.formatCrop(video.pixelSize, viewed.format).size)
             video.timing.halves = saved.isHalves ? viewed.format : nil
             moments[id]?.video = video
         } else {
@@ -392,7 +460,10 @@ final class MomentViewerModel {
                       let main = url(viewed.mainPath), let selfie = url(viewed.selfiePath) {
                 let composed = layout.isHalves
                     ? try await PhotoComposer.compose(mainURL: main, selfieURL: selfie, halves: viewed.format)
-                    : try await PhotoComposer.compose(mainURL: main, selfieURL: selfie, window: layout.windowFrame(in: photo.pixelSize))
+                    : try await PhotoComposer.compose(
+                        mainURL: main, selfieURL: selfie,
+                        window: layout.windowFrame(in: MomentComposition.formatCrop(photo.pixelSize, viewed.format).size), format: viewed.format
+                    )
                 defer { try? FileManager.default.removeItem(at: composed) }
                 moments[viewed.id]?.composedPath = try replace(.composedPreview, of: viewed.id, with: composed)
                 guard let image = await ReviewModel.still(composed, maxPixelSize: MomentSaver.thumbnailSize, at: 0)?.cgImage else { return }
@@ -413,12 +484,23 @@ final class MomentViewerModel {
     /// Stores a copy of `file` as the moment's media of that role, then removes the old file. The new path.
     @discardableResult
     private func replace(_ role: MediaRole, of id: UUID, with file: URL) throws -> String? {
-        guard let media = fetch(id)?.media.first(where: { $0.role == role }) else { return nil }
+        guard let moment = fetch(id) else { return nil }
+        let existing = moment.media.first { $0.role == role }
+        let info = existing == nil ? try MomentSaver.imageInfo(file) : nil
         let stored = try library.store.store(copyOf: file, in: .derived)
-        let old = media.relativePath
-        media.relativePath = stored.relativePath
-        media.checksum = stored.checksum
-        media.byteCount = stored.byteCount
+        var old: String?
+        if let media = existing {
+            old = media.relativePath
+            media.relativePath = stored.relativePath
+            media.checksum = stored.checksum
+            media.byteCount = stored.byteCount
+        } else if let info {
+            // A save whose composite failed has none yet: it's made now (rev-capture 14).
+            moment.media.append(MomentMedia(
+                role: role, relativePath: stored.relativePath, uniformType: UTType(filenameExtension: file.pathExtension)?.identifier ?? "public.jpeg",
+                pixelWidth: info.width, pixelHeight: info.height, checksum: stored.checksum, byteCount: stored.byteCount, orientation: info.orientation
+            ))
+        }
         do {
             try library.context.save()
         } catch {
@@ -426,7 +508,7 @@ final class MomentViewerModel {
             try? library.store.remove(stored.relativePath)
             throw error
         }
-        try? library.store.remove(old)
+        if let old { try? library.store.remove(old) }
         return stored.relativePath
     }
 

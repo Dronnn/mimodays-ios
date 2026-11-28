@@ -26,6 +26,8 @@ struct TodayView: View {
     @State private var asker = PermissionAsker()
     @Environment(\.permissions) private var permissions
     @State private var heroHalves: CaptureFormat?
+    /// P8.5: the day Find moments in Photos is open for.
+    @State private var photosDay: Int?
 
     var body: some View {
         ScrollView {
@@ -38,6 +40,7 @@ struct TodayView: View {
         .scrollBounceBehavior(.basedOnSize)
         .background(ColorToken.canvas.color.ignoresSafeArea())
         .permissionExplainers(asker)
+        .photoDaySuggestions(day: $photosDay)
         .toolbar(.hidden, for: .navigationBar)
         .navigationTitle(Text("Today", bundle: .module))
         .memoriesDestinations(thisYear: Calendar.current.component(.year, from: model.now))
@@ -54,6 +57,10 @@ struct TodayView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await model.refresh() } }
+        }
+        // Midnight, or a new time zone, while Today stays open.
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
+            Task { await model.refresh() }
         }
     }
 
@@ -208,6 +215,9 @@ struct TodayView: View {
                 .buttonStyle(.plain)
                 .accessibilityHidden(true)
                 .padding(.top, 17)
+                addMoment
+                    .padding(.top, 2)
+                photosSuggestions
             } else {
                 Button(action: capture) {
                     HStack(spacing: 10) {
@@ -219,8 +229,55 @@ struct TodayView: View {
                 .accessibilityIdentifier("capture")
                 .padding(.horizontal, 20)
                 .padding(.top, 20)
+                addMoment
+                    .padding(.top, 10)
+                photosSuggestions
             }
         }
+    }
+
+    /// EE01: on a day with no moment yet, the day's photos in Photos.
+    @ViewBuilder
+    private var photosSuggestions: some View {
+        if model.isTodayEmpty {
+            PhotosSuggestionsLink { photosDay = model.todayKey }
+                .accessibilityIdentifier("today.photosSuggestions")
+        }
+    }
+
+    /// DD01/DD02: "+ Add a moment" under the camera; its menu writes one (P8.11) or opens Journaling Suggestions (P8.12).
+    private var addMoment: some View {
+        Menu {
+            Button { router.open(.write) } label: {
+                Label { Text("Write a moment", bundle: .module) } icon: { Icon.glyphText.image }
+            }
+            .accessibilityIdentifier("addMoment.write")
+            if router.offersJournaling {
+                Button { router.isPickingJournaling = true } label: {
+                    Label {
+                        Text("Add from Journaling Suggestions", bundle: .module, comment: "P8.12 DD02: Today's Add a moment menu, opens Apple's picker")
+                    } icon: { Icon.glyphSparkle.image }
+                }
+                .accessibilityIdentifier("addMoment.journaling")
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Icon.glyphPlus.image
+                    .resizable()
+                    .frame(width: 14, height: 14)
+                    .accessibilityHidden(true)
+                Text("Add a moment", bundle: .module)
+                    .textStyle(.reviewChip)
+            }
+            .foregroundStyle(ColorToken.textPrimary.color)
+            .padding(.horizontal, 12)
+            .frame(minHeight: 30)
+            .background(ReviewChipBlob().fill(ColorToken.surfaceChip.color))
+            .frame(minHeight: Size.minimumTapTarget)
+            .contentShape(Rectangle())
+        }
+        .menuOrder(.fixed)
+        .accessibilityIdentifier("today.addMoment")
     }
 
     @ViewBuilder
@@ -232,7 +289,8 @@ struct TodayView: View {
                     selfie: latest.windowPath.map { heroSelfie($0) },
                     caption: model.timeText(latest.captured),
                     place: latest.place.map { Text($0) },
-                    tag: latest.origin == .randomPrompt ? Text("surprise", bundle: .module) : nil
+                    tag: latest.origin == .randomPrompt ? Text("surprise", bundle: .module) : nil,
+                    isPaper: latest.mediaType == .text
                 )
                 // H.9: held, the whole hero lifts; its video plays inside it, under the frame and caption.
                 .tileMotion(
@@ -302,7 +360,7 @@ struct TodayView: View {
                 Task {
                     if await !model.turnOn(request: { await asker.request($0, using: permissions) }), let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                 }
-            case .onItsWay, .passed: break
+            case .onItsWay, .passed, .later, .retryFailed: break
             }
         }
         .padding(.horizontal, isWide ? 0 : 18)
@@ -342,7 +400,8 @@ struct TodayView: View {
                     MomentTileLink(MemoriesRoute.moment(pager(from: moment.id))) {
                         StripTile(
                             image: model.image(moment.thumbnailPath, TodayModel.tilePixels), style: style,
-                            id: moment.id, isVideo: moment.mediaType == .video
+                            id: moment.id, isVideo: moment.mediaType == .video,
+                            paper: moment.mediaType == .text ? .some(moment.excerpt) : nil
                         )
                     }
                     .buttonStyle(.plain)
@@ -366,8 +425,15 @@ struct TodayView: View {
                     let image = model.image(moment.thumbnailPath, TodayModel.tilePixels)
                     Color(hex: 0xC9B8AA)
                         .aspectRatio(1, contentMode: .fit)
-                        .overlay { if let image { Image(uiImage: image).filling() } }
-                        .tileMotion(moment.id, isVideo: moment.mediaType == .video, still: image)
+                        .overlay {
+                            if moment.mediaType == .text {
+                                PaperTileFace(excerpt: moment.excerpt.map { String($0.prefix(TextMoment.tileExcerptLimit)) })
+                            } else if let image {
+                                Image(uiImage: image).filling()
+                            }
+                        }
+                        // The hero already plays this one: one slot, one player (rev-app 20).
+                        .tileMotion(moment.id, isVideo: moment.mediaType == .video, still: image, plays: moment.id != heroPlaying)
                         .clipShape(StripTile.shape(moment.captured.instant))
                         .background(StripTile.shadow(StripTile.shape(moment.captured.instant)))
                 }
@@ -459,6 +525,10 @@ struct TodayView: View {
 
     /// H.9: a video's main stream plays in the hero; its selfie window stays a still.
     private func heroPicture(_ latest: MomentSummary) -> HeroMedia {
+        // II06: the latest moment written in words is paper with them.
+        if latest.mediaType == .text {
+            return .view(AnyView(PaperHero(title: latest.title, excerpt: latest.excerpt)))
+        }
         guard latest.mediaType == .video, let image = model.image(latest.picturePath, TodayModel.heroPixels) else {
             return media(latest.picturePath, TodayModel.heroPixels)
         }
@@ -505,8 +575,9 @@ struct TodayView: View {
 
     /// "Photo, Today, 2:37 PM, Yerevan, with selfie" (A07).
     private func describe(_ moment: MomentSummary, withSelfie: Bool) -> Text {
-        var text = moment.mediaType == .video ? Text("Video", bundle: .module) : Text("Photo", bundle: .module)
+        var text = MemoryTile.kind(moment.mediaType)
         text = text + Text(verbatim: ", ") + model.timeText(moment.captured)
+        if let excerpt = moment.excerpt { text = text + Text(verbatim: ", ") + Text(excerpt) }
         if let place = moment.place { text = text + Text(verbatim: ", ") + Text(place) }
         if moment.origin == .randomPrompt { text = text + Text(verbatim: ", ") + Text("surprise", bundle: .module) }
         if withSelfie { text = text + Text(verbatim: ", ") + Text("with selfie", bundle: .module) }

@@ -30,7 +30,25 @@ struct AppRouterTests {
         router.open(.capture(promptID: UUID()))
         #expect(router.capture == shown && !router.isSettingsPresented && router.selectedTab == .today)
         router.capture = nil
+        // Only once the cover is gone: one still closing would take the next with it.
+        #expect(!router.isSettingsPresented)
+        router.captureDismissed()
         #expect(router.isSettingsPresented && router.held == nil)
+    }
+
+    /// P8.11: the words being written aren't cut short either, a surprise included; it opens once they're saved
+    /// or discarded.
+    @Test func everythingWaitsForWriting() {
+        let router = AppRouter(selectedTab: .memories)
+        router.open(.write)
+        #expect(router.writing != nil && router.selectedTab == .today)
+        let prompt = UUID()
+        router.open(.capture(promptID: prompt))
+        router.open(.write)
+        #expect(router.capture == nil)
+        router.writing = nil
+        router.captureDismissed()
+        #expect(router.capture?.promptID == prompt && router.writing == nil && router.held == nil)
     }
 
     @Test func surpriseOpensCameraOnTodayOverSettings() {
@@ -72,13 +90,15 @@ struct AppRouterTests {
         ("mimodays://capture?prompt=6F1C2B3A-0000-4000-8000-000000000001",
          Route.capture(promptID: UUID(uuidString: "6F1C2B3A-0000-4000-8000-000000000001"))),
         ("mimodays://capture?prompt=not-a-uuid", Route.capture(promptID: nil)),
+        ("mimodays://memory/6F1C2B3A-0000-4000-8000-000000000001", Route.memory(UUID(uuidString: "6F1C2B3A-0000-4000-8000-000000000001")!)),
+        ("mimodays://onthisday", Route.onThisDay),
     ])
     func parsesURLs(string: String, expected: Route) throws {
         let url = try #require(URL(string: string))
         #expect(AppRouter.route(from: url) == expected)
     }
 
-    @Test(arguments: ["https://today", "mimodays://unknown", "mimodays:"])
+    @Test(arguments: ["https://today", "mimodays://unknown", "mimodays:", "mimodays://memory/not-a-uuid", "mimodays://memory"])
     func rejectsForeignURLs(string: String) throws {
         let url = try #require(URL(string: string))
         #expect(AppRouter.route(from: url) == nil)
@@ -98,5 +118,33 @@ struct AppRouterTests {
     @Test func tabTitlesComeFromTheCatalog() {
         let titles = MainTab.allCases.map { String(localized: $0.title) }
         #expect(titles == ["Today", "Memories", "Map", "Movies"])
+    }
+
+    /// P2.0: a surprise tapped while the camera is up opens when it closes, if it can still be answered.
+    @Test(arguments: [true, false])
+    func aSurpriseDuringACaptureWaitsForIt(answerable: Bool) {
+        let router = AppRouter()
+        router.isAnswerable = { _ in answerable }
+        router.open(.capture(promptID: nil))
+        let id = UUID()
+        router.heldSurprise = id
+        router.open(.settings)
+        router.capture = nil
+        #expect(router.capture == nil)
+        router.captureDismissed()
+        #expect(router.capture?.promptID == (answerable ? id : nil))
+        #expect(router.isSettingsPresented == !answerable)
+    }
+
+    /// P8.8: "Capture this again" opens a plain camera that knows what it repeats; not over an open one.
+    @Test func captureAgainOpensAPlainCameraForIt() {
+        let router = AppRouter(selectedTab: .memories)
+        let source = UUID()
+        router.open(.captureAgain(source))
+        #expect(router.selectedTab == .today)
+        #expect(router.capture?.repeatOf == source && router.capture?.promptID == nil && router.capture?.isSurprise == false)
+        let shown = router.capture?.id
+        router.open(.captureAgain(UUID()))
+        #expect(router.capture?.id == shown)
     }
 }

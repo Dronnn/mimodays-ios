@@ -1,5 +1,6 @@
 import Core
 import DesignSystem
+import Persistence
 import SwiftData
 import SwiftUI
 
@@ -322,7 +323,7 @@ struct MemoriesView: View {
                 ForEach(items) { item in
                     Group {
                         if selection != nil {
-                            SelectableTile(selection: $selection, id: item.id) {
+                            SelectableTile(selection: $selection, id: item.id, shape: StripTile.shape(item.capturedAt)) {
                                 MemoryTile(item: item, detail: model.details[item.id], image: model.images[item.id], leavesRoomForMark: true)
                             }
                         } else {
@@ -342,14 +343,17 @@ struct MemoriesView: View {
     }
 
     /// "TODAY · WED, NOV 11", "YESTERDAY · TUE, NOV 10", "MON, NOV 9"; years only when it isn't this one.
-    private func dayLabel(_ key: Int) -> Text {
-        let date = Self.dayDate(key)
-        let today = LocalDay(model.now, in: calendar.timeZone).key
+    private func dayLabel(_ key: Int) -> Text { Self.dayLabel(key, now: model.now, calendar: calendar) }
+
+    /// Also P3.5's Choose videos.
+    static func dayLabel(_ key: Int, now: Date, calendar: Calendar) -> Text {
+        let date = dayDate(key)
+        let today = LocalDay(now, in: calendar.timeZone).key
         var format = Date.FormatStyle(timeZone: .gmt).weekday(.abbreviated).month(.abbreviated).day()
         if key / 10_000 != today / 10_000 { format = format.year() }
         let text = Text(date, format: format)
         if key == today { return Text("Day label today: \(text)", bundle: .module) }
-        if let yesterday = calendar.date(byAdding: .day, value: -1, to: model.now),
+        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now),
            key == LocalDay(yesterday, in: calendar.timeZone).key {
             return Text("Day label yesterday: \(text)", bundle: .module)
         }
@@ -404,12 +408,14 @@ struct MemoriesView: View {
 /// M13: an empty circle on each tile; a ticked one gets a coral check and a coral border.
 struct SelectionMark: View {
     let isOn: Bool
-    /// F05's smaller tiles have 10.
-    var cornerRadius: CGFloat = 12
+    /// The tile's own hand-cut shape: the ring follows its edge.
+    let shape: AnyShape
 
     var body: some View {
-        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-            .strokeBorder(isOn ? ColorToken.actionCoral.color : .clear, lineWidth: 3)
+        // Twice as wide and clipped to the shape: 3 pt inside the tile's edge, wherever it bends.
+        shape
+            .stroke(isOn ? ColorToken.actionCoral.color : .clear, lineWidth: 6)
+            .clipShape(shape)
             .overlay(alignment: .bottomTrailing) {
                 ZStack {
                     Circle().fill(isOn ? ColorToken.actionCoral.color : ColorToken.mediaScrim.color)
@@ -474,6 +480,8 @@ struct MemoryTile: View {
     /// F05's small tiles: the video's length goes top left, clear of the selection circle (the mic steps aside too);
     /// they don't show the favourite heart, which lives there.
     var videoBadgeAtTop = false
+    /// P8.6: the movie picker marks Live Photos, whose motion plays in the movie; browsing doesn't.
+    var showsLivePhoto = false
     /// The tile badges' deliberate offset of their glyph from the disc's centre (design: 5 pt right and down).
     static let badgeOffset: CGFloat = 5
 
@@ -481,7 +489,11 @@ struct MemoryTile: View {
         Color(hex: 0xC9B8AA)
             .aspectRatio(1, contentMode: .fit)
             .overlay {
-                if let image { Image(uiImage: image).filling() }
+                if item.mediaType == .text {
+                    PaperTileFace(excerpt: detail?.excerpt)
+                } else if let image {
+                    Image(uiImage: image).filling()
+                }
             }
             .tileMotion(item.id, isVideo: item.mediaType == .video, still: image)
             .clipShape(StripTile.shape(item.capturedAt))
@@ -503,6 +515,8 @@ struct MemoryTile: View {
                 if let duration = detail?.duration {
                     VideoBadge(duration: duration)
                         .padding(videoBadgeAtTop ? 6 : 7)
+                } else if showsLivePhoto, detail?.isLivePhoto == true {
+                    LiveBadge().scaleEffect(0.85, anchor: videoBadgeAtTop ? .topLeading : .bottomLeading).padding(6)
                 }
             }
             .overlay(alignment: .bottomTrailing) {
@@ -519,12 +533,23 @@ struct MemoryTile: View {
             .accessibilityIdentifier("memories.tile")
     }
 
+    /// The first word of a tile's VoiceOver description.
+    static func kind(_ type: MediaType) -> Text {
+        switch type {
+        case .video: Text("Video", bundle: .module)
+        case .text: Text("Written moment", bundle: .module)
+        default: Text("Photo", bundle: .module)
+        }
+    }
+
     /// "Video, 6:42 PM, surprise, favorite, voice note".
     private var label: Text {
         var clock = Date.FormatStyle(date: .omitted, time: .shortened)
         clock.timeZone = item.captured.timeZone
-        var text = item.mediaType == .video ? Text("Video", bundle: .module) : Text("Photo", bundle: .module)
+        var text = showsLivePhoto && detail?.isLivePhoto == true ? Text("Live Photo", bundle: .module) : MemoryTile.kind(item.mediaType)
         text = text + Text(verbatim: ", ") + Text(item.capturedAt, format: clock)
+        // P8.11: the words are read too.
+        if let excerpt = detail?.excerpt { text = text + Text(verbatim: ", ") + Text(excerpt) }
         if item.origin == .randomPrompt { text = text + Text(verbatim: ", ") + Text("surprise", bundle: .module) }
         if item.isFavorite { text = text + Text(verbatim: ", ") + Text("Description is favorite", bundle: .module) }
         if detail?.hasVoiceNote == true { text = text + Text(verbatim: ", ") + Text("Description has voice note", bundle: .module) }

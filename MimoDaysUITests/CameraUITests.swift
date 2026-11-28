@@ -196,10 +196,10 @@ final class CameraUITests: XCTestCase {
         let window = app.descendants(matching: .any)["viewer.selfieWindow"]
         XCTAssertTrue(window.waitForExistence(timeout: 10))
         XCTAssertEqual(window.value as? String, "Top right, Medium")
-        // It plays by itself.
+        // It plays by itself, once both streams are loaded: on a busy CI machine that took over 3 s (run 45048101906).
         let play = app.buttons["viewer.play"]
         let playing = expectation(for: NSPredicate(format: "label == 'Pause'"), evaluatedWith: play)
-        wait(for: [playing], timeout: 3)
+        wait(for: [playing], timeout: 15)
         attachScreenshot("player-recorded")
         window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
             .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.6)))
@@ -256,6 +256,8 @@ final class CameraUITests: XCTestCase {
         note.tap()
         let text = app.textViews["note.text"]
         XCTAssertTrue(text.waitForExistence(timeout: 5))
+        // The editor focuses itself on appearing; a slow runner can type before it has.
+        text.tap()
         text.typeText("Lena on her bike")
         // The counter follows the typing a moment later on a busy simulator.
         let counted = expectation(for: NSPredicate(format: "label == '16 of 500 characters'"), evaluatedWith: app.staticTexts["note.count"])
@@ -273,6 +275,23 @@ final class CameraUITests: XCTestCase {
         XCTAssertEqual(note.value as? String, "Lena on her bike")
         app.buttons["review.save"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["savedToast"].waitForExistence(timeout: 5))
+    }
+
+    /// rev-capture 16: going to the background ends the recording and keeps it, in the draft iOS may close the app on.
+    @MainActor
+    func testAVoiceNoteRecordingIsKeptWhenTheAppGoesToTheBackground() {
+        openCamera(permissions: .notDetermined)
+        app.buttons["camera.shutter"].tap()
+        let chip = app.buttons["review.voiceNote"]
+        XCTAssertTrue(chip.waitForExistence(timeout: 5))
+        chip.tap()
+        XCTAssertTrue(app.buttons["voice.stop"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["review.voice.transcript"].waitForExistence(timeout: 1.5))
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10))
+        app.activate()
+        XCTAssertTrue(app.buttons["review.voice.play"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["voice.stop"].exists)
     }
 
     /// C09/C10: the microphone was explained when the camera opened in Video, so a Voice note records at once until

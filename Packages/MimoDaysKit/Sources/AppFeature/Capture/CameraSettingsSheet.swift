@@ -8,6 +8,12 @@ struct CameraSettingsSheet: View {
     @Binding var settings: CameraSettings
     /// The rear lenses this phone can use; the choice shows with more than one.
     var lenses: [BackLens] = []
+    /// A lens tap, also on the chosen one (it may have been pinched away from).
+    var chooseLens: (BackLens) -> Void = { _ in }
+    /// P3.4: what each video size took on this phone.
+    var sizeRates: [VideoSize: VideoSizeMeter.Rate] = [:]
+    /// P3.3: both cameras record narrower than the size right now.
+    var reducedWidth: Int32?
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -24,7 +30,7 @@ struct CameraSettingsSheet: View {
                     }
                     if lenses.count > 1 {
                         section(Text("Back camera", bundle: .module, comment: "Camera ••• sheet: section title over the rear lens choice")) {
-                            SegmentedControl(selection: $settings.backLens, options: lenses, fitsLabels: true) { $0.label }
+                            SegmentedControl(selection: Binding(get: { settings.backLens }, set: chooseLens), options: lenses, fitsLabels: true) { $0.label }
                                 .accessibilityIdentifier("cameraSettings.lens")
                         }
                     }
@@ -53,12 +59,16 @@ struct CameraSettingsSheet: View {
                             Text($0.settingsLabel)
                         }
                     }
+                    // X02.
+                    section(Text("Video size", bundle: .module, comment: "Section over High / Balanced / Compact (P3.4)")) {
+                        VideoSizePicker(size: $settings.videoSize, rates: sizeRates, reducedWidth: reducedWidth)
+                    }
                     VStack(spacing: 0) {
                         toggle(Text("Record sound", bundle: .module), isOn: $settings.recordsSound, id: "cameraSettings.sound")
                         Rectangle().fill(ColorToken.separator.color).frame(height: 1).padding(.leading, 16)
                         toggle(Text("Shutter sound", bundle: .module), detail: Text("In silent mode, photos never make a sound.", bundle: .module), isOn: $settings.cameraSounds, id: "cameraSettings.shutter")
                     }
-                    .background(ColorToken.surfaceCard.color, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    .background(ColorToken.surfaceCard.color, in: HandCutCard())
                     .padding(.top, 12)
                 }
                 .padding(.horizontal, Spacing.screenMargin)

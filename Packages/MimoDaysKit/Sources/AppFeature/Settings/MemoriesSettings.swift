@@ -54,15 +54,44 @@ enum MomentDays {
     @discardableResult
     static func relabel(_ context: ModelContext, days: MemoriesSettings.Days, deviceZone: TimeZone = .current) throws -> Int {
         var changed = 0
+        var oldDays: [UUID: Int] = [:]
         for moment in try context.fetch(FetchDescriptor<Moment>()) {
             let zone = days == .thisIPhone ? deviceZone : TimeZone(identifier: moment.timeZoneID) ?? .gmt
             let day = LocalDay(moment.capturedAt, in: zone).key
             if moment.localDay != day {
+                oldDays[moment.id] = moment.localDay
                 moment.localDay = day
                 changed += 1
             }
         }
-        if changed > 0 { try context.save() }
+        // P8.3: a hidden day goes where its moments went, in the same save.
+        if changed > 0 {
+            do {
+                try MemoryVisibility.remapHiddenDays(context, oldDays: oldDays)
+                try context.save()
+            } catch {
+                // All of it or none: new days left unsaved would go out with the next save, without their hidden days.
+                context.rollback()
+                throw error
+            }
+        }
         return changed
+    }
+
+    /// P8.3: how many moments the change would newly put under a hidden day (they'd leave On this day, widgets and
+    /// automatic movies), told before the change. Moments hidden by now, or deleted, don't count.
+    @MainActor
+    static func newlyHidden(_ context: ModelContext, days: MemoriesSettings.Days, deviceZone: TimeZone = .current) throws -> Int {
+        let hidden = Set(try context.fetch(FetchDescriptor<HiddenDay>()).map(\.localDay))
+        guard !hidden.isEmpty else { return 0 }
+        let moments = try context.fetch(FetchDescriptor<Moment>())
+        let moves = moments.map { moment in
+            let zone = days == .thisIPhone ? deviceZone : TimeZone(identifier: moment.timeZoneID) ?? .gmt
+            return (from: moment.localDay, to: LocalDay(moment.capturedAt, in: zone).key)
+        }
+        let after = MemoryVisibility.remapped(hidden, moves)
+        return zip(moments, moves).filter { moment, move in
+            moment.deletedAt == nil && !moment.isHiddenFromMemories && !hidden.contains(move.from) && after.contains(move.to)
+        }.count
     }
 }

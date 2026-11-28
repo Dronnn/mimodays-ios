@@ -143,7 +143,7 @@ struct SearchResults: View {
                     placeRow(place, isLast: index == places.count - 1)
                 }
             }
-            .background(ColorToken.surfaceCard.color, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .background(ColorToken.surfaceCard.color, in: HandCutCard())
             .padding(.horizontal, 16)
             .padding(.top, 6)
         }
@@ -213,7 +213,12 @@ struct SearchResults: View {
         HStack(alignment: .top, spacing: 16) {
             Color(hex: 0xC9B8AA)
                 .overlay {
-                    if let image = model.images[hit.id] { Image(uiImage: image).filling() }
+                    // P8.11: the words are beside it already; the paper and its "T" say it's written.
+                    if hit.entry.item.mediaType == .text {
+                        PaperTileFace(glyphSize: 18)
+                    } else if let image = model.images[hit.id] {
+                        Image(uiImage: image).filling()
+                    }
                 }
                 .frame(width: 76, height: 72)
                 .tileMotion(hit.id, isVideo: hit.entry.item.mediaType == .video, still: model.images[hit.id])
@@ -253,6 +258,7 @@ struct SearchResults: View {
         case .note: Text("matched in note", bundle: .module)
         case .voiceNote: Text("matched in voice note", bundle: .module)
         case .place: Text("matched in place", bundle: .module)
+        case .tag: Text("matched in tag", bundle: .module, comment: "Search row (P8.4): the words were found in one of the moment's tags")
         }
     }
 

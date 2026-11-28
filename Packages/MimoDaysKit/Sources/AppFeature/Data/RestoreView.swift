@@ -7,6 +7,7 @@ struct RestoreScreen: View {
     let library: MediaLibrary
     let close: () -> Void
     @State private var model: RestoreModel?
+    @Environment(MemoriesPreferences.self) private var memoriesPreferences: MemoriesPreferences?
 
     var body: some View {
         Group {
@@ -14,7 +15,7 @@ struct RestoreScreen: View {
         }
         .onAppear {
             guard model == nil else { return }
-            let model = RestoreModel(url: url, library: library)
+            let model = RestoreModel(url: url, library: library, days: memoriesPreferences?.value.days ?? .whereTaken)
             self.model = model
             model.start()
         }
@@ -26,6 +27,10 @@ struct RestoreView: View {
     @Bindable var model: RestoreModel
     let close: () -> Void
     @State private var showsSkipped = false
+    @State private var exportInUse = false
+    @State private var shrinkInUse = false
+    @Environment(MovieExportCenter.self) private var exports: MovieExportCenter?
+    @Environment(ShrinkRun.self) private var shrinks: ShrinkRun?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -46,7 +51,16 @@ struct RestoreView: View {
         .background(ColorToken.canvas.color.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .sheet(isPresented: $showsSkipped) { skippedList }
+        .exportInUseAlert($exportInUse)
+        .shrinkInUseAlert($shrinkInUse)
         .onDisappear { if case .restoring = model.phase {} else { model.cancel() } }
+        // P8.20: checking and restoring a large backup run on without a touch.
+        .keepsScreenOn({
+            switch model.phase {
+            case .checking, .restoring: true
+            default: false
+            }
+        }())
     }
 
     /// `Navigation / Editor bar`: Cancel until it's done, then Done.
@@ -127,7 +141,16 @@ struct RestoreView: View {
                 .padding(.horizontal, 16)
                 .padding(.top, 10)
             }
-            Button(action: model.restore) { restoreLabel(summary) }
+            Button {
+                // P8.13: Replace everything removes files the running export reads.
+                if model.mode == .replaceEverything, exports?.isExporting == true {
+                    exportInUse = true
+                } else if model.mode == .replaceEverything, shrinks?.isRunning == true {
+                    shrinkInUse = true
+                } else {
+                    model.restore()
+                }
+            } label: { restoreLabel(summary) }
                 .buttonStyle(.primary)
                 .disabled(!model.canRestore)
                 .accessibilityIdentifier("restore.start")
@@ -169,14 +192,14 @@ struct RestoreView: View {
             ? String(appLocalized: "checked, no problems", bundle: .module, comment: "Restore (E07): the backup was read and every file matched")
             : String(appLocalized: "some files are damaged", bundle: .module, comment: "Restore (E07): the backup was read and some files didn't match")
         return String(
-            localized: "\(summary.moments) moments · \(summary.collections) collections · \(summary.projects) movie projects · \(check)", bundle: .module,
+            appLocalized: "\(summary.moments) moments · \(summary.collections) collections · \(summary.projects) movie projects · \(check)", bundle: .module,
             comment: "Restore (E07): what the backup holds, then how its check went"
         )
     }
 
     private func alreadyLine(_ summary: BackupService.Summary) -> String {
         String(
-            localized: "\(summary.alreadyHere) are already here. \(summary.new) are new.", bundle: .module,
+            appLocalized: "\(summary.alreadyHere) are already here. \(summary.new) are new.", bundle: .module,
             comment: "Restore (E07): how many of the backup's moments this iPhone has, and how many it doesn't"
         )
     }

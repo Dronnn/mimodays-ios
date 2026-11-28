@@ -32,7 +32,18 @@ struct PhotoComposerTests {
         let pixels = try rgba(composed)
         #expect(pixels(10, 10).isClose(to: (200, 40, 40)))
         #expect(pixels(Int(rect.midX), Int(rect.midY)).isClose(to: (40, 40, 200)))
-        #expect(pixels(Int(rect.midX), Int(rect.minY + 2 * scale)).isClose(to: (0xFB, 0xF6, 0xEF)))
+        // The hand-cut edge sits about 1.4 pt in from the rect at the top's middle; the opening starts past the 4 pt border.
+        #expect(pixels(Int(rect.midX), Int(rect.minY + 3 * scale)).isClose(to: (0xFB, 0xF6, 0xEF)))
+    }
+
+    /// rev-capture 25: the frame and its opening are drawn around the window only, not over the whole photo.
+    @Test func theWindowArtCoversOnlyTheWindow() {
+        let canvas = CGSize(width: 3024, height: 4032)
+        let art = SelfieWindowArt(window: window, canvas: canvas)
+        let rect = PhotoComposer.placement(of: window, in: canvas).rect
+        #expect(art.frame.extent.width * art.frame.extent.height < canvas.width * canvas.height / 8)
+        #expect(art.frame.extent.contains(CGRect(x: rect.minX, y: canvas.height - rect.maxY, width: rect.width, height: rect.height)))
+        #expect(art.opening.extent == art.frame.extent)
     }
 
     @MainActor

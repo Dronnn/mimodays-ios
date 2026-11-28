@@ -29,6 +29,8 @@ struct MomentSummary: Equatable, Identifiable {
     /// Videos: the clip's length.
     var duration: Double?
     var hasVoiceNote = false
+    /// P8.11: a written moment's first words.
+    var excerpt: String?
 
     init(_ moment: Moment) {
         id = moment.id
@@ -51,6 +53,7 @@ struct MomentSummary: Equatable, Identifiable {
         title = moment.title
         duration = moment.mediaType == .video ? moment.media.compactMap(\.duration).max() : nil
         hasVoiceNote = !moment.voiceNotes.isEmpty
+        excerpt = moment.mediaType == .text ? TextMoment.excerpt(moment.note ?? "") : nil
     }
 }
 
@@ -70,6 +73,9 @@ final class TodayModel {
     /// This calendar month, newest first.
     private(set) var month: [MomentSummary] = []
     private(set) var count = 0
+    /// P8.5: today, yyyymmdd, and whether it has no moment yet (Find moments in Photos).
+    private(set) var todayKey = 0
+    private(set) var isTodayEmpty = false
     private(set) var onThisDay: OnThisDay?
     private(set) var surprise = SurpriseStatus.onItsWay
     /// When the ribbon may change by itself; Today refreshes then.
@@ -113,8 +119,15 @@ final class TodayModel {
 
     var isEmpty: Bool { latest == nil }
 
-    /// Today's date line and "Your November" follow this clock, so tests see a fixed day.
-    var now: Date { clock.now() }
+    /// Today's date line and "Your November" follow this clock, so tests see a fixed day. Read through `day`, so the
+    /// screen draws again when a refresh finds a new day (rev-app 17).
+    var now: Date {
+        _ = day
+        return clock.now()
+    }
+
+    /// The day the last refresh found, yyyymmdd.
+    private(set) var day = 0
 
     /// "Today, 2:37 PM", "Yesterday, 6:42 PM", "Wed, Nov 11 · 6:42 PM": in the moment's own time zone (§H20).
     func timeText(_ time: CaptureTime) -> Text {
@@ -148,8 +161,12 @@ final class TodayModel {
         let now = clock.now()
         let calendar = calendar()
         let today = LocalDay(now, in: calendar.timeZone)
+        if day != today.key { day = today.key }
         latest = fetch(Self.alive, sort: [SortDescriptor(\.capturedAt, order: .reverse)], limit: 1).first.map(MomentSummary.init)
         count = (try? context.fetchCount(FetchDescriptor<Moment>(predicate: Self.alive))) ?? 0
+        let key = today.key
+        todayKey = key
+        isTodayEmpty = (try? context.fetchCount(FetchDescriptor<Moment>(predicate: #Predicate { $0.deletedAt == nil && $0.localDay == key }))) == 0
 
         let first = today.year * 10_000 + today.month * 100
         let last = first + 99
@@ -203,8 +220,10 @@ final class TodayModel {
             #Predicate { $0.deletedAt == nil && keys.contains($0.localDay) },
             sort: [SortDescriptor(\.localDay, order: .reverse), SortDescriptor(\.capturedAt, order: .reverse)], limit: nil
         )
-        guard let cover = moments.first else { return nil }
-        let sameYear = moments.filter { $0.localDay == cover.localDay }
+        // P8.3: hidden moments and days don't come back here.
+        let shown = MemoryVisibility(context: context).visible(moments)
+        guard let cover = shown.first else { return nil }
+        let sameYear = shown.filter { $0.localDay == cover.localDay }
         return OnThisDay(yearsAgo: today.year - cover.localDay / 10_000, count: sameYear.count, cover: MomentSummary(cover))
     }
 

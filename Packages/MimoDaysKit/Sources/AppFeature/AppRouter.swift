@@ -36,8 +36,16 @@ public enum Route: Equatable, Sendable {
     case settings
     /// Opens the camera. `promptID` is set when answering a surprise.
     case capture(promptID: UUID?)
+    /// P8.8 "Capture this again": a plain camera whose moment links to this one.
+    case captureAgain(UUID)
     /// Starts a movie (F02) on Movies, from a source chosen elsewhere when there is one (a place, a selection).
     case newMovie(MovieSourceRule?)
+    /// P8.11: Write a moment on Today, the one left unfinished when there is one.
+    case write
+    /// P8.2 Random memory: its Memory Card.
+    case memory(UUID)
+    /// P8.2 On this day.
+    case onThisDay
 }
 
 /// A screen pushed on Movies (F06, F11, F15).
@@ -57,13 +65,22 @@ public struct NewMovieRequest: Equatable, Identifiable, Sendable {
 }
 
 /// What the camera was opened for.
+/// P8.11: one Write a moment sheet.
+public struct WriteRequest: Equatable, Identifiable, Sendable {
+    public var id = UUID()
+    /// P8.12 DD05: a Journaling Suggestion's writing prompt, as the hint.
+    public var prompt: String?
+}
+
 public struct CaptureRequest: Equatable, Identifiable, Sendable {
     public var id = UUID()
     public var promptID: UUID?
+    /// P8.8: the moment this captures again.
+    public var repeatOf: UUID?
 
     public var isSurprise: Bool { promptID != nil }
 
-    public static func == (lhs: CaptureRequest, rhs: CaptureRequest) -> Bool { lhs.promptID == rhs.promptID }
+    public static func == (lhs: CaptureRequest, rhs: CaptureRequest) -> Bool { lhs.promptID == rhs.promptID && lhs.repeatOf == rhs.repeatOf }
 }
 
 /// Navigation state for the whole app. Views read it; routes come in through `open(_:)`.
@@ -74,15 +91,38 @@ public final class AppRouter {
     public var isSettingsPresented = false
     /// The camera, then Review. A route that comes while it's up waits until it closes (Andrew, 2026-11-19): a Review
     /// left behind would go on saving and writing while its draft opened again.
-    public var capture: CaptureRequest? {
-        didSet {
-            guard capture == nil, let held else { return }
-            self.held = nil
-            open(held)
+    public var capture: CaptureRequest?
+
+    /// P8.11: Write a moment is up.
+    public var writing: WriteRequest?
+    /// P8.12: Today's menu offers Journaling Suggestions (iPhone, iPadOS 26; a stand-in in UI tests).
+    var offersJournaling = false
+    /// P8.12 DD03: Apple's Journaling Suggestions picker is up.
+    var isPickingJournaling = false
+
+    /// The camera's cover (or Write a moment) is gone: what came while it was up opens now. Not before: a cover still
+    /// on its way out would take the new one with it.
+    public func captureDismissed() {
+        guard capture == nil, writing == nil else { return }
+        // A surprise tapped meanwhile comes first, if it can still be answered (P2.0).
+        if let surprise = heldSurprise {
+            heldSurprise = nil
+            if isAnswerable(surprise) {
+                held = nil
+                open(.capture(promptID: surprise))
+                return
+            }
         }
+        guard let held else { return }
+        self.held = nil
+        open(held)
     }
     /// A route waiting for the camera to close; a later one takes its place.
     var held: Route?
+    /// A surprise tapped while the camera was up; the latest one wins.
+    var heldSurprise: UUID?
+    /// Opens a held surprise's prompt; false when it can't be answered any more (expired, caught, gone).
+    var isAnswerable: (UUID) -> Bool = { _ in false }
     public var newMovie: NewMovieRequest?
     /// What's pushed on Movies.
     var moviesPath: [MovieRoute] = []
@@ -97,6 +137,13 @@ public final class AppRouter {
         // Another camera over the open one would start over its capture; it stays as it is.
         if capture != nil {
             if case .capture = route { return }
+            if case .captureAgain = route { return }
+            held = route
+            return
+        }
+        // The words being written stay: everything waits for them to be saved or discarded.
+        if writing != nil {
+            if case .write = route { return }
             held = route
             return
         }
@@ -117,6 +164,28 @@ public final class AppRouter {
             newMovie = nil
             selectedTab = .today
             capture = CaptureRequest(promptID: promptID)
+        case let .captureAgain(source):
+            isSettingsPresented = false
+            newMovie = nil
+            selectedTab = .today
+            capture = CaptureRequest(repeatOf: source)
+        case let .memory(id):
+            dismissAll()
+            selectedTab = .today
+            var path = NavigationPath()
+            path.append(MemoriesRoute.moment(MomentPager(ids: [id], start: id, origin: .today)))
+            todayPath = path
+        case .onThisDay:
+            dismissAll()
+            selectedTab = .today
+            var path = NavigationPath()
+            path.append(MemoriesRoute.onThisDay)
+            todayPath = path
+        case .write:
+            isSettingsPresented = false
+            newMovie = nil
+            selectedTab = .today
+            writing = WriteRequest()
         }
     }
 
@@ -132,7 +201,8 @@ public final class AppRouter {
     /// Key in a surprise notification's `userInfo`.
     public static let promptIDKey = SurpriseNotification.promptIDKey
 
-    /// `mimodays://capture?prompt=<uuid>`, `mimodays://settings`, `mimodays://today` (and the other tabs).
+    /// `mimodays://capture?prompt=<uuid>`, `mimodays://settings`, `mimodays://today` (and the other tabs);
+    /// the widgets' `mimodays://memory/<uuid>` and `mimodays://onthisday`.
     public static func route(from url: URL) -> Route? {
         guard url.scheme == urlScheme, let host = url.host() else { return nil }
         switch host {
@@ -142,6 +212,10 @@ public final class AppRouter {
             return .capture(promptID: prompt.flatMap(UUID.init(uuidString:)))
         case "settings":
             return .settings
+        case "memory":
+            return url.pathComponents.dropFirst().first.flatMap(UUID.init(uuidString:)).map(Route.memory)
+        case "onthisday":
+            return .onThisDay
         default:
             return MainTab(rawValue: host).map(Route.tab)
         }

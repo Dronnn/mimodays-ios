@@ -32,11 +32,14 @@ public struct CapturedPhoto: Codable, Equatable, Sendable {
     public var mainPosition: CameraPosition
     /// The front camera's frame on dual captures.
     public var selfieURL: URL?
+    /// P8.6: an imported Live Photo's paired motion.
+    public var motionURL: URL?
 
-    public init(mainURL: URL, mainPosition: CameraPosition, selfieURL: URL?) {
+    public init(mainURL: URL, mainPosition: CameraPosition, selfieURL: URL?, motionURL: URL? = nil) {
         self.mainURL = mainURL
         self.mainPosition = mainPosition
         self.selfieURL = selfieURL
+        self.motionURL = motionURL
     }
 }
 
@@ -142,17 +145,39 @@ public enum CapturePressurePolicy {
         public var dropsSelfie: Bool
     }
 
-    /// Low Power Mode counts as at least serious pressure: a lower frame rate saves battery.
-    public static func response(to level: Level, lowPower: Bool = false, setup: CameraSetup, isRecording: Bool) -> Response {
-        switch lowPower ? max(level, .serious) : level {
+    /// Low Power Mode counts as at least serious pressure: a lower frame rate saves battery. `frameRateCap` is the
+    /// rate the setup was configured at to fit the budget: relief never raises the frame rate above it.
+    public static func response(
+        to level: Level, lowPower: Bool = false, setup: CameraSetup, isRecording: Bool, frameRateCap: Int = 30
+    ) -> Response {
+        var response = switch lowPower ? max(level, .serious) : level {
         case .nominal, .fair: Response(frameRate: 30, dropsSelfie: false)
         case .serious: Response(frameRate: 24, dropsSelfie: false)
         case .critical, .shutdown: Response(frameRate: 15, dropsSelfie: setup == .dual && !isRecording)
         }
+        response.frameRate = min(response.frameRate, frameRateCap)
+        return response
     }
 
     /// Format widths tried for each camera of a dual setup, largest first, before keeping one camera.
     public static let dualFormatWidths: [Int32] = [1920, 1280, 640]
+    /// Frame rates tried at each width, highest first.
+    public static let dualFrameRates = [30, 24, 15]
+
+    /// P1.1: one way to set up both cameras.
+    public struct DualTier: Equatable, Sendable {
+        /// The phone's virtual rear camera (switching lenses as it zooms), else the chosen lens's own camera.
+        public var virtualBack: Bool
+        public var width: Int32
+    }
+
+    /// P1.1: the order a dual setup is tried in, before the rear camera alone: the virtual rear camera at each width
+    /// the size allows, largest first, then the lens's own camera at the same widths. Each tier tries
+    /// `dualFrameRates` in turn.
+    public static func dualTiers(hasVirtualPair: Bool, maxWidth: Int32) -> [DualTier] {
+        let widths = dualFormatWidths.filter { $0 <= maxWidth }
+        return (hasVirtualPair ? [true, false] : [false]).flatMap { virtual in widths.map { DualTier(virtualBack: virtual, width: $0) } }
+    }
 }
 
 /// The rear camera's flash for a photo, its light while a video records (Andrew, 2026-11-16).
@@ -169,6 +194,64 @@ public enum BackLens: String, Codable, CaseIterable, Sendable {
     case telephoto
 }
 
+/// How far a camera zooms and where its lenses are (P1). `factor` is the device's own zoom; people read
+/// `factor * shownMultiplier` (0.5×, 1×, 2× on a phone whose zoom starts at the ultra wide lens).
+public struct CameraZoom: Equatable, Sendable {
+    /// One per lens, in order, as device factors; a camera with one lens has `[1]`.
+    public var stops: [Double]
+    /// The rear lens each stop is, where the camera knows (a virtual camera); empty otherwise.
+    public var lenses: [BackLens]
+    public var minFactor: Double
+    public var maxFactor: Double
+    public var shownMultiplier: Double
+    public var factor: Double
+
+    public init(stops: [Double], lenses: [BackLens] = [], minFactor: Double, maxFactor: Double, shownMultiplier: Double, factor: Double) {
+        self.stops = stops
+        self.lenses = lenses
+        self.minFactor = minFactor
+        self.maxFactor = maxFactor
+        self.shownMultiplier = shownMultiplier
+        self.factor = factor
+    }
+
+    /// Never past what people are told the camera reaches.
+    public static let maxShown: Double = 10
+
+    /// How far a camera goes, as people read it: 10×, or for a longer lens five times its own (5× to 25×), as the Camera
+    /// app does (Andrew, 2026-11-23).
+    public static func maxShown(multiplier: Double) -> Double { max(maxShown, multiplier * 5) }
+
+    public func clamped(_ factor: Double) -> Double { min(max(factor, minFactor), maxFactor) }
+
+    public var shown: Double { factor * shownMultiplier }
+
+    /// The stop a tap on the zoom label goes to: the next one up, round to the first after the last (P1.4).
+    public var nextStop: Double {
+        stops.first { $0 > factor + 0.05 } ?? stops.first ?? 1
+    }
+
+    /// The stop the zoom is at, if it's at one.
+    public var currentStop: Double? {
+        stops.first { abs($0 - factor) < 0.05 }
+    }
+}
+
+/// What a tap on the picture did (P1.6): the camera may focus, set its exposure there, or both, and keep them.
+public struct FocusResult: Equatable, Sendable {
+    public var focuses: Bool
+    public var exposes: Bool
+    public var locks: Bool
+
+    public init(focuses: Bool, exposes: Bool, locks: Bool) {
+        self.focuses = focuses
+        self.exposes = exposes
+        self.locks = locks
+    }
+
+    public static let none = FocusResult(focuses: false, exposes: false, locks: false)
+}
+
 /// The camera, behind a protocol so the UI can run on a simulated engine (simulator, UI tests).
 public protocol CaptureEngine: AnyObject, Sendable {
     /// Configures and starts the session: dual when the device supports it, otherwise the rear camera.
@@ -179,6 +262,12 @@ public protocol CaptureEngine: AnyObject, Sendable {
     func backLenses() async -> [BackLens]
     /// The rear lens from now on; before `start()`, the one it starts with. A lens the phone can't use is the wide one.
     func setBackLens(_ lens: BackLens) async throws
+    /// P3.4: the size of videos from now on, the same for both cameras. A new bit rate applies from the next take; a
+    /// new width sets the cameras up again, after the recording when one is running.
+    func setVideoSize(_ size: VideoSize) async
+    /// P3.3: how wide both cameras record now, when the hardware budget held them below the video size's width; nil
+    /// when they record at it, or with one camera.
+    func reducedWidth() async -> Int32?
     /// Switches to the other camera. Single-camera setups only; a dual setup is returned unchanged.
     func flip() async throws -> CameraSetup
     /// Adds or removes the microphone. Only with permission, and only for video.
@@ -188,6 +277,9 @@ public protocol CaptureEngine: AnyObject, Sendable {
     func capturePhoto(flash: FlashMode, silent: Bool) async throws -> CapturedPhoto
     /// Records until `stopRecording()` is called or `limit` is reached, then returns the clip.
     func record(limit: Duration?) async throws -> CapturedVideo
+    /// Only `position`'s camera, when the other one isn't wanted (a hidden selfie window, rev-capture 9): no file
+    /// for it, and its share of the free space stays with the one recording. Nil records every camera.
+    func record(limit: Duration?, only position: CameraPosition?) async throws -> CapturedVideo
     func stopRecording() async
     /// The rear camera's light, for the flash button in video mode. Does nothing where there is none.
     func setTorch(_ mode: FlashMode) async
@@ -201,6 +293,18 @@ public protocol CaptureEngine: AnyObject, Sendable {
     /// A new stream for each camera start; the one before ends. A listener cancelled while Review shows (which ends
     /// its stream) doesn't leave a retaken camera deaf to calls and heat.
     var events: AsyncStream<CaptureEvent> { get }
+    /// The camera's zoom now; nil when that camera isn't in the setup.
+    func zoom(on position: CameraPosition) async -> CameraZoom?
+    /// Zooms that camera, clamped to its range; `smoothly` ramps there (a tap on the label), otherwise at once (a pinch).
+    func setZoom(_ factor: Double, on position: CameraPosition, smoothly: Bool) async
+    /// Focus and exposure at `point` (0...1 in the camera's own frame, as the preview layer converts it); `lock` keeps them.
+    func focus(at point: CGPoint, on position: CameraPosition, lock: Bool) async -> FocusResult
+}
+
+public extension CaptureEngine {
+    func zoom(on _: CameraPosition) async -> CameraZoom? { nil }
+    func setZoom(_: Double, on _: CameraPosition, smoothly _: Bool) async {}
+    func focus(at _: CGPoint, on _: CameraPosition, lock _: Bool) async -> FocusResult { .none }
 }
 
 /// Where capture writes its files until a moment is saved.
@@ -228,5 +332,15 @@ final class CaptureEventRelay: Sendable {
 
     func yield(_ event: CaptureEvent) {
         sink.withLock { _ = $0?.yield(event) }
+    }
+}
+
+public extension CaptureEngine {
+    func reducedWidth() async -> Int32? { nil }
+}
+
+public extension CaptureEngine {
+    func record(limit: Duration?, only _: CameraPosition?) async throws -> CapturedVideo {
+        try await record(limit: limit)
     }
 }

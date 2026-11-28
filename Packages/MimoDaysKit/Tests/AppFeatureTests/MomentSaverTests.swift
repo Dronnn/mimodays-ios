@@ -177,4 +177,59 @@ struct MomentSaverTests {
         #expect(moment.pipLayout == nil)
         #expect(Set(moment.media.map(\.role)) == [.rearSource, .thumbnail])
     }
+
+    /// P8.8: the new moment links to what it repeats, or to its first; nothing else is copied from it.
+    @Test func aRepeatLinksToItsSource() async throws {
+        let source = Moment(captured: time, origin: .manual, mediaType: .photo, createdAt: .now)
+        source.note = "Old note"
+        source.mood = .calm
+        container.mainContext.insert(source)
+        try container.mainContext.save()
+        var draft = MomentDraft(capture: try await photo(), caption: "", window: window, promptID: nil)
+        draft.repeatOf = source.id
+        let moment = try await saver().save(draft)
+        #expect(moment.repeatOfMomentID == source.id)
+        #expect(moment.note == nil && moment.mood == nil && moment.origin == .manual)
+
+        source.deletedAt = .now
+        var late = MomentDraft(capture: try await photo(), caption: "", window: window, promptID: nil)
+        late.repeatOf = source.id
+        #expect(try await saver().save(late).repeatOfMomentID == nil)
+    }
+
+    /// rev-capture 19: iOS ended the app after the commit, before the draft went: saving it again makes no second moment.
+    @Test func savingTheSameDraftAgainKeepsOneMoment() async throws {
+        var draft = MomentDraft(capture: try await photo(), caption: "", window: window, promptID: nil)
+        draft.momentID = UUID()
+        let mainURL = draft.capture.mainURL
+        try FileManager.default.copyItem(at: mainURL, to: mainURL.appendingPathExtension("keep"))
+        let first = try await saver().save(draft)
+        try FileManager.default.moveItem(at: mainURL.appendingPathExtension("keep"), to: mainURL)
+        let again = try await saver().save(draft)
+        #expect(first.id == draft.momentID && again.id == first.id)
+        #expect(try moments().count == 1)
+        #expect(!FileManager.default.fileExists(atPath: mainURL.path))
+    }
+
+    /// rev-capture 18: a note saved before its words were ready gets them later; one replaced meanwhile doesn't.
+    @Test func aSavedVoiceNoteGetsItsWordsLater() async throws {
+        let url = FileManager.default.temporaryDirectory.appending(path: "voice-\(UUID().uuidString).m4a")
+        try SimulatedVoiceRecorder.writeTone(to: url, seconds: 1.2)
+        var draft = MomentDraft(capture: try await photo(), caption: "", window: window, promptID: nil)
+        draft.voice = ReviewVoiceNote(url: url, duration: 1.2, recordedAt: time.instant)
+        let moment = try await saver().save(draft)
+        #expect(moment.voiceNotes.first?.transcript == nil)
+        await SavedTranscripts.fill(moment.id, context: container.mainContext, store: store, transcriber: SimulatedTranscriber(text: "first snow"))
+        #expect(moment.voiceNotes.first?.transcript == "first snow")
+        await SavedTranscripts.fill(moment.id, context: container.mainContext, store: store, transcriber: SimulatedTranscriber(text: "other"))
+        #expect(moment.voiceNotes.first?.transcript == "first snow")
+    }
+
+    @Test func tagsAndMoodAreSaved() async throws {
+        var draft = MomentDraft(capture: try await photo(), caption: "", window: window, promptID: nil)
+        draft.tags = ["Lena", "bike"]
+        draft.mood = .heavy
+        let moment = try await saver().save(draft)
+        #expect(moment.tags == ["Lena", "bike"] && moment.mood == .heavy)
+    }
 }

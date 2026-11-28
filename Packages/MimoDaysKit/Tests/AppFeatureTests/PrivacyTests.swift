@@ -243,11 +243,14 @@ struct DeleteAllTests {
             memories.reset()
         }
         eraser.temporaryDirectory = temporary
+        context.insert(HiddenDay(localDay: 2026_11_11))
+        try context.save()
         #expect(eraser.counts() == AppEraser.Counts(moments: 1, collections: 1, movies: 1))
         try await eraser.eraseEverything()
 
         #expect(eraser.counts() == AppEraser.Counts())
         #expect(try context.fetchCount(FetchDescriptor<MomentLocation>()) == 0)
+        #expect(try context.fetchCount(FetchDescriptor<HiddenDay>()) == 0)
         #expect(!store.fileExists(file.relativePath))
         #expect(try store.usage().values.reduce(0, +) == 0)
         #expect(!FileManager.default.fileExists(atPath: drafts.root.path))
@@ -284,6 +287,8 @@ struct DeleteAllTests {
         #expect(!FileManager.default.fileExists(atPath: drafts.root.path))
         #expect(!store.fileExists(kept.relativePath))
         #expect(FileManager.default.fileExists(atPath: locked.appending(path: "a.heic").path))
+        // Only files are left for it: a capture reviewed since isn't its to take, whatever the clock says (P5.2).
+        #expect(store.eraseStage == .drafts)
         // The erase keeps the time it began, so a capture reviewed since isn't one for it to take.
         let since = try #require(store.erasePendingSince)
         store.markErasePending()
@@ -305,6 +310,38 @@ struct DeleteAllTests {
         #expect(!store.finishPendingErase())
         OrphanFiles.remove(context: context, store: store)
         #expect(!FileManager.default.fileExists(atPath: locked.appending(path: "a.heic").path))
+    }
+
+    /// P5.2: iOS ended the app while the records were being deleted (the commit never landed): the next launch
+    /// finishes the erase; a moment taken after a finished one is never taken by it.
+    @Test func aDeleteAllCutShortBeforeItsRecordsWentIsFinishedAtLaunch() throws {
+        let onboarding = SwiftDataOnboardingStore(context: context)
+        var record = onboarding.load()
+        record.isCompleted = true
+        onboarding.save(record)
+        let captured = CaptureTime(instant: Date(timeIntervalSince1970: 1_794_355_200), timeZone: .gmt)
+        context.insert(Moment(captured: captured, origin: .manual, mediaType: .photo, createdAt: .now.addingTimeInterval(-60)))
+        try context.save()
+        _ = try drafts.newVoiceURL()
+        var didReset = false
+        let eraser = AppEraser(context: context, store: store, notifications: InMemoryNotificationScheduler(), drafts: drafts) { didReset = true }
+        #expect(!eraser.finishCutShortErase())
+        store.markErasePending()
+        #expect(store.eraseStage == .started)
+
+        #expect(eraser.finishCutShortErase())
+        #expect(eraser.counts() == AppEraser.Counts())
+        #expect(!onboarding.load().isCompleted)
+        #expect(didReset)
+        #expect(!FileManager.default.fileExists(atPath: drafts.root.path))
+        #expect(!store.isErasePending)
+
+        // A marker left by files that wouldn't go: what's taken since stays.
+        store.markErasePending()
+        context.insert(Moment(captured: captured, origin: .manual, mediaType: .photo, createdAt: .now.addingTimeInterval(60)))
+        try context.save()
+        #expect(!eraser.finishCutShortErase())
+        #expect(eraser.counts().moments == 1)
     }
 
     /// The backup reminder isn't a surprise, so `pending()` doesn't list it; it goes all the same.

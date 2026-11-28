@@ -46,6 +46,9 @@ struct MapView: View {
     @State private var quietRetry: Int?
     @State private var location = PermissionStatus.notDetermined
     @State private var showsUser = false
+    /// Counts the times MimoDays was left: a location answer read before then is stale once it's back (an Allow Once
+    /// has run out), so it isn't kept.
+    @State private var foregroundSession = 0
     /// The dot was on when MimoDays was left; it comes back if location is still allowed.
     @State private var resumesUserDot = false
     /// Show where I am was tapped with location turned off in iOS Settings.
@@ -110,7 +113,9 @@ struct MapView: View {
         .task {
             model.refresh()
             fitToken += 1
-            location = await permissions.status(of: .location)
+            let session = foregroundSession
+            let status = await permissions.status(of: .location)
+            if session == foregroundSession { location = status }
         }
         .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { _ in model.refresh() }
         .onChange(of: model.filters) { fitToken += 1 }
@@ -119,11 +124,15 @@ struct MapView: View {
             switch phase {
             case .background:
                 // An Allow Once runs out once MimoDays is left: the dot goes, so MapKit doesn't ask again by itself.
-                resumesUserDot = showsUser
+                resumesUserDot = resumesUserDot || showsUser
                 showsUser = false
+                foregroundSession += 1
             case .active:
+                let session = foregroundSession
                 Task {
-                    location = await permissions.status(of: .location)
+                    let status = await permissions.status(of: .location)
+                    guard session == foregroundSession else { return }
+                    location = status
                     if resumesUserDot, location.isUsable { showsUser = true }
                     resumesUserDot = false
                 }
@@ -256,11 +265,11 @@ struct MapView: View {
         }
         .frame(width: Self.panelWidth)
         .background(
-            RoundedRectangle(cornerRadius: 28, style: .continuous)
+            HandCutCard(cornerRadius: 28)
                 .fill(ColorToken.surfaceSheet.color)
                 .shadow(color: Color(hex: 0x4B2938).opacity(0.14), radius: 14, y: 4)
         )
-        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .clipShape(HandCutCard(cornerRadius: 28))
         .padding(16)
         .padding(.bottom, 8)
     }
@@ -367,12 +376,19 @@ struct MapView: View {
             return
         }
         // Not the answer from before MimoDays was left: an Allow Once has run out by now.
-        location = await permissions.status(of: .location)
+        let session = foregroundSession
+        var status = await permissions.status(of: .location)
+        guard session == foregroundSession else { return }
+        location = status
         if location.needsSettings {
             locationOff = true
             return
         }
-        if location == .notDetermined { location = await asker.request(.location, using: permissions) }
+        if location == .notDetermined {
+            status = await asker.request(.location, using: permissions)
+            guard session == foregroundSession else { return }
+            location = status
+        }
         if location.isUsable {
             showsUser = true
         } else {
@@ -617,7 +633,11 @@ struct RecentPlacesPanel: View {
         VStack(alignment: .leading, spacing: 8) {
             Color(hex: 0xC9B8AA)
                 .overlay {
-                    if let id = place.moments.first?.id, let image = model.images[id] { Image(uiImage: image).filling() }
+                    if place.moments.first?.item.mediaType == .text {
+                        PaperTileFace()
+                    } else if let id = place.moments.first?.id, let image = model.images[id] {
+                        Image(uiImage: image).filling()
+                    }
                 }
                 .frame(width: width, height: 66)
                 .clipShape(Self.photoShapes[index % Self.photoShapes.count])
@@ -633,6 +653,8 @@ struct RecentPlacesPanel: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Map marker: \(PlaceName.text(place)) · \(Text("\(place.moments.count) moments", bundle: .module))", bundle: .module))
+        // P4.2: Voice Control by the name shown.
+        .accessibilityInputLabels([PlaceName.text(place)])
         .accessibilityAddTraits(.isButton)
     }
 
@@ -844,7 +866,7 @@ struct PlacesList: View {
                     .accessibilityIdentifier("map.place")
                 }
             }
-            .background(ColorToken.surfaceCard.color, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .background(ColorToken.surfaceCard.color, in: HandCutCard())
             .padding(.horizontal, 16)
             // Moments still without a place stay reachable once others have one (the empty map's card is gone then).
             if model.unlocatedCount > 0 {
@@ -977,7 +999,13 @@ struct PlacePreview: View {
 
     private func preview(_ moment: MapMoment, index: Int) -> some View {
         Color(hex: 0xC9B8AA)
-            .overlay { if let image = model.images[moment.id] { Image(uiImage: image).filling() } }
+            .overlay {
+                if moment.item.mediaType == .text {
+                    PaperTileFace()
+                } else if let image = model.images[moment.id] {
+                    Image(uiImage: image).filling()
+                }
+            }
             .aspectRatio(86 / 108, contentMode: .fit)
             .clipShape(Self.previewShapes[index])
             .overlay(alignment: .bottom) {
@@ -988,6 +1016,13 @@ struct PlacePreview: View {
             .environment(\.layoutDirection, .leftToRight)
             .task { await model.load(moment.id) }
             .accessibilityElement()
-            .accessibilityLabel(moment.item.mediaType == .video ? Text("Video", bundle: .module) : Text("Photo", bundle: .module))
+            .accessibilityLabel(Self.label(moment))
+    }
+
+    /// "Photo, Nov 11, 2025, 6:42 PM": the four previews told apart (rev-library), the time in the moment's own zone.
+    static func label(_ moment: MapMoment) -> Text {
+        var when = Date.FormatStyle(date: .abbreviated, time: .shortened)
+        when.timeZone = moment.item.captured.timeZone
+        return MemoryTile.kind(moment.item.mediaType) + Text(verbatim: ", ") + Text(moment.item.capturedAt, format: when)
     }
 }

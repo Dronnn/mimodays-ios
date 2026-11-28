@@ -18,6 +18,8 @@ struct EditMomentView: View {
     @State private var choosesVoice = false
     @State private var choosesPlace = false
     @State private var choosesCollections = false
+    @State private var editsTags = false
+    @State private var choosesMood = false
     @State private var recording: VoiceRecording?
     @State private var microphoneOff = false
     @State private var saveFailed = false
@@ -87,6 +89,12 @@ struct EditMomentView: View {
         .sheet(isPresented: $choosesCollections) {
             CollectionPickerSheet(library: model.library, selection: $model.collectionIDs)
         }
+        .sheet(isPresented: $editsTags) {
+            TagEditorSheet(tags: $model.tags, recent: Tags.recent(in: model.library.context))
+        }
+        .sheet(isPresented: $choosesMood) {
+            MoodPickerSheet(mood: $model.mood)
+        }
         .permissionExplainers(asker)
         .sheet(isPresented: $microphoneOff) {
             PermissionExplainerView(screen: .microphoneOff) {
@@ -121,10 +129,10 @@ struct EditMomentView: View {
             Button(action: save) {
                 Text("Save", bundle: .module)
                     .textStyle(.editorDone)
-                    .foregroundStyle(ColorToken.textLink.color)
+                    .foregroundStyle(model.canSave ? ColorToken.textLink.color : ColorToken.textLink.color.opacity(0.4))
                     .frame(minHeight: Size.minimumTapTarget)
             }
-            .disabled(model.isSaving)
+            .disabled(model.isSaving || !model.canSave)
             .accessibilityIdentifier("edit.save")
         }
         .buttonStyle(.plain)
@@ -136,30 +144,35 @@ struct EditMomentView: View {
     /// The picture and when it was taken, which stay as they are.
     private var header: some View {
         HStack(alignment: .top, spacing: 18) {
-            NoteThumbnailBlob()
-                .fill(CameraPalette.thumbnailPlaceholder)
-                .overlay {
-                    if let thumbnail = model.thumbnail {
-                        Image(uiImage: thumbnail).filling().clipShape(NoteThumbnailBlob())
+            // P8.11: a written moment has no picture, only its time.
+            if model.mediaType != .text {
+                NoteThumbnailBlob()
+                    .fill(CameraPalette.thumbnailPlaceholder)
+                    .overlay {
+                        if let thumbnail = model.thumbnail {
+                            Image(uiImage: thumbnail).filling().clipShape(NoteThumbnailBlob())
+                        }
                     }
-                }
-                .frame(width: 94, height: 118)
-                .accessibilityHidden(true)
+                    .frame(width: 94, height: 118)
+                    .accessibilityHidden(true)
+            }
             VStack(alignment: .leading, spacing: 6) {
                 MomentViewer.time(model.captured, date: true)
                     .textStyle(.noteMeta)
                     .foregroundStyle(ColorToken.textBody.color)
-                Group {
-                    if model.mediaType == .video {
-                        Text("The video and its time can't be changed.", bundle: .module)
-                    } else {
-                        Text("The photo and its time can't be changed.", bundle: .module)
+                if model.mediaType != .text {
+                    Group {
+                        if model.mediaType == .video {
+                            Text("The video and its time can't be changed.", bundle: .module)
+                        } else {
+                            Text("The photo and its time can't be changed.", bundle: .module)
+                        }
                     }
+                    .textStyle(.rowCaption)
+                    .foregroundStyle(ColorToken.textTertiary.color)
                 }
-                .textStyle(.rowCaption)
-                .foregroundStyle(ColorToken.textTertiary.color)
             }
-            .padding(.top, 8)
+            .padding(.top, model.mediaType == .text ? 0 : 8)
             .fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
@@ -184,8 +197,14 @@ struct EditMomentView: View {
 
     private var noteField: some View {
         TextField(text: $model.note, axis: .vertical) {
-            Text("Add a note", bundle: .module)
-                .foregroundStyle(ColorToken.textTertiary.color)
+            Group {
+                if model.mediaType == .text {
+                    Text("Write what you want to remember…", bundle: .module)
+                } else {
+                    Text("Add a note", bundle: .module)
+                }
+            }
+            .foregroundStyle(ColorToken.textTertiary.color)
         }
         .lineLimit(2...12)
         .textStyle(.noteBody)
@@ -203,17 +222,19 @@ struct EditMomentView: View {
 
     private var rows: some View {
         VStack(spacing: 0) {
-            row(icon: .glyphMic, title: Text("Voice note", bundle: .module), id: "edit.voice") {
-                if let voice = model.voice {
-                    // While it plays: the time left.
-                    let seconds = model.isPlayingVoice ? max(voice.duration - model.voiceTime, 0).rounded(.up) : voice.duration.rounded()
-                    Text(Duration.seconds(seconds), format: .time(pattern: .minuteSecond))
-                        .monospacedDigit()
-                } else {
-                    Text("Add", bundle: .module)
+            if model.mediaType != .text {
+                row(icon: .glyphMic, title: Text("Voice note", bundle: .module), id: "edit.voice") {
+                    if let voice = model.voice {
+                        // While it plays: the time left.
+                        let seconds = model.isPlayingVoice ? max(voice.duration - model.voiceTime, 0).rounded(.up) : voice.duration.rounded()
+                        Text(Duration.seconds(seconds), format: .time(pattern: .minuteSecond))
+                            .monospacedDigit()
+                    } else {
+                        Text("Add", bundle: .module)
+                    }
+                } action: {
+                    model.voice == nil ? recordVoice() : (choosesVoice = true)
                 }
-            } action: {
-                model.voice == nil ? recordVoice() : (choosesVoice = true)
             }
             row(icon: .glyphPin, title: Text("Place", bundle: .module), id: "edit.place") {
                 if let label = model.place?.label {
@@ -224,6 +245,17 @@ struct EditMomentView: View {
             } action: {
                 choosesPlace = true
             }
+            // CC05: after Place.
+            row(mark: "#", title: Text("Tags", bundle: .module), id: "edit.tags") {
+                if model.tags.isEmpty { Text("None", bundle: .module) } else { Text(verbatim: TagList.text(model.tags)) }
+            } action: {
+                editsTags = true
+            }
+            row(mark: model.mood?.emoji ?? "🙂", title: Text("Mood", bundle: .module), id: "edit.mood") {
+                model.mood?.name ?? Text("None", bundle: .module)
+            } action: {
+                choosesMood = true
+            }
             row(icon: .glyphCollection, title: Text("Collections", bundle: .module), id: "edit.collections") {
                 collectionNames
             } action: {
@@ -231,7 +263,7 @@ struct EditMomentView: View {
             }
             favoriteRow
         }
-        .background(ColorToken.surfaceCard.color, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .background(ColorToken.surfaceCard.color, in: HandCutCard())
     }
 
     /// "Lena's firsts", "Lena's firsts and Walks", or None.
@@ -266,11 +298,11 @@ struct EditMomentView: View {
 
     /// A 64 pt row: peach disc with a glyph, the title, its value and a chevron.
     private func row(
-        icon: Icon, title: Text, id: String, @ViewBuilder value: () -> some View, action: @escaping () -> Void
+        icon: Icon? = nil, mark: String? = nil, title: Text, id: String, @ViewBuilder value: () -> some View, action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
             HStack(spacing: 14) {
-                disc(icon)
+                if let icon { disc(icon) } else { markDisc(mark ?? "") }
                 title
                     .textStyle(.rowTitle)
                     .foregroundStyle(ColorToken.textPrimary.color)
@@ -297,6 +329,16 @@ struct EditMomentView: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(id)
+    }
+
+    /// A disc with a character in the glyph's place: "#", a mood's emoji.
+    private func markDisc(_ mark: String) -> some View {
+        Text(verbatim: mark)
+            .textStyle(.rowTitle)
+            .foregroundStyle(ColorToken.textPrimary.color)
+            .frame(width: 36, height: 36)
+            .background(ColorToken.accentPeach.color, in: Circle())
+            .accessibilityHidden(true)
     }
 
     private func disc(_ icon: Icon) -> some View {

@@ -55,7 +55,19 @@ struct CameraSnapshotTests {
     }
 
     @Test func surprise() async {
-        assertScreenSnapshots(of: screen(await camera(surprise: true)), variants: [SnapshotVariant(.iPhone, .light)])
+        assertScreenSnapshots(of: screen(await camera(surprise: true)), variants: [SnapshotVariant(.iPhone, .light)] + SnapshotVariant.languages)
+    }
+
+    /// P2.5 (O4): the first surprise on an iPhone that films with one camera: the label stays, the note says why.
+    @Test func surpriseSingleCamera() async {
+        assertScreenSnapshots(of: screen(await camera(multiCam: false, surprise: true)), variants: [SnapshotVariant(.iPhone, .light)])
+    }
+
+    /// P8.8 GG02: taking a moment again, its date in the chip.
+    @Test func thenNow() async {
+        let model = await camera()
+        model.repeating = CaptureTime(instant: Date(timeIntervalSince1970: 1_762_872_120), timeZone: .gmt)
+        assertScreenSnapshots(of: screen(model), variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .light, rightToLeft: true)] + SnapshotVariant.languages)
     }
 
     @Test func videoIdle() async {
@@ -146,6 +158,20 @@ struct CameraSnapshotTests {
         assertScreenSnapshots(of: screen(model), variants: [SnapshotVariant(.iPhone, .light)])
     }
 
+    /// P1.4: the label after a tap, on the next lens (2×).
+    @Test func zoomedIn() async {
+        let model = await camera()
+        model.nextZoomStop()
+        assertScreenSnapshots(of: screen(model), variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .light, rightToLeft: true)] + SnapshotVariant.languages)
+    }
+
+    /// P1.6: a long press on the picture: the hand-cut mark with Focus & light locked above it.
+    @Test func focusLocked() async {
+        let model = await camera()
+        await model.focus(at: CGPoint(x: 0.5, y: 0.4), layerPoint: CGPoint(x: 200, y: 330), on: .back, lock: true)
+        assertScreenSnapshots(of: screen(model), variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .light, .accessibilityExtraLarge)] + SnapshotVariant.languages)
+    }
+
     @Test func selfieWindowHidden() async {
         let model = await camera()
         model.toggleSelfie()
@@ -212,12 +238,18 @@ struct CameraSnapshotTests {
     @Test func settingsSheet() {
         assertScreenSnapshots(of: CameraSettingsSheetPreview())
     }
+
+    /// P3.3: the iPhone holds both cameras at 720p while High is chosen.
+    @Test func settingsSheetReducedSize() {
+        assertScreenSnapshots(of: CameraSettingsSheetPreview(reducedWidth: 1280), variants: [SnapshotVariant(.iPhone, .light)])
+    }
 }
 
 /// The sheet's content on its own (a presented sheet doesn't render in snapshots).
 private struct CameraSettingsSheetPreview: View {
+    var reducedWidth: Int32?
     @State private var settings = CameraSettings()
-    var body: some View { CameraSettingsSheet(settings: $settings, lenses: [.ultraWide, .wide, .telephoto]) }
+    var body: some View { CameraSettingsSheet(settings: $settings, lenses: [.ultraWide, .wide, .telephoto], reducedWidth: reducedWidth) }
 }
 
 private struct SelfieWindowSheetPreview: View {

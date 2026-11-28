@@ -12,6 +12,8 @@ struct SearchFilters: Equatable {
         case all
         case photos
         case videos
+        /// P8.11: written moments.
+        case text
     }
 
     var kind = Kind.all
@@ -24,10 +26,15 @@ struct SearchFilters: Equatable {
     var collection: UUID?
     /// A place picked from the Places section.
     var place: String?
+    /// P8.10: any of these moods; one filter group however many are picked.
+    var moods: Set<Mood> = []
+    /// P8.4: any of these tags (`Tags.key`); one filter group.
+    var tags: Set<String> = []
 
     /// "Filters · N".
     var count: Int {
-        [kind != .all, from != nil, to != nil, hasVoiceNote, hasWrittenNote, favoritesOnly, collection != nil, place != nil].filter(\.self).count
+        [kind != .all, from != nil, to != nil, hasVoiceNote, hasWrittenNote, favoritesOnly, collection != nil, place != nil, !moods.isEmpty, !tags.isEmpty]
+            .filter(\.self).count
     }
 
     var isEmpty: Bool { count == 0 }
@@ -42,6 +49,8 @@ struct SearchEntry: Equatable {
     var place: String?
     var hasVoiceNote: Bool
     var collections: Set<UUID> = []
+    var mood: Mood?
+    var tags: [String] = []
 }
 
 /// Where the words were found, in the order a row names it.
@@ -50,6 +59,7 @@ enum SearchField: Equatable {
     case note
     case voiceNote
     case place
+    case tag
 }
 
 /// A row in M08's Moments: the moment, what to show of it and where it matched (nil when only filters apply).
@@ -106,6 +116,12 @@ final class SearchModel {
 
     private(set) var collections: [CollectionChoice] = []
 
+    /// M08b's Tags row (CC07): every tag once, as the most recent moment spells it, most recent first.
+    var tagChoices: [String] {
+        var seen: Set<String> = []
+        return entries.flatMap(\.tags).filter { seen.insert(Tags.key($0)).inserted }
+    }
+
     /// Something to look for: words or a filter.
     var isSearching: Bool { !Self.words(query).isEmpty || !filters.isEmpty }
 
@@ -126,7 +142,7 @@ final class SearchModel {
             sortBy: [SortDescriptor(\.capturedAt, order: .reverse)]
         )
         descriptor.propertiesToFetch = [
-            \.id, \.localDay, \.capturedAt, \.timeZoneID, \.mediaTypeRaw, \.originRaw, \.isFavorite, \.title, \.note,
+            \.id, \.localDay, \.capturedAt, \.timeZoneID, \.mediaTypeRaw, \.originRaw, \.isFavorite, \.title, \.note, \.tags, \.moodRaw,
         ]
         do {
             let moments = try library.context.fetch(descriptor)
@@ -155,7 +171,7 @@ final class SearchModel {
                     caption: moment.title, note: moment.note,
                     transcript: voices[moment.id].flatMap { $0.isEmpty ? nil : $0 },
                     place: places[moment.id], hasVoiceNote: voices[moment.id] != nil,
-                    collections: memberships[moment.id] ?? []
+                    collections: memberships[moment.id] ?? [], mood: moment.mood, tags: moment.tags
                 )
             }
         } catch {
@@ -214,6 +230,7 @@ final class SearchModel {
         case .all: break
         case .photos: if entry.item.mediaType != .photo { return false }
         case .videos: if entry.item.mediaType != .video { return false }
+        case .text: if entry.item.mediaType != .text { return false }
         }
         if let from = filters.from, entry.item.localDay < from { return false }
         if let to = filters.to, entry.item.localDay > to { return false }
@@ -222,6 +239,8 @@ final class SearchModel {
         if filters.favoritesOnly, !entry.item.isFavorite { return false }
         if let collection = filters.collection, !entry.collections.contains(collection) { return false }
         if let place = filters.place, entry.place != place { return false }
+        if !filters.moods.isEmpty, !(entry.mood.map(filters.moods.contains) ?? false) { return false }
+        if !filters.tags.isEmpty, !entry.tags.contains(where: { filters.tags.contains(Tags.key($0)) }) { return false }
         return true
     }
 
@@ -232,6 +251,7 @@ final class SearchModel {
             guard passes(entry, filters) else { return nil }
             let fields: [(SearchField, String?)] = [
                 (.caption, entry.caption), (.note, entry.note), (.voiceNote, entry.transcript), (.place, entry.place),
+                (.tag, entry.tags.isEmpty ? nil : entry.tags.joined(separator: " ")),
             ]
             guard let first = words.first else {
                 return SearchHit(entry: entry, text: entry.caption ?? entry.note.map { snippet($0, around: nil) }, field: nil)
@@ -243,6 +263,7 @@ final class SearchModel {
             case .note: entry.note.map { snippet($0, around: first) }
             case .voiceNote: entry.transcript.map { "“" + snippet($0, around: first) + "”" }
             case .place: entry.caption ?? entry.note.map { snippet($0, around: nil) } ?? entry.place
+            case .tag: entry.caption ?? entry.tags.first { contains($0, first) }
             }
             return SearchHit(entry: entry, text: text, field: field.0)
         }

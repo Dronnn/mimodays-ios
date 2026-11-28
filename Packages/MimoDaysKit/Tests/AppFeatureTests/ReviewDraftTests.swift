@@ -36,6 +36,19 @@ struct ReviewDraftTests {
         #expect(FileManager.default.fileExists(atPath: review.capture.mainURL.path))
     }
 
+    /// rev-capture 19: the review keeps its moment's id across a relaunch, and a draft already saved goes at launch.
+    @Test func aDraftItsMomentWasSavedForGoesAtLaunch() async throws {
+        defer { drafts.clear() }
+        let review = ReviewModel(capture: try drafts.adopt(try await capture()), drafts: drafts)
+        #expect(drafts.load()?.momentID == review.momentID)
+        #expect(ReviewModel(draft: try #require(drafts.load()), drafts: drafts).momentID == review.momentID)
+        #expect(review.momentDraft.momentID == review.momentID)
+        drafts.removeSaved { _ in false }
+        #expect(drafts.load() != nil)
+        drafts.removeSaved { $0 == review.momentID }
+        #expect(drafts.load() == nil)
+    }
+
     @Test func adoptingMovesTheFilesOutOfTemporaryStorage() async throws {
         defer { drafts.clear() }
         let original = try await capture()
@@ -165,5 +178,27 @@ struct ReviewDraftTests {
         review.caption = ""
         review.choose(ReviewPlace(label: "Yerevan", latitude: 40.18, longitude: 44.51, precision: .city, source: .manual))
         #expect(review.hasAnnotations && review.hasChosenPlace)
+    }
+
+    /// P8.8: what's captured again survives a relaunch, and Save links it.
+    @Test func aRepeatSurvivesARelaunch() async throws {
+        defer { drafts.clear() }
+        let source = UUID()
+        let review = ReviewModel(capture: try drafts.adopt(try await capture()), repeatOf: source, drafts: drafts)
+        #expect(review.momentDraft.repeatOf == source)
+        let restored = ReviewModel(draft: try #require(drafts.load()), drafts: drafts)
+        #expect(restored.repeatOf == source && restored.promptID == nil)
+        #expect(restored.momentDraft.repeatOf == source)
+    }
+
+    /// P8.4, P8.10: tags and mood are kept with the draft and saved with the moment.
+    @Test func tagsAndMoodSurviveARelaunch() async throws {
+        defer { drafts.clear() }
+        let review = ReviewModel(capture: try drafts.adopt(try await capture()), drafts: drafts)
+        review.tags = ["Lena", "bike"]
+        review.mood = .joyful
+        let restored = ReviewModel(draft: try #require(drafts.load()), drafts: drafts)
+        #expect(restored.tags == ["Lena", "bike"] && restored.mood == .joyful)
+        #expect(restored.momentDraft.tags == ["Lena", "bike"] && restored.momentDraft.mood == .joyful)
     }
 }

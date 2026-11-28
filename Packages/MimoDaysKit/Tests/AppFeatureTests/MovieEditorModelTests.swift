@@ -275,7 +275,11 @@ struct MovieEditorModelTests {
         #expect(track.relativePath.hasPrefix(MediaStore.Area.originals.rawValue))
         #expect(store.fileExists(track.relativePath) && !FileManager.default.fileExists(atPath: recorded.path()), "moved in")
         // The movie plays it, as it is: no fades over the first and last words.
-        #expect(model.plan.music == MoviePlan.Music(url: try store.url(for: track.relativePath), gain: MovieEditorModel.voiceoverGain, fades: false))
+        // It keeps the moments it was recorded over, so a clip that breaks later moves it with its pictures.
+        #expect(Set(model.project.audioTracks.first?.recordedOver ?? []) == Set(ids))
+        #expect(model.plan.music == MoviePlan.Music(
+            url: try store.url(for: track.relativePath), gain: MovieEditorModel.voiceoverGain, fades: false, recordedOver: Set(ids)
+        ))
         // Its level is the person's to set, one Undo step for the drag.
         model.beginLevelChange()
         model.setTrackLevel(0.3)
@@ -286,6 +290,39 @@ struct MovieEditorModelTests {
         // Undo brings the music back; its file stayed for that.
         model.undo()
         #expect(model.track?.kind == .soundtrack && model.track?.relativePath == music && store.fileExists(music))
+    }
+
+    /// P5.3: no room for a take: none starts, and the editor says why.
+    @Test func aTakeWithoutRoomDoesntStartAndSaysWhy() async throws {
+        let ids = try await save(2)
+        let model = try editor(ids)
+        await model.settled()
+        model.freeBytes = { 100_000_000 }
+        #expect(model.newVoiceover() == nil)
+        #expect(model.noRoomForVoice)
+        model.noRoomForVoice = false
+        model.freeBytes = { 10_000_000_000 }
+        let take = try #require(model.newVoiceover())
+        #expect(!model.noRoomForVoice)
+        model.finishVoiceover(take)
+        #expect(MovieEditorModel.isOutOfSpace(NSError(domain: NSCocoaErrorDomain, code: NSFileWriteOutOfSpaceError)))
+        #expect(!MovieEditorModel.isOutOfSpace(NSError(domain: NSCocoaErrorDomain, code: NSFileNoSuchFileError)))
+    }
+
+    /// P5.3: the voice's band runs where it was recorded, from its start for its length; a song's spans the movie.
+    @Test func theVoicesBandRunsWhereItWasRecorded() async throws {
+        let ids = try await save(2)
+        let model = try editor(ids)
+        await model.settled()
+        model.setMusic(from: try song())
+        #expect(await model.voiceLength() == nil)
+        model.addVoiceover(at: try recordedVoice(seconds: 1.5), startingAt: 1)
+        let length = try #require(await model.voiceLength())
+        #expect(abs(length - 1.5) < 0.1)
+        #expect(model.track?.startOffset == 1)
+        let first = try #require(model.plan.clips.first).duration
+        let start = try #require(model.position(at: 1))
+        #expect(start.index == 0 && abs(start.fraction - 1 / first) < 0.001)
     }
 
     @Test func recordingAgainReplacesTheVoiceAndTheOldFileGoesOnceNothingUsesIt() async throws {
@@ -499,6 +536,54 @@ struct MovieEditorModelTests {
         #expect(model.plan.clips.count == 2)
     }
 
+    /// rev-library: a card's voice plays only while the card sheet can show it; a deleted moment's note goes quiet.
+    @Test func aCardsVoiceFromADeletedMomentGoesQuiet() async throws {
+        let ids = try await save(2)
+        let id = ids[1]
+        let moment = try #require(try context.fetch(FetchDescriptor<Moment>(predicate: #Predicate { $0.id == id })).first)
+        let file = try store.store(copyOf: Fixture.voiceNote.url, in: .originals)
+        let note = MomentVoiceNote(relativePath: file.relativePath, duration: 2, recordedAt: clock.now())
+        moment.voiceNotes.append(note)
+        try context.save()
+        let model = try editor(ids)
+        model.addCard()
+        model.setCardHasVoice(true)
+        #expect(model.selectedCardVoice?.id == note.id)
+        #expect(model.plan.clips.first?.voiceURL != nil)
+
+        moment.deletedAt = clock.now()
+        try context.save()
+        model.reload()
+        model.select(0)
+        #expect(model.selectedCardVoice == nil)
+        #expect(model.plan.clips.first?.isCard == true && model.plan.clips.first?.voiceURL == nil)
+    }
+
+    /// rev-library: the preview leaves a damaged picture out as the export does, and a voice note that can't be read
+    /// doesn't stop the movie playing.
+    @Test func thePreviewLeavesOutWhatTheExportLeavesOut() async throws {
+        let ids = try await save(3)
+        let id = ids[1]
+        let moment = try #require(try context.fetch(FetchDescriptor<Moment>(predicate: #Predicate { $0.id == id })).first)
+        try Data("not a picture".utf8).write(to: try store.url(for: try #require(MomentSummary(moment).mainPath)))
+        let voiced = ids[2]
+        let other = try #require(try context.fetch(FetchDescriptor<Moment>(predicate: #Predicate { $0.id == voiced })).first)
+        let file = try store.store(Data("not a sound".utf8), in: .originals, fileExtension: "m4a")
+        other.voiceNotes.append(MomentVoiceNote(relativePath: file.relativePath, duration: 2, recordedAt: clock.now()))
+        try context.save()
+
+        let model = try editor(ids)
+        await model.settled()
+        model.select(1)
+        model.setIncludesVoiceNote(true)
+        await model.settled()
+        #expect(order(model) == [ids[0], ids[2]])
+        #expect(model.plan.clips.map(\.momentID) == [ids[0], ids[2]])
+        #expect(!model.failed)
+        let export = await MoviePlan(model.project, store: store).leavingOutUnreadable()
+        #expect(export.clips.map(\.momentID) == model.plan.clips.map(\.momentID))
+    }
+
     @Test func thePlayheadFollowsTheTime() async throws {
         let ids = try await save(3)
         let model = try editor(ids)
@@ -546,6 +631,18 @@ struct MovieEditorModelTests {
     }
 
     // MARK: U50-U54
+
+    /// P8.11: a written moment is a paper card in the plan and its own item in the editor, so the items after it stay
+    /// in step with the plan (rev-movies 1).
+    @Test func aWrittenMomentKeepsTheItemsInStep() async throws {
+        let photos = try await save(2)
+        let saver = MomentSaver(context: context, store: store, clock: clock, freeBytes: { nil })
+        let written = try saver.saveText(TextMomentDraft(capturedAt: CaptureTime(instant: clock.now().addingTimeInterval(1800), timeZone: .gmt), body: "Rain all day"))
+        let ids = [photos[0], written.id, photos[1]]
+        let model = try editor(ids)
+        #expect(model.items.count == model.plan.clips.count)
+        #expect(model.items.map { $0.clip?.moment?.id } == model.plan.clips.map(\.momentID))
+    }
 
     @Test func aCardGoesInFirstMovesBetweenClipsAndUndoes() async throws {
         let ids = try await save(2)

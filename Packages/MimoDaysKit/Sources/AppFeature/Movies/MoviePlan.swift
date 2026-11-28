@@ -65,6 +65,8 @@ struct MoviePlan: Sendable, Equatable {
         var fades = true
         /// Seconds into the movie where it starts.
         var start: Double = 0
+        /// A voice: the moments the movie showed when it was recorded.
+        var recordedOver: Set<UUID>?
     }
 
     var clips: [Clip]
@@ -92,7 +94,10 @@ struct MoviePlan: Sendable, Equatable {
         voiceNoteLevel = project.voiceNoteLevel
         music = project.audioTracks.first.flatMap { track in
             (try? store.url(for: track.relativePath)).map {
-                Music(url: $0, gain: track.gain, fades: track.kind == .soundtrack, start: max(track.startOffset, 0))
+                Music(
+                    url: $0, gain: track.gain, fades: track.kind == .soundtrack, start: max(track.startOffset, 0),
+                    recordedOver: track.recordedOver.map(Set.init)
+                )
             }
         }
         let clips: [(Int, Clip)] = MovieStore.liveClips(of: project).compactMap { clip in
@@ -121,13 +126,33 @@ struct MoviePlan: Sendable, Equatable {
     @MainActor
     private static func clip(_ clip: MovieClip, _ moment: Moment, showsDates: Bool, showsPlaces: Bool, store: MediaStore) -> Clip? {
         let summary = MomentSummary(moment)
-        guard let mainPath = summary.mainPath, let mainURL = try? store.url(for: mainPath) else { return nil }
-        let selfieURL = summary.selfiePath.flatMap { try? store.url(for: $0) }
+        let caption = captionLine(summary, showsDates: showsDates, showsPlaces: showsPlaces)
+        // P8.11: a written moment is a paper card with the start of its words, timed like a photo.
+        if moment.mediaType == .text {
+            return Clip(
+                momentID: moment.id, media: .card(text: TextMoment.excerpt(moment.note ?? ""), look: .paper), mainURL: nil, selfieURL: nil,
+                window: nil, placement: nil, layout: nil,
+                duration: min(max(clip.trimEnd ?? MovieSelection.photoSeconds, MoviePlan.shortestPhoto), MoviePlan.longestPhoto),
+                transition: clip.transition, atmosphere: clip.atmosphere, caption: caption,
+                voiceURL: clip.includesVoiceNote ? moment.voiceNotes.first.flatMap { try? store.url(for: $0.relativePath) } : nil, soundOn: false
+            )
+        }
+        guard var mainPath = summary.mainPath, var mainURL = try? store.url(for: mainPath) else { return nil }
+        var selfieURL = summary.selfiePath.flatMap { try? store.url(for: $0) }
+        // P8.6: a Live Photo plays its motion, on its own; the still when the motion is gone.
+        let motion = moment.mediaType == .photo ? moment.livePhotoMotion.flatMap { media in
+            (try? store.url(for: media.relativePath)).flatMap { FileManager.default.fileExists(atPath: $0.path) ? (media, $0) : nil }
+        } : nil
+        if let motion {
+            mainPath = motion.0.relativePath
+            mainURL = motion.1
+            selfieURL = nil
+        }
         let media: Clip.Media
         let duration: Double
-        if moment.mediaType == .video {
+        if moment.mediaType == .video || motion != nil {
             let main = moment.media.first { $0.relativePath == mainPath }
-            let selfie = moment.media.first { $0.relativePath == summary.selfiePath }
+            let selfie = motion == nil ? moment.media.first { $0.relativePath == summary.selfiePath } : nil
             let length = main?.duration ?? MovieSelection.longestVideoSeconds
             let start = min(max(clip.trimStart ?? 0, 0), max(length - 0.1, 0))
             let end = min(clip.trimEnd ?? start + MovieSelection.longestVideoSeconds, length)
@@ -138,35 +163,40 @@ struct MoviePlan: Sendable, Equatable {
             // A photo's trim is how long it shows (F06's Trim).
             duration = min(max(clip.trimEnd ?? MovieSelection.photoSeconds, MoviePlan.shortestPhoto), MoviePlan.longestPhoto)
         }
-        var parts: [String] = []
-        if showsDates, let zone = TimeZone(identifier: summary.captured.timeZoneID) {
-            parts.append(summary.captured.instant.formatted(Date.FormatStyle(timeZone: zone).weekday(.abbreviated).month(.abbreviated).day().locale(AppLanguage.shared.locale)))
-        }
-        if showsPlaces, let place = summary.place { parts.append(place) }
         let voice = clip.includesVoiceNote ? moment.voiceNotes.first.flatMap { try? store.url(for: $0.relativePath) } : nil
         return Clip(
             momentID: moment.id, media: media, mainURL: mainURL, selfieURL: selfieURL,
             window: selfieURL == nil ? nil : clip.pipFrame ?? moment.pipLayout, placement: clip.selfiePlacement,
             // H.8: a moment kept in halves stays in halves until the clip picks otherwise.
             layout: selfieURL == nil ? nil : clip.cameraLayout ?? (summary.isHalves ? .sideBySide : nil), duration: duration, transition: clip.transition,
-            atmosphere: clip.atmosphere, caption: parts.isEmpty ? nil : parts.joined(separator: " · "),
+            atmosphere: clip.atmosphere, caption: caption,
             voiceURL: voice, soundOn: clip.clipAudio != .muted, volume: clip.clipVolume,
             pictureSize: moment.media.first { $0.relativePath == mainPath }.map { media in
                 // Photos keep their EXIF turn: 5-8 lie on their side.
-                (5...8).contains(media.orientation) && moment.mediaType == .photo
+                (5...8).contains(media.orientation) && moment.mediaType == .photo && motion == nil
                     ? CGSize(width: media.pixelHeight, height: media.pixelWidth) : CGSize(width: media.pixelWidth, height: media.pixelHeight)
             }
         )
     }
 
+    /// The date and place line under a clip, as the movie's options say.
+    @MainActor
+    private static func captionLine(_ summary: MomentSummary, showsDates: Bool, showsPlaces: Bool) -> String? {
+        var parts: [String] = []
+        if showsDates, let zone = TimeZone(identifier: summary.captured.timeZoneID) {
+            parts.append(summary.captured.instant.formatted(Date.FormatStyle(timeZone: zone).weekday(.abbreviated).month(.abbreviated).day().locale(AppLanguage.shared.locale)))
+        }
+        if showsPlaces, let place = summary.place { parts.append(place) }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
     /// U51: the card for as long as it's set to show, with the voice comment picked for it.
     @MainActor
     private static func card(_ card: MovieTextCard, store: MediaStore) -> Clip {
-        var voice: URL?
-        if let id = card.voiceNoteID,
-           let note = try? card.modelContext?.fetch(FetchDescriptor<MomentVoiceNote>(predicate: #Predicate { $0.id == id })).first {
-            voice = try? store.url(for: note.relativePath)
-        }
+        // rev-library: only a voice the editor offers, a note of a clip still in the movie whose moment isn't deleted,
+        // so a card never plays one the card sheet can't show.
+        let offered = card.project.map { MovieStore.liveClips(of: $0).compactMap { $0.moment?.voiceNotes.first } } ?? []
+        let voice = card.voiceNoteID.flatMap { id in offered.first { $0.id == id } }.flatMap { try? store.url(for: $0.relativePath) }
         return Clip(
             momentID: card.id, media: .card(text: card.text, look: card.look), mainURL: nil, selfieURL: nil, window: nil,
             placement: nil, layout: nil, duration: card.duration, transition: card.transition, atmosphere: card.atmosphere,
@@ -195,10 +225,37 @@ extension MoviePlan {
     /// Doc 01 §16: a moment whose picture can't be read any more (a damaged file) is left out of the export, as a
     /// deleted one is, rather than stopping it or showing an empty frame (Andrew, 2026-11-16).
     func leavingOutUnreadable() async -> MoviePlan {
+        leavingOut(await unreadableMoments())
+    }
+
+    /// The plan without the clips of `unreadable` moments. A voice recorded over the movie keeps to its pictures: a
+    /// clip it was recorded over that broke since takes its time before the voice out from under it. One that was
+    /// unreadable already wasn't on the voice's timeline.
+    func leavingOut(_ unreadable: Set<UUID>) -> MoviePlan {
         var plan = self
-        plan.clips = []
-        for clip in clips where await clip.isReadable { plan.clips.append(clip) }
+        plan.clips.removeAll { !$0.isCard && unreadable.contains($0.momentID) }
+        guard var music, let recordedOver = music.recordedOver else { return plan }
+        var at = 0.0
+        var shift = 0.0
+        for clip in clips where at < music.start {
+            let broken = !clip.isCard && unreadable.contains(clip.momentID)
+            if broken, !recordedOver.contains(clip.momentID) { continue }
+            if broken { shift += min(clip.duration, music.start - at) }
+            at += clip.duration
+        }
+        music.start -= shift
+        plan.music = music
         return plan
+    }
+
+    /// The moments whose picture can't be read: the editor leaves them out too, so its preview is the export
+    /// (rev-library).
+    func unreadableMoments(skipping checked: Set<UUID> = []) async -> Set<UUID> {
+        var found: Set<UUID> = []
+        for clip in clips where !clip.isCard && !checked.contains(clip.momentID) {
+            if await !clip.isReadable { found.insert(clip.momentID) }
+        }
+        return found
     }
 }
 

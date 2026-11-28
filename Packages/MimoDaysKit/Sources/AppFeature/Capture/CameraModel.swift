@@ -38,9 +38,14 @@ struct CaptureResult: Codable, Equatable, Sendable {
         }
     }
 
+    /// P8.6: an imported Live Photo's motion.
+    var motionURL: URL? {
+        if case let .photo(photo) = media { photo.motionURL } else { nil }
+    }
+
     /// Removes the temporary files of a capture nobody keeps.
     func discardFiles() {
-        [mainURL, selfieURL].compactMap(\.self).forEach { try? FileManager.default.removeItem(at: $0) }
+        [mainURL, selfieURL, motionURL].compactMap(\.self).forEach { try? FileManager.default.removeItem(at: $0) }
     }
 }
 
@@ -96,6 +101,10 @@ final class CameraModel {
     private(set) var lenses: [BackLens] = []
     /// Dual setups: the front camera is the big one (↻).
     private(set) var isSwapped = false
+    /// Each camera's zoom as last read; the label shows the big camera's (P1.3, P1.4).
+    private(set) var zooms: [CameraPosition: CameraZoom] = [:]
+    /// The last tap on a picture: where, on which camera, and what it did (P1.6). A lock stays until the next tap.
+    private(set) var focusMark: FocusMark?
     /// A call, the background or heat has the camera; nothing can be captured until it's back.
     private(set) var interruption: CaptureInterruption?
     /// C05 note, shown until the person flips or captures.
@@ -104,18 +113,34 @@ final class CameraModel {
     private(set) var hold = DeviceHold.upright
     /// The hold a recording started in; the layout keeps it until the recording ends (U05).
     private(set) var recordingHold: DeviceHold?
+    /// P3.3: both cameras record narrower than the chosen size on this iPhone now (the ••• sheet says so).
+    private(set) var reducedWidth: Int32?
     var settings: CameraSettings {
         didSet {
             store.save(settings)
             if settings.recordsSound != oldValue.recordsSound { Task { await refreshMicrophone() } }
+            // P3.4: from the next take, between takes.
+            if settings.videoSize != oldValue.videoSize {
+                Task { [weak self, engine, size = settings.videoSize] in
+                    await engine.setVideoSize(size)
+                    await self?.refreshReducedWidth()
+                }
+            }
             if isRecording, settings.flash != oldValue.flash { setTorch(settings.flash) }
             if settings.backLens != oldValue.backLens, phase != .starting {
-                Task { [engine, lens = settings.backLens] in try? await engine.setBackLens(lens) }
+                Task { [engine, lens = settings.backLens] in
+                    try? await engine.setBackLens(lens)
+                    await self.refreshZoom()
+                }
             }
         }
     }
 
     let isSurprise: Bool
+    /// P3.4: measures each video for the size picker; none in tests.
+    var videoSizes: VideoSizeMeter?
+    /// P8.8 GG02: capturing again the moment taken then.
+    var repeating: CaptureTime?
     let engine: any CaptureEngine
     private let orientation: any OrientationSensor
     private var holds: Task<Void, Never>?
@@ -201,8 +226,6 @@ final class CameraModel {
         if case .recording(startedAt: _?) = phase { true } else { false }
     }
 
-    /// When the shutter started the current recording; for the log of how long the cameras took to begin.
-    private var shutterAt: Date?
     /// The length chosen at the shutter, which the recording, its timer and its ring keep.
     private(set) var recordingLength = CameraSettings.VideoLength.short
 
@@ -228,10 +251,25 @@ final class CameraModel {
         if events == nil { listenForEvents(engine.events) }
         isClosed = false
         do {
-            try? await engine.setBackLens(settings.backLens)
+            // The saved lens is for the first start only: Retake keeps the framing the shot was taken with.
+            if setup == nil {
+                try? await engine.setBackLens(settings.backLens)
+                // The microphone joins before the cameras start: added to a running camera, it held the first
+                // recording up to 0.8 s on an iPhone 16 Pro (P8.18).
+                microphone = await microphoneStatus()
+                try? await engine.setMicrophone(mode == .video && microphoneOn)
+            }
             // A setup change reported while starting (heat dropped the selfie camera) is newer than what start saw.
             let changes = setupChanges
-            let started = try await engine.start()
+            let started: CameraSetup
+            do {
+                started = try await engine.start()
+            } catch {
+                // A microphone the cameras couldn't take mustn't cost the camera: it starts without, as before.
+                guard mode == .video, microphoneOn else { throw error }
+                try? await engine.setMicrophone(false)
+                started = try await engine.start()
+            }
             // Closed while the camera was starting: its stop ran first, so the camera goes off again.
             guard !isClosed else {
                 await engine.stop()
@@ -239,6 +277,8 @@ final class CameraModel {
             }
             if setupChanges == changes { setup = started }
             lenses = await engine.backLenses()
+            await refreshZoom()
+            await refreshReducedWidth()
             showsSingleCameraNote = setup != .dual
             phase = .ready
             await refreshMicrophone()
@@ -253,6 +293,10 @@ final class CameraModel {
     func recover() async {
         guard interruption == .other, phase == .ready, !isClosed else { return }
         _ = try? await engine.start()
+    }
+
+    func refreshReducedWidth() async {
+        reducedWidth = await engine.reducedWidth()
     }
 
     /// The camera screen went away (closed, or Review took its place): a photo or clip still finishing is thrown
@@ -271,15 +315,36 @@ final class CameraModel {
         await engine.stop()
     }
 
+    /// The ••• sheet's rear lens. Choosing the one already chosen still goes back to it: a pinch may have left it.
+    func chooseBackLens(_ lens: BackLens) {
+        guard lens == settings.backLens else {
+            settings.backLens = lens
+            return
+        }
+        guard phase != .starting else { return }
+        Task { [engine] in
+            try? await engine.setBackLens(lens)
+            await self.refreshZoom()
+        }
+    }
+
     /// ↻: swaps the big camera on dual setups, switches cameras on single ones.
     func flip() async {
         guard phase == .ready else { return }
         showsSingleCameraNote = false
         if setup == .dual {
             isSwapped.toggle()
+            // The lock's mark goes with the swap, so every lock goes too: no camera stays held without a sign of it,
+            // also one whose mark a tap on the other camera replaced.
+            for position in lockedPositions {
+                _ = await engine.focus(at: CGPoint(x: 0.5, y: 0.5), on: position, lock: false)
+            }
+            lockedPositions = []
         } else if let flipped = try? await engine.flip() {
             setup = flipped
+            await refreshZoom()
         }
+        focusMark = nil
     }
 
     func toggleSelfie() {
@@ -301,6 +366,7 @@ final class CameraModel {
         case (.video, .recording):
             // Stop can come while the recording is still starting (torch, microphone): it's kept for it.
             stopsRecording = true
+            if case .recording(startedAt: nil) = phase { stoppedBeforeItBegan = true }
             await engine.stopRecording()
         default: break
         }
@@ -308,6 +374,8 @@ final class CameraModel {
 
     /// Stop was tapped for the recording now starting or running.
     private var stopsRecording = false
+    /// That Stop came before the recording had begun.
+    private var stoppedBeforeItBegan = false
 
     private func takePhoto() async {
         phase = .busy
@@ -336,7 +404,7 @@ final class CameraModel {
         let limit = recordingLength.duration
         phase = .recording(startedAt: nil)
         stopsRecording = false
-        shutterAt = Date()
+        stoppedBeforeItBegan = false
         recordingHold = hold
         defer { recordingHold = nil }
         await engine.setCaptureHold(hold)
@@ -352,16 +420,31 @@ final class CameraModel {
             return
         }
         do {
-            let recorded = arranged(try await engine.record(limit: limit), as: shot)
+            // A hidden selfie window records nothing (rev-capture 9).
+            let only = shot.showsSelfie ? nil : mainPosition
+            let recorded = arranged(try await engine.record(limit: limit, only: only), as: shot)
             await setTorch(.off).value
             guard let video = await MediaCheck.checked(recorded) else { throw CaptureError.recordingFailed }
+            measure(video)
             phase = .ready
             deliver(result(.video(video), selfie: video.selfieURL, at: capturedAt, as: shot))
         } catch {
             await setTorch(.off).value
             phase = .ready
-            failure = CaptureFailure(error)
+            // Stopped as it started: too short to keep, and nothing failed that the person didn't ask for (rev-camera 3).
+            // Any other reason (no space, no camera) is still said.
+            if !stoppedBeforeItBegan || error as? CaptureError != .recordingFailed { failure = CaptureFailure(error) }
         }
+    }
+
+    /// P3.4: the take's files and length, for the MB a minute under the size picker.
+    private func measure(_ video: CapturedVideo) {
+        guard let videoSizes else { return }
+        let files = [video.mainURL] + (video.selfieURL.map { [$0] } ?? [])
+        let bytes = files.reduce(Int64(0)) { sum, url in
+            sum + Int64((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+        }
+        videoSizes.record(settings.videoSize, streams: files.count, bytes: bytes, seconds: video.duration)
     }
 
     private func deliver(_ capture: CaptureResult) {
@@ -442,6 +525,78 @@ final class CameraModel {
         return video
     }
 
+    // MARK: Zoom and focus (P1)
+
+    /// The big camera's zoom, for the label.
+    var mainZoom: CameraZoom? { zooms[mainPosition] }
+
+    func refreshZoom() async {
+        var read: [CameraPosition: CameraZoom] = [:]
+        for position in setup?.positions ?? [] {
+            read[position] = await engine.zoom(on: position)
+        }
+        zooms = read
+    }
+
+    /// The zoom a pinch started from.
+    private var pinchStart: [CameraPosition: Double] = [:]
+    /// The latest zoom asked for on each camera; one task hands them over, skipping ones already passed.
+    private var zoomTargets: [CameraPosition: (factor: Double, smoothly: Bool)] = [:]
+    private var zoomTask: Task<Void, Never>?
+
+    /// A pinch on a picture zooms that camera, from where it was when the pinch began.
+    func pinch(_ scale: Double, on position: CameraPosition, ended: Bool) {
+        guard let zoom = zooms[position] else { return }
+        let start = pinchStart[position] ?? zoom.factor
+        pinchStart[position] = ended ? nil : start
+        setZoom(zoom.clamped(start * scale), on: position, smoothly: false)
+    }
+
+    /// The label: the big camera goes to its next lens, or back to the first (P1.4). On a rear lens the ••• sheet
+    /// follows, so the camera opens there next time.
+    func nextZoomStop() {
+        let position = mainPosition
+        guard let zoom = zooms[position] else { return }
+        let stop = zoom.nextStop
+        if position == .back, let index = zoom.stops.firstIndex(of: stop), index < zoom.lenses.count, settings.backLens != zoom.lenses[index] {
+            settings.backLens = zoom.lenses[index]
+        }
+        setZoom(stop, on: position, smoothly: true)
+    }
+
+    private func setZoom(_ factor: Double, on position: CameraPosition, smoothly: Bool) {
+        zooms[position]?.factor = factor
+        zoomTargets[position] = (factor, smoothly)
+        guard zoomTask == nil else { return }
+        zoomTask = Task { [weak self] in
+            while let self, let (position, target) = self.zoomTargets.first {
+                self.zoomTargets[position] = nil
+                await self.engine.setZoom(target.factor, on: position, smoothly: target.smoothly)
+            }
+            self?.zoomTask = nil
+        }
+    }
+
+    /// A tap focuses and exposes there; a long press locks both (P1.6). `layerPoint` is where the mark goes.
+    func focus(at point: CGPoint, layerPoint: CGPoint, on position: CameraPosition, lock: Bool) async {
+        let result = await engine.focus(at: point, on: position, lock: lock)
+        if result.locks { lockedPositions.insert(position) } else { lockedPositions.remove(position) }
+        guard result.focuses || result.exposes else {
+            focusMark = nil
+            return
+        }
+        focusMark = FocusMark(position: position, point: layerPoint, result: result)
+    }
+
+    /// The cameras a long press holds; the mark shows only the last one.
+    private var lockedPositions: Set<CameraPosition> = []
+
+    /// The mark fades after a tap; a lock keeps its label.
+    func focusMarkFaded(_ mark: FocusMark) {
+        guard focusMark == mark, !mark.result.locks else { return }
+        focusMark = nil
+    }
+
     // MARK: Engine
 
     /// The microphone runs only in video mode, with permission and "Record sound" on. Also called after the
@@ -471,17 +626,30 @@ final class CameraModel {
                     self.setup = setup
                     setupChanges += 1
                     if setup != .dual { isSwapped = false }
+                    // New cameras hold no lock.
+                    focusMark = nil
+                    lockedPositions = []
+                    Task {
+                        await self.refreshZoom()
+                        await self.refreshReducedWidth()
+                    }
                 case let .interrupted(reason):
                     interruption = reason
                 case .resumed:
                     interruption = nil
                 case .recordingStarted:
                     guard case let .recording(startedAt) = phase, startedAt == nil else { break }
-                    let now = Date()
-                    if let shutterAt { Self.logger.info("Recording began \(Int(now.timeIntervalSince(shutterAt) * 1000), privacy: .public) ms after the shutter") }
-                    phase = .recording(startedAt: now)
+                    phase = .recording(startedAt: Date())
                 }
             }
         }
     }
+}
+
+/// Where a tap on a picture focused (P1.6). Each tap is a new mark.
+struct FocusMark: Equatable {
+    let id = UUID()
+    let position: CameraPosition
+    let point: CGPoint
+    let result: FocusResult
 }

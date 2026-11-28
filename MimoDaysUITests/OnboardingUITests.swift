@@ -46,10 +46,39 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(app.tabBars.firstMatch.buttons.element(boundBy: 0).isSelected)
     }
 
+    /// §V17 LL03: over Today once for someone who updated; Continue closes it.
+    @MainActor
+    func testWhatsNewOpensOverTodayAndContinueClosesIt() {
+        app = XCUIApplication()
+        app.launchArguments = LaunchConfiguration(
+            isUITesting: true, skipsOnboarding: true, seed: .empty, permissions: .granted, showsWhatsNew: true
+        ).arguments
+        app.launch()
+        XCTAssertTrue(app.buttons["whatsNew.continue"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["capture"].isHittable)
+        tap("whatsNew.continue")
+        XCTAssertTrue(app.buttons["capture"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["whatsNew.continue"].exists)
+    }
+
+    @MainActor
+    /// Onboarding shows the new pages, so What's new doesn't follow it, even when it would be due.
+    func testANewInstallSeesNoWhatsNew() {
+        app = XCUIApplication()
+        app.launchArguments = LaunchConfiguration(isUITesting: true, seed: .empty, showsWhatsNew: true).arguments
+        app.launch()
+        tap("onboarding.skip")
+        tap("reminders.later")
+        tap("reminders.continue")
+        tap("firstCapture.later")
+        XCTAssertTrue(app.buttons["capture"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["whatsNew.continue"].exists)
+    }
+
     @MainActor
     func testContinueThroughEveryPageAndBack() {
         launch()
-        for _ in 0..<6 { tap("onboarding.continue") }
+        for _ in 0..<8 { tap("onboarding.continue") }
         XCTAssertTrue(app.buttons["reminders.enable"].waitForExistence(timeout: 5))
         tap("back")
         XCTAssertTrue(app.buttons["onboarding.continue"].waitForExistence(timeout: 5))
@@ -75,6 +104,23 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(app.buttons["firstCapture.capture"].waitForExistence(timeout: 5))
     }
 
+    /// P2.4, W03: notifications off, so the first surprise shows at the top of onboarding a few seconds after the
+    /// reminders step; Open brings its camera (here the camera-off explainer), and closing it returns to the page.
+    @MainActor
+    func testWithoutNotificationsTheFirstSurpriseShowsInTheApp() {
+        launch(permissions: .denied)
+        tap("onboarding.skip")
+        tap("reminders.enable")
+        XCTAssertTrue(app.buttons["reminders.openSettings"].waitForExistence(timeout: 5))
+        let ribbon = app.descendants(matching: .any)["onboarding.surprise"]
+        XCTAssertTrue(ribbon.waitForExistence(timeout: 20))
+        // Open sits at the ribbon's trailing end.
+        ribbon.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        XCTAssertTrue(app.descendants(matching: .any)["permission.cameraOff"].waitForExistence(timeout: 5))
+        tap("permission.secondary")
+        XCTAssertTrue(app.buttons["reminders.openSettings"].waitForExistence(timeout: 5))
+    }
+
     @MainActor
     func testFirstCaptureOpensTheCameraExplainerAndCloses() {
         launch()
@@ -94,7 +140,16 @@ final class OnboardingUITests: XCTestCase {
     /// WCAG in light mode by design, approved by Andrew on 2026-11-13 (design tokens doc, "kept as designed").
     @MainActor
     private func audit() throws {
-        try app.performAccessibilityAudit(for: XCUIAccessibilityAuditType.all.subtracting(.contrast))
+        // A busy CI machine can run out of the audit's own time ("Audit failed to complete in time"); that is the
+        // machine, not the screen, so it gets one more go, as in AccessibilityUITests.
+        for attempt in 1...2 {
+            do {
+                try app.performAccessibilityAudit(for: XCUIAccessibilityAuditType.all.subtracting(.contrast))
+                return
+            } catch where attempt == 1 && "\(error)".localizedCaseInsensitiveContains("in time") {
+                continue
+            }
+        }
     }
 
     /// Accessibility audit on every onboarding screen.

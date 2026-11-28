@@ -133,6 +133,55 @@ struct MovieComposerTests {
         #expect(MoviePlan(project, store: store).clips.map(\.momentID) == Array(ids.dropFirst()))
     }
 
+    /// P8.11: a written moment plays as a paper card with the start of its words and the date line.
+    @Test func aWrittenMomentIsAPaperCard() async throws {
+        let ids = try await save(1)
+        let saver = MomentSaver(context: context, store: store, clock: TestDateProvider(), freeBytes: { nil })
+        let written = try saver.saveText(TextMomentDraft(capturedAt: CaptureTime(instant: now, timeZone: .gmt), body: "Rain all day\nand tea"))
+        let project = try project(ids + [written.id])
+        project.showsPlaces = false
+        let plan = MoviePlan(project, store: store)
+        let card = try #require(plan.clips.last)
+        #expect(card.momentID == written.id)
+        #expect(card.media == .card(text: "Rain all day and tea", look: .paper))
+        #expect(card.caption == "Wed, Nov 11" && card.duration == MovieSelection.photoSeconds && !card.soundOn)
+        let composed = try await MovieComposer.compose(plan, renderSize: portrait)
+        #expect(abs(composed.asset.duration.seconds - plan.duration) < 0.01)
+    }
+
+    /// P8.6: a Live Photo plays its motion, without a window; with the motion gone, its still.
+    @Test func aLivePhotoPlaysItsMotion() async throws {
+        let engine = SimulatedCaptureEngine()
+        _ = await engine.start()
+        let clip = try await engine.record(limit: .seconds(1))
+        if let selfie = clip.selfieURL { try? FileManager.default.removeItem(at: selfie) }
+        let still = try await engine.capturePhoto(flash: .off, silent: true)
+        if let selfie = still.selfieURL { try? FileManager.default.removeItem(at: selfie) }
+        let saver = MomentSaver(context: context, store: store, clock: TestDateProvider(), freeBytes: { nil })
+        let moment = try await saver.save(MomentDraft(
+            capture: CaptureResult(
+                media: .photo(CapturedPhoto(mainURL: still.mainURL, mainPosition: .back, selfieURL: nil, motionURL: clip.mainURL)),
+                window: nil, capturedAt: CaptureTime(instant: now, timeZone: .gmt)
+            ),
+            caption: "", window: nil, promptID: nil, origin: .imported
+        ))
+        let motion = try #require(moment.livePhotoMotion)
+        #expect(moment.movieVideoDuration == motion.duration)
+        let project = try project([moment.id])
+        let plan = MoviePlan(project, store: store)
+        let planned = try #require(plan.clips.first)
+        #expect(planned.mainURL == (try store.url(for: motion.relativePath)))
+        #expect(planned.selfieURL == nil && planned.window == nil)
+        #expect(planned.duration > 0.9 && planned.duration < 1.2)
+        if case .video = planned.media {} else { Issue.record("the motion plays as video") }
+        let composed = try await MovieComposer.compose(plan, renderSize: portrait)
+        #expect(abs(composed.asset.duration.seconds - plan.duration) < 0.01)
+
+        try store.remove(motion.relativePath)
+        let fallback = try #require(MoviePlan(project, store: store).clips.first)
+        #expect(fallback.media == .photo && fallback.duration == MovieSelection.photoSeconds)
+    }
+
     // MARK: Composition
 
     @Test func theMoviePlaysEveryClipInTurnAtItsShape() async throws {
@@ -524,5 +573,43 @@ struct MovieComposerTests {
                 #expect(abs(a.r - b.r) < 24 && abs(a.g - b.g) < 24 && abs(a.b - b.b) < 24, "\(name) at \(seconds) s (\(x), \(y)): \(a) vs \(b)")
             }
         }
+    }
+}
+
+/// A voice recorded over the movie keeps to its pictures when a clip it was recorded over breaks later.
+struct MovieVoiceAnchorTests {
+    private let a = UUID(), b = UUID(), c = UUID()
+
+    private func clip(_ id: UUID, _ seconds: Double) -> MoviePlan.Clip {
+        MoviePlan.Clip(
+            momentID: id, media: .photo, mainURL: URL(filePath: "/dev/null"), selfieURL: nil, window: nil, placement: nil, layout: nil,
+            duration: seconds, transition: .cut, atmosphere: nil, caption: nil, voiceURL: nil, soundOn: true
+        )
+    }
+
+    private func plan(voiceAt start: Double, recordedOver: Set<UUID>?) -> MoviePlan {
+        MoviePlan(
+            clips: [clip(a, 2), clip(b, 3), clip(c, 4)], aspectRatio: .portrait9x16, fit: .fill,
+            music: .init(url: URL(filePath: "/dev/null"), gain: 1, fades: false, start: start, recordedOver: recordedOver)
+        )
+    }
+
+    @Test func aClipThatBrokeBeforeTheVoiceTakesItsTimeWithIt() {
+        let left = plan(voiceAt: 6, recordedOver: [a, b, c]).leavingOut([b])
+        #expect(left.clips.map(\.momentID) == [a, c])
+        #expect(left.music?.start == 3)
+    }
+
+    @Test func aVoiceThatStartedInTheBrokenClipStartsWhereItWas() {
+        #expect(plan(voiceAt: 3.5, recordedOver: [a, b, c]).leavingOut([b]).music?.start == 2)
+    }
+
+    @Test func aClipBrokenAlreadyWhenTheVoiceWasRecordedOrAfterItMovesNothing() {
+        #expect(plan(voiceAt: 6, recordedOver: [a, c]).leavingOut([b]).music?.start == 6)
+        #expect(plan(voiceAt: 3, recordedOver: [a, b, c]).leavingOut([c]).music?.start == 3)
+    }
+
+    @Test func musicAndOlderVoicesStayPut() {
+        #expect(plan(voiceAt: 6, recordedOver: nil).leavingOut([a, b]).music?.start == 6)
     }
 }

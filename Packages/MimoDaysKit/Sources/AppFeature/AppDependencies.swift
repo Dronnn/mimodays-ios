@@ -12,18 +12,29 @@ public final class AppDependencies {
     let skipsOnboarding: Bool
     /// UI tests: where `-open-url` sends the app at launch.
     let launchRoute: Route?
+    /// UI tests: what the Journaling Suggestions stand-in picker hands back.
+    let journalingFixture: LaunchConfiguration.JournalingFixture?
     let surprises: SurpriseCoordinator
     let notificationTaps = SurpriseNotificationHandler()
     let camera: CameraServices
     let momentSaver: MomentSaver
     let thumbnails = ThumbnailPipeline()
-    var library: MediaLibrary { MediaLibrary(context: modelContainer.mainContext, store: momentSaver.store, thumbnails: thumbnails) }
+    var library: MediaLibrary {
+        MediaLibrary(context: modelContainer.mainContext, store: momentSaver.store, thumbnails: thumbnails, use: mediaUse, archive: shrinks.archive)
+    }
+    /// P3.5: who reads moments' files now (backup, restore, moment export), and Make smaller, which waits for them.
+    let mediaUse = MediaUse()
+    let shrinks: ShrinkRun
     let memoriesPreferences: MemoriesPreferences
     let moviePreferences: MoviePreferences
+    /// P8.13: one movie export at a time, kept while its screen is closed; iOS 26 continues it in the background.
+    let movieExports: MovieExportCenter
     let privacyPreferences: PrivacyPreferences
     let appearancePreferences: AppearancePreferences
     /// U16: the home side last shown, and whether the flip hint was shown.
     let homePreferences: HomePreferences
+    /// §V17 LL03: shown once after the 1.0.7 update.
+    let whatsNewPreferences: WhatsNewPreferences
     let appLock: AppLock
     /// S08 Delete all data.
     let eraser: AppEraser
@@ -46,6 +57,13 @@ public final class AppDependencies {
         simulated ? .simulated : VoiceServices(makeRecorder: { AVVoiceRecorder() }, transcriber: OnDeviceTranscriber())
     }
 
+    /// rev-app 10: iOS woke the app in the background: the next wake-up is asked for, then the surprise plan is
+    /// drawn ahead and its notifications synced, as an opening would.
+    public func refreshSurprisesInBackground() async {
+        SurpriseBackgroundRefresh.schedule()
+        await surprises.refresh()
+    }
+
     /// Throws when the store or the media folder can't be opened: the launch shows a way back instead of a crash.
     public init(configuration: LaunchConfiguration = LaunchConfiguration()) throws {
         if configuration.isUITesting, configuration.breaksStore { throw BrokenStoreForTesting() }
@@ -64,22 +82,31 @@ public final class AppDependencies {
         }
         skipsOnboarding = configuration.skipsOnboarding
         launchRoute = configuration.isUITesting ? configuration.openURL.flatMap(AppRouter.route(from:)) : nil
+        journalingFixture = configuration.isUITesting ? configuration.journaling : nil
         memoriesPreferences = .memories(configuration.isUITesting ? nil : .standard)
         moviePreferences = .movies(configuration.isUITesting ? nil : .standard)
+        movieExports = MovieExportCenter(continuation: configuration.isUITesting ? nil : Self.continuedExport())
         let privacyPreferences = PrivacyPreferences.privacy(configuration.isUITesting ? nil : .standard)
         self.privacyPreferences = privacyPreferences
         appearancePreferences = .appearance(configuration.isUITesting ? nil : .standard)
         let homePreferences = HomePreferences.home(configuration.isUITesting ? nil : .standard)
         self.homePreferences = homePreferences
+        whatsNewPreferences = configuration.isUITesting
+            ? .whatsNew(nil, seen: !configuration.showsWhatsNew) : .whatsNew(.standard, seen: false)
         // UI tests keep notification requests in memory so nothing is left on the simulator.
         let notifications: any NotificationScheduler = configuration.isUITesting
             ? InMemoryNotificationScheduler() : SystemNotificationScheduler()
-        surprises = SurpriseCoordinator(context: modelContainer.mainContext, notifications: notifications, permissions: permissions)
+        surprises = SurpriseCoordinator(
+            context: modelContainer.mainContext, notifications: notifications, permissions: permissions,
+            defaults: configuration.isUITesting ? nil : .standard
+        )
         // The simulator has no cameras; UI tests can ask for the simulated one on devices too.
         #if targetEnvironment(simulator)
         let simulatedCamera = true
         #else
-        let simulatedCamera = configuration.usesFakeCamera
+        // Preset permissions can't open the real camera or microphone (iOS hasn't granted them): those UI tests get
+        // the simulated ones on a device too.
+        let simulatedCamera = configuration.usesFakeCamera || (configuration.isUITesting && configuration.permissions != nil)
         #endif
         #if DEBUG
         let footage = configuration.demoFootage.flatMap { DemoFootage(folder: $0) }
@@ -91,37 +118,22 @@ public final class AppDependencies {
             makeEngine: { @MainActor () -> any CaptureEngine in
                 simulatedCamera
                     ? SimulatedCaptureEngine(footage: footage)
-                    : AVCaptureEngine(maxFormatWidth: cameraSettings.load().videoQuality.maxFormatWidth)
+                    : AVCaptureEngine(videoSize: cameraSettings.load().videoSize)
             },
             // The simulator has no motion data; there the sensor follows the device orientation, which UI tests can set.
             makeOrientation: { MotionOrientationSensor() },
             settings: cameraSettings,
             drafts: ReviewDraftStore(root: Self.reviewRoot(configuration)),
             voice: Self.voice(simulated: simulatedCamera),
-            places: Self.places(configuration, context: modelContainer.mainContext, privacy: privacyPreferences)
+            places: Self.places(configuration, context: modelContainer.mainContext, privacy: privacyPreferences),
+            videoSizes: VideoSizeMeter(defaults: configuration.isUITesting ? nil : .standard),
+            writing: WritingDraftStore(url: Self.reviewRoot(configuration).deletingLastPathComponent().appending(path: configuration.isUITesting ? "UITestWriting-\(UUID().uuidString).json" : "Writing.json"))
         )
         momentSaver = MomentSaver(context: modelContainer.mainContext, store: try MediaStore(root: Self.mediaRoot(configuration)))
-        // Before any screen: what a Delete All couldn't remove, and files a save or a deletion left behind when iOS
-        // ended the app mid-way.
-        // The capture in review goes too when it's older than the erase, which may have been cut short before it; one
-        // taken since stays.
-        if let since = momentSaver.store.erasePendingSince, let saved = camera.drafts.savedAt, saved <= since { camera.drafts.clear() }
-        momentSaver.store.finishPendingErase()
-        OrphanFiles.remove(context: modelContainer.mainContext, store: momentSaver.store)
-        OrphanFiles.removeScratch()
-        if !configuration.isUITesting { ImportedFormats.repairOnce(context: modelContainer.mainContext, defaults: .standard) }
-        camera.drafts.removeLeftovers()
-        appLock = AppLock(settings: { privacyPreferences.value })
-        if configuration.isUITesting {
-            tipStore = SampleTipStore()
-            tipTransactions = nil
-        } else {
-            tipStore = StoreKitTipStore()
-            tipTransactions = StoreKitTipStore.listenForTransactions()
-        }
         let memoriesPreferences = self.memoriesPreferences
         let moviePreferences = self.moviePreferences
         let appearancePreferences = self.appearancePreferences
+        let surprises = self.surprises
         eraser = AppEraser(
             context: modelContainer.mainContext, store: momentSaver.store, notifications: notifications, drafts: camera.drafts,
             resetSettings: {
@@ -133,10 +145,61 @@ public final class AppDependencies {
                 cameraSettings.save(CameraSettings())
                 UserDefaults.standard.removeObject(forKey: BackupReminder.key)
                 UserDefaults.standard.removeObject(forKey: MoviesModel.dismissedKey)
+                surprises.resetSettings()
             },
+            writing: camera.writing,
             temporaryDirectory: FileManager.default.temporaryDirectory
         )
+        // A Delete All cut short before its records went is finished first, so it starts again from onboarding.
+        eraser.finishCutShortErase()
+        // Before any screen: what a Delete All couldn't remove, and files a save or a deletion left behind when iOS
+        // ended the app mid-way.
+        // The capture in review goes too when the erase was cut short before it; one taken since stays. By the erase's
+        // stage, not by times, which a clock set back would turn round (P5.2); a marker from before stages by time.
+        switch momentSaver.store.eraseStage {
+        case .records:
+            camera.drafts.clear()
+            camera.writing.clear()
+        case .started:
+            if let since = momentSaver.store.erasePendingSince {
+                if let saved = camera.drafts.savedAt, saved <= since { camera.drafts.clear() }
+                if let saved = camera.writing.savedAt, saved <= since { camera.writing.clear() }
+            }
+        case .drafts, nil: break
+        }
+        momentSaver.store.setEraseStage(.drafts)
+        momentSaver.store.finishPendingErase()
+        OrphanFiles.remove(context: modelContainer.mainContext, store: momentSaver.store)
+        OrphanFiles.removeScratch()
+        MovieExportModel.reconcileJobs(in: modelContainer.mainContext, now: Date())
+        if !configuration.isUITesting { ImportedFormats.repairOnce(context: modelContainer.mainContext, defaults: .standard) }
+        let context = modelContainer.mainContext
+        camera.drafts.removeSaved { id in (try? context.fetchCount(FetchDescriptor<Moment>(predicate: #Predicate { $0.id == id }))) ?? 0 > 0 }
+        camera.drafts.removeLeftovers()
+        let mediaUse = mediaUse, movieExports = movieExports
+        // P3.6: what was moved to the person's folder.
+        let archive = OriginalArchive(indexURL: configuration.isUITesting
+            ? FileManager.default.temporaryDirectory.appending(path: "UITestOriginals-\(UUID().uuidString).json")
+            : URL.applicationSupportDirectory.appending(path: "MovedOriginals.json"))
+        shrinks = ShrinkRun(
+            library: MediaLibrary(context: modelContainer.mainContext, store: momentSaver.store, thumbnails: thumbnails, use: mediaUse, archive: archive),
+            archive: archive,
+            defaults: configuration.isUITesting ? nil : .standard,
+            busy: { mediaUse.isReading || movieExports.isExporting }
+        )
+        // After the sweep above: a run iOS ended goes on from the video it stopped at.
+        shrinks.resumeIfNeeded()
+        appLock = AppLock(settings: { privacyPreferences.value })
+        if configuration.isUITesting {
+            tipStore = SampleTipStore()
+            tipTransactions = nil
+        } else {
+            tipStore = StoreKitTipStore()
+            tipTransactions = StoreKitTipStore.listenForTransactions()
+        }
         UNUserNotificationCenter.current().delegate = notificationTaps
+        notificationTaps.remindLater = { [surprises] in await surprises.remindLater(promptID: $0) }
+        SurpriseNotificationHandler.registerActions()
         if configuration.isUITesting, let tap = configuration.surpriseTap {
             simulate(tap)
         }
@@ -145,6 +208,9 @@ public final class AppDependencies {
         }
         if configuration.isUITesting, configuration.seed == .movie {
             seedMovieMoments()
+        }
+        if configuration.isUITesting, configuration.seed == .year {
+            seedYearOfMoments()
         }
         #if DEBUG
         if configuration.isUITesting, let folder = footage?.folder {
@@ -175,6 +241,32 @@ public final class AppDependencies {
                 let place = index == dates.count - 1
                     ? ReviewPlace.current(city: "Yerevan", at: GeoPoint(latitude: 40.18111, longitude: 44.51361, horizontalAccuracy: 30)) : nil
                 _ = try? await momentSaver.save(MomentDraft(capture: capture, caption: "", window: window, promptID: nil, place: place))
+            }
+        }
+    }
+
+    /// `-seed year`: three moments a day for the past year, oldest first, so today's latest is the last one saved
+    /// (P5.4). Every fourth has a place, every fifth a caption.
+    private func seedYearOfMoments() {
+        let calendar = Calendar.current
+        let now = Date()
+        let today = calendar.startOfDay(for: now)
+        let dates = (0..<365).reversed().flatMap { back in
+            [9, 13, 19].compactMap { hour in
+                calendar.date(byAdding: .day, value: -back, to: today).flatMap { calendar.date(bySettingHour: hour, minute: 0, second: 0, of: $0) }
+            }
+        }.filter { $0 < now }
+        let window = SelfieWindowFrame(frame: CGRect(x: 266.7, y: 111.1, width: 112, height: 150), preview: CGSize(width: 402, height: 536))
+        Task {
+            let engine = SimulatedCaptureEngine()
+            _ = await engine.start()
+            for (index, date) in dates.enumerated() {
+                guard let photo = try? await engine.capturePhoto(flash: .off, silent: true) else { continue }
+                let capture = CaptureResult(media: .photo(photo), window: .init(), capturedAt: CaptureTime(instant: date, timeZone: .current))
+                let place = index % 4 == 0
+                    ? ReviewPlace.current(city: "Yerevan", at: GeoPoint(latitude: 40.18111, longitude: 44.51361, horizontalAccuracy: 30)) : nil
+                let caption = index % 5 == 0 ? "Moment \(index)" : ""
+                _ = try? await momentSaver.save(MomentDraft(capture: capture, caption: caption, window: window, promptID: nil, place: place))
             }
         }
     }
@@ -268,5 +360,14 @@ public final class AppDependencies {
         modelContainer.mainContext.insert(prompt)
         try? modelContainer.mainContext.save()
         notificationTaps.deliver(prompt.id)
+    }
+}
+
+extension AppDependencies {
+    /// iOS 26's continued processing; before it, exports run while MimoDays is open (and a few minutes after).
+    @MainActor
+    static func continuedExport() -> (any ContinuedExportScheduler)? {
+        if #available(iOS 26, *) { return SystemContinuedExport() }
+        return nil
     }
 }

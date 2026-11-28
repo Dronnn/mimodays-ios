@@ -17,16 +17,19 @@ public struct MomentHero: View {
     let caption: Text
     let place: Text?
     let tag: Text?
+    /// A moment written on paper: no scrim, the caption in ink.
+    let isPaper: Bool
     @Environment(\.colorSchemeContrast) private var contrast
     /// The app's reading direction: the picture is laid out left to right, the caption's words read as they do.
     @Environment(\.layoutDirection) private var readingDirection
 
-    public init(photo: HeroMedia, selfie: HeroMedia?, caption: Text, place: Text? = nil, tag: Text? = nil) {
+    public init(photo: HeroMedia, selfie: HeroMedia?, caption: Text, place: Text? = nil, tag: Text? = nil, isPaper: Bool = false) {
         self.photo = photo
         self.selfie = selfie
         self.caption = caption
         self.place = place
         self.tag = tag
+        self.isPaper = isPaper
     }
 
     public var body: some View {
@@ -42,21 +45,23 @@ public struct MomentHero: View {
                 Self.fill(photo, placeholder: 0x9C8573)
                     .frame(width: proxy.size.width, height: proxy.size.height)
                     .overlay(alignment: .bottom) {
-                        LinearGradient(
-                            stops: [
-                                .init(color: Self.scrim.opacity(0), location: 0),
-                                .init(color: Self.scrim.opacity(0.18 * scrim), location: 0.45),
-                                .init(color: Self.scrim.opacity(0.54 * scrim), location: 1),
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                        .frame(height: proxy.size.height * 0.6)
+                        if !isPaper {
+                            LinearGradient(
+                                stops: [
+                                    .init(color: Self.scrim.opacity(0), location: 0),
+                                    .init(color: Self.scrim.opacity(0.18 * scrim), location: 0.45),
+                                    .init(color: Self.scrim.opacity(0.54 * scrim), location: 1),
+                                ],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                            .frame(height: proxy.size.height * 0.6)
+                        }
                     }
                     .clipShape(HeroBlob())
                 captionBlock
                     .environment(\.layoutDirection, readingDirection)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(isPaper ? ColorToken.textSecondary.color : .white)
                     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .padding(.leading, 22 * scale)
                     .padding(.bottom, 42 * scale)
@@ -222,9 +227,7 @@ private struct PersonGlyph: Shape {
 /// medium window and scale with the width, so any size is the same window.
 public enum SelfieWindowStyle {
     public static let size = CGSize(width: 112, height: 150)
-    public static let cornerRadius: CGFloat = 22
     public static let border: CGFloat = 4
-    public static let innerCornerRadius: CGFloat = 18
     public static let shadowOpacity = 0.22
     /// Blur radius as Core Graphics takes it; SwiftUI's shadow radius is half of it.
     public static let shadowBlur: CGFloat = 14
@@ -241,22 +244,26 @@ public enum SelfieWindowStyle {
 }
 
 /// The selfie window: a cream frame with the picture clipped inside it, never over it. Takes the window's
-/// shape at the width it is given; `tilted` false when the caller tilts it together with something else.
+/// shape at the width it is given; `tilted` false when the caller tilts it together with something else; `landscape`
+/// lays it on its side (16:9 moments), in the landscape hand-cut frame.
 public struct SelfieFrame<Content: View>: View {
     let placeholder: Color
     let tilted: Bool
+    let landscape: Bool
     let content: Content
 
-    public init(placeholder: Color = Color(hex: 0xB9A89A), tilted: Bool = true, @ViewBuilder content: () -> Content) {
+    public init(placeholder: Color = Color(hex: 0xB9A89A), tilted: Bool = true, landscape: Bool = false, @ViewBuilder content: () -> Content) {
         self.placeholder = placeholder
         self.tilted = tilted
+        self.landscape = landscape
         self.content = content()
     }
 
     public var body: some View {
+        let aspect = SelfieWindowStyle.size.width / SelfieWindowStyle.size.height
         GeometryReader { proxy in
-            let k = proxy.size.width / SelfieWindowStyle.size.width
-            RoundedRectangle(cornerRadius: SelfieWindowStyle.cornerRadius * k, style: .continuous)
+            let k = min(proxy.size.width, proxy.size.height) / SelfieWindowStyle.size.width
+            SelfieWindowShape()
                 .fill(SelfieWindowStyle.frameColor)
                 .shadow(
                     color: .black.opacity(SelfieWindowStyle.shadowOpacity),
@@ -266,11 +273,11 @@ public struct SelfieFrame<Content: View>: View {
                     // The colour takes the opening's size; the picture fills it and is cut to it.
                     placeholder
                         .overlay { content }
-                        .clipShape(RoundedRectangle(cornerRadius: SelfieWindowStyle.innerCornerRadius * k, style: .continuous))
+                        .clipShape(SelfieWindowShape())
                         .padding(SelfieWindowStyle.border * k)
                 }
         }
-        .aspectRatio(SelfieWindowStyle.size.width / SelfieWindowStyle.size.height, contentMode: .fit)
+        .aspectRatio(landscape ? 1 / aspect : aspect, contentMode: .fit)
         .rotationEffect(tilted ? SelfieWindowStyle.tilt : .zero)
     }
 }

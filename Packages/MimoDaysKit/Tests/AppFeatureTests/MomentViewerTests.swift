@@ -60,6 +60,22 @@ struct MomentViewerTests {
         #expect(viewer.currentMoment == moment)
     }
 
+    /// rev-library: swiping far keeps the decoded pictures of the pages around the one on screen only.
+    @Test func swipingFarKeepsOnlyTheNearbyPicturesDecoded() async throws {
+        var ids: [UUID] = []
+        for _ in 0..<6 { ids.append(try await save()) }
+        let viewer = MomentViewerModel(pager: MomentPager(ids: ids, start: ids[0]), library: library)
+        for id in ids { await viewer.load(id) }
+        #expect(viewer.image(viewer.moments[ids[0]]?.mainPath) != nil)
+        #expect(viewer.image(viewer.moments[ids[5]]?.mainPath) == nil, "too far from the first page")
+
+        viewer.current = ids[5]
+        await viewer.load(ids[5])
+        #expect(viewer.image(viewer.moments[ids[5]]?.mainPath) != nil)
+        #expect(viewer.image(viewer.moments[ids[0]]?.mainPath) == nil, "let go once far behind")
+        #expect(viewer.moments[ids[0]] != nil, "the moment itself stays")
+    }
+
     @Test func aFavoriteIsSavedAtOnce() async throws {
         let id = try await save()
         let viewer = MomentViewerModel(pager: MomentPager(ids: [id], start: id), library: library)
@@ -226,11 +242,13 @@ struct MomentViewerTests {
         generator.requestedTimeToleranceBefore = .zero
         generator.requestedTimeToleranceAfter = .zero
         let frame = try await generator.image(at: CMTime(seconds: 0.5, preferredTimescale: 600)).image
-        #expect(CGSize(width: frame.width, height: frame.height) == source.pixelSize)
+        // rev-capture 13: what the card shows, the format's part of the frame.
+        let shown = MomentComposition.formatCrop(source.pixelSize, try #require(viewer.moments[id]?.format)).size
+        #expect(CGSize(width: frame.width, height: frame.height) == shown)
 
         let window = try #require(saved.timing.window)
-        let rect = PhotoComposer.placement(of: window, in: source.pixelSize).rect
-        #expect(rect.midX < source.pixelSize.width / 2 && rect.midY > source.pixelSize.height / 2)
+        let rect = PhotoComposer.placement(of: window, in: shown).rect
+        #expect(rect.midX < shown.width / 2 && rect.midY > shown.height / 2)
         let pixel = try Self.pixels(frame)
         // Along the window's tilted vertical axis: the border's middle, and well inside the opening.
         let border = SelfieWindowStyle.border * rect.width / SelfieWindowStyle.size.width
@@ -272,6 +290,26 @@ struct MomentViewerTests {
         #expect(inside.g > inside.r, "mint selfie: \(inside)")
     }
 
+    /// rev-capture 14: a photo saved without its composite (the render failed) gets one when the window moves.
+    @Test func aPhotoWithoutItsCompositeGetsOneWhenTheWindowMoves() async throws {
+        let id = try await save()
+        let moment = try #require(try library.context.fetch(FetchDescriptor<Moment>()).first { $0.id == id })
+        let composite = try #require(moment.media.first { $0.role == .composedPreview })
+        moment.media.removeAll { $0.role == .composedPreview }
+        library.context.delete(composite)
+        try library.context.save()
+        let viewer = MomentViewerModel(pager: MomentPager(ids: [id], start: id), library: library)
+        await viewer.load(id)
+        #expect(viewer.moments[id]?.composedPath == nil)
+        let photo = try #require(viewer.moments[id]?.photo)
+        let layout = SelfieWindowLayout.media(width: 402, aspectRatio: photo.aspectRatio, topInset: 62)
+        viewer.setWindow(PiPLayout(layout.windowFrame(CameraSettings.SelfieWindow(corner: .bottomLeft)), source: .frontSource), for: id)
+        await viewer.thumbnailRefresh?.value
+        let composed = try #require(viewer.moments[id]?.composedPath)
+        #expect(FileManager.default.fileExists(atPath: try store.url(for: composed).path))
+        #expect(moment.media.filter { $0.role == .composedPreview }.count == 1)
+    }
+
     /// 9.28: a photo's window moves like a video's - kept on the moment, and the shared picture and the
     /// thumbnail are composed again with it; the old files go.
     @Test func movingAPhotosWindowRecomposesWhatIsShared() async throws {
@@ -295,9 +333,11 @@ struct MomentViewerTests {
         #expect(layout.placement(nearest: saved) == moved && reread.moments[id]?.composedPath == composed)
 
         let image = try #require(await ImageDecoding.thumbnail(try store.url(for: composed), maxPixelSize: nil))
-        #expect(CGSize(width: image.width, height: image.height) == photo.pixelSize)
-        let rect = PhotoComposer.placement(of: saved.windowFrame(in: photo.pixelSize), in: photo.pixelSize).rect
-        #expect(rect.midX < photo.pixelSize.width / 2 && rect.midY > photo.pixelSize.height / 2)
+        // rev-capture 13: what the card shows, the format's part of the photo.
+        let shown = MomentComposition.formatCrop(photo.pixelSize, try #require(reread.moments[id]?.format)).size
+        #expect(CGSize(width: image.width, height: image.height) == shown)
+        let rect = PhotoComposer.placement(of: saved.windowFrame(in: shown), in: shown).rect
+        #expect(rect.midX < shown.width / 2 && rect.midY > shown.height / 2)
         let inside = try Self.pixels(image)((Int(rect.midX), Int(rect.midY)))
         #expect(inside.g > inside.r, "mint selfie: \(inside)")
     }

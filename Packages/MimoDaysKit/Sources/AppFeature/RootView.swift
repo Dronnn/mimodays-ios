@@ -1,9 +1,11 @@
 import Core
 import DesignSystem
 import os
+import Persistence
 import SwiftData
 import SwiftUI
 import UIKit
+import WidgetFeature
 
 /// App shell: four tabs, Settings from the gear on every tab root, Capture on Today.
 /// System tab bar on iPhone; floating tab bar / sidebar on iPad.
@@ -18,6 +20,8 @@ public struct RootView: View {
     private let momentSaver: MomentSaver
     private let memoriesPreferences: MemoriesPreferences
     private let moviePreferences: MoviePreferences
+    private let movieExports: MovieExportCenter
+    private let shrinks: ShrinkRun
     private let privacyPreferences: PrivacyPreferences
     private let appearancePreferences: AppearancePreferences
     private let appLock: AppLock
@@ -33,17 +37,29 @@ public struct RootView: View {
     @Namespace private var mosaicZoom
     /// C12 toast after a save.
     @State private var showsSavedToast = false
+    @State private var savedKind = SavedToast.Kind.today
     /// Off on iPhone Duo's outer display, where the status bar sits on the side.
     @State private var statusBarOnTop = true
     /// The launch route and a draft left by iOS have been opened (once, after App Lock if it's on).
     @State private var resumedLaunch = false
+    /// P8.2: a widget's memory was gone or hidden by the time it opened.
+    @State private var memoryGone = false
     /// A notification tap or link that came while App Lock was on: opened once unlocked.
     @State private var heldRoute: Route?
+    /// §V17 LL03: over Today, once, for someone who used MimoDays before 1.0.7.
+    @State private var showsWhatsNew: Bool
+    private let whatsNew: WhatsNewPreferences
+    /// P8.12: the suggestion picked in Apple's picker, then the photo's import review.
+    @State private var journaling: JournalingModel?
+    @State private var journalingNext: JournalingModel.Next?
+    @State private var journalingImport: PhotoImportModel?
+    private let journalingFixture: LaunchConfiguration.JournalingFixture?
     private let launchRoute: Route?
     @Environment(\.scenePhase) private var scenePhase
 
     public init(router: AppRouter = AppRouter(), dependencies: AppDependencies) {
         _router = State(initialValue: router)
+        router.isAnswerable = { [surprises = dependencies.surprises] in surprises.open(promptID: $0) }
         permissions = dependencies.permissions
         launchRoute = dependencies.launchRoute
         let surprises = dependencies.surprises
@@ -60,6 +76,8 @@ public struct RootView: View {
         )
         memoriesPreferences = dependencies.memoriesPreferences
         moviePreferences = dependencies.moviePreferences
+        movieExports = dependencies.movieExports
+        shrinks = dependencies.shrinks
         privacyPreferences = dependencies.privacyPreferences
         appearancePreferences = dependencies.appearancePreferences
         appLock = dependencies.appLock
@@ -75,7 +93,14 @@ public struct RootView: View {
         ))
         _home = State(initialValue: Home(preferences: dependencies.homePreferences))
         let flow = Self.onboardingFlow(context: dependencies.modelContainer.mainContext, permissions: dependencies.permissions, surprises: surprises)
-        _onboarding = State(initialValue: dependencies.skipsOnboarding || flow.isCompleted ? nil : flow)
+        let showsOnboarding = !dependencies.skipsOnboarding && !flow.isCompleted
+        _onboarding = State(initialValue: showsOnboarding ? flow : nil)
+        whatsNew = dependencies.whatsNewPreferences
+        journalingFixture = dependencies.journalingFixture
+        router.offersJournaling = JournalingAvailability.isOffered(fixture: dependencies.journalingFixture)
+        // A new install (or an onboarding not finished before the update) meets the new pages instead.
+        if showsOnboarding { whatsNew.markSeen() }
+        _showsWhatsNew = State(initialValue: !showsOnboarding && whatsNew.value.isDue)
     }
 
     public var body: some View {
@@ -84,9 +109,15 @@ public struct RootView: View {
                 OnboardingView(flow: onboarding) { tab in
                     router.selectedTab = tab
                     self.onboarding = nil
+                    // A camera shortcut that came during onboarding (P8.1).
+                    openHeldRoute()
                 }
             } else {
                 tabs
+                    .accessibilityHidden(showsWhatsNew)
+                    .overlay {
+                        if showsWhatsNew { WhatsNewView(onContinue: closeWhatsNew) }
+                    }
             }
         }
         .onGeometryChange(for: Bool.self, of: { $0.safeAreaInsets.top > 0 }) { statusBarOnTop = $0 }
@@ -97,6 +128,8 @@ public struct RootView: View {
         .environment(\.momentSaver, momentSaver)
         .environment(memoriesPreferences)
         .environment(moviePreferences)
+        .environment(movieExports)
+        .environment(shrinks)
         .environment(privacyPreferences)
         .environment(appearancePreferences)
         .environment(appLock)
@@ -114,6 +147,8 @@ public struct RootView: View {
         // Launch and every return to the app (notification permission may have changed in Settings).
         .onAppear {
             notificationTaps.listen(openSurprise)
+            // P8.1: held until the launch is back and App Lock is open.
+            openCameraShortcut()
             guard !appLock.isLocked else { return }
             resumeLaunch()
             openHeldRoute()
@@ -130,8 +165,16 @@ public struct RootView: View {
             guard onboarding == nil, let route = AppRouter.route(from: url) else { return }
             open(route)
         }
-        // Planned surprises carry their words: drawn again in the language just chosen.
-        .onChange(of: AppLanguage.shared.code) { Task { await surprises.settingsChanged() } }
+        // Planned surprises carry their words: scheduled again in the language just chosen.
+        .onChange(of: AppLanguage.shared.code) {
+            SurpriseNotificationHandler.registerActions()
+            Task { await surprises.languageChanged() }
+            publishWidgets()
+        }
+        // P8.2: App Lock and Show photos in widgets reach the widgets at once.
+        .onChange(of: privacyPreferences.value.appLock) { publishWidgets() }
+        .onChange(of: privacyPreferences.value.widgetPhotos) { publishWidgets() }
+        .alert(Text("This memory is no longer available.", bundle: .module), isPresented: $memoryGone) {}
         // S09: Memories follows a change at once.
         .onChange(of: memoriesPreferences.value.opensIn) { _, mode in memories.mode = mode.memoriesMode }
         .onChange(of: memoriesPreferences.value.newestFirst) { _, newestFirst in
@@ -144,7 +187,13 @@ public struct RootView: View {
             relabelDays(days)
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
-            if phase == .background { appLock.didEnterBackground() }
+            if phase == .background {
+                appLock.didEnterBackground()
+                // rev-app 10: iOS may wake the app to plan surprises ahead while it isn't opened.
+                SurpriseBackgroundRefresh.schedule()
+                // What changed while open (new, deleted, hidden moments) reaches the widgets.
+                publishWidgets()
+            }
             guard phase == .active else { return }
             Task {
                 await appLock.didBecomeActive()
@@ -156,6 +205,9 @@ public struct RootView: View {
             // The iPhone may be in another zone now.
             if memoriesPreferences.value.days == .thisIPhone { relabelDays(.thisIPhone) }
         }
+        .onReceive(NotificationCenter.default.publisher(for: CameraShortcut.requested)) { _ in openCameraShortcut() }
+        .onChange(of: router.capture != nil) { _, isOpen in CameraShortcut.openCameras += isOpen ? 1 : -1 }
+        .onDisappear { if router.capture != nil { CameraShortcut.openCameras -= 1 } }
         // Midnight, a clock change or a new time zone: hours follow the device.
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
             refreshSurprises()
@@ -168,7 +220,7 @@ public struct RootView: View {
     }
 
     private static func onboardingFlow(context: ModelContext, permissions: any PermissionService, surprises: SurpriseCoordinator) -> OnboardingFlow {
-        OnboardingFlow(permissions: permissions, store: SwiftDataOnboardingStore(context: context)) { await surprises.settingsChanged() }
+        OnboardingFlow(permissions: permissions, store: SwiftDataOnboardingStore(context: context), surprises: OnboardingSurprises(surprises))
     }
 
     /// S08: everything is gone, so MimoDays starts again from onboarding with nothing open.
@@ -178,18 +230,26 @@ public struct RootView: View {
         resumedLaunch = true
         if let draft = camera.drafts.load() {
             if let onboarding {
-                if onboarding.step == .firstCapture { onboarding.startFirstCapture() }
+                onboarding.resumeCapture(promptID: draft.promptID)
             } else {
-                router.open(.capture(promptID: draft.promptID))
+                router.open(draft.repeatOf.map(Route.captureAgain) ?? .capture(promptID: draft.promptID))
             }
         }
+        // P8.11: a moment being written when iOS closed the app; after the review, if there is one.
+        if onboarding == nil, camera.writing.load() != nil { router.open(.write) }
         // After the review: it waits for Review to close.
         if let launchRoute { router.open(launchRoute) }
     }
 
     private func startOver() {
+        // Delete all data: the widgets' copies go with it.
+        WidgetPublisher(context: memories.library.context, store: memories.library.store, shelf: WidgetShelf.shared).purge()
         router.isSettingsPresented = false
+        // Nothing waits for the camera to close: everything is gone.
+        router.held = nil
+        router.heldSurprise = nil
         router.capture = nil
+        router.writing = nil
         router.newMovie = nil
         router.moviesPath = []
         router.todayPath = NavigationPath()
@@ -198,11 +258,37 @@ public struct RootView: View {
         memories.refresh()
         mosaic.refresh()
         Task { await today.refresh() }
+        closeWhatsNew()
         onboarding = Self.onboardingFlow(context: memories.library.context, permissions: permissions, surprises: surprises)
+    }
+
+    /// DD04 has gone: what its Continue chose opens now.
+    private func journalingDismissed() {
+        let next = journalingNext
+        journalingNext = nil
+        switch next {
+        case let .importPhoto(photo):
+            let model = PhotoImportModel(library: memories.library, saver: momentSaver, lookup: camera.places.lookup)
+            model.start([JournalingPhotoItem(photo: photo)])
+            journalingImport = model
+        case let .write(prompt):
+            router.writing = WriteRequest(prompt: prompt)
+        case .chooseAgain:
+            router.isPickingJournaling = true
+        case nil:
+            break
+        }
+    }
+
+    /// LL03's Continue, or the onboarding pages shown again: not shown again.
+    private func closeWhatsNew() {
+        whatsNew.markSeen()
+        showsWhatsNew = false
     }
 
     /// Help › "Show the introduction again".
     private func replayOnboarding() {
+        closeWhatsNew()
         router.isSettingsPresented = false
         let flow = Self.onboardingFlow(context: memories.library.context, permissions: permissions, surprises: surprises)
         flow.restart()
@@ -228,12 +314,30 @@ public struct RootView: View {
         }
     }
 
-    /// In time it's "A little surprise"; too late it's a plain capture, never backdated (doc 01).
-    /// Not during onboarding: the camera would open only once it ends, long after. The surprise stays unopened, and
-    /// Today offers it while it's still in time.
+    /// In time it's "A little surprise"; too late it's a plain capture, never backdated (doc 01). During onboarding
+    /// its camera opens over the page, which comes back when it closes (P2.0).
     private func openSurprise(_ promptID: UUID) {
-        guard onboarding == nil else { return }
+        // `open` holds it for the launch's draft and App Lock, then hands it to onboarding if that's up (rev-surprises 2).
         open(.capture(promptID: promptID))
+    }
+
+    /// P8.1: Siri, Shortcuts, the Action button or a control asked for the camera.
+    private func openCameraShortcut() {
+        if CameraShortcut.take(inBackground: scenePhase == .background) { open(CameraShortcut.route) }
+    }
+
+    /// The camera or Write a moment closed: what came meanwhile opens now, unless App Lock came down meanwhile - then
+    /// it waits for the unlock and goes through `open`, which checks a surprise is still in time (rev-codex-surprises 2).
+    private func coverDismissed() {
+        guard appLock.isLockedOrDue else { return router.captureDismissed() }
+        guard router.capture == nil, router.writing == nil else { return }
+        if let surprise = router.heldSurprise {
+            heldRoute = .capture(promptID: surprise)
+        } else if let held = router.held {
+            heldRoute = held
+        }
+        router.heldSurprise = nil
+        router.held = nil
     }
 
     private func openHeldRoute() {
@@ -244,20 +348,58 @@ public struct RootView: View {
     }
 
     /// Behind App Lock nothing opens (a recovered Review would play under the lock screen): it waits for the unlock,
-    /// and a surprise is checked then. With the camera or Review up, a surprise is left for Today to offer while it's
-    /// in time (and a link waits in the router).
+    /// and a surprise is checked then. With the camera or Review up, a surprise waits for them to close and opens then
+    /// if still in time (P2.0); a plain camera is dropped, and a link waits in the router.
     private func open(_ route: Route) {
-        if router.capture != nil, case .capture = route { return }
+        if router.capture != nil, case let .capture(promptID) = route {
+            // Its own camera is up already: nothing more to open.
+            if let promptID, router.capture?.promptID != promptID { router.heldSurprise = promptID }
+            return
+        }
+        if router.capture != nil, case .captureAgain = route { return }
+        // Words being written: a surprise waits for them and opens then only if still in time (rev-surprises 3).
+        if router.writing != nil, case let .capture(promptID?) = route {
+            router.heldSurprise = promptID
+            return
+        }
         // Before the launch's review is back (a tap iOS kept for the app as it opens), it waits for it.
         guard resumedLaunch, !appLock.isLockedOrDue else {
+            // A surprise waiting there stays ahead of a plain camera (rev-codex-surprises 3).
+            if case .capture(_?)? = heldRoute, route == CameraShortcut.route { return }
+            heldRoute = route
+            return
+        }
+        if let onboarding, case let .capture(promptID?) = route {
+            onboarding.openSurprise(promptID)
+            return
+        }
+        // A camera shortcut waits for onboarding to finish (P8.1); its own first capture is part of it.
+        if onboarding != nil, route == CameraShortcut.route {
             heldRoute = route
             return
         }
         if case let .capture(promptID?) = route {
             router.open(.capture(promptID: surprises.open(promptID: promptID) ? promptID : nil))
+        } else if case let .memory(id) = route, !isShowable(id) {
+            // P8.2: checked once unlocked; the widget may be older than a delete or a hide.
+            router.open(.tab(.memories))
+            memoryGone = true
         } else {
             router.open(route)
         }
+    }
+
+    private func isShowable(_ id: UUID) -> Bool {
+        let context = memories.library.context
+        guard let moment = try? context.fetch(FetchDescriptor<Moment>(predicate: #Predicate { $0.id == id && $0.deletedAt == nil })).first
+        else { return false }
+        return !MemoryVisibility(context: context).isHidden(moment)
+    }
+
+    private func publishWidgets() {
+        let publisher = WidgetPublisher(context: memories.library.context, store: memories.library.store, shelf: WidgetShelf.shared)
+        let privacy = privacyPreferences.value
+        Task { await publisher.publish(privacy: privacy, language: AppLanguage.shared.current) }
     }
 
     private func refreshSurprises() {
@@ -314,19 +456,48 @@ public struct RootView: View {
         .sheet(isPresented: $router.isSettingsPresented) {
             SettingsScreen(surprises: surprises)
         }
-        .fullScreenCover(item: $router.capture) { request in
+        .fullScreenCover(item: $router.capture, onDismiss: coverDismissed) { request in
             CaptureFlowView(request: request, lastCapture: lastCapture, promptExpiry: request.promptID.flatMap(surprises.expiry)) { saved in
                 if let promptID = saved.promptID { surprises.captured(promptID: promptID, momentID: saved.momentID) }
+                savedKind = saved.thenNow
                 showsSavedToast = true
+            }
+        }
+        .sheet(item: $router.writing, onDismiss: coverDismissed) { request in
+            WriteMomentView(model: WriteMomentModel(
+                draft: camera.writing.load(), now: CaptureTime(instant: .now, timeZone: .current), drafts: camera.writing, places: camera.places,
+                prompt: request.prompt
+            )) { _ in
+                savedKind = .today
+                showsSavedToast = true
+            }
+        }
+        // P8.12: Apple's picker, DD04, then the photo's import review or Write a moment; closing returns to Today.
+        .journalingPicker(isPresented: $router.isPickingJournaling, fixture: journalingFixture) { load in
+            journaling = JournalingModel(load: load)
+        }
+        .sheet(item: $journaling, onDismiss: journalingDismissed) { model in
+            JournalingSheet(model: model) { next in
+                journalingNext = next
+                journaling = nil
+            }
+        }
+        .fullScreenCover(item: $journalingImport) { model in
+            PhotoImportView(model: model) {
+                model.discard()
+                journalingImport = nil
+            } imported: {
+                model.discard()
+                journalingImport = nil
             }
         }
         .overlay(alignment: .bottom) {
             if showsSavedToast {
-                SavedToast()
+                SavedToast(kind: savedKind)
                     .padding(.bottom, 100)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                     .task {
-                        AccessibilityNotification.Announcement(String(appLocalized: "Saved to today", bundle: .module)).post()
+                        AccessibilityNotification.Announcement(savedKind.announcement).post()
                         try? await Task.sleep(for: .seconds(2.5))
                         withAnimation { showsSavedToast = false }
                     }
@@ -356,6 +527,8 @@ struct CaptureFlowView: View {
     @State private var restoredDraft = false
     /// From the camera explainer's Continue until iOS has answered.
     @State private var requestsCamera = false
+    /// The flow was closed (a notification or a link took over): a late step doesn't ask iOS for anything.
+    @State private var isGone = false
 
     var body: some View {
         Group {
@@ -374,7 +547,10 @@ struct CaptureFlowView: View {
         .task { await refresh() }
         // The screen stays upright; the camera turns its own controls with the phone (C.3).
         .onAppear { OrientationLock.set(.portrait) }
-        .onDisappear { OrientationLock.set(nil) }
+        .onDisappear {
+            isGone = true
+            OrientationLock.set(nil)
+        }
         // Coming back from Settings with access turned on, or to a camera an error stopped.
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
@@ -397,6 +573,13 @@ struct CaptureFlowView: View {
                 guard !requestsCamera else { return }
                 requestsCamera = true
                 withAnimation(.easeOut(duration: 0.2)) { step = nil } completion: {
+                    // Closed or left while the explainer went: iOS would ask with nothing of ours on screen, or not at
+                    // all in the background. The explainer comes back the next time the camera opens.
+                    guard !isGone, scenePhase == .active else {
+                        requestsCamera = false
+                        if !isGone { step = .explain }
+                        return
+                    }
                     Task {
                         let status = await permissions.request(.camera)
                         requestsCamera = false
@@ -422,11 +605,20 @@ struct CaptureFlowView: View {
     /// Keeps the moment, then closes. A failure leaves review as it is, so Try again works.
     private func save(_ review: ReviewModel) async throws {
         guard let saver else { throw SaveError.failed }
-        await review.finishTranscription()
+        // Words not worked out yet come later, into the saved note: Save doesn't wait for them.
+        review.cancelTranscription()
         let moment = try await saver.save(review.momentDraft)
+        if moment.voiceNotes.first?.transcript == nil, !moment.voiceNotes.isEmpty {
+            let id = moment.id, transcriber = (services ?? .simulated).voice.transcriber
+            Task { await SavedTranscripts.fill(id, context: saver.context, store: saver.store, transcriber: transcriber) }
+        }
         review.stopPlayback()
         review.clearDraft()
-        onSaved(SavedCapture(momentID: moment.id, promptID: review.promptID, main: review.main, selfie: review.selfie, capturedAt: moment.capturedAt))
+        let thenNow: SavedToast.Kind = review.repeatOf == nil ? .today : moment.repeatOfMomentID == nil ? .originalGone : .thenNow
+        onSaved(SavedCapture(
+            momentID: moment.id, promptID: review.promptID, main: review.main, selfie: review.selfie, capturedAt: moment.capturedAt,
+            thenNow: thenNow
+        ))
         dismiss()
     }
 
@@ -459,9 +651,14 @@ struct CaptureFlowView: View {
                     let drafts = services.drafts
                     let adopted = try? drafts.adopt(capture)
                     let inTime = promptExpiry.map { capture.capturedAt.instant < $0 } ?? true
-                    review = ReviewModel(capture: adopted ?? capture, promptID: inTime ? request.promptID : nil, drafts: adopted == nil ? nil : drafts, voice: services.voice, places: services.places)
+                    review = ReviewModel(
+                        capture: adopted ?? capture, promptID: inTime ? request.promptID : nil, repeatOf: request.repeatOf,
+                        drafts: adopted == nil ? nil : drafts, voice: services.voice, places: services.places
+                    )
                 }
             )
+            camera?.repeating = saver.flatMap { ThenNow.capturedTime(of: request.repeatOf, in: $0.context) }
+            camera?.videoSizes = services.videoSizes
         }
     }
 }
@@ -473,4 +670,5 @@ struct SavedCapture {
     var main: UIImage?
     var selfie: UIImage?
     var capturedAt: Date
+    var thenNow = SavedToast.Kind.today
 }

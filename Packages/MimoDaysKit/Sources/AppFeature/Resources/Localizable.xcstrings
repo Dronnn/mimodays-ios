@@ -104964,7 +104964,7 @@
       }
     },
     "Off" : {
-      "comment" : "Camera: accessibility value of a switched-off control (sound, selfie window); the flash's Off; also the editor's Music row (F09) when there's no music",
+      "comment" : "Camera: accessibility value of a switched-off control (sound, selfie window); the flash's Off; also the editor's Music row (F09) when there's no music; Settings › Appearance › Playing at once: no video plays in tiles",
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {

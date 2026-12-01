@@ -81,6 +81,8 @@ extension AppearanceSettingsView {
                 ForEach(Array(MotionScreen.allCases.enumerated()), id: \.offset) { index, screen in
                     if index > 0 { DataSeparator() }
                     DataToggleRow(title: screen.title, isOn: $settings.motion[screen])
+                        // N9: Playing at once Off stops every screen; each keeps its switch for when it's on again.
+                        .disabled(settings.motion.atOnce == .off)
                         .accessibilityIdentifier("appearanceSettings.motion.\(index)")
                 }
                 DataSeparator()

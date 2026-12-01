@@ -102,7 +102,10 @@ struct MoviePlan: Sendable, Equatable {
         }
         let clips: [(Int, Clip)] = MovieStore.liveClips(of: project).compactMap { clip in
             guard let moment = clip.moment,
-                  let planned = Self.clip(clip, moment, showsDates: project.showsDates, showsPlaces: project.showsPlaces, store: store)
+                  let planned = Self.clip(
+                      clip, moment, showsDates: project.showsDates, showsPlaces: project.showsPlaces,
+                      isOneSecond: project.sourceRule.kind == .oneSecondPerDay, store: store
+                  )
             else { return nil }
             return (clip.position, planned)
         }
@@ -124,7 +127,9 @@ struct MoviePlan: Sendable, Equatable {
     }
 
     @MainActor
-    private static func clip(_ clip: MovieClip, _ moment: Moment, showsDates: Bool, showsPlaces: Bool, store: MediaStore) -> Clip? {
+    private static func clip(
+        _ clip: MovieClip, _ moment: Moment, showsDates: Bool, showsPlaces: Bool, isOneSecond: Bool, store: MediaStore
+    ) -> Clip? {
         let summary = MomentSummary(moment)
         let caption = captionLine(summary, showsDates: showsDates, showsPlaces: showsPlaces)
         // P8.11: a written moment is a paper card with the start of its words, timed like a photo.
@@ -157,7 +162,8 @@ struct MoviePlan: Sendable, Equatable {
             let start = min(max(clip.trimStart ?? 0, 0), max(length - 0.1, 0))
             let end = min(clip.trimEnd ?? start + MovieSelection.longestVideoSeconds, length)
             media = .video(start: start, selfieOffset: selfie?.startOffset ?? 0, hasAudio: main?.hasAudio ?? false)
-            duration = max(end - start, 0.1)
+            // N11: every day of "One second per day" is a second; a shorter video holds its last frame for the rest.
+            duration = isOneSecond ? OneSecondPerDay.seconds : max(end - start, 0.1)
         } else {
             media = .photo
             // A photo's trim is how long it shows (F06's Trim).

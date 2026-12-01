@@ -97,12 +97,16 @@ enum MovieComposer {
                 let asset = AVURLAsset(url: mainURL)
                 guard let source = try await asset.loadTracks(withMediaType: .video).first else { throw Failure.compositionFailed }
                 let sourceRange = CMTimeRange(start: time(start), duration: length)
-                // The file's length can run a frame past its video; that last bit is stretched over, not left black.
                 let picture = sourceRange.intersection(try await source.load(.timeRange))
                 guard picture.duration > .zero else { throw Failure.compositionFailed }
                 try mainTrack.insertTimeRange(picture, of: source, at: cursor)
-                if picture.duration != length {
-                    mainTrack.scaleTimeRange(CMTimeRange(start: cursor, duration: picture.duration), toDuration: length)
+                // Video shorter than the clip's time (a short one in "One second per day", or a file whose length runs
+                // a frame past its video) plays at its speed, then its last frame holds for the rest, not black.
+                if picture.duration < length {
+                    let frame = CMTimeMinimum(CMTime(value: 1, timescale: 30), picture.duration)
+                    let held = cursor + picture.duration
+                    try mainTrack.insertTimeRange(CMTimeRange(start: picture.end - frame, duration: frame), of: source, at: held)
+                    mainTrack.scaleTimeRange(CMTimeRange(start: held, duration: frame), toDuration: length - picture.duration)
                 }
                 var selfieOrientation = CGImagePropertyOrientation.up
                 var selfieTrackID: CMPersistentTrackID?

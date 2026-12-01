@@ -201,6 +201,32 @@ struct MovieComposerTests {
         #expect(brightness(video, 100, 1000) > 100, "the video's frames are drawn")
     }
 
+    /// N11: in "One second per day" a video shorter than a second still gets its whole second: it plays, then its last
+    /// frame holds (`OneSecondPerDay.beat`), instead of the day running short.
+    @Test func aShortVideoHoldsItsLastFrameForTheRestOfItsSecond() async throws {
+        let engine = SimulatedCaptureEngine()
+        _ = await engine.start()
+        let saver = MomentSaver(context: context, store: store, clock: TestDateProvider(), freeBytes: { nil })
+        let capture = CaptureResult(
+            media: .video(try await engine.record(limit: .milliseconds(400))), window: .init(), capturedAt: CaptureTime(instant: now, timeZone: .gmt)
+        )
+        let moment = try await saver.save(MomentDraft(capture: capture, caption: "", window: nil, promptID: nil))
+        let day = moment.localDay
+        let days = try MoviesModel.oneSecondDays(in: context, store: store, days: day...day)
+        let project = try movies.createOneSecond(title: "Day", period: day...day, days: days, aspectRatio: .portrait9x16, fit: .fill)
+        let plan = MoviePlan(project, store: store)
+        #expect(plan.clips.map(\.duration) == [OneSecondPerDay.seconds])
+        let composed = try await MovieComposer.compose(plan, renderSize: portrait)
+        #expect(abs(composed.asset.duration.seconds - 1) < 0.01)
+        let main = try #require(composed.asset.tracks(withMediaType: .video).first as? AVCompositionTrack)
+        let played = try #require(main.segments.first { !$0.isEmpty })
+        #expect(played.timeMapping.source.duration == played.timeMapping.target.duration, "it plays at its own speed")
+        // The simulated camera writes half a second at least, and a frame more.
+        #expect(played.timeMapping.target.duration.seconds < 0.8, "\(played.timeMapping.target.duration.seconds)")
+        let held = try #require(main.segments.last)
+        #expect(held.timeMapping.target.end.seconds > 0.99 && held.timeMapping.source.duration.seconds < 0.05, "then one frame holds")
+    }
+
     @Test func aFadeDipsThroughBlack() async throws {
         let ids = try await save(2)
         let project = try project(ids)

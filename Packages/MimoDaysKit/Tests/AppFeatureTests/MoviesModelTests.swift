@@ -80,6 +80,49 @@ struct MoviesModelTests {
         #expect(suggestion.seconds == 12.5)
     }
 
+    /// N7: the year as One second per day, from Dec 31 (that year) through January (the year before); Not now puts it
+    /// away, Make it makes the draft and it goes.
+    @Test func theYearIsSuggestedFromNewYearsEveThroughJanuary() async throws {
+        let ids = try await save([20260105, 20260301, 20260614, 20260901, 20261110, 20261110])
+        let clock = TestDateProvider()
+        let model = MoviesModel(library: library, clock: clock, calendar: { gmt }, defaults: defaults)
+        model.refresh()
+        #expect(model.yearSuggestion == nil, "November: not yet")
+        clock.set(gmt.date(from: DateComponents(year: 2026, month: 12, day: 30, hour: 23))!)
+        model.refresh()
+        #expect(model.yearSuggestion == nil)
+        clock.set(gmt.date(from: DateComponents(year: 2026, month: 12, day: 31, hour: 9))!)
+        model.refresh()
+        #expect(model.yearSuggestion?.year == 2026 && model.yearSuggestion?.days.count == 5)
+        clock.set(gmt.date(from: DateComponents(year: 2027, month: 1, day: 31, hour: 22))!)
+        model.refresh()
+        #expect(model.yearSuggestion?.year == 2026, "January offers the year before")
+        clock.set(gmt.date(from: DateComponents(year: 2027, month: 2, day: 1, hour: 9))!)
+        model.refresh()
+        #expect(model.yearSuggestion == nil)
+
+        clock.set(gmt.date(from: DateComponents(year: 2027, month: 1, day: 3, hour: 9))!)
+        model.refresh()
+        let id = try #require(model.makeYearSuggestion())
+        #expect(model.yearSuggestion == nil)
+        let project = try #require(try context.fetch(FetchDescriptor<MovieProject>(predicate: #Predicate { $0.id == id })).first)
+        #expect(project.sourceRule.kind == .oneSecondPerDay && project.title == "2026, one second a day")
+        #expect(project.orderedClips.count == 5 && project.orderedClips.first?.moment?.id == ids.first)
+        model.refresh()
+        #expect(model.yearSuggestion == nil, "made: not offered again")
+    }
+
+    @Test func notNowPutsTheYearAway() async throws {
+        try await save([20260105, 20260301, 20260614, 20260901, 20261110])
+        let clock = TestDateProvider(gmt.date(from: DateComponents(year: 2027, month: 1, day: 3, hour: 9))!)
+        let model = MoviesModel(library: library, clock: clock, calendar: { gmt }, defaults: defaults)
+        model.refresh()
+        #expect(model.yearSuggestion?.year == 2026)
+        model.dismissYearSuggestion()
+        model.refresh()
+        #expect(model.yearSuggestion == nil)
+    }
+
     @Test func notNowPutsThisMonthAway() async throws {
         try await save([20261001, 20261002, 20261003, 20261004, 20261005])
         let model = movies()

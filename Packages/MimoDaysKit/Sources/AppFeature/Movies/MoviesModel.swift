@@ -25,6 +25,12 @@ struct MovieSuggestion: Equatable {
     let seconds: Double
 }
 
+/// N7: the year as One second per day, offered from Dec 31 (that year) through January (the year before).
+struct YearSuggestion: Equatable {
+    let year: Int
+    let days: [OneSecondPerDay.Day]
+}
+
 /// F01: drafts, rendered movies, and last month when it's ready to be one.
 @MainActor
 @Observable
@@ -32,6 +38,7 @@ final class MoviesModel {
     private(set) var drafts: [MovieCard] = []
     private(set) var movies: [MovieCard] = []
     private(set) var suggestion: MovieSuggestion?
+    private(set) var yearSuggestion: YearSuggestion?
     private(set) var isLoaded = false
     /// Rendered files' own shapes, by path, once read.
     private(set) var renderedShapes: [String: MovieAspectRatio] = [:]
@@ -45,6 +52,8 @@ final class MoviesModel {
     private let logger = Logger(subsystem: "MimoDays", category: "Movies")
     /// The month whose suggestion was put away with Not now.
     static let dismissedKey = "movies.dismissedSuggestion"
+    /// The year whose suggestion was put away with Not now.
+    static let dismissedYearKey = "movies.dismissedYear"
     /// About a minute (F01: "About 1 minute"; F04's Quick).
     static let quickSeconds = 60.0
 
@@ -84,6 +93,7 @@ final class MoviesModel {
             drafts = try store.drafts().map(Self.card)
             movies = try store.movies().map(Self.card)
             suggestion = try findSuggestion()
+            yearSuggestion = try findYearSuggestion()
         } catch {
             logger.error("Reading movies failed: \(error.localizedDescription, privacy: .public)")
         }
@@ -115,7 +125,54 @@ final class MoviesModel {
         }
     }
 
+    /// Not now: this year isn't offered again.
+    func dismissYearSuggestion() {
+        guard let yearSuggestion else { return }
+        defaults.set(yearSuggestion.year, forKey: Self.dismissedYearKey)
+        self.yearSuggestion = nil
+    }
+
+    /// Make it: the year's One second per day draft, 9:16, a second from every day with a moment.
+    @discardableResult
+    func makeYearSuggestion() -> UUID? {
+        guard let yearSuggestion else { return nil }
+        do {
+            let project = try store.createOneSecond(
+                title: String(appLocalized: "\(String(yearSuggestion.year)), one second a day", bundle: .module, comment: "P8.9: a One second per day movie's first title; the month or the year"),
+                period: OneSecondPerDay.days(ofYear: yearSuggestion.year), days: yearSuggestion.days, aspectRatio: .portrait9x16, fit: .fill,
+                defaults: movieDefaults()
+            )
+            refresh()
+            return project.id
+        } catch {
+            logger.error("Making the year movie failed: \(error.localizedDescription, privacy: .public)")
+            return nil
+        }
+    }
+
     // MARK: Suggestion
+
+    private func findYearSuggestion() throws -> YearSuggestion? {
+        let today = LocalDay(clock.now(), in: calendar().timeZone).key
+        let year = today / 10_000
+        let target: Int
+        switch (today / 100 % 100, today % 100) {
+        case (12, 31): target = year
+        case (1, _): target = year - 1
+        default: return nil
+        }
+        guard defaults.integer(forKey: Self.dismissedYearKey) != target else { return nil }
+        let period = OneSecondPerDay.days(ofYear: target)
+        let start = MemoriesView.dayDate(period.lowerBound)
+        let end = MemoriesView.dayDate(period.upperBound)
+        let made = try library.context.fetch(FetchDescriptor<MovieProject>()).contains {
+            $0.sourceRule.kind == .oneSecondPerDay && $0.sourceRule.start == start && $0.sourceRule.end == end
+        }
+        guard !made else { return nil }
+        let days = try Self.oneSecondDays(in: library.context, store: library.store, days: period)
+        guard days.count >= MovieSelection.minimumMoments else { return nil }
+        return YearSuggestion(year: target, days: days)
+    }
 
     private func findSuggestion() throws -> MovieSuggestion? {
         let today = LocalDay(clock.now(), in: calendar().timeZone).key

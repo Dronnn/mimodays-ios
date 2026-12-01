@@ -37,7 +37,16 @@ struct MoviesView: View {
                 if model.isEmpty {
                     emptyState.padding(.top, 92)
                 } else {
-                    if let suggestion = model.suggestion {
+                    // N7: the year comes first while it's offered; last month waits until it's made or put away.
+                    if let year = model.yearSuggestion {
+                        SuggestionCard(
+                            title: Text("\(String(year.year)) is ready", bundle: .module),
+                            summary: Text("\(Text("\(year.days.count) days", bundle: .module)) · \(OneSecondPeriodSheet.length(year.days.count))", bundle: .module),
+                            id: "movies.yearSuggestion", make: { model.makeYearSuggestion() }, dismiss: model.dismissYearSuggestion
+                        )
+                        .padding(.horizontal, 16)
+                        .padding(.top, 22)
+                    } else if let suggestion = model.suggestion {
                         SuggestionCard(suggestion: suggestion, make: { model.makeSuggestion() }, dismiss: model.dismissSuggestion)
                             .padding(.horizontal, 16)
                             .padding(.top, 22)
@@ -229,9 +238,30 @@ struct MoviesView: View {
 
 /// `Movie / Suggestion`: last month on the green card, Make it and Not now.
 struct SuggestionCard: View {
-    let suggestion: MovieSuggestion
+    let title: Text
+    let summary: Text
+    var id = "movies.suggestion"
     let make: () -> Void
     let dismiss: () -> Void
+
+    init(title: Text, summary: Text, id: String = "movies.suggestion", make: @escaping () -> Void, dismiss: @escaping () -> Void) {
+        self.title = title
+        self.summary = summary
+        self.id = id
+        self.make = make
+        self.dismiss = dismiss
+    }
+
+    /// Last month's.
+    init(suggestion: MovieSuggestion, make: @escaping () -> Void, dismiss: @escaping () -> Void) {
+        let minutes = max(1, Int((suggestion.seconds / 60).rounded()))
+        let moments = String(appLocalized: "\(suggestion.candidates.count) moments from \(suggestion.days) days.", bundle: .module)
+        let length = String(appLocalized: "About \(minutes) minutes.", bundle: .module)
+        self.init(
+            title: Text("\(MoviesModel.monthName(suggestion.month)) is ready", bundle: .module), summary: Text(verbatim: "\(moments) \(length)"),
+            make: make, dismiss: dismiss
+        )
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -242,12 +272,12 @@ struct SuggestionCard: View {
                     .foregroundStyle(ColorToken.accentCoralMark.color)
                     .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2 }
                     .accessibilityHidden(true)
-                Text("\(MoviesModel.monthName(suggestion.month)) is ready", bundle: .module)
+                title
                     .textStyle(.suggestionTitle)
                     .foregroundStyle(ColorToken.textPrimary.color)
                     .accessibilityAddTraits(.isHeader)
             }
-            Text(summary)
+            summary
                 .textStyle(.pageIntro)
                 .foregroundStyle(ColorToken.textBody.color)
                 .fixedSize(horizontal: false, vertical: true)
@@ -257,7 +287,7 @@ struct SuggestionCard: View {
                     Text("Make it", bundle: .module)
                 }
                 .buttonStyle(SmallPrimaryButtonStyle())
-                .accessibilityIdentifier("movies.suggestion.make")
+                .accessibilityIdentifier("\(id).make")
                 Button(action: dismiss) {
                     Text("Not now", bundle: .module)
                         .textStyle(.smallAction)
@@ -267,7 +297,7 @@ struct SuggestionCard: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityIdentifier("movies.suggestion.dismiss")
+                .accessibilityIdentifier("\(id).dismiss")
             }
             .padding(.top, 9)
         }
@@ -278,13 +308,6 @@ struct SuggestionCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background { ColorToken.accentMint.color.mask { Icon.shapeButton.image.resizable() } }
         .accessibilityElement(children: .contain)
-    }
-
-    private var summary: String {
-        let minutes = max(1, Int((suggestion.seconds / 60).rounded()))
-        let moments = String(appLocalized: "\(suggestion.candidates.count) moments from \(suggestion.days) days.", bundle: .module)
-        let length = String(appLocalized: "About \(minutes) minutes.", bundle: .module)
-        return "\(moments) \(length)"
     }
 }
 

@@ -456,6 +456,7 @@ struct TodayView: View {
             NavigationLink(value: MemoriesRoute.onThisDay) {
                 OnThisDayCard(
                     image: model.image(day.cover.picturePath, TodayModel.heroPixels),
+                    paper: day.cover.mediaType == .text ? PaperHero(title: day.cover.title, excerpt: day.cover.excerpt) : nil,
                     caption: Text("Years ago and count: \(Text(yearsAgo(day.yearsAgo))) · \(Text("\(day.count) moments", bundle: .module))", bundle: .module)
                 )
             }

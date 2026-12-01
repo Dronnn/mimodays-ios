@@ -170,4 +170,21 @@ struct TodaySnapshotTests {
             variants: [SnapshotVariant(.iPhone, .light)]
         )
     }
+
+    /// A moment written a year ago today is On this day's cover: paper with its words, not a blank card (plan-4 P0.7).
+    @Test func onThisDayWrittenCover() async throws {
+        try await populate()
+        let saver = MomentSaver(context: container.mainContext, store: store, clock: clock, freeBytes: { nil })
+        // Later that day than the photo, so it's the cover.
+        _ = try saver.saveText(TextMomentDraft(
+            capturedAt: CaptureTime(instant: Self.date(2025, 11, 11, 18), timeZone: .gmt), caption: "First snow",
+            body: "Lena ran outside in her pyjamas and caught snowflakes on her tongue until her cheeks went red."
+        ))
+        let model = await today()
+        #expect(model.onThisDay?.cover.mediaType == .text)
+        assertScreenSnapshots(
+            of: NavigationStack { TodayView(model: model).defaultScrollAnchor(.bottom) }.environment(AppRouter()),
+            variants: [SnapshotVariant(.iPhone, .light)]
+        )
+    }
 }

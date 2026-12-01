@@ -166,6 +166,8 @@ struct StripTile: View {
 /// T06: an earlier year's moment in the hero's cream frame, with "One year ago · 3 moments".
 struct OnThisDayCard: View {
     let image: UIImage?
+    /// A written cover is paper with its words, as the hero shows it (plan-4 P0.7).
+    var paper: PaperHero?
     let caption: Text
 
     var body: some View {
@@ -176,17 +178,20 @@ struct OnThisDayCard: View {
                 .shadow(color: Color(hex: 0x4B2938).opacity(0.14), radius: 7, y: 4)
             Color(hex: 0x9C8573)
                 .overlay {
-                    if let image { Image(uiImage: image).filling() }
+                    if let paper { paper } else if let image { Image(uiImage: image).filling() }
                 }
                 .overlay(alignment: .bottom) {
-                    LinearGradient(colors: [.clear, Color(hex: 0x221821).opacity(0.5)], startPoint: .top, endPoint: .bottom)
-                        .frame(maxHeight: .infinity)
-                        .padding(.top, 60)
+                    // Paper takes no shade: its caption is dark.
+                    if paper == nil {
+                        LinearGradient(colors: [.clear, Color(hex: 0x221821).opacity(0.5)], startPoint: .top, endPoint: .bottom)
+                            .frame(maxHeight: .infinity)
+                            .padding(.top, 60)
+                    }
                 }
                 .clipShape(HeroBlob())
             caption
                 .textStyle(.hand)
-                .foregroundStyle(.white)
+                .foregroundStyle(paper == nil ? Color.white : ColorToken.textSecondary.color)
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .padding(.leading, 22)
                 .padding(.bottom, 28)

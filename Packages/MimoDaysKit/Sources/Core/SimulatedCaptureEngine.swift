@@ -145,8 +145,9 @@ public actor SimulatedCaptureEngine: CaptureEngine {
 
     public func capturePhoto(flash _: FlashMode, silent _: Bool, only: CameraPosition?) async throws -> CapturedPhoto {
         guard isRunning, interruption == nil, let setup else { throw CaptureError.notRunning }
-        let wanted = setup.positions.filter { only == nil || $0 == only }
-        let positions = wanted.isEmpty ? setup.positions : wanted
+        // A camera asked for alone and gone meanwhile fails the shot: the other one was hidden.
+        let positions = setup.positions.filter { only == nil || $0 == only }
+        guard !positions.isEmpty else { throw CaptureError.photoFailed }
         if let footage {
             var urls: [URL] = []
             for position in positions { urls.append(try await footage.photo(position)) }

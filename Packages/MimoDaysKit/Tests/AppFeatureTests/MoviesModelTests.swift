@@ -333,6 +333,52 @@ struct MoviesModelTests {
     }
 
     /// HH04-HH06: one day is enough; a day changed by hand keeps its pick and Build makes a second a day.
+    /// N11 (Andrew, 2026-12-02: "просто проверь, что работает"): an ordinary movie takes every kind of moment, a photo,
+    /// a video, a Live Photo (its motion) and a written one (a paper card), picked by the wizard and played by the
+    /// composer.
+    @Test func anOrdinaryMovieTakesEveryKindOfMoment() async throws {
+        let photos = try await save([20261003, 20261004])
+        let engine = SimulatedCaptureEngine()
+        _ = await engine.start()
+        let saver = MomentSaver(context: context, store: store, clock: TestDateProvider(), freeBytes: { nil })
+        let noon = { (day: Int) in CaptureTime(instant: self.gmt.date(from: DateComponents(year: 2026, month: 10, day: day, hour: 12))!, timeZone: .gmt) }
+        let video = try await saver.save(MomentDraft(
+            capture: CaptureResult(media: .video(try await engine.record(limit: .seconds(1))), window: .init(), capturedAt: noon(5)),
+            caption: "", window: nil, promptID: nil
+        ))
+        let motion = try await engine.record(limit: .seconds(1))
+        let still = try await engine.capturePhoto(flash: .off, silent: true)
+        let live = try await saver.save(MomentDraft(
+            capture: CaptureResult(
+                media: .photo(CapturedPhoto(mainURL: still.mainURL, mainPosition: .back, selfieURL: nil, motionURL: motion.mainURL)),
+                window: nil, capturedAt: noon(6)
+            ),
+            caption: "", window: nil, promptID: nil, origin: .imported
+        ))
+        let written = try saver.saveText(TextMomentDraft(capturedAt: noon(7), body: "Rain all day and tea"))
+
+        let model = wizard()
+        model.source = .lastMonth
+        model.length = .full
+        #expect(model.loadCandidates())
+        model.pickAutomatically()
+        #expect(model.picked == Set(photos + [video.id, live.id, written.id]))
+        let id = try #require(model.build())
+        let project = try #require(try context.fetch(FetchDescriptor<MovieProject>(predicate: #Predicate { $0.id == id })).first)
+        let plan = MoviePlan(project, store: store)
+        #expect(plan.clips.map(\.momentID) == photos + [video.id, live.id, written.id])
+        let kinds = plan.clips.map { clip -> String in
+            switch clip.media {
+            case .photo: "photo"
+            case .video: clip.mainURL == (try? store.url(for: live.livePhotoMotion?.relativePath ?? "")) ? "live" : "video"
+            case .card: "card"
+            }
+        }
+        #expect(kinds == ["photo", "photo", "video", "live", "card"])
+        let composed = try await MovieComposer.compose(plan, renderSize: MovieAspectRatio.portrait9x16.renderSize(.p720))
+        #expect(abs(composed.asset.duration.seconds - plan.duration) < 0.01)
+    }
+
     @Test func oneSecondWizardBuildsADraft() async throws {
         let ids = try await save([20261003, 20261003, 20261010])
         let model = wizard()

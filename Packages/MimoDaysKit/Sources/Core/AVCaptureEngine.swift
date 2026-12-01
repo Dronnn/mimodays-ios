@@ -408,6 +408,10 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
     // MARK: Photo
 
     public func capturePhoto(flash: FlashMode, silent: Bool) async throws -> CapturedPhoto {
+        try await capturePhoto(flash: flash, silent: silent, only: nil)
+    }
+
+    public func capturePhoto(flash: FlashMode, silent: Bool, only: CameraPosition?) async throws -> CapturedPhoto {
         // Two cameras at once offer no photo flash: the rear light stands in, lit a moment before the shot.
         let offered = (try? await onQueue { self.cameras[.back]?.photo.supportedFlashModes }) ?? nil
         let lights = flash != .off && offered.map { !$0.contains(AVCaptureDevice.FlashMode(flash)) } == true
@@ -417,7 +421,7 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
             try? await Task.sleep(for: .milliseconds(300))
         }
         do {
-            let photo = try await shoot(flash: lights ? .off : flash, silent: silent)
+            let photo = try await shoot(flash: lights ? .off : flash, silent: silent, only: only)
             if lights { await setTorch(.off) }
             return photo
         } catch {
@@ -426,7 +430,7 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
         }
     }
 
-    private func shoot(flash: FlashMode, silent: Bool) async throws -> CapturedPhoto {
+    private func shoot(flash: FlashMode, silent: Bool, only: CameraPosition?) async throws -> CapturedPhoto {
         try await withCheckedThrowingContinuation { continuation in
             queue.async {
                 guard let setup = self.setup, self.session.isRunning else {
@@ -434,7 +438,8 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
                     return
                 }
                 // Only cameras that are there: the batch waits for every position it's given.
-                let positions = setup.positions.filter { self.cameras[$0] != nil }
+                let wanted = setup.positions.filter { only == nil || $0 == only }
+                let positions = (wanted.isEmpty ? setup.positions : wanted).filter { self.cameras[$0] != nil }
                 guard !positions.isEmpty else {
                     continuation.resume(throwing: CaptureError.notRunning)
                     return

@@ -139,20 +139,26 @@ public actor SimulatedCaptureEngine: CaptureEngine {
         hasMicrophone = enabled
     }
 
-    public func capturePhoto(flash _: FlashMode, silent _: Bool) async throws -> CapturedPhoto {
+    public func capturePhoto(flash: FlashMode, silent: Bool) async throws -> CapturedPhoto {
+        try await capturePhoto(flash: flash, silent: silent, only: nil)
+    }
+
+    public func capturePhoto(flash _: FlashMode, silent _: Bool, only: CameraPosition?) async throws -> CapturedPhoto {
         guard isRunning, interruption == nil, let setup else { throw CaptureError.notRunning }
+        let wanted = setup.positions.filter { only == nil || $0 == only }
+        let positions = wanted.isEmpty ? setup.positions : wanted
         if let footage {
             var urls: [URL] = []
-            for position in setup.positions { urls.append(try await footage.photo(position)) }
-            return CapturedPhoto(mainURL: urls[0], mainPosition: setup.positions[0], selfieURL: urls.dropFirst().first)
+            for position in positions { urls.append(try await footage.photo(position)) }
+            return CapturedPhoto(mainURL: urls[0], mainPosition: positions[0], selfieURL: urls.dropFirst().first)
         }
-        let urls = try setup.positions.map { position in
+        let urls = try positions.map { position in
             let url = try CaptureFiles.temporaryURL("jpg")
             guard let data = SimulatedMedia.image(position, sideways: isSideways).jpegData(compressionQuality: 0.8) else { throw CaptureError.photoFailed }
             try data.write(to: url, options: .atomic)
             return url
         }
-        return CapturedPhoto(mainURL: urls[0], mainPosition: setup.positions[0], selfieURL: urls.dropFirst().first)
+        return CapturedPhoto(mainURL: urls[0], mainPosition: positions[0], selfieURL: urls.dropFirst().first)
     }
 
     public func record(limit: Duration?) async throws -> CapturedVideo {

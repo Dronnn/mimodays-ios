@@ -385,7 +385,9 @@ final class CameraModel {
             let capturedAt = now
             let shot = shot
             await engine.setCaptureHold(hold)
-            let captured = arranged(try await engine.capturePhoto(flash: settings.flash, silent: !settings.cameraSounds), as: shot)
+            // A hidden selfie window takes no picture, as it records no video (rev-capture 9).
+            let only = shot.showsSelfie ? nil : mainPosition
+            let captured = arranged(try await engine.capturePhoto(flash: settings.flash, silent: !settings.cameraSounds, only: only), as: shot)
             guard let photo = MediaCheck.checked(captured) else { throw CaptureError.photoFailed }
             phase = .ready
             deliver(result(.photo(photo), selfie: photo.selfieURL, at: capturedAt, as: shot))

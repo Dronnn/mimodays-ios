@@ -80,6 +80,8 @@ final class TodayModel {
     private(set) var surprise = SurpriseStatus.onItsWay
     /// When the ribbon may change by itself; Today refreshes then.
     private(set) var surpriseChangesAt: Date?
+    /// N15: a milestone to ask for a rating at, once Today is in front.
+    private(set) var reviewDue: ReviewAsk.Milestone?
     /// Decoded pictures by stored path and size.
     private(set) var images: [ImageKey: UIImage] = [:]
     /// The newest image load: an older one finishing later doesn't put back what it saw.
@@ -102,12 +104,16 @@ final class TodayModel {
     private let thumbnails: ThumbnailPipeline
     private let clock: any DateProvider
     private let calendar: () -> Calendar
+    /// Nil never asks (tests).
+    private let reviewAsk: ReviewAsk?
     private let logger = Logger(subsystem: "MimoDays", category: "Today")
 
     init(
         context: ModelContext, surprises: SurpriseCoordinator, permissions: any PermissionService, store: MediaStore,
-        thumbnails: ThumbnailPipeline, clock: any DateProvider = SystemDateProvider(), calendar: @escaping () -> Calendar = { .current }
+        thumbnails: ThumbnailPipeline, clock: any DateProvider = SystemDateProvider(), calendar: @escaping () -> Calendar = { .current },
+        reviewAsk: ReviewAsk? = nil
     ) {
+        self.reviewAsk = reviewAsk
         self.context = context
         self.surprises = surprises
         self.permissions = permissions
@@ -179,7 +185,19 @@ final class TodayModel {
         let status = await surprises.todayStatus(latestCapture: latest?.captured.instant)
         surprise = status.status
         surpriseChangesAt = status.changesAt
+        reviewDue = reviewAsk?.due(ReviewAsk.Counts(
+            surprises: (try? context.fetchCount(FetchDescriptor<SurprisePrompt>(predicate: #Predicate { $0.capturedMomentID != nil }))) ?? 0,
+            // A render is stored inside the project, not as a relationship: counted here, there are few projects.
+            movies: (try? context.fetch(FetchDescriptor<MovieProject>()))?.count { $0.render != nil } ?? 0,
+            moments: count
+        ), now: now)
         await loadImages()
+    }
+
+    /// The system was asked: that milestone, and this version, are done.
+    func reviewAsked(_ milestone: ReviewAsk.Milestone) {
+        reviewAsk?.asked(milestone)
+        reviewDue = nil
     }
 
     /// Capture from Today. While a surprise is ready the camera answers it (T03).

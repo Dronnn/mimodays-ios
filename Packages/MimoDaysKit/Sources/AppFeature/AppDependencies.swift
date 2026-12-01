@@ -40,6 +40,8 @@ public final class AppDependencies {
     let eraser: AppEraser
     /// D01: StoreKit, or fixed US prices in UI tests.
     let tipStore: any TipStore
+    /// N15: the rating prompt's rules; none in UI tests, where a system sheet would stop them.
+    let reviewAsk: ReviewAsk?
     /// Finishes tips approved later; lives as long as the app.
     private let tipTransactions: Task<Void, Never>?
 
@@ -193,7 +195,9 @@ public final class AppDependencies {
         if configuration.isUITesting {
             tipStore = SampleTipStore()
             tipTransactions = nil
+            reviewAsk = nil
         } else {
+            reviewAsk = ReviewAsk()
             tipStore = StoreKitTipStore()
             tipTransactions = StoreKitTipStore.listenForTransactions()
         }

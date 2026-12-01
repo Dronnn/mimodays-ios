@@ -1,7 +1,8 @@
 import Core
-import os
 import DesignSystem
+import os
 import Persistence
+import StoreKit
 import SwiftData
 import SwiftUI
 import UIKit
@@ -19,6 +20,7 @@ struct TodayView: View {
     @Environment(\.typefaces) private var typefaces
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.requestReview) private var requestReview
     @Environment(MemoriesPreferences.self) private var memoriesPreferences: MemoriesPreferences?
     @Environment(\.tileMotion) private var motion
     @Environment(\.mediaLibrary) private var library
@@ -59,6 +61,7 @@ struct TodayView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await model.refresh() } }
         }
+        .task(id: reviewMoment) { await askForReview() }
         // Midnight, or a new time zone, while Today stays open.
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
             Task { await model.refresh() }
@@ -521,6 +524,24 @@ struct TodayView: View {
         .overlay(alignment: .topTrailing) {
             mark(.markTicksC, 34.8, 21.7, ColorToken.accentCoralMark).offset(x: 14, y: -9)
         }
+    }
+
+    // MARK: Rating (N15)
+
+    /// A milestone to ask at, while Today is what's in front: not under the camera, Write a moment or Settings.
+    private var reviewMoment: ReviewAsk.Milestone? {
+        guard router.selectedTab == .today, router.capture == nil, router.writing == nil, !router.isSettingsPresented,
+              scenePhase == .active else { return nil }
+        return model.reviewDue
+    }
+
+    /// The system's own prompt; it may show nothing. A moment after a cover has gone, not as it goes.
+    private func askForReview() async {
+        guard let milestone = reviewMoment else { return }
+        try? await Task.sleep(for: .seconds(1.5))
+        guard !Task.isCancelled, reviewMoment == milestone else { return }
+        model.reviewAsked(milestone)
+        requestReview()
     }
 
     // MARK: Helpers

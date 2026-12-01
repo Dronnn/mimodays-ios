@@ -274,7 +274,6 @@ public protocol CaptureEngine: AnyObject, Sendable {
     func setMicrophone(_ enabled: Bool) async throws
     /// Flash applies to the rear camera only; where its photo flash isn't offered (two cameras at once), its light
     /// stands in. `silent` suppresses the shutter sound where iOS allows it.
-    func capturePhoto(flash: FlashMode, silent: Bool) async throws -> CapturedPhoto
     /// Only `position`'s camera, when the other one isn't wanted (a hidden selfie window): the hidden camera takes
     /// no picture, so it can never stand in for a failed one. Nil shoots every camera.
     func capturePhoto(flash: FlashMode, silent: Bool, only position: CameraPosition?) async throws -> CapturedPhoto
@@ -343,8 +342,9 @@ public extension CaptureEngine {
 }
 
 public extension CaptureEngine {
-    func capturePhoto(flash: FlashMode, silent: Bool, only _: CameraPosition?) async throws -> CapturedPhoto {
-        try await capturePhoto(flash: flash, silent: silent)
+    /// Every camera.
+    func capturePhoto(flash: FlashMode, silent: Bool) async throws -> CapturedPhoto {
+        try await capturePhoto(flash: flash, silent: silent, only: nil)
     }
 
     func record(limit: Duration?, only _: CameraPosition?) async throws -> CapturedVideo {

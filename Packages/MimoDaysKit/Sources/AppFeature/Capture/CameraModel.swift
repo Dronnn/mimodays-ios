@@ -385,8 +385,8 @@ final class CameraModel {
             let capturedAt = now
             let shot = shot
             // A hidden selfie window takes no picture, as it records no video (rev-capture 9): the camera shown at
-            // the shutter, before heat can change which one is big.
-            let only = shot.showsSelfie ? nil : mainPosition
+            // the shutter, before heat or a flip can change which one is big. One camera alone is asked for by name too.
+            let only = selfiePosition == nil ? mainPosition : nil
             await engine.setCaptureHold(hold)
             let captured = arranged(try await engine.capturePhoto(flash: settings.flash, silent: !settings.cameraSounds, only: only), as: shot)
             guard let photo = MediaCheck.checked(captured) else { throw CaptureError.photoFailed }

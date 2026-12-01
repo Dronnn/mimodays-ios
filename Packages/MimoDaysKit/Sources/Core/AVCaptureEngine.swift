@@ -407,10 +407,6 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
 
     // MARK: Photo
 
-    public func capturePhoto(flash: FlashMode, silent: Bool) async throws -> CapturedPhoto {
-        try await capturePhoto(flash: flash, silent: silent, only: nil)
-    }
-
     public func capturePhoto(flash: FlashMode, silent: Bool, only: CameraPosition?) async throws -> CapturedPhoto {
         // Two cameras at once offer no photo flash: the rear light stands in, lit a moment before the shot.
         let offered = (try? await onQueue { self.cameras[.back]?.photo.supportedFlashModes }) ?? nil

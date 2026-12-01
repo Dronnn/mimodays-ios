@@ -139,10 +139,6 @@ public actor SimulatedCaptureEngine: CaptureEngine {
         hasMicrophone = enabled
     }
 
-    public func capturePhoto(flash: FlashMode, silent: Bool) async throws -> CapturedPhoto {
-        try await capturePhoto(flash: flash, silent: silent, only: nil)
-    }
-
     public func capturePhoto(flash _: FlashMode, silent _: Bool, only: CameraPosition?) async throws -> CapturedPhoto {
         guard isRunning, interruption == nil, let setup else { throw CaptureError.notRunning }
         // A camera asked for alone and gone meanwhile fails the shot: the other one was hidden.

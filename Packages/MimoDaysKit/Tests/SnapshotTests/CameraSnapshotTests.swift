@@ -70,8 +70,11 @@ struct CameraSnapshotTests {
         assertScreenSnapshots(of: screen(model), variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .light, rightToLeft: true)] + SnapshotVariant.languages)
     }
 
+    /// N10: seven lengths; on a narrow iPhone the row scrolls, the chosen one in view.
     @Test func videoIdle() async {
-        assertScreenSnapshots(of: screen(await camera(mode: .video), last: true), variants: [SnapshotVariant(.iPhone, .light)])
+        assertScreenSnapshots(
+            of: screen(await camera(mode: .video), last: true), variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhoneCompact, .light)]
+        )
     }
 
     /// 7.5 s into a 10 s clip: "00:07 / 00:10".

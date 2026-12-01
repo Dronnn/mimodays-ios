@@ -12,7 +12,12 @@ struct CameraSettings: Codable, Equatable, Sendable {
         case video
     }
 
+    /// N10: 1, 2, 3 and 5 s for "one second a day" clips, next to 10 / 30 / 60; 10 stays the default.
     enum VideoLength: Int, Codable, CaseIterable, Sendable {
+        case one = 1
+        case two = 2
+        case three = 3
+        case five = 5
         case short = 10
         case medium = 30
         case long = 60

@@ -194,6 +194,25 @@ struct SurpriseCoordinatorTests {
         #expect(prompt.capturedMomentID == moment)
     }
 
+    /// The moment is saved first and the prompt marked after: an app ended between the two still finds the saved
+    /// moment on the next refresh, so Today doesn't offer a surprise that was answered (plan-4 P0.6).
+    @Test func aMomentSavedForThePromptAnswersItOnTheNextRefresh() async throws {
+        let coordinator = coordinator()
+        await coordinator.refresh()
+        let prompt = try #require(try prompts().first)
+        clock.set(prompt.plannedAt.addingTimeInterval(60))
+        #expect(coordinator.open(promptID: prompt.id))
+        let moment = Moment(
+            captured: CaptureTime(instant: clock.now(), timeZone: device.calendar.timeZone), origin: .randomPrompt, mediaType: .photo,
+            promptID: prompt.id, createdAt: clock.now()
+        )
+        context.insert(moment)
+        try context.save()
+        await coordinator.refresh()
+        #expect(prompt.outcome == .captured)
+        #expect(prompt.capturedMomentID == moment.id)
+    }
+
     /// The camera opened in time but the shutter pressed after the window: a plain capture (Help › Surprises).
     @Test func aShotAfterTheWindowDoesntAnswerThePrompt() async throws {
         let coordinator = coordinator()

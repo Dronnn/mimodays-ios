@@ -388,6 +388,14 @@ final class SurpriseCoordinator {
         let calendar = calendar(for: schedule)
         let prompts = fetchRecentPrompts(now: now, calendar: calendar)
 
+        // A moment saved for an opened prompt whose "captured" didn't follow (the app ended between the two saves)
+        // answers it now, by the same rule as `captured`.
+        for prompt in prompts where prompt.openedAt != nil && (prompt.outcome == .pending || prompt.outcome == .expired) {
+            if let moment = fetchAnswer(to: prompt.id), moment.capturedAt < prompt.expiresAt {
+                prompt.outcome = .captured
+                prompt.capturedMomentID = moment.id
+            }
+        }
         for prompt in prompts where prompt.outcome == .pending && prompt.expiresAt <= now {
             prompt.outcome = .expired
         }
@@ -580,6 +588,14 @@ final class SurpriseCoordinator {
 
     private func fetchMoment(_ id: UUID) -> Moment? {
         var descriptor = FetchDescriptor<Moment>(predicate: #Predicate { $0.id == id })
+        descriptor.fetchLimit = 1
+        return fetch(descriptor).first
+    }
+
+    /// The earliest moment saved for that prompt.
+    private func fetchAnswer(to promptID: UUID) -> Moment? {
+        let id: UUID? = promptID
+        var descriptor = FetchDescriptor<Moment>(predicate: #Predicate { $0.promptID == id }, sortBy: [SortDescriptor(\.capturedAt)])
         descriptor.fetchLimit = 1
         return fetch(descriptor).first
     }

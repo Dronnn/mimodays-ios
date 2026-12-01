@@ -145,7 +145,7 @@ final class ReviewModel {
 
     /// Something Retake would throw away besides the capture: a place counts once it was picked, not the city found
     /// by itself.
-    var hasAnnotations: Bool { !note.isEmpty || voice != nil || hasCaption || hasChosenPlace }
+    var hasAnnotations: Bool { !note.isEmpty || voice != nil || hasCaption || hasChosenPlace || !tags.isEmpty || mood != nil }
 
     var hasCaption: Bool { !caption.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     var hasChosenPlace: Bool { placeWasChosen && place != nil }

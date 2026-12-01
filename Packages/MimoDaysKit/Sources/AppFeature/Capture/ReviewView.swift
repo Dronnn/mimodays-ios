@@ -192,7 +192,8 @@ struct ReviewView: View {
             switch (model.hasCaption, model.hasChosenPlace) {
             case (true, true): Text("Retake and drop the caption and place?", bundle: .module, comment: "Review (C07): confirmation before Retake throws away the caption written and the place picked")
             case (false, true): Text("Retake and drop the place?", bundle: .module, comment: "Review (C07): confirmation before Retake throws away the place picked")
-            default: Text("Retake and drop the caption?", bundle: .module, comment: "Review (C07): confirmation before Retake throws away the caption written")
+            case (true, false): Text("Retake and drop the caption?", bundle: .module, comment: "Review (C07): confirmation before Retake throws away the caption written")
+            case (false, false): Text("Retake and drop what you added?", bundle: .module, comment: "Review (C07): confirmation before Retake throws away the tags or mood chosen for the take")
             }
         }
     }

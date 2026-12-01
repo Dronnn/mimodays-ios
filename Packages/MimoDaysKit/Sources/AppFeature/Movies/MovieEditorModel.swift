@@ -640,7 +640,9 @@ final class MovieEditorModel {
     /// shows it getting ready and Stop ends the wait); false at once when `take` is finished meanwhile or the stage
     /// failed, and after half a minute of a stage that never gets there.
     private func wait(for take: VoiceRecording, until condition: () -> Bool) async -> Bool {
-        for _ in 0 ..< 1000 {
+        // By the clock, not by count: on a busy device each sleep runs long (N6: half a minute became two and a half).
+        let deadline = ContinuousClock.now + .seconds(30)
+        while ContinuousClock.now < deadline {
             guard voiceover === take, !failed, player.currentItem?.status != .failed else { return false }
             if condition() { return true }
             try? await Task.sleep(for: .milliseconds(30))

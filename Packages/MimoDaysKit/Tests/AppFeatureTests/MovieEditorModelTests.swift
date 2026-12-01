@@ -421,7 +421,7 @@ struct MovieEditorModelTests {
             Thread.sleep(forTimeInterval: 0.25)
         }
         let take = try #require(model.newVoiceover())
-        #expect(await model.startVoiceover(take))
+        #expect(await model.startVoiceover(take), "\(stage(model))")
         recorderClock.advance(by: 1)
         model.finishVoiceover(take)
         let track = try #require(model.track)
@@ -435,7 +435,7 @@ struct MovieEditorModelTests {
         let recorderClock = TestDateProvider()
         let model = try editor(ids, voice: VoiceServices(makeRecorder: { SimulatedVoiceRecorder(now: recorderClock.now) }, transcriber: SimulatedTranscriber()))
         let take = try #require(model.newVoiceover())
-        #expect(await model.startVoiceover(take))
+        #expect(await model.startVoiceover(take), "\(stage(model))")
         recorderClock.advance(by: 1)
         await model.player.seek(to: CMTime(seconds: model.duration - 0.1, preferredTimescale: 600))
         #expect(await eventually { model.voiceover == nil })
@@ -455,7 +455,7 @@ struct MovieEditorModelTests {
         }
         let take = try #require(model.newVoiceover())
         #expect(await model.startVoiceover(take) == false)
-        #expect(spy.starts == 1 && take.isFinished && model.voiceover == nil && model.track == nil)
+        #expect(spy.starts == 1 && take.isFinished && model.voiceover == nil && model.track == nil, "\(stage(model))")
         #expect(!model.isPlaying && !model.player.isMuted && !model.canUndo)
         #expect(!FileManager.default.fileExists(atPath: take.url.path()))
     }
@@ -486,7 +486,7 @@ struct MovieEditorModelTests {
         let recorderClock = TestDateProvider()
         let model = try editor(ids, voice: VoiceServices(makeRecorder: { SimulatedVoiceRecorder(now: recorderClock.now) }, transcriber: SimulatedTranscriber()))
         let take = try #require(model.newVoiceover())
-        #expect(await model.startVoiceover(take))
+        #expect(await model.startVoiceover(take), "\(stage(model))")
         recorderClock.advance(by: 1)
         model.close()
         #expect(model.voiceover == nil && model.track?.kind == .voiceover && !model.player.isMuted && !model.isPlaying)
@@ -749,6 +749,16 @@ private final class SpyRecorder: VoiceRecorder {
     var level: Float { inner.level }
     var isRecording: Bool { inner.isRecording }
     func stop() { inner.stop() }
+}
+
+/// N6: where the stage stood when a take didn't start; the voiceover tests failed now and then on CI after waiting
+/// minutes for it.
+@MainActor
+private func stage(_ model: MovieEditorModel) -> String {
+    let item = model.player.currentItem
+    return "item \(item.map { String(describing: $0.status.rawValue) } ?? "none"), error \(String(describing: item?.error)), "
+        + "control \(model.player.timeControlStatus.rawValue), waiting \(model.player.reasonForWaitingToPlay?.rawValue ?? "-"), "
+        + "failed \(model.failed), duration \(model.duration)"
 }
 
 /// Up to three seconds for `condition`.

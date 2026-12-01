@@ -199,5 +199,13 @@ struct OnThisDayCard: View {
         .aspectRatio(362 / 200, contentMode: .fit)
         .environment(\.layoutDirection, .leftToRight)
         .accessibilityElement(children: .combine)
+        // The paper's words are hidden from VoiceOver; the card says them.
+        .accessibilityLabel(paperWords.map { Text(verbatim: $0 + ", ") + caption } ?? caption)
+    }
+
+    private var paperWords: String? {
+        guard let paper else { return nil }
+        let words = [paper.title, paper.excerpt].compactMap(\.self).joined(separator: ", ")
+        return words.isEmpty ? nil : words
     }
 }

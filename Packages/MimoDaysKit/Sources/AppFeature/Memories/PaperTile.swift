@@ -40,6 +40,7 @@ struct PaperTileFace: View {
 struct PaperHero: View {
     var title: String?
     var excerpt: String?
+    var excerptLines = 3
 
     var body: some View {
         ColorToken.surfaceCard.color
@@ -55,7 +56,7 @@ struct PaperHero: View {
                         Text(excerpt)
                             .textStyle(.dayCaption)
                             .foregroundStyle(ColorToken.textPrimary.color)
-                            .lineLimit(3)
+                            .lineLimit(excerptLines)
                     }
                 }
                 .padding(.horizontal, 26)

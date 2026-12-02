@@ -172,6 +172,8 @@ struct SettingsView: View {
                         link(SettingsRoute.donations, .glyphHeart, Text("Donations", bundle: .module), id: "settings.donations")
                         DataSeparator(leading: 64)
                         link(SettingsRoute.help, .glyphHelp, Text("Help & about", bundle: .module), id: "settings.help")
+                        DataSeparator(leading: 64)
+                        RateRow(id: "settings.rate")
                     }
                 }
                 .buttonStyle(.plain)

@@ -28,6 +28,18 @@ struct CameraSettings: Codable, Equatable, Sendable {
         static let shortOnes: [VideoLength] = [.one, .two, .three, .five]
     }
 
+    /// N14.2 AR01: opened from a surprise, the Lock Screen, Control Center or Siri, the camera starts by itself:
+    /// at once, or after a 3 or 5 second countdown. Off until the person picks otherwise (Andrew, 2026-12-02).
+    enum StartByItself: Int, Codable, CaseIterable, Sendable {
+        case off = -1
+        case atOnce = 0
+        case three = 3
+        case five = 5
+
+        /// The countdown, in seconds.
+        var seconds: Int { max(0, rawValue) }
+    }
+
     /// Where the selfie window sits and how big it is (C04). Medium in the top right by default.
     struct SelfieWindow: Codable, Equatable, Sendable {
         enum Corner: String, Codable, CaseIterable, Sendable {
@@ -82,6 +94,7 @@ struct CameraSettings: Codable, Equatable, Sendable {
     var backLens = BackLens.wide
     /// H.8: the selfie in its window, or both cameras in halves (9:16 and 16:9; 1:1 keeps the window).
     var arrangement = PiPLayout.Arrangement.window
+    var startsByItself = StartByItself.off
 
     init() {}
 
@@ -111,6 +124,7 @@ struct CameraSettings: Codable, Equatable, Sendable {
         flash = (try? container.decodeIfPresent(FlashMode.self, forKey: .flash)) ?? flash
         backLens = (try? container.decodeIfPresent(BackLens.self, forKey: .backLens)) ?? backLens
         arrangement = (try? container.decodeIfPresent(PiPLayout.Arrangement.self, forKey: .arrangement)) ?? arrangement
+        startsByItself = (try? container.decodeIfPresent(StartByItself.self, forKey: .startsByItself)) ?? startsByItself
     }
 }
 

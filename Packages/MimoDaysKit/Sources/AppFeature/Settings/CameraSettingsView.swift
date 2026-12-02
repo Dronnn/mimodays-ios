@@ -129,6 +129,16 @@ struct CameraSettingsView: View {
                     DataNote(text: Text("Opens iOS Settings for MimoDays.", bundle: .module))
                         .padding(.horizontal, 22)
                         .padding(.top, 12)
+                    // N14.2 AR01.
+                    sectionLabel(Text("Start by itself", bundle: .module, comment: "N14.2: Settings › Camera section; the camera starts recording by itself"))
+                        .padding(.top, 22)
+                    SegmentedControl(selection: $settings.startsByItself, options: CameraSettings.StartByItself.allCases) { $0.label }
+                        .padding(.top, 6)
+                        .padding(.horizontal, 20)
+                        .accessibilityIdentifier("cameraSettings.startByItself")
+                    DataNote(text: Text("When the camera opens from a surprise, the Lock Screen or Control Center. Off: nothing starts by itself. At once: recording starts right away. 3 s, 5 s: after a countdown. It records what the camera is set to: a photo or a video.", bundle: .module, comment: "N14.2: under Start by itself in Settings › Camera"))
+                        .padding(.horizontal, 22)
+                        .padding(.top, 12)
                 }
                 .buttonStyle(.plain)
                 .padding(.top, 8)
@@ -199,6 +209,16 @@ extension CameraSettings.SelfieWindow.Scale {
         case .small: LocalizedStringResource("Selfie window size in a phrase: small", defaultValue: "small", bundle: .atURL(Bundle.module.bundleURL))
         case .medium: LocalizedStringResource("Selfie window size in a phrase: medium", defaultValue: "medium", bundle: .atURL(Bundle.module.bundleURL))
         case .large: LocalizedStringResource("Selfie window size in a phrase: large", defaultValue: "large", bundle: .atURL(Bundle.module.bundleURL))
+        }
+    }
+}
+
+extension CameraSettings.StartByItself {
+    var label: Text {
+        switch self {
+        case .off: Text("Off", bundle: .module)
+        case .atOnce: Text("At once", bundle: .module, comment: "N14.2: Start by itself, right away")
+        case .three, .five: Text("\(seconds) s", bundle: .module, comment: "N14.2: Start by itself after this many seconds")
         }
     }
 }

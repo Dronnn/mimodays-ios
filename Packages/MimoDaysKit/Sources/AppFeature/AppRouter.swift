@@ -80,6 +80,10 @@ public struct CaptureRequest: Equatable, Identifiable, Sendable {
     /// P8.8: the moment this captures again.
     public var repeatOf: UUID?
 
+    /// N14.2: opened from a surprise or a control (the Lock Screen, Control Center, Siri, the Action button), so the
+    /// camera may start by itself; not from the app's own buttons.
+    public var mayStartByItself = false
+
     public var isSurprise: Bool { promptID != nil }
 
     public static func == (lhs: CaptureRequest, rhs: CaptureRequest) -> Bool { lhs.promptID == rhs.promptID && lhs.repeatOf == rhs.repeatOf }
@@ -171,7 +175,7 @@ public final class AppRouter {
             isSettingsPresented = false
             newMovie = nil
             selectedTab = .today
-            capture = CaptureRequest(promptID: promptID)
+            capture = CaptureRequest(promptID: promptID, mayStartByItself: promptID != nil || CameraShortcut.isOpening)
         case let .captureAgain(source):
             isSettingsPresented = false
             newMovie = nil

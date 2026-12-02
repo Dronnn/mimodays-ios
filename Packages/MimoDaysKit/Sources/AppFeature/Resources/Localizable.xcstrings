@@ -34228,6 +34228,144 @@
         }
       }
     },
+    "At once" : {
+      "comment" : "N14.2: Start by itself, right away",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فورًا"
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Адразу"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sofort"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At once"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al instante"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout de suite"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מיד"
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Անմիջապես"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subito"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すぐに"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "მაშინვე"
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Бірден"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "바로"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meteen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Od razu"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Na hora"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сразу"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Direkt"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hemen"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Одразу"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "立即"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "立即"
+          }
+        }
+      }
+    },
     "Atmosphere" : {
       "comment" : "U53: a transition, the sound starts first and the picture fades in",
       "extractionState" : "manual",
@@ -124907,6 +125045,144 @@
         }
       }
     },
+    "Recording starts by itself" : {
+      "comment" : "N14.2: VoiceOver, the countdown before the camera records by itself; the value is the seconds left",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سيبدأ التسجيل تلقائيًا"
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Запіс пачнецца сам"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Aufnahme startet von selbst"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recording starts by itself"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La grabación empieza sola"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’enregistrement démarre tout seul"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ההקלטה תתחיל אוטומטית"
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Տեսագրումը կսկսվի ինքնուրույն"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La registrazione parte da sola"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "録画が自動で始まります"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ჩაწერა თავისით დაიწყება"
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Жазба өзі басталады"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "녹화가 자동으로 시작돼요"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De opname start vanzelf"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nagrywanie zacznie się samo"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A gravação começa sozinha"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Запись начнётся сама"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inspelningen startar av sig själv"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kayıt kendiliğinden başlayacak"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Запис почнеться сам"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将自动开始录制"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將自動開始錄製"
+          }
+        }
+      }
+    },
     "Recording starts working once the phone is sideways" : {
       "comment" : "Camera (U03): under the dimmed record button. On iPad it says iPad.",
       "extractionState" : "manual",
@@ -145941,6 +146217,144 @@
         }
       }
     },
+    "Start by itself" : {
+      "comment" : "N14.2: Settings › Camera section; the camera starts recording by itself",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "البدء تلقائيًا"
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пачынаць сама"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selbst starten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start by itself"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empezar sola"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Démarrer seule"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "התחלה אוטומטית"
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Սկսել ինքնուրույն"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avvio automatico"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自動で開始"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "თავისით დაწყება"
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Өзі бастау"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "자동으로 시작"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vanzelf starten"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Startuj sama"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Começar sozinha"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Начинать сама"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starta av sig själv"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kendiliğinden başlat"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Починати сама"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自动开始"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自動開始"
+          }
+        }
+      }
+    },
     "Start exporting a movie, then leave MimoDays: on iOS 26 the export goes on, with its progress on the Lock Screen." : {
       "comment" : "Help topic: Export in the background (P8.13)",
       "extractionState" : "manual",
@@ -150075,6 +150489,144 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "拍照"
+          }
+        }
+      }
+    },
+    "Takes a photo by itself" : {
+      "comment" : "N14.2: VoiceOver, the countdown before the camera takes a photo by itself; the value is the seconds left",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سيلتقط صورة تلقائيًا"
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Фота зробіцца само"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macht von selbst ein Foto"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Takes a photo by itself"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hará la foto sola"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prend la photo toute seule"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "תצלם תמונה אוטומטית"
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Լուսանկարը կարվի ինքնուրույն"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scatta la foto da sola"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写真が自動で撮影されます"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ფოტოს თავისით გადაიღებს"
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Фотоны өзі түсіреді"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사진이 자동으로 찍혀요"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maakt vanzelf een foto"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zdjęcie zrobi się samo"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tira a foto sozinha"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Фото сделается само"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tar ett foto av sig själv"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotoğrafı kendiliğinden çekecek"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Фото зробиться само"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将自动拍照"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將自動拍照"
           }
         }
       }
@@ -185445,6 +185997,144 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "想在什麼時候收到 MimoDays 的驚喜？"
+          }
+        }
+      }
+    },
+    "When the camera opens from a surprise, the Lock Screen or Control Center. Off: nothing starts by itself. At once: recording starts right away. 3 s, 5 s: after a countdown. It records what the camera is set to: a photo or a video." : {
+      "comment" : "N14.2: under Start by itself in Settings › Camera",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عندما تُفتح الكاميرا من مفاجأة أو من شاشة القفل أو مركز التحكم. إيقاف: لا شيء يبدأ تلقائيًا. فورًا: يبدأ التسجيل مباشرة. 3 ث، 5 ث: بعد عدّ تنازلي. تلتقط ما ضُبطت عليه الكاميرا: صورة أو فيديو."
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Калі камера адкрываецца з сюрпрызу, экрана блакіроўкі або Пункта кіравання. Выкл.: нічога не пачынаецца само. Адразу: запіс пачынаецца імгненна. 3 с, 5 с: пасля адліку. Здымае тое, на што наладжана камера: фота ці відэа."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn sich die Kamera über eine Überraschung, den Sperrbildschirm oder das Kontrollzentrum öffnet. Aus: Nichts startet von selbst. Sofort: Die Aufnahme beginnt gleich. 3 s, 5 s: nach einem Countdown. Aufgenommen wird, was die Kamera eingestellt hat: Foto oder Video."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When the camera opens from a surprise, the Lock Screen or Control Center. Off: nothing starts by itself. At once: recording starts right away. 3 s, 5 s: after a countdown. It records what the camera is set to: a photo or a video."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuando la cámara se abre desde una sorpresa, la pantalla bloqueada o el centro de control. No: nada empieza solo. Al instante: la grabación empieza enseguida. 3 s, 5 s: tras una cuenta atrás. Graba lo que tenga elegido la cámara: foto o vídeo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quand l’appareil photo s’ouvre depuis une surprise, l’écran verrouillé ou le centre de contrôle. Désactivé : rien ne démarre tout seul. Tout de suite : l’enregistrement commence aussitôt. 3 s, 5 s : après un compte à rebours. Il prend ce que l’appareil est réglé à prendre : une photo ou une vidéo."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "כשהמצלמה נפתחת מהפתעה, ממסך הנעילה או ממרכז הבקרה. כבוי: שום דבר לא מתחיל לבד. מיד: ההקלטה מתחילה מייד. 3 שנ׳, 5 שנ׳: אחרי ספירה לאחור. היא מצלמת את מה שהמצלמה מכוונת אליו: תמונה או וידאו."
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Երբ տեսախցիկը բացվում է անակնկալից, կողպէկրանից կամ Կառավարման կենտրոնից։ Անջատված՝ ոչինչ ինքնուրույն չի սկսվում։ Անմիջապես՝ տեսագրումը սկսվում է միանգամից։ 3 վրկ, 5 վրկ՝ հետհաշվարկից հետո։ Նկարում է այն, ինչին տեսախցիկը կարգավորված է՝ լուսանկար կամ տեսանյութ։"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quando la fotocamera si apre da una sorpresa, dalla schermata di blocco o dal Centro di Controllo. No: non parte niente da solo. Subito: la registrazione inizia immediatamente. 3 s, 5 s: dopo un conto alla rovescia. Registra ciò per cui è impostata la fotocamera: foto o video."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サプライズ、ロック画面、コントロールセンターからカメラを開いたとき。オフ：自動では何も始まりません。すぐに：すぐに撮影が始まります。3秒、5秒：カウントダウンのあとに始まります。カメラの設定どおり、写真かビデオを撮ります。"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "როცა კამერა იხსნება სიურპრიზიდან, ჩაკეტილი ეკრანიდან ან მართვის ცენტრიდან. გამორთული: არაფერი იწყება თავისით. მაშინვე: ჩაწერა მყისიერად იწყება. 3 წმ, 5 წმ: უკუთვლის შემდეგ. იღებს იმას, რაზეც კამერაა დაყენებული: ფოტოს ან ვიდეოს."
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Камера тосынсыйдан, құлып экранынан немесе Басқару орталығынан ашылғанда. Өшірулі: ештеңе өзі басталмайды. Бірден: жазба бірден басталады. 3 с, 5 с: кері санақтан кейін. Камера қалай бапталса, соны түсіреді: фото немесе бейне."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "서프라이즈, 잠금 화면 또는 제어 센터에서 카메라를 열 때. 끔: 자동으로 시작되는 것이 없어요. 바로: 바로 촬영이 시작돼요. 3초, 5초: 카운트다운 후에 시작돼요. 카메라 설정대로 사진이나 동영상을 찍어요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als de camera opent vanuit een verrassing, het toegangsscherm of het bedieningspaneel. Uit: niets start vanzelf. Meteen: de opname begint direct. 3 s, 5 s: na een aftelling. Hij neemt op waarop de camera staat: een foto of een video."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gdy aparat otwiera się z niespodzianki, ekranu blokady lub centrum sterowania. Wył.: nic nie zaczyna się samo. Od razu: nagrywanie zaczyna się natychmiast. 3 s, 5 s: po odliczaniu. Nagrywa to, na co ustawiony jest aparat: zdjęcie lub wideo."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quando a câmera abre por uma surpresa, pela Tela Bloqueada ou pela Central de Controle. Desativado: nada começa sozinho. Na hora: a gravação começa na mesma hora. 3 s, 5 s: depois de uma contagem regressiva. Ela grava o que a câmera estiver configurada para gravar: foto ou vídeo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Когда камера открывается из сюрприза, с экрана блокировки или из Пункта управления. Выкл.: ничего не начинается само. Сразу: запись начинается моментально. 3 с, 5 с: после обратного отсчёта. Снимает то, на что настроена камера: фото или видео."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "När kameran öppnas från en överraskning, låsskärmen eller Kontrollcenter. Av: inget startar av sig självt. Direkt: inspelningen börjar med en gång. 3 s, 5 s: efter en nedräkning. Den tar det kameran är inställd på: ett foto eller en video."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kamera bir sürprizden, Kilitli Ekran’dan veya Denetim Merkezi’nden açıldığında. Kapalı: hiçbir şey kendiliğinden başlamaz. Hemen: kayıt anında başlar. 3 sn, 5 sn: geri sayımdan sonra. Kamera neye ayarlıysa onu çeker: fotoğraf ya da video."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Коли камера відкривається із сюрпризу, із замкненого екрана або з Центру керування. Вимк.: нічого не починається само. Одразу: запис починається миттєво. 3 с, 5 с: після зворотного відліку. Знімає те, на що налаштована камера: фото чи відео."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当相机从惊喜、锁定屏幕或控制中心打开时。关闭：不会自动开始。立即：马上开始录制。3 秒、5 秒：倒计时后开始。按相机的设置拍照片或视频。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "當相機從驚喜、鎖定畫面或控制中心開啟時。關閉：不會自動開始。立即：馬上開始錄製。3 秒、5 秒：倒數後開始。依相機的設定拍照片或影片。"
           }
         }
       }

@@ -6,6 +6,8 @@ import Foundation
 @MainActor
 public enum CameraShortcut {
     static var isPending = false
+    /// The shortcut's camera is being opened now (N14.2: it may start by itself).
+    static var isOpening = false
     /// Windows (iPad) with the camera or Review up: a shortcut never opens a second camera.
     static var openCameras = 0
     static let requested = Notification.Name("MimoDays.cameraShortcut")

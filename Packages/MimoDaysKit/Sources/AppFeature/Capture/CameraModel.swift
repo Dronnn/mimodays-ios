@@ -88,7 +88,15 @@ final class CameraModel {
     }
 
     /// Set by the model; tests set it directly to show a state.
-    var phase = Phase.starting
+    var phase = Phase.starting {
+        didSet { if phase == .ready, oldValue == .starting { beginStartByItself() } }
+    }
+    /// N14.2: how this opening starts by itself, once, when the camera is first ready; off for the app's own buttons.
+    var startsByItself = CameraSettings.StartByItself.off
+    /// N14.2 AR02: the seconds left before it starts by itself, out of `countdownLength`.
+    private(set) var countdown: Int?
+    private(set) var countdownLength = 0
+    private var startingByItself: Task<Void, Never>?
     private(set) var setup: CameraSetup?
     var mode: CameraSettings.Mode {
         didSet { if mode != oldValue { Task { await refreshMicrophone() } } }
@@ -302,6 +310,7 @@ final class CameraModel {
     /// The camera screen went away (closed, or Review took its place): a photo or clip still finishing is thrown
     /// away instead of opening a review nobody sees, which would come back at the next launch.
     func close() {
+        cancelStartByItself()
         isClosed = true
         Task { await stop() }
     }
@@ -358,8 +367,35 @@ final class CameraModel {
 
     // MARK: Capture
 
+    /// N14.2: at once, or after the countdown; a photo or a video, as the camera is set. Once per opening.
+    private func beginStartByItself() {
+        let start = startsByItself
+        startsByItself = .off
+        guard start != .off else { return }
+        countdownLength = start.seconds
+        startingByItself = Task { [weak self] in
+            for left in stride(from: start.seconds, to: 0, by: -1) {
+                self?.countdown = left
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled else { return }
+            }
+            guard let self else { return }
+            countdown = nil
+            startingByItself = nil
+            await shutter()
+        }
+    }
+
+    /// Not now, or the person took over: nothing starts by itself.
+    func cancelStartByItself() {
+        startingByItself?.cancel()
+        startingByItself = nil
+        countdown = nil
+    }
+
     /// Shutter: a photo, or start/stop a video.
     func shutter() async {
+        if startingByItself != nil { cancelStartByItself() }
         switch (mode, phase) {
         case (.photo, .ready) where canCapture: await takePhoto()
         case (.video, .ready) where canCapture: await record()

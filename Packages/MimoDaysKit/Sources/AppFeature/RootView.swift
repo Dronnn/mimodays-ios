@@ -328,7 +328,10 @@ public struct RootView: View {
 
     /// P8.1: Siri, Shortcuts, the Action button or a control asked for the camera.
     private func openCameraShortcut() {
-        if CameraShortcut.take(inBackground: scenePhase == .background) { open(CameraShortcut.route) }
+        guard CameraShortcut.take(inBackground: scenePhase == .background) else { return }
+        CameraShortcut.isOpening = true
+        defer { CameraShortcut.isOpening = false }
+        open(CameraShortcut.route)
     }
 
     /// The camera or Write a moment closed: what came meanwhile opens now, unless App Lock came down meanwhile - then
@@ -663,6 +666,7 @@ struct CaptureFlowView: View {
                 }
             )
             camera?.repeating = saver.flatMap { ThenNow.capturedTime(of: request.repeatOf, in: $0.context) }
+            if request.mayStartByItself { camera?.startsByItself = camera?.settings.startsByItself ?? .off }
             camera?.videoSizes = services.videoSizes
         }
     }

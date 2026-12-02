@@ -142,6 +142,10 @@ struct CameraView: View {
                 overPreview(turn, chrome, shape: shape, windowArea: windowArea, insideShape: !fills && windowArea == shape)
                     .id(turnIdentity)
                     .transition(.opacity)
+                if let seconds = model.countdown {
+                    StartByItselfCountdown(seconds: seconds, total: model.countdownLength, isVideo: model.mode == .video, notNow: model.cancelStartByItself)
+                        .transition(.opacity)
+                }
             }
             // Boxes are placed on the screen left to right; each lays itself out in the language's direction.
             .environment(\.layoutDirection, .leftToRight)

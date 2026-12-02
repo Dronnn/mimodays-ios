@@ -103,7 +103,7 @@ enum MovieComposer {
                 try mainTrack.insertTimeRange(picture, of: source, at: cursor)
                 // Video shorter than the clip's time (a short one in "One second per day", or a file whose length runs
                 // a frame past its video) plays at its speed, then its last frame holds for the rest, not black.
-                try await Self.holdLastFrame(of: picture, from: source, in: mainTrack, at: cursor + picture.duration, until: cursor + length)
+                try Self.holdLastFrame(of: picture, from: source, in: mainTrack, at: cursor + picture.duration, until: cursor + length)
                 var selfieOrientation = CGImagePropertyOrientation.up
                 var selfieTrackID: CMPersistentTrackID?
                 // Each asset stays in a local: a track holds its asset weakly, and inserting from a track whose
@@ -120,7 +120,7 @@ enum MovieComposer {
                     // N11: in a trimmed or short day the selfie holds with the main picture when it ran to the trim's end
                     // (within a frame); elsewhere it plays as recorded.
                     if let shown = clip.shown, at + part.duration >= time(shown - 1.0 / 30) {
-                        try? await Self.holdLastFrame(of: part, from: selfie, in: selfieTrack, at: cursor + at + part.duration, until: cursor + length)
+                        try? Self.holdLastFrame(of: part, from: selfie, in: selfieTrack, at: cursor + at + part.duration, until: cursor + length)
                     }
                 }
                 if hasAudio, clip.soundOn, let audio = try await asset.loadTracks(withMediaType: .audio).first {
@@ -356,26 +356,18 @@ enum MovieComposer {
 
     /// The part of the selfie stream that plays with `length` seconds of the main stream from `mainStart`, and
     /// how far into the clip it begins. Selfie second s is main second s + offset.
-    /// The frame showing at `range`'s end, stretched from `at` to `until`; nothing when there's no gap.
+    /// The frame on screen at `range`'s end, stretched from `at` to `until`; nothing when there's no gap. A millisecond
+    /// slice before the end holds that one frame whatever the source's frame rate (variable too).
     static func holdLastFrame(
         of range: CMTimeRange, from source: AVAssetTrack, in track: AVMutableCompositionTrack, at: CMTime, until: CMTime
-    ) async throws {
-        guard until > at else { return }
-        let rate = Double((try? await source.load(.nominalFrameRate)) ?? 30)
-        let origin = (try? await source.load(.timeRange).start.seconds) ?? 0
-        let held = lastFrame(endingAt: range.end.seconds, origin: origin, rate: rate, from: range.start.seconds)
+    ) throws {
+        guard until > at, range.duration > .zero else { return }
+        let held = CMTimeRange(start: CMTimeMaximum(range.end - heldSlice, range.start), end: range.end)
         try track.insertTimeRange(held, of: source, at: at)
         track.scaleTimeRange(CMTimeRange(start: at, duration: held.duration), toDuration: until - at)
     }
 
-    /// From the start of the frame on screen just before `end` (frames every 1/`rate` s from `origin`) to `end`: only
-    /// that frame, not a slice that begins on the one before it.
-    static func lastFrame(endingAt end: Double, origin: Double, rate: Double, from start: Double) -> CMTimeRange {
-        let step = 1 / (rate > 0 ? rate : 30)
-        let frameStart = origin + ((end - origin - 0.000_1) / step).rounded(.down) * step
-        let from = min(max(frameStart, start), end - 0.001)
-        return CMTimeRange(start: time(from), end: time(end))
-    }
+    static let heldSlice = CMTime(value: 1, timescale: 1000)
 
     static func selfiePart(mainStart: Double, length: Double, offset: Double, selfieLength: Double) -> (CMTimeRange, CMTime)? {
         let from = max(mainStart - offset, 0)

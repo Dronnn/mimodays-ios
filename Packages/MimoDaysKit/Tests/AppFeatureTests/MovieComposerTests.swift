@@ -224,8 +224,11 @@ struct MovieComposerTests {
         // The simulated camera writes half a second at least, and a frame more.
         #expect(played.timeMapping.target.duration.seconds < 0.8, "\(played.timeMapping.target.duration.seconds)")
         let held = try #require(main.segments.last)
-        // One frame at the source's rate (the simulated camera's 10 fps).
-        #expect(held.timeMapping.target.end.seconds > 0.99 && held.timeMapping.source.duration.seconds < 0.11, "then one frame holds")
+        // A millisecond before the end: only the frame on screen there, at any frame rate.
+        #expect(held.timeMapping.target.end.seconds > 0.99 && held.timeMapping.source.duration == MovieComposer.heldSlice, "then one frame holds")
+        let playing = brightness(try await frame(composed, at: 0.2), 360, 900)
+        let holding = brightness(try await frame(composed, at: 0.9), 360, 900)
+        #expect(holding > 20 && abs(holding - playing) < 60, "the held frame shows, not black: \(playing) then \(holding)")
     }
 
     /// Codex review: a day trimmed shorter than its second plays only its trim, sound too, then holds; the selfie holds
@@ -258,18 +261,6 @@ struct MovieComposerTests {
         for audio in composed.asset.tracks(withMediaType: .audio).compactMap({ $0 as? AVCompositionTrack }) {
             #expect(audio.segments.filter { !$0.isEmpty }.allSatisfy { $0.timeMapping.target.end.seconds < 0.31 }, "no sound past the trim")
         }
-    }
-
-    /// Codex review: the hold is the frame on screen at the trim's end, not a slice starting on the frame before it.
-    @Test func theHeldFrameIsTheOneOnScreenAtTheEnd() {
-        let mid = MovieComposer.lastFrame(endingAt: 0.55, origin: 0, rate: 10, from: 0)
-        #expect(abs(mid.start.seconds - 0.5) < 0.001 && abs(mid.end.seconds - 0.55) < 0.001)
-        let onEdge = MovieComposer.lastFrame(endingAt: 0.6, origin: 0, rate: 10, from: 0)
-        #expect(abs(onEdge.start.seconds - 0.5) < 0.001)
-        let late = MovieComposer.lastFrame(endingAt: 0.62, origin: 0.1, rate: 10, from: 0.1)
-        #expect(abs(late.start.seconds - 0.6) < 0.001)
-        let short = MovieComposer.lastFrame(endingAt: 0.03, origin: 0, rate: 10, from: 0)
-        #expect(short.start.seconds == 0)
     }
 
     @Test func aFadeDipsThroughBlack() async throws {

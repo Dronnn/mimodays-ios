@@ -460,8 +460,6 @@ private struct PhotoDayFlow: ViewModifier {
     @State private var suggestions: PhotoDayModel?
     @State private var importing: PhotoImportModel?
     @State private var browses = false
-    /// The suggestions sheet went on to Import or Photos: the day stays set until they're done.
-    @State private var continues = false
     @Environment(\.mediaLibrary) private var library
     @Environment(\.momentSaver) private var saver
     @Environment(\.camera) private var services
@@ -473,20 +471,18 @@ private struct PhotoDayFlow: ViewModifier {
                 guard let day else { return }
                 suggestions = PhotoDayModel(day: day, library: photos)
             }
-            .sheet(item: $suggestions, onDismiss: { if !continues { day = nil } }) { model in
+            .sheet(item: $suggestions, onDismiss: { day = nil }) { model in
                 PhotoDaySheet(model: model) {
                     suggestions = nil
                 } review: {
                     guard let library, let saver, let lookup = services?.places.lookup else { return }
                     let items = model.items
-                    continues = true
                     suggestions = nil
                     let importModel = PhotoImportModel(library: library, saver: saver, lookup: lookup)
                     importModel.start(items)
                     // After the sheet has gone.
                     Task { @MainActor in importing = importModel }
                 } browse: {
-                    continues = true
                     suggestions = nil
                     Task { @MainActor in browses = true }
                 }
@@ -502,11 +498,6 @@ private struct PhotoDayFlow: ViewModifier {
                 }
             }
             .photoImport(isPresented: $browses)
-            .onChange(of: importing == nil && !browses) { _, done in
-                guard done, continues else { return }
-                continues = false
-                day = nil
-            }
     }
 }
 

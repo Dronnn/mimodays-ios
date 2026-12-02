@@ -51,6 +51,24 @@ struct OnThisDayEntryView: View {
     @Environment(\.widgetFamily) private var family
 
     var body: some View {
+        if family == .accessoryInline {
+            // N14.4 LS01: the line over the clock.
+            let calendar = Calendar.current
+            InlineView(
+                content: WidgetContent.inline(
+                    entry.payload, today: WidgetContent.dayKey(entry.date, calendar: calendar), hour: calendar.component(.hour, from: entry.date)
+                ),
+                date: entry.date
+            )
+            .widgetLanguage(language(entry.payload))
+            .containerBackground(for: .widget) {}
+        } else {
+            homeScreen
+        }
+    }
+
+    @ViewBuilder
+    private var homeScreen: some View {
         let calendar = Calendar.current
         let content = WidgetContent.onThisDay(
             entry.payload, today: WidgetContent.dayKey(entry.date, calendar: calendar), hour: calendar.component(.hour, from: entry.date)
@@ -71,7 +89,7 @@ struct OnThisDayWidget: Widget {
         StaticConfiguration(kind: "OnThisDay", provider: OnThisDayProvider()) { OnThisDayEntryView(entry: $0) }
             .configurationDisplayName(Text(WidgetText.onThisDay))
             .description(Text(WidgetText.onThisDayDescription))
-            .supportedFamilies([.systemSmall, .systemMedium])
+            .supportedFamilies([.systemSmall, .systemMedium, .accessoryInline])
             .contentMarginsDisabled()
     }
 }

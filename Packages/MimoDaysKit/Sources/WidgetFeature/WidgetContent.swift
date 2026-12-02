@@ -34,6 +34,35 @@ public enum WidgetContent {
         return .before(earlier[(today % 1_000 * 24 + hour) % earlier.count], today: today)
     }
 
+    /// N14.4 LS01 rectangular: this month's moments.
+    public enum ThisMonth: Equatable, Sendable {
+        case placeholder
+        case locked
+        case moments(Int)
+    }
+
+    public static func thisMonth(_ payload: WidgetPayload?, today: Int) -> ThisMonth {
+        guard let payload else { return .placeholder }
+        if payload.isLocked { return .locked }
+        return .moments(payload.month == today / 100 ? payload.monthMoments : 0)
+    }
+
+    /// N14.4 LS01 inline: the date, then On this day, or else a moment from before (Andrew, 2026-12-02).
+    public enum Inline: Equatable, Sendable {
+        /// Locked, nothing yet, or a day the app hasn't worked out: the date alone, as iOS writes it.
+        case date
+        case onThisDay(count: Int)
+        case before(WidgetPayload.Memory, today: Int)
+    }
+
+    public static func inline(_ payload: WidgetPayload?, today: Int, hour: Int) -> Inline {
+        switch onThisDay(payload, today: today, hour: hour) {
+        case let .memory(day): .onThisDay(count: day.count)
+        case let .before(memory, today): .before(memory, today: today)
+        case .placeholder, .locked, .empty: .date
+        }
+    }
+
     public static func random(_ payload: WidgetPayload?, pick: UUID?) -> Random {
         guard let payload else { return .placeholder }
         if payload.isLocked { return .locked }

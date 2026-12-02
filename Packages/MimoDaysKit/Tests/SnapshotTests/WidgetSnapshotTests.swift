@@ -62,6 +62,24 @@ import WidgetFeature
         )
     }
 
+    /// N14.4 LS01/LS03: Catch, This month and the line over the clock, as iOS tints them on a Lock Screen.
+    @Test func lockScreen() {
+        let board = LockScreen {
+            InlineView(content: .before(photo, today: 20_261_128), date: WidgetContent.date(ofDay: 20_261_128, calendar: .current))
+            InlineView(content: .onThisDay(count: 3), date: WidgetContent.date(ofDay: 20_261_121, calendar: .current))
+            InlineView(content: .date, date: WidgetContent.date(ofDay: 20_261_121, calendar: .current))
+            HStack(spacing: 12) {
+                CatchCircularView().frame(width: 72, height: 72)
+                ThisMonthRectangularView(content: .moments(12)).frame(width: 172, height: 72)
+            }
+            HStack(spacing: 12) {
+                ThisMonthRectangularView(content: .locked).frame(width: 172, height: 72)
+                ThisMonthRectangularView(content: .moments(0)).frame(width: 172, height: 72)
+            }
+        }
+        assertScreenSnapshots(of: board, variants: [SnapshotVariant(.iPhone, .dark)] + SnapshotVariant.languages)
+    }
+
     @Test func wordsEmptyAndLocked() {
         let board = HomeScreen {
             HStack(spacing: 14) {
@@ -118,5 +136,18 @@ private struct WidgetFrame<Content: View>: View {
             .frame(width: width, height: 170)
             .background(ColorToken.surfaceCard.color)
             .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+}
+
+/// A Lock Screen: white, tinted widgets on a dusk wallpaper.
+private struct LockScreen<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(spacing: 18) { content }
+            .foregroundStyle(.white)
+            .padding(.top, 90)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .background(LinearGradient(colors: [Color(red: 0.93, green: 0.62, blue: 0.48), Color(red: 0.27, green: 0.16, blue: 0.21)], startPoint: .top, endPoint: .bottom))
     }
 }

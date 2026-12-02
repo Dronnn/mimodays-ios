@@ -69,16 +69,8 @@ public struct OnThisDayWidgetView: View {
         }
     }
 
-    /// "3 days ago · Paris": iOS's own words for how long ago, in the widget's language.
     private func ago(_ memory: WidgetPayload.Memory, today: Int, withPlace: Bool = true) -> String {
-        let formatter = RelativeDateTimeFormatter()
-        formatter.locale = locale
-        formatter.dateTimeStyle = .named
-        formatter.unitsStyle = .full
-        let calendar = Calendar.current
-        let when = formatter.localizedString(for: WidgetContent.date(ofDay: memory.day, calendar: calendar), relativeTo: WidgetContent.date(ofDay: today, calendar: calendar))
-        guard withPlace, let place = memory.place else { return when }
-        return "\(when) · \(place)"
+        WidgetAgo.text(memory, today: today, locale: locale, withPlace: withPlace)
     }
 
     @ViewBuilder
@@ -102,7 +94,7 @@ public struct OnThisDayWidgetView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     heading
                     PhotoTile(image: image).accessibilityLabel(caption)
-                        .overlay(alignment: .bottomTrailing) { AgoLabel(text: ago(memory, today: today, withPlace: false)) }
+                        .overlay(alignment: .bottomTrailing) { AgoLabel(text: ago(memory, today: today)) }
                 }
                 .padding(12)
             }

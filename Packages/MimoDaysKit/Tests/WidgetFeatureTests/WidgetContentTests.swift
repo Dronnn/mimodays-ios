@@ -52,6 +52,37 @@ import Testing
         #expect(WidgetContent.onThisDay(self.payload(random: [today]), today: 20_261_123) == .empty)
     }
 
+    /// N14.4 LS01: this month's count; another month counts none; App Lock hides it.
+    @Test func thisMonthCountsTheMonthItWasWrittenFor() {
+        var payload = payload()
+        payload.month = 202_611
+        payload.monthMoments = 12
+        #expect(WidgetContent.thisMonth(payload, today: 20_261_130) == .moments(12))
+        #expect(WidgetContent.thisMonth(payload, today: 20_261_201) == .moments(0), "December: nothing written for it yet")
+        #expect(WidgetContent.thisMonth(self.payload(locked: true), today: 20_261_130) == .locked)
+        #expect(WidgetContent.thisMonth(nil, today: 20_261_130) == .placeholder)
+    }
+
+    /// N14.4 LS01: over the clock, On this day first, else a moment from before, else the date.
+    @Test func theLineOverTheClock() {
+        let payload = payload()
+        #expect(WidgetContent.inline(payload, today: 20_261_122, hour: 9) == .onThisDay(count: 3))
+        guard case let .before(memory, today) = WidgetContent.inline(payload, today: 20_261_123, hour: 9) else {
+            Issue.record("no moment from before")
+            return
+        }
+        #expect(today == 20_261_123 && memory.day < today)
+        #expect(WidgetContent.inline(self.payload(locked: true), today: 20_261_122, hour: 9) == .date)
+        #expect(WidgetContent.inline(self.payload(random: []), today: 20_261_123, hour: 9) == .date)
+    }
+
+    /// A shelf 1.0.7 wrote, without the month: still read, counting none.
+    @Test func anOlderShelfStillReads() throws {
+        let older = #"{"isLocked":false,"showsPhotos":true,"language":"de","firstDay":20261122,"lastDay":20261128,"onThisDay":[],"random":[]}"#
+        let payload = try JSONDecoder().decode(WidgetPayload.self, from: Data(older.utf8))
+        #expect(payload.language == "de" && payload.month == 0 && payload.monthMoments == 0)
+    }
+
     @Test func randomShowsThePickOrTheFirst() {
         let payload = payload()
         #expect(WidgetContent.random(payload, pick: b.id) == .memory(b, canSwap: true))

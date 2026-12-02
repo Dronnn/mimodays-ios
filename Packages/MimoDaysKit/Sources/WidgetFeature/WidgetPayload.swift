@@ -55,9 +55,13 @@ public struct WidgetPayload: Codable, Equatable, Sendable {
     public var onThisDay: [Day]
     /// Random memory's pool.
     public var random: [Memory]
+    /// N14.4 LS01: how many moments `month` (yyyymm) has; another month shows none.
+    public var month: Int
+    public var monthMoments: Int
 
     public init(
-        isLocked: Bool = false, showsPhotos: Bool = false, language: String, firstDay: Int = 0, lastDay: Int = 0, onThisDay: [Day] = [], random: [Memory] = []
+        isLocked: Bool = false, showsPhotos: Bool = false, language: String, firstDay: Int = 0, lastDay: Int = 0, onThisDay: [Day] = [], random: [Memory] = [],
+        month: Int = 0, monthMoments: Int = 0
     ) {
         self.isLocked = isLocked
         self.showsPhotos = showsPhotos
@@ -66,6 +70,22 @@ public struct WidgetPayload: Codable, Equatable, Sendable {
         self.lastDay = lastDay
         self.onThisDay = onThisDay
         self.random = random
+        self.month = month
+        self.monthMoments = monthMoments
+    }
+
+    /// A shelf written by 1.0.7 has no month yet: it reads as none until the app writes again.
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        isLocked = try container.decode(Bool.self, forKey: .isLocked)
+        showsPhotos = try container.decode(Bool.self, forKey: .showsPhotos)
+        language = try container.decode(String.self, forKey: .language)
+        firstDay = try container.decode(Int.self, forKey: .firstDay)
+        lastDay = try container.decode(Int.self, forKey: .lastDay)
+        onThisDay = try container.decode([Day].self, forKey: .onThisDay)
+        random = try container.decode([Memory].self, forKey: .random)
+        month = try container.decodeIfPresent(Int.self, forKey: .month) ?? 0
+        monthMoments = try container.decodeIfPresent(Int.self, forKey: .monthMoments) ?? 0
     }
 
     /// App Lock on: only MimoDays and Open MimoDays.
@@ -84,6 +104,8 @@ public enum WidgetLink {
     public static func memory(_ id: UUID) -> URL { URL(string: "mimodays://memory/\(id.uuidString)")! }
     public static let onThisDay = URL(string: "mimodays://onthisday")!
     public static let app = URL(string: "mimodays://today")!
+    /// N14.4 Catch: the camera, as from a control, so it may start by itself.
+    public static let camera = URL(string: "mimodays://capture?control=1")!
 }
 
 /// The widgets' words for the extension's own configuration (gallery names, the control's name).
@@ -98,4 +120,8 @@ public enum WidgetText {
     public static var randomMemoryDescription: LocalizedStringResource { resource("One memory at a time; Another shows a different one.") }
     public static var camera: LocalizedStringResource { resource("MimoDays Camera") }
     public static var another: LocalizedStringResource { resource("Another") }
+    public static var catchMoment: LocalizedStringResource { resource("Catch a moment") }
+    public static var catchDescription: LocalizedStringResource { resource("Opens the MimoDays camera.") }
+    public static var thisMonth: LocalizedStringResource { resource("Moments this month") }
+    public static var thisMonthDescription: LocalizedStringResource { resource("How many moments you've caught this month.") }
 }

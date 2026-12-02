@@ -47,6 +47,8 @@ public struct RootView: View {
     @State private var memoryGone = false
     /// A notification tap or link that came while App Lock was on: opened once unlocked.
     @State private var heldRoute: Route?
+    /// N14.2: the held camera came from a surprise's or a control's opening, so it may still start by itself.
+    @State private var heldRouteMayStart = false
     /// §V17 LL03: over Today, once, for someone who used MimoDays before 1.0.7.
     @State private var showsWhatsNew: Bool
     private let whatsNew: WhatsNewPreferences
@@ -168,6 +170,9 @@ public struct RootView: View {
         // notification's is. Not during onboarding.
         .onOpenURL { url in
             guard onboarding == nil, let route = AppRouter.route(from: url) else { return }
+            // N14.4: the Lock Screen's Catch is a control: its camera may start by itself.
+            CameraShortcut.isOpening = route == CameraShortcut.route && url.query()?.contains("control=1") == true
+            defer { CameraShortcut.isOpening = false }
             open(route)
         }
         // Planned surprises carry their words: scheduled again in the language just chosen.
@@ -339,6 +344,7 @@ public struct RootView: View {
     private func coverDismissed() {
         guard appLock.isLockedOrDue else { return router.captureDismissed() }
         guard router.capture == nil, router.writing == nil else { return }
+        heldRouteMayStart = false
         if let surprise = router.heldSurprise {
             heldRoute = .capture(promptID: surprise)
         } else if let held = router.held {
@@ -352,6 +358,8 @@ public struct RootView: View {
         // Not before the launch's review is back, which would then close what this opened.
         guard resumedLaunch, let heldRoute else { return }
         self.heldRoute = nil
+        CameraShortcut.isOpening = heldRouteMayStart
+        defer { CameraShortcut.isOpening = false }
         open(heldRoute)
     }
 
@@ -375,6 +383,7 @@ public struct RootView: View {
             // A surprise waiting there stays ahead of a plain camera (rev-codex-surprises 3).
             if case .capture(_?)? = heldRoute, route == CameraShortcut.route { return }
             heldRoute = route
+            heldRouteMayStart = CameraShortcut.isOpening
             return
         }
         if let onboarding, case let .capture(promptID?) = route {
@@ -384,6 +393,7 @@ public struct RootView: View {
         // A camera shortcut waits for onboarding to finish (P8.1); its own first capture is part of it.
         if onboarding != nil, route == CameraShortcut.route {
             heldRoute = route
+            heldRouteMayStart = CameraShortcut.isOpening
             return
         }
         if case let .capture(promptID?) = route {

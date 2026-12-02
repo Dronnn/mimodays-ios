@@ -34,6 +34,8 @@ struct TodayView: View {
     @State private var heroHalves: CaptureFormat?
     /// P8.5: the day Find moments in Photos is open for.
     @State private var photosDay: Int?
+    /// The window Today is in, for the rating ask.
+    @State private var todayWindow = WindowProbe.Holder()
 
     var body: some View {
         ScrollView {
@@ -65,6 +67,7 @@ struct TodayView: View {
             if phase == .active { Task { await model.refresh() } }
         }
         .task(id: reviewMoment) { await askForReview() }
+        .background(WindowProbe(holder: todayWindow))
         // Midnight, or a new time zone, while Today stays open.
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
             Task { await model.refresh() }
@@ -545,14 +548,15 @@ struct TodayView: View {
         guard let milestone = reviewMoment else { return }
         try? await Task.sleep(for: .seconds(1.5))
         // Another window (iPad) may have asked meanwhile: only the one that claims it asks.
-        guard !Task.isCancelled, reviewMoment == milestone, !Self.somethingPresented, model.reviewAsked(milestone) else { return }
+        guard !Task.isCancelled, reviewMoment == milestone, !somethingPresented, model.reviewAsked(milestone) else { return }
         requestReview()
     }
 
-    /// Anything presented over the window (a sheet, a picker, an import on from it): Today isn't what's in front.
-    private static var somethingPresented: Bool {
-        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first { $0.activationState == .foregroundActive }
-        return scene?.keyWindow?.rootViewController?.presentedViewController != nil
+    /// Anything presented over Today's own window (a sheet, a picker, an import on from it), or Today out of its
+    /// window: Today isn't what's in front. Another iPad window's sheets don't count.
+    private var somethingPresented: Bool {
+        guard let root = todayWindow.window?.rootViewController else { return true }
+        return root.presentedViewController != nil
     }
 
     // MARK: Helpers
@@ -638,5 +642,33 @@ struct TodayView: View {
 private struct MovieCardButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.opacity(configuration.isPressed ? 0.7 : 1)
+    }
+}
+
+/// Hands over the window it's in.
+private struct WindowProbe: UIViewRepresentable {
+    @MainActor final class Holder { weak var window: UIWindow? }
+
+    let holder: Holder
+
+    func makeUIView(context: Context) -> Probe { Probe(holder: holder) }
+
+    func updateUIView(_ view: Probe, context: Context) {}
+
+    final class Probe: UIView {
+        let holder: Holder
+
+        init(holder: Holder) {
+            self.holder = holder
+            super.init(frame: .zero)
+            isUserInteractionEnabled = false
+        }
+
+        required init?(coder: NSCoder) { nil }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            holder.window = window
+        }
     }
 }

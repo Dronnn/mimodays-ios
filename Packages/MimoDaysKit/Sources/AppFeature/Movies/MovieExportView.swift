@@ -93,6 +93,9 @@ struct MovieExportView: View {
     let tiles: MemoriesModel
     @Environment(AppRouter.self) private var router
     @Environment(\.mediaLibrary) private var library
+    @Environment(\.celebrations) private var celebrations
+    /// N17 CC02: the first movie, the first year movie.
+    @State private var celebrating: Celebration?
 
     var body: some View {
         Group {
@@ -110,6 +113,7 @@ struct MovieExportView: View {
                 MovieReady(title: model.project.title, render: render, url: library.flatMap { try? $0.store.url(for: render.relativePath) }, cover: cover) {
                     router.moviesPath = []
                 }
+                .task { await celebrateMovie() }
             case let .failed(failure):
                 MovieExportFailed(model: model, failure: failure) {
                     if !router.moviesPath.isEmpty { router.moviesPath.removeLast() }
@@ -117,6 +121,9 @@ struct MovieExportView: View {
             }
         }
         .background(ColorToken.canvas.color.ignoresSafeArea())
+        .overlay {
+            if let celebrating { CelebrationOverlay(celebration: celebrating) { self.celebrating = nil } }
+        }
         .toolbar(.hidden, for: .navigationBar)
         .toolbar(.hidden, for: .tabBar)
         .task(id: coverID) { if let id = coverID { await tiles.load(id) } }
@@ -127,6 +134,17 @@ struct MovieExportView: View {
             default: false
             }
         }())
+    }
+
+    /// N17 CC02: over Export ready, a moment after it shows.
+    private func celebrateMovie() async {
+        guard let celebrations, let context = library?.context else { return }
+        let counts = Celebration.Counts(movies: context)
+        let now = Date.now, calendar = Calendar.current
+        guard let celebration = celebrations.due(among: Celebration.movies, counts, now: now, calendar: calendar) else { return }
+        try? await Task.sleep(for: .seconds(0.4))
+        guard !Task.isCancelled, celebrations.claim(celebration, among: Celebration.movies, counts, now: now, calendar: calendar) else { return }
+        celebrating = celebration
     }
 
     /// P8.13 F12: what the screen says about leaving MimoDays.

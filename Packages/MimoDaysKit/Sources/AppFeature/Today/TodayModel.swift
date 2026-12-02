@@ -82,6 +82,9 @@ final class TodayModel {
     private(set) var surpriseChangesAt: Date?
     /// N15: a milestone to ask for a rating at, once Today is in front.
     private(set) var reviewDue: ReviewAsk.Milestone?
+    /// N17: a milestone to celebrate, once Today is in front.
+    private(set) var celebrationDue: Celebration?
+    private var celebrationCounts = Celebration.Counts()
     /// N16 TT01: "Made by one person" at the end of Today.
     private(set) var showsTipCard = false
     /// The rating was asked in this visit: no tip card with it.
@@ -112,15 +115,18 @@ final class TodayModel {
     private let reviewAsk: ReviewAsk?
     /// Nil never shows the tip card (tests).
     private let tipCard: TipCard?
+    /// Nil never celebrates (tests).
+    private let celebrations: CelebrationLog?
     private let logger = Logger(subsystem: "MimoDays", category: "Today")
 
     init(
         context: ModelContext, surprises: SurpriseCoordinator, permissions: any PermissionService, store: MediaStore,
         thumbnails: ThumbnailPipeline, clock: any DateProvider = SystemDateProvider(), calendar: @escaping () -> Calendar = { .current },
-        reviewAsk: ReviewAsk? = nil, tipCard: TipCard? = nil
+        reviewAsk: ReviewAsk? = nil, tipCard: TipCard? = nil, celebrations: CelebrationLog? = nil
     ) {
         self.reviewAsk = reviewAsk
         self.tipCard = tipCard
+        self.celebrations = celebrations
         self.context = context
         self.surprises = surprises
         self.permissions = permissions
@@ -192,27 +198,25 @@ final class TodayModel {
         let status = await surprises.todayStatus(latestCapture: latest?.captured.instant)
         surprise = status.status
         surpriseChangesAt = status.changesAt
-        reviewDue = reviewAsk?.due(ReviewAsk.Counts(
-            surprises: (try? context.fetchCount(FetchDescriptor<SurprisePrompt>(predicate: #Predicate { $0.capturedMomentID != nil }))) ?? 0,
-            // A render is stored inside the project, not as a relationship: counted here, there are few projects.
-            movies: (try? context.fetch(FetchDescriptor<MovieProject>()))?.count { $0.render != nil } ?? 0,
-            moments: count
-        ), now: now)
-        showsTipCard = reviewDue == nil && !reviewAskedThisVisit && tipCard?.isDue(tipFacts(), now: now, calendar: calendar) == true
+        let surprisesCaught = (try? context.fetchCount(FetchDescriptor<SurprisePrompt>(predicate: #Predicate { $0.capturedMomentID != nil }))) ?? 0
+        // A render is stored inside the project, not as a relationship: counted here, there are few projects.
+        let made = ((try? context.fetch(FetchDescriptor<MovieProject>())) ?? []).filter { $0.render != nil }
+        let firstMoment = fetch(Self.alive, sort: [SortDescriptor(\.capturedAt)], limit: 1).first?.capturedAt
+        reviewDue = reviewAsk?.due(ReviewAsk.Counts(surprises: surprisesCaught, movies: made.count, moments: count), now: now)
+        celebrationCounts = Celebration.Counts(
+            moments: count, surprises: surprisesCaught, movies: made.count, yearMovies: made.count(where: \.isYearMovie), firstMoment: firstMoment
+        )
+        celebrationDue = celebrations?.due(among: Celebration.today, celebrationCounts, now: now, calendar: calendar)
+        let yearMovie = made.filter(\.isYearMovie).compactMap(\.render?.renderedAt).max()
+        showsTipCard = celebrationDue == nil && reviewDue == nil && !reviewAskedThisVisit
+            && tipCard?.isDue(TipCard.Facts(firstMoment: firstMoment, moments: count, yearMovie: yearMovie), now: now, calendar: calendar) == true
         await loadImages()
     }
 
-    private func tipFacts() -> TipCard.Facts {
-        let first = fetch(Self.alive, sort: [SortDescriptor(\.capturedAt)], limit: 1).first?.capturedAt
-        // A year movie: One second per day over a whole year, made. There are few projects.
-        let yearMovie = (try? context.fetch(FetchDescriptor<MovieProject>()))?
-            .filter { project in
-                guard project.sourceRule.kind == .oneSecondPerDay, let start = project.sourceRule.start, let end = project.sourceRule.end else { return false }
-                return end.timeIntervalSince(start) > 300 * 86_400
-            }
-            .compactMap(\.render?.renderedAt)
-            .max()
-        return TipCard.Facts(firstMoment: first, moments: count, yearMovie: yearMovie)
+    /// Celebrated: that one, and the rest reached with it. False when another window celebrated it first.
+    func celebrated(_ celebration: Celebration) -> Bool {
+        celebrationDue = nil
+        return celebrations?.claim(celebration, among: Celebration.today, celebrationCounts, now: clock.now(), calendar: calendar()) ?? false
     }
 
     /// Leave a tip or Not now on the tip card.

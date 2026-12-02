@@ -27,6 +27,7 @@ public struct RootView: View {
     private let appLock: AppLock
     private let eraser: AppEraser
     private let tipStore: any TipStore
+    private let celebrations: CelebrationLog?
     @State private var today: TodayModel
     @State private var memories: MemoriesModel
     /// The home's other side (U13): its own tiles, always newest first.
@@ -70,7 +71,7 @@ public struct RootView: View {
         _today = State(initialValue: TodayModel(
             context: dependencies.modelContainer.mainContext, surprises: surprises, permissions: dependencies.permissions,
             store: dependencies.momentSaver.store, thumbnails: dependencies.thumbnails, reviewAsk: dependencies.reviewAsk,
-            tipCard: dependencies.tipCard
+            tipCard: dependencies.tipCard, celebrations: dependencies.celebrations
         ))
         let memories = MemoriesModel(
             context: dependencies.modelContainer.mainContext, store: dependencies.momentSaver.store, thumbnails: dependencies.thumbnails
@@ -84,6 +85,7 @@ public struct RootView: View {
         appLock = dependencies.appLock
         eraser = dependencies.eraser
         tipStore = dependencies.tipStore
+        celebrations = dependencies.celebrations
         memories.mode = memoriesPreferences.value.opensIn.memoriesMode
         memories.newestFirst = memoriesPreferences.value.newestFirst
         CaptureTime.followsDeviceTimeZone = memoriesPreferences.value.days == .thisIPhone
@@ -137,6 +139,7 @@ public struct RootView: View {
         .environment(appLock)
         .environment(\.appEraser, eraser)
         .environment(\.tipStore, tipStore)
+        .environment(\.celebrations, celebrations)
         .environment(\.didEraseEverything, startOver)
         .environment(\.replayOnboarding, replayOnboarding)
         .environment(\.mediaLibrary, memories.library)

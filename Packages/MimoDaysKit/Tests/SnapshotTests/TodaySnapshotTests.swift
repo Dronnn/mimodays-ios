@@ -200,4 +200,25 @@ struct TodaySnapshotTests {
             variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .dark)] + SnapshotVariant.languages
         )
     }
+
+    /// N17 CC01-CC04: confetti, fireworks and the message over Today, mid-way; Reduce Motion is the message alone.
+    @Test(arguments: [Celebration.firstMoment, .moments365])
+    func celebration(_ celebration: Celebration) async throws {
+        try await populate()
+        let model = await today()
+        let board = ZStack {
+            screen(model)
+            Canvas { context, size in
+                CelebrationPieces(kind: celebration.kind, size: size).draw(in: &context, at: 1.2)
+            }
+            .ignoresSafeArea()
+            CelebrationMessage(celebration: celebration).padding(.horizontal, 36)
+        }
+        assertScreenSnapshots(
+            of: board,
+            variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .dark)] + SnapshotVariant.languages,
+            testName: "celebration-\(celebration)"
+        )
+    }
 }
+

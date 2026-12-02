@@ -44,6 +44,8 @@ public final class AppDependencies {
     let reviewAsk: ReviewAsk?
     /// N16: Today's tip card; none in UI tests.
     let tipCard: TipCard?
+    /// N17: celebrations; none in UI tests, where they would cover the screen.
+    let celebrations: CelebrationLog?
     /// Finishes tips approved later; lives as long as the app.
     private let tipTransactions: Task<Void, Never>?
 
@@ -199,9 +201,11 @@ public final class AppDependencies {
             tipTransactions = nil
             reviewAsk = nil
             tipCard = nil
+            celebrations = nil
         } else {
             reviewAsk = ReviewAsk()
             tipCard = TipCard()
+            celebrations = CelebrationLog()
             tipStore = StoreKitTipStore()
             tipTransactions = StoreKitTipStore.listenForTransactions()
         }

@@ -36,6 +36,8 @@ struct TodayView: View {
     @State private var photosDay: Int?
     /// The window Today is in, for the rating ask.
     @State private var todayWindow = WindowProbe.Holder()
+    /// N17: the celebration on show.
+    @State private var celebrating: Celebration?
 
     var body: some View {
         ScrollView {
@@ -65,6 +67,10 @@ struct TodayView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await model.refresh() } }
+        }
+        .task(id: celebrationMoment) { await celebrate() }
+        .overlay {
+            if let celebrating { CelebrationOverlay(celebration: celebrating) { self.celebrating = nil } }
         }
         .task(id: reviewMoment) { await askForReview() }
         .background(WindowProbe(holder: todayWindow))
@@ -549,11 +555,30 @@ struct TodayView: View {
 
     /// A milestone to ask at, while Today is what's in front: not the Mosaic, not under the camera, Write a moment,
     /// Settings, Find moments in Photos, What's New or App Lock.
+    /// Today is what's in front: nothing over it, the app open and unlocked.
+    private var todayInFront: Bool {
+        router.selectedTab == .today && (home?.side ?? .today) == .today && router.capture == nil && router.writing == nil
+            && !router.isSettingsPresented && photosDay == nil && !whatsNewShown && (appLock.map { !$0.isLocked && !$0.isCovered } ?? true)
+            && scenePhase == .active
+    }
+
+    /// N15: the rating comes only after a celebration (CC05).
     private var reviewMoment: ReviewAsk.Milestone? {
-        guard router.selectedTab == .today, (home?.side ?? .today) == .today, router.capture == nil, router.writing == nil,
-              !router.isSettingsPresented, photosDay == nil, !whatsNewShown, appLock.map({ !$0.isLocked && !$0.isCovered }) ?? true,
-              scenePhase == .active else { return nil }
+        guard todayInFront, celebrating == nil, model.celebrationDue == nil else { return nil }
         return model.reviewDue
+    }
+
+    private var celebrationMoment: Celebration? {
+        guard todayInFront, celebrating == nil else { return nil }
+        return model.celebrationDue
+    }
+
+    /// N17: a moment after the camera or Review has gone, over Today.
+    private func celebrate() async {
+        guard let celebration = celebrationMoment else { return }
+        try? await Task.sleep(for: .seconds(0.6))
+        guard !Task.isCancelled, celebrationMoment == celebration, !somethingPresented, model.celebrated(celebration) else { return }
+        celebrating = celebration
     }
 
     /// The system's own prompt; it may show nothing. A moment after a cover has gone, not as it goes.

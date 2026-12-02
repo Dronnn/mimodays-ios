@@ -36,10 +36,15 @@ struct ReviewAsk {
         return open.first { Self.reached($0, counts) }
     }
 
-    /// Asked: that milestone, and this version, are done.
-    func asked(_ milestone: Milestone) {
-        defaults.set((defaults.stringArray(forKey: Self.askedKey) ?? []) + [milestone.rawValue], forKey: Self.askedKey)
+    /// Asked: that milestone, and this version, are done. False, and nothing changes, when this version or that milestone
+    /// was asked already (another iPad window got there first). Main actor only, so two windows can't both claim it.
+    @MainActor
+    func claim(_ milestone: Milestone) -> Bool {
+        let asked = defaults.stringArray(forKey: Self.askedKey) ?? []
+        guard defaults.string(forKey: Self.versionKey) != version, !asked.contains(milestone.rawValue) else { return false }
+        defaults.set(asked + [milestone.rawValue], forKey: Self.askedKey)
         defaults.set(version, forKey: Self.versionKey)
+        return true
     }
 
     private static func reached(_ milestone: Milestone, _ counts: Counts) -> Bool {

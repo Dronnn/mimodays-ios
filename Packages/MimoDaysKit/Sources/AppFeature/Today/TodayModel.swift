@@ -195,9 +195,10 @@ final class TodayModel {
     }
 
     /// The system was asked: that milestone, and this version, are done.
-    func reviewAsked(_ milestone: ReviewAsk.Milestone) {
-        reviewAsk?.asked(milestone)
+    /// True when this call claimed it; false when it was asked already (another window, another version).
+    func reviewAsked(_ milestone: ReviewAsk.Milestone) -> Bool {
         reviewDue = nil
+        return reviewAsk?.claim(milestone) ?? false
     }
 
     /// Capture from Today. While a surprise is ready the camera answers it (T03).

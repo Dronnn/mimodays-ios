@@ -21,6 +21,8 @@ struct TodayView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.requestReview) private var requestReview
+    @Environment(Home.self) private var home: Home?
+    @Environment(AppLock.self) private var appLock: AppLock?
     @Environment(MemoriesPreferences.self) private var memoriesPreferences: MemoriesPreferences?
     @Environment(\.tileMotion) private var motion
     @Environment(\.mediaLibrary) private var library
@@ -528,9 +530,11 @@ struct TodayView: View {
 
     // MARK: Rating (N15)
 
-    /// A milestone to ask at, while Today is what's in front: not under the camera, Write a moment or Settings.
+    /// A milestone to ask at, while Today is what's in front: not the Mosaic, not under the camera, Write a moment,
+    /// Settings, Find moments in Photos or App Lock.
     private var reviewMoment: ReviewAsk.Milestone? {
-        guard router.selectedTab == .today, router.capture == nil, router.writing == nil, !router.isSettingsPresented,
+        guard router.selectedTab == .today, (home?.side ?? .today) == .today, router.capture == nil, router.writing == nil,
+              !router.isSettingsPresented, photosDay == nil, appLock.map({ !$0.isLocked && !$0.isCovered }) ?? true,
               scenePhase == .active else { return nil }
         return model.reviewDue
     }
@@ -539,8 +543,8 @@ struct TodayView: View {
     private func askForReview() async {
         guard let milestone = reviewMoment else { return }
         try? await Task.sleep(for: .seconds(1.5))
-        guard !Task.isCancelled, reviewMoment == milestone else { return }
-        model.reviewAsked(milestone)
+        // Another window (iPad) may have asked meanwhile: only the one that claims it asks.
+        guard !Task.isCancelled, reviewMoment == milestone, model.reviewAsked(milestone) else { return }
         requestReview()
     }
 

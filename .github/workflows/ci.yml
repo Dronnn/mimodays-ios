@@ -96,12 +96,14 @@ jobs:
         run: sudo xcode-select -s /Applications/Xcode_27.2.app
       # A run that stalls (nothing written for 10 minutes) is sampled, then stopped, so the stacks get uploaded. A
       # slow runner that keeps going isn't: one took over 30 minutes and was cut off while still passing tests.
+      # One test at a time: side by side the runner's simulator ran out of video decoders (VTDecompression -8969,
+      # CVPixelBufferCreate -6680), and the voiceover, media check and review tests failed after ~150 s each.
       - name: Package tests
         run: |
           mkdir -p results/samples
           (
             set -o pipefail
-            xcodebuild test -scheme MimoDaysKit-Package \
+            xcodebuild test -scheme MimoDaysKit-Package -parallel-testing-enabled NO \
               -destination "$DESTINATION" -resultBundlePath results/Package.xcresult \
               -skip-testing:AppFeatureTests/ArchivePerformanceTests 2>&1 | tee results/package.log
           ) &

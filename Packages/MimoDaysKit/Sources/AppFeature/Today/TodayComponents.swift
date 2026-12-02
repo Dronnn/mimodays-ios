@@ -55,15 +55,21 @@ struct SurpriseRibbon: View {
     /// A whole sentence rather than a few words: smaller, across the width.
     private var isLong: Bool {
         switch status {
-        case .passed: true
+        case .passed, .focus: true
         default: false
         }
     }
 
     /// P8.7 (FF02): "A little later · Your surprise will be back today." on one line.
     private var words: Text {
-        guard status == .later else { return Text(message) }
-        return Text(message) + Text(verbatim: " · ") + Text(resource("Your surprise will be back today."))
+        switch status {
+        case .later: Text(message) + Text(verbatim: " · ") + Text(resource("Your surprise will be back today."))
+        // N14.6 FO03: iOS doesn't tell which Focus it is.
+        case .focus: Text(message) + Text(verbatim: " · ") + Text(LocalizedStringResource(
+            "Surprises are quiet until it ends.", bundle: .atURL(Bundle.module.bundleURL), comment: "N14.6 FO03: Today's ribbon after Focus is on"
+        ))
+        default: Text(message)
+        }
     }
 
     private var message: LocalizedStringResource {
@@ -77,6 +83,7 @@ struct SurpriseRibbon: View {
         case .later: resource("A little later")
         case .retryFailed(.noTime): resource("No time left for another surprise today.")
         case .retryFailed(.failed): resource("Couldn't set the reminder.")
+        case .focus: LocalizedStringResource("Focus is on", bundle: .atURL(Bundle.module.bundleURL), comment: "N14.6 FO03: Today's ribbon while a Focus with Pause surprises is on")
         }
     }
 
@@ -85,7 +92,7 @@ struct SurpriseRibbon: View {
         case .ready: resource("Open")
         case .paused: resource("Resume")
         case .off: resource("Turn on")
-        case .onItsWay, .passed, .later, .retryFailed: nil
+        case .onItsWay, .passed, .later, .retryFailed, .focus: nil
         }
     }
 

@@ -30,6 +30,7 @@ final class SurpriseCoordinator {
     private let defaults: UserDefaults?
     private var retryNoteInMemory: [String: Any]?
     private var fallbackInMemory: FallbackReminder?
+    private var focusInMemory: Date?
     private let logger = Logger(subsystem: "MimoDays", category: "Surprises")
 
     init(
@@ -108,6 +109,72 @@ final class SurpriseCoordinator {
             schedule.isPausedIndefinitely = false
             await self.performRefresh(replan: true)
         }
+    }
+
+    // MARK: Focus (N14.6)
+
+    private static let focusKey = "surpriseFocusSince"
+
+    /// Since when a Focus with the Pause surprises filter is on; nil when none is. Device-local, as Focus is.
+    var focusSince: Date? {
+        guard let defaults else { return focusInMemory }
+        return defaults.object(forKey: Self.focusKey) as? Date
+    }
+
+    private func setFocusSince(_ date: Date?) {
+        if let defaults {
+            defaults.set(date, forKey: Self.focusKey)
+        } else {
+            focusInMemory = date
+        }
+    }
+
+    /// FO02/FO04: a Focus with Pause surprises began or ended. Surprises falling inside it are skipped, not moved;
+    /// when it ends, a day whose surprises were all skipped gets one more, as Remind me later brings one back.
+    func focusChanged(isOn: Bool) async {
+        await serially {
+            let now = self.clock.now()
+            if isOn {
+                if self.focusSince == nil { self.setFocusSince(now) }
+            } else if self.focusSince != nil {
+                if let schedule = self.fetchSchedule() {
+                    self.skipInFocus(self.fetchRecentPrompts(now: now, calendar: self.calendar(for: schedule)), now: now)
+                }
+                self.setFocusSince(nil)
+                self.addAfterFocus(now: now)
+            }
+            await self.performRefresh(replan: false)
+        }
+    }
+
+    /// Those that came while the Focus was on, unopened, are skipped. Send a surprise now and onboarding's still come.
+    private func skipInFocus(_ prompts: [SurprisePrompt], now: Date) {
+        guard let since = focusSince else { return }
+        for prompt in prompts where prompt.outcome == .pending && prompt.openedAt == nil && prompt.plannedAt >= since
+            && prompt.plannedAt <= now && Self.isQuietInFocus(prompt.notificationRequestID) {
+            prompt.outcome = .dismissed
+        }
+    }
+
+    private static func isQuietInFocus(_ requestID: String) -> Bool {
+        ![sendNowPrefix, firstPrefix].contains { requestID.hasPrefix($0) }
+    }
+
+    /// Only a day that had surprises and all of them inside the Focus, with time left in its hours.
+    private func addAfterFocus(now: Date) {
+        guard let schedule = fetchSchedule(), schedule.isEnabled, !schedule.isPausedIndefinitely,
+              (schedule.pausedUntil ?? .distantPast) <= now else { return }
+        let calendar = calendar(for: schedule)
+        let today = fetchRecentPrompts(now: now, calendar: calendar)
+            .filter { calendar.isDate($0.plannedAt, inSameDayAs: now) && !$0.notificationRequestID.hasPrefix(Self.sendNowPrefix) }
+        guard today.contains(where: { $0.outcome == .dismissed }),
+              !today.contains(where: { $0.outcome != .dismissed && $0.outcome != .cancelled }) else { return }
+        let window = TimeInterval(schedule.expiryMinutes * 60)
+        guard let time = laterTime(now: now, window: window, schedule: schedule, calendar: calendar, day: calendar.startOfDay(for: now), besides: nil)
+        else { return }
+        let id = UUID()
+        context.insert(SurprisePrompt(id: id, plannedAt: time, expiresAt: time.addingTimeInterval(window), notificationRequestID: id.uuidString))
+        save()
     }
 
     // MARK: Send one now
@@ -212,7 +279,8 @@ final class SurpriseCoordinator {
         let prompts = fetchRecentPrompts(now: now, calendar: calendar)
         let status = SurpriseStatus(
             schedule: schedule, prompts: prompts, notificationsAllowed: notifications.isUsable,
-            latestCapture: latestCapture, now: now, calendar: calendar, retryFailure: retryFailure(now: now, calendar: calendar)
+            latestCapture: latestCapture, now: now, calendar: calendar, retryFailure: retryFailure(now: now, calendar: calendar),
+            focusSince: focusSince
         )
         let pending = prompts.filter { $0.outcome == .pending }
         let changes = pending.map(\.expiresAt) + pending.map(\.plannedAt) + [schedule?.pausedUntil].compactMap(\.self)
@@ -310,7 +378,10 @@ final class SurpriseCoordinator {
               prompt.outcome == .pending else { return .ignored }
         let calendar = calendar(for: schedule)
         let window = TimeInterval(schedule.expiryMinutes * 60)
-        guard let time = retryTime(now: now, window: window, schedule: schedule, calendar: calendar, prompt: prompt) else {
+        // The surprise's own day: one live past midnight stays on it.
+        guard let time = laterTime(
+            now: now, window: window, schedule: schedule, calendar: calendar, day: calendar.startOfDay(for: prompt.plannedAt), besides: prompt.id
+        ) else {
             noteRetryFailure(.noTime, now: now)
             return .failed(.noTime)
         }
@@ -331,17 +402,16 @@ final class SurpriseCoordinator {
         return .later(time)
     }
 
-    /// Half an hour on, or the latest time at least 5 minutes away whose whole window fits in today's hours and
-    /// before the next surprise; nil when there's none, or surprises are paused.
-    private func retryTime(now: Date, window: TimeInterval, schedule: SurpriseSchedule, calendar: Calendar, prompt: SurprisePrompt) -> Date? {
+    /// Half an hour on, or the latest time at least 5 minutes away whose whole window fits in `day`'s hours and
+    /// before the next surprise (other than `besides`); nil when there's none, or surprises are paused.
+    private func laterTime(now: Date, window: TimeInterval, schedule: SurpriseSchedule, calendar: Calendar, day: Date, besides: UUID?) -> Date? {
         guard !schedule.isPausedIndefinitely, (schedule.pausedUntil ?? .distantPast) <= now else { return nil }
-        // The surprise's own day (one live past midnight stays on it) and its closing time on the clock, as the
-        // planner reads it: on a clock-change day minutes from midnight would be an hour off.
-        let day = calendar.startOfDay(for: prompt.plannedAt)
+        // The day's closing time on the clock, as the planner reads it: on a clock-change day minutes from midnight
+        // would be an hour off.
         guard let close = calendar.date(bySettingHour: schedule.latestMinute / 60, minute: schedule.latestMinute % 60, second: 0, of: day),
               let tomorrow = calendar.date(byAdding: .day, value: 1, to: day) else { return nil }
         var latest = min(now.addingTimeInterval(Self.retryDelay), close.addingTimeInterval(-window), tomorrow.addingTimeInterval(-window))
-        if let next = fetchUpcomingPending(now: now).first(where: { $0.id != prompt.id }) {
+        if let next = fetchUpcomingPending(now: now).first(where: { $0.id != besides }) {
             latest = min(latest, next.plannedAt.addingTimeInterval(-window))
         }
         // On a whole second: iOS fires on one.
@@ -388,6 +458,8 @@ final class SurpriseCoordinator {
         let calendar = calendar(for: schedule)
         let prompts = fetchRecentPrompts(now: now, calendar: calendar)
 
+        // Before expiry: one that came inside the Focus is skipped, not missed.
+        skipInFocus(prompts, now: now)
         // A moment saved for an opened prompt whose "captured" didn't follow (the app ended between the two saves)
         // answers it now, by the same rule as `captured`.
         for prompt in prompts where prompt.openedAt != nil && (prompt.outcome == .pending || prompt.outcome == .expired) {
@@ -447,13 +519,16 @@ final class SurpriseCoordinator {
     private func syncNotifications(now: Date, rewords: Bool = false) async {
         // The first surprise after "Maybe later" (or with surprises switched off since) shows in the app only.
         let remindersOn = fetchSchedule()?.isEnabled == true
+        // N14.6: inside the Focus iOS has none of them; they're given back when it ends.
+        let inFocus = focusSince != nil
         var wanted = fetchUpcomingPending(now: now)
             .filter { remindersOn || !$0.notificationRequestID.hasPrefix(Self.firstPrefix) }
+            .filter { !inFocus || !Self.isQuietInFocus($0.notificationRequestID) }
             .map {
                 (id: $0.notificationRequestID, promptID: $0.id.uuidString, fireDate: $0.plannedAt,
                  category: Self.isOrdinary($0.notificationRequestID) ? Self.remindLaterCategory : nil)
             }
-        let fallbacks = await fallbackTimes(now: now)
+        let fallbacks = inFocus ? [] : await fallbackTimes(now: now)
         wanted += fallbacks.map { (id: $0.id, promptID: $0.id, fireDate: $0.date, category: nil) }
         var fallbackFailed = false
         let scheduled = await notifications.pending()
@@ -505,6 +580,8 @@ final class SurpriseCoordinator {
     /// Delete All: the fallback reminder and a "Remind me later" note go with the other device settings (rev-surprises 4).
     func resetSettings() {
         defaults?.removeObject(forKey: Self.fallbackKey)
+        defaults?.removeObject(forKey: Self.focusKey)
+        focusInMemory = nil
         defaults?.removeObject(forKey: Self.retryNoteKey)
         fallbackInMemory = nil
         retryNoteInMemory = nil
@@ -657,12 +734,17 @@ enum SurpriseStatus: Equatable {
     case later
     /// P8.7: "Remind me later" couldn't bring it back; said until the day changes.
     case retryFailed(SurpriseCoordinator.RetryFailure)
+    /// N14.6 FO03: a Focus with Pause surprises is on.
+    case focus
 
     init(
         schedule: SurpriseSchedule?, prompts: [SurprisePrompt], notificationsAllowed: Bool, latestCapture: Date?,
-        now: Date, calendar: Calendar, retryFailure: SurpriseCoordinator.RetryFailure? = nil
+        now: Date, calendar: Calendar, retryFailure: SurpriseCoordinator.RetryFailure? = nil, focusSince: Date? = nil
     ) {
-        if let ready = prompts.first(where: { $0.outcome == .pending && $0.plannedAt <= now && now < $0.expiresAt }) {
+        // One that came inside the Focus never showed: it isn't ready.
+        if let ready = prompts.first(where: { prompt in
+            prompt.outcome == .pending && prompt.plannedAt <= now && now < prompt.expiresAt && (focusSince.map { prompt.plannedAt < $0 } ?? true)
+        }) {
             self = .ready(promptID: ready.id)
             return
         }
@@ -680,6 +762,10 @@ enum SurpriseStatus: Equatable {
         }
         if let until = schedule.pausedUntil, until > now {
             self = .paused(until: until)
+            return
+        }
+        if focusSince != nil {
+            self = .focus
             return
         }
         // After Turn on and Resume: their buttons matter more than a failed "Remind me later".

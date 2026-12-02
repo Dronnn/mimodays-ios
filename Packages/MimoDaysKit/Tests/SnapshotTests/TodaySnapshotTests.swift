@@ -141,6 +141,15 @@ struct TodaySnapshotTests {
         assertScreenSnapshots(of: view, variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .dark), SnapshotVariant(.iPhone, .light, .accessibilityExtraLarge)])
     }
 
+    /// N14.6 FO03: a Focus with Pause surprises is on.
+    @Test func focusRibbon() {
+        let view = SurpriseRibbon(status: .focus, now: clock.now()) {}
+            .padding(18)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .background(ColorToken.canvas.color)
+        assertScreenSnapshots(of: view, variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .dark)] + SnapshotVariant.languages)
+    }
+
     /// P8.7: after "Remind me later" - coming back, no time left, couldn't be set.
     @Test func ribbonsAfterRemindMeLater() {
         let now = clock.now()

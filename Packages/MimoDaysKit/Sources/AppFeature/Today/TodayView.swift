@@ -65,6 +65,10 @@ struct TodayView: View {
         .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { _ in
             Task { await model.refresh() }
         }
+        // N14.6: a Focus began or ended while Today is open.
+        .onReceive(NotificationCenter.default.publisher(for: SurpriseFocus.changed)) { _ in
+            Task { await model.refresh() }
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await model.refresh() } }
         }
@@ -389,7 +393,7 @@ struct TodayView: View {
                 Task {
                     if await !model.turnOn(request: { await asker.request($0, using: permissions) }), let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                 }
-            case .onItsWay, .passed, .later, .retryFailed: break
+            case .onItsWay, .passed, .later, .retryFailed, .focus: break
             }
         }
         .padding(.horizontal, isWide ? 0 : 18)

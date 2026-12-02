@@ -211,6 +211,7 @@ public final class AppDependencies {
         }
         UNUserNotificationCenter.current().delegate = notificationTaps
         notificationTaps.remindLater = { [surprises] in await surprises.remindLater(promptID: $0) }
+        SurpriseFocus.handler = { [surprises] in await surprises.focusChanged(isOn: $0) }
         SurpriseNotificationHandler.registerActions()
         if configuration.isUITesting, let tap = configuration.surpriseTap {
             simulate(tap)

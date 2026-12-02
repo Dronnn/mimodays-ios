@@ -75,14 +75,15 @@ struct JournalingModelTests {
         #expect(model.next == .write(prompt: "What made you smile today?"))
     }
 
-    /// A photo without a date of its own is dated by the suggestion; without either, by when it's imported.
+    /// A photo without a date of its own is dated by the suggestion; without either, by its file's own date.
     @Test func aPhotoWithoutItsOwnDateTakesTheSuggestions() async throws {
+        // The undated file's own creation date stands in: the fixture writes it in `pick()`, however slow the machine
+        // (CI took over a minute from there to the read once).
+        let before = Date().addingTimeInterval(-1)
         let pick = try LaunchConfiguration.JournalingFixture.photos.pick()
         let dated = try #require(await JournalingPhotoItem(photo: pick.photos[0]).loadFile())
         let read = try #require(await PhotoImportModel.read(dated, id: 0))
         #expect(read.capturedAt.instant == pick.photos[0].date)
-        // Between the start and the end of the import, however slow the machine (CI took 143 s once).
-        let before = Date().addingTimeInterval(-1)
         let undated = try #require(await JournalingPhotoItem(photo: pick.photos[1]).loadFile())
         let fallback = try #require(await PhotoImportModel.read(undated, id: 1))
         let after = Date().addingTimeInterval(1)

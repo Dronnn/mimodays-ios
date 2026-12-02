@@ -758,7 +758,7 @@ private func stage(_ model: MovieEditorModel) -> String {
     let item = model.player.currentItem
     return "item \(item.map { String(describing: $0.status.rawValue) } ?? "none"), error \(String(describing: item?.error)), "
         + "control \(model.player.timeControlStatus.rawValue), waiting \(model.player.reasonForWaitingToPlay?.rawValue ?? "-"), "
-        + "failed \(model.failed), duration \(model.duration)"
+        + "failed \(model.failed), duration \(model.duration), gave up at \(model.abandonedAt ?? "-")"
 }
 
 /// Up to three seconds for `condition`.

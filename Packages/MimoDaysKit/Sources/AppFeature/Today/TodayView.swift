@@ -23,6 +23,7 @@ struct TodayView: View {
     @Environment(\.requestReview) private var requestReview
     @Environment(Home.self) private var home: Home?
     @Environment(AppLock.self) private var appLock: AppLock?
+    @Environment(\.whatsNewShown) private var whatsNewShown
     @Environment(MemoriesPreferences.self) private var memoriesPreferences: MemoriesPreferences?
     @Environment(\.tileMotion) private var motion
     @Environment(\.mediaLibrary) private var library
@@ -531,10 +532,10 @@ struct TodayView: View {
     // MARK: Rating (N15)
 
     /// A milestone to ask at, while Today is what's in front: not the Mosaic, not under the camera, Write a moment,
-    /// Settings, Find moments in Photos or App Lock.
+    /// Settings, Find moments in Photos (its import and browsing too), What's New or App Lock.
     private var reviewMoment: ReviewAsk.Milestone? {
         guard router.selectedTab == .today, (home?.side ?? .today) == .today, router.capture == nil, router.writing == nil,
-              !router.isSettingsPresented, photosDay == nil, appLock.map({ !$0.isLocked && !$0.isCovered }) ?? true,
+              !router.isSettingsPresented, photosDay == nil, !whatsNewShown, appLock.map({ !$0.isLocked && !$0.isCovered }) ?? true,
               scenePhase == .active else { return nil }
         return model.reviewDue
     }

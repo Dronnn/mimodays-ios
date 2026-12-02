@@ -115,6 +115,7 @@ public struct RootView: View {
             } else {
                 tabs
                     .accessibilityHidden(showsWhatsNew)
+                    .environment(\.whatsNewShown, showsWhatsNew)
                     .overlay {
                         if showsWhatsNew { WhatsNewView(onContinue: closeWhatsNew) }
                     }
@@ -671,4 +672,9 @@ struct SavedCapture {
     var selfie: UIImage?
     var capturedAt: Date
     var thenNow = SavedToast.Kind.today
+}
+
+extension EnvironmentValues {
+    /// What's New is over the tabs: Today doesn't ask for a rating behind it (N15).
+    @Entry var whatsNewShown = false
 }

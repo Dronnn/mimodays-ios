@@ -20,6 +20,16 @@ struct AppRouterTests {
         #expect(router.capture == nil)
     }
 
+    /// N16: Leave a tip opens Settings on Donations; the gear opens Settings itself.
+    @Test func leaveATipOpensDonations() {
+        let router = AppRouter()
+        router.open(.donations)
+        #expect(router.isSettingsPresented && router.settingsOpensDonations)
+        router.isSettingsPresented = false
+        router.open(.settings)
+        #expect(router.isSettingsPresented && !router.settingsOpensDonations)
+    }
+
     /// The camera or Review isn't cut short by a link: it opens once they close, the latest one.
     @Test func aLinkWaitsForTheCameraToClose() {
         let router = AppRouter(selectedTab: .movies)

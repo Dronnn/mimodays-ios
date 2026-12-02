@@ -54,6 +54,9 @@ struct MoviesView: View {
                     if !model.drafts.isEmpty { drafts }
                     if !model.movies.isEmpty { movies }
                 }
+                LeaveTipChip(id: "movies.leaveTip")
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 20)
             }
             // On iPhone the buttons sit level with the status bar's bottom, as drawn (as Memories).
             .statusBarLift(9)
@@ -241,13 +244,19 @@ struct SuggestionCard: View {
     let title: Text
     let summary: Text
     var id = "movies.suggestion"
+    /// Make it, or the card's own (Leave a tip).
+    let action: Text
     let make: () -> Void
     let dismiss: () -> Void
 
-    init(title: Text, summary: Text, id: String = "movies.suggestion", make: @escaping () -> Void, dismiss: @escaping () -> Void) {
+    init(
+        title: Text, summary: Text, id: String = "movies.suggestion", action: Text = Text("Make it", bundle: .module),
+        make: @escaping () -> Void, dismiss: @escaping () -> Void
+    ) {
         self.title = title
         self.summary = summary
         self.id = id
+        self.action = action
         self.make = make
         self.dismiss = dismiss
     }
@@ -283,9 +292,7 @@ struct SuggestionCard: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 7)
             HStack(spacing: 0) {
-                Button(action: make) {
-                    Text("Make it", bundle: .module)
-                }
+                Button(action: make) { action }
                 .buttonStyle(SmallPrimaryButtonStyle())
                 .accessibilityIdentifier("\(id).make")
                 Button(action: dismiss) {

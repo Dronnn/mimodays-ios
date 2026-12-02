@@ -34,6 +34,8 @@ public enum MainTab: String, CaseIterable, Hashable, Sendable {
 public enum Route: Equatable, Sendable {
     case tab(MainTab)
     case settings
+    /// N16: Settings › Donations, from Leave a tip.
+    case donations
     /// Opens the camera. `promptID` is set when answering a surprise.
     case capture(promptID: UUID?)
     /// P8.8 "Capture this again": a plain camera whose moment links to this one.
@@ -89,6 +91,8 @@ public struct CaptureRequest: Equatable, Identifiable, Sendable {
 public final class AppRouter {
     public var selectedTab: MainTab
     public var isSettingsPresented = false
+    /// Settings opens on Donations (N16 Leave a tip). Every way into Settings sets it.
+    var settingsOpensDonations = false
     /// The camera, then Review. A route that comes while it's up waits until it closes (Andrew, 2026-11-19): a Review
     /// left behind would go on saving and writing while its draft opened again.
     public var capture: CaptureRequest?
@@ -152,6 +156,10 @@ public final class AppRouter {
             dismissAll()
             selectedTab = tab
         case .settings:
+            settingsOpensDonations = false
+            isSettingsPresented = true
+        case .donations:
+            settingsOpensDonations = true
             isSettingsPresented = true
         case let .newMovie(source):
             dismissAll()

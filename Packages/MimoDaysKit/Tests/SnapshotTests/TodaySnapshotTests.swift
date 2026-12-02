@@ -60,7 +60,7 @@ struct TodaySnapshotTests {
         try await save(at: Self.date(2026, 11, 11, 14, 37), place: "Yerevan, Armenia", surprise: latestIsSurprise)
     }
 
-    private func today(_ notifications: PermissionStatus = .granted) async -> TodayModel {
+    private func today(_ notifications: PermissionStatus = .granted, tipCard: TipCard? = nil) async -> TodayModel {
         let permissions = PresetPermissionService(status: notifications)
         let surprises = SurpriseCoordinator(
             context: container.mainContext, notifications: FakeNotificationScheduler(), permissions: permissions,
@@ -68,7 +68,7 @@ struct TodaySnapshotTests {
         )
         let model = TodayModel(
             context: container.mainContext, surprises: surprises, permissions: permissions, store: store,
-            thumbnails: ThumbnailPipeline(), clock: clock, calendar: { Self.calendar }
+            thumbnails: ThumbnailPipeline(), clock: clock, calendar: { Self.calendar }, tipCard: tipCard
         )
         await model.refresh()
         return model
@@ -185,6 +185,19 @@ struct TodaySnapshotTests {
         assertScreenSnapshots(
             of: NavigationStack { TodayView(model: model).defaultScrollAnchor(.bottom) }.environment(AppRouter()),
             variants: [SnapshotVariant(.iPhone, .light)]
+        )
+    }
+
+    /// N16 TT01: put away in June, back on the first moment's anniversary, at the very end with Leave a tip under it.
+    @Test func tipCardAtTheEnd() async throws {
+        try await populate()
+        let tipCard = TipCard(defaults: UserDefaults(suiteName: "TodaySnapshotTests-\(UUID().uuidString)")!)
+        tipCard.putAway(now: Self.date(2026, 6, 1))
+        let model = await today(tipCard: tipCard)
+        #expect(model.showsTipCard)
+        assertScreenSnapshots(
+            of: NavigationStack { TodayView(model: model).defaultScrollAnchor(.bottom) }.environment(AppRouter()),
+            variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .dark)] + SnapshotVariant.languages
         )
     }
 }

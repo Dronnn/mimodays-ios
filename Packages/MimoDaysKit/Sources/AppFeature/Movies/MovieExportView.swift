@@ -467,8 +467,11 @@ struct MovieReady: View {
             Button(action: done) { Text("Done", bundle: .module) }
                 .buttonStyle(TextButtonStyle())
                 .padding(.top, 18)
-                .padding(.bottom, 36)
                 .accessibilityIdentifier("ready.done")
+            MadeWithLine()
+                .padding(.horizontal, 20)
+                .padding(.top, 6)
+                .padding(.bottom, 12)
         }
         .background(alignment: .top) {
             // `Hero / Bg`: the sage card runs off the top of the screen, 460×580 from 60 pt above it.

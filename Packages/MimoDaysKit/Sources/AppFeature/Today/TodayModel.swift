@@ -82,6 +82,10 @@ final class TodayModel {
     private(set) var surpriseChangesAt: Date?
     /// N15: a milestone to ask for a rating at, once Today is in front.
     private(set) var reviewDue: ReviewAsk.Milestone?
+    /// N16 TT01: "Made by one person" at the end of Today.
+    private(set) var showsTipCard = false
+    /// The rating was asked in this visit: no tip card with it.
+    private var reviewAskedThisVisit = false
     /// Decoded pictures by stored path and size.
     private(set) var images: [ImageKey: UIImage] = [:]
     /// The newest image load: an older one finishing later doesn't put back what it saw.
@@ -106,14 +110,17 @@ final class TodayModel {
     private let calendar: () -> Calendar
     /// Nil never asks (tests).
     private let reviewAsk: ReviewAsk?
+    /// Nil never shows the tip card (tests).
+    private let tipCard: TipCard?
     private let logger = Logger(subsystem: "MimoDays", category: "Today")
 
     init(
         context: ModelContext, surprises: SurpriseCoordinator, permissions: any PermissionService, store: MediaStore,
         thumbnails: ThumbnailPipeline, clock: any DateProvider = SystemDateProvider(), calendar: @escaping () -> Calendar = { .current },
-        reviewAsk: ReviewAsk? = nil
+        reviewAsk: ReviewAsk? = nil, tipCard: TipCard? = nil
     ) {
         self.reviewAsk = reviewAsk
+        self.tipCard = tipCard
         self.context = context
         self.surprises = surprises
         self.permissions = permissions
@@ -191,13 +198,35 @@ final class TodayModel {
             movies: (try? context.fetch(FetchDescriptor<MovieProject>()))?.count { $0.render != nil } ?? 0,
             moments: count
         ), now: now)
+        showsTipCard = reviewDue == nil && !reviewAskedThisVisit && tipCard?.isDue(tipFacts(), now: now, calendar: calendar) == true
         await loadImages()
+    }
+
+    private func tipFacts() -> TipCard.Facts {
+        let first = fetch(Self.alive, sort: [SortDescriptor(\.capturedAt)], limit: 1).first?.capturedAt
+        // A year movie: One second per day over a whole year, made. There are few projects.
+        let yearMovie = (try? context.fetch(FetchDescriptor<MovieProject>()))?
+            .filter { project in
+                guard project.sourceRule.kind == .oneSecondPerDay, let start = project.sourceRule.start, let end = project.sourceRule.end else { return false }
+                return end.timeIntervalSince(start) > 300 * 86_400
+            }
+            .compactMap(\.render?.renderedAt)
+            .max()
+        return TipCard.Facts(firstMoment: first, moments: count, yearMovie: yearMovie)
+    }
+
+    /// Leave a tip or Not now on the tip card.
+    func putAwayTipCard() {
+        showsTipCard = false
+        tipCard?.putAway(now: clock.now())
     }
 
     /// The system was asked: that milestone, and this version, are done.
     /// True when this call claimed it; false when it was asked already (another window, another version).
     func reviewAsked(_ milestone: ReviewAsk.Milestone) -> Bool {
         reviewDue = nil
+        reviewAskedThisVisit = true
+        showsTipCard = false
         return reviewAsk?.claim(milestone) ?? false
     }
 

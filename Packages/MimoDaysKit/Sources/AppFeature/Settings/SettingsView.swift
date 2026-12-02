@@ -48,18 +48,28 @@ struct SettingsScreen: View {
     let surprises: SurpriseCoordinator?
     @Environment(\.mediaLibrary) private var library
     @Environment(\.permissions) private var permissions
+    @Environment(AppRouter.self) private var router
 
     var body: some View {
         if let library {
-            ModelHost({ SettingsModel(library: library, surprises: surprises, permissions: permissions) }) { SettingsHost(model: $0) }
+            ModelHost({ SettingsModel(library: library, surprises: surprises, permissions: permissions) }) { model in
+                SettingsHost(model: model, path: startPath())
+            }
         }
+    }
+
+    /// Leave a tip opens on Donations, with Settings behind it.
+    private func startPath() -> NavigationPath {
+        var path = NavigationPath()
+        if router.settingsOpensDonations { path.append(SettingsRoute.donations) }
+        return path
     }
 }
 
 private struct SettingsHost: View {
     @State var model: SettingsModel
+    @State var path: NavigationPath
     @Environment(\.scenePhase) private var scenePhase
-    @State private var path = NavigationPath()
     @State private var importsPhotos = false
     @Environment(\.dismiss) private var dismiss
 

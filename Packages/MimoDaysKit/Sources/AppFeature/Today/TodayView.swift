@@ -107,6 +107,9 @@ struct TodayView: View {
                     .padding(.top, 32)
                     .padding(.horizontal, 18)
             }
+            tips
+                .padding(.top, 20)
+                .padding(.horizontal, 18)
         }
         // On iPhone the wordmark sits up level with the status bar's bottom, as drawn.
         .statusBarLift(13)
@@ -137,6 +140,7 @@ struct TodayView: View {
                         }
                     }
                     movieCard
+                    tips
                 }
                 .frame(width: 400)
                 .padding(.top, 8)
@@ -146,6 +150,15 @@ struct TodayView: View {
         .padding(.horizontal, 28)
         .padding(.bottom, 24)
         .frame(maxWidth: 1180)
+        .frame(maxWidth: .infinity)
+    }
+
+    /// N16: the tip card when it's due (TT01), then Leave a tip, always last (TT03).
+    private var tips: some View {
+        VStack(spacing: 14) {
+            if model.showsTipCard { TipSuggestionCard(putAway: model.putAwayTipCard) }
+            LeaveTipChip(id: "today.leaveTip")
+        }
         .frame(maxWidth: .infinity)
     }
 

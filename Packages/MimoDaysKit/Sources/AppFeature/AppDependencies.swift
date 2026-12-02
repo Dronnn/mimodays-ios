@@ -42,6 +42,8 @@ public final class AppDependencies {
     let tipStore: any TipStore
     /// N15: the rating prompt's rules; none in UI tests, where a system sheet would stop them.
     let reviewAsk: ReviewAsk?
+    /// N16: Today's tip card; none in UI tests.
+    let tipCard: TipCard?
     /// Finishes tips approved later; lives as long as the app.
     private let tipTransactions: Task<Void, Never>?
 
@@ -196,8 +198,10 @@ public final class AppDependencies {
             tipStore = SampleTipStore()
             tipTransactions = nil
             reviewAsk = nil
+            tipCard = nil
         } else {
             reviewAsk = ReviewAsk()
+            tipCard = TipCard()
             tipStore = StoreKitTipStore()
             tipTransactions = StoreKitTipStore.listenForTransactions()
         }

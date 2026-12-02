@@ -79,7 +79,9 @@ final class DonationsModel {
         defer { purchasing = nil }
         do {
             switch try await store.purchase(productID: tier.productID) {
-            case .purchased: showsThankYou = true
+            case .purchased:
+                TipCard.tipped(in: defaults)
+                showsThankYou = true
             case .pending: notice = .pending
             case .cancelled: break
             }

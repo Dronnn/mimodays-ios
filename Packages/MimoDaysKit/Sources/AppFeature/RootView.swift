@@ -69,7 +69,8 @@ public struct RootView: View {
         momentSaver = dependencies.momentSaver
         _today = State(initialValue: TodayModel(
             context: dependencies.modelContainer.mainContext, surprises: surprises, permissions: dependencies.permissions,
-            store: dependencies.momentSaver.store, thumbnails: dependencies.thumbnails, reviewAsk: dependencies.reviewAsk
+            store: dependencies.momentSaver.store, thumbnails: dependencies.thumbnails, reviewAsk: dependencies.reviewAsk,
+            tipCard: dependencies.tipCard
         ))
         let memories = MemoriesModel(
             context: dependencies.modelContainer.mainContext, store: dependencies.momentSaver.store, thumbnails: dependencies.thumbnails

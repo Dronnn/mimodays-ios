@@ -55,7 +55,12 @@ struct CameraSettingsSheet: View {
                         SegmentedControl(selection: $settings.opensIn, options: CameraSettings.Mode.allCases) { $0.label }
                     }
                     section(Text("Video length", bundle: .module)) {
-                        SegmentedControl(selection: $settings.videoLength, options: CameraSettings.VideoLength.allCases) {
+                        SegmentedControl(selection: $settings.videoLength, options: settings.lengths) {
+                            Text($0.settingsLabel)
+                        }
+                    }
+                    section(shortButtonTitle) {
+                        SegmentedControl(selection: $settings.shortLength, options: CameraSettings.VideoLength.shortOnes) {
                             Text($0.settingsLabel)
                         }
                     }
@@ -128,6 +133,9 @@ extension CameraSettings.Mode {
         }
     }
 }
+
+/// N10: the section over 1 / 2 / 3 / 5 s.
+let shortButtonTitle = Text("Short video button", bundle: .module, comment: "Camera settings (N10): section over 1 s / 2 s / 3 s / 5 s, the length of the camera's short video button left of 10 s")
 
 extension CameraSettings.VideoLength {
     var settingsLabel: LocalizedStringResource {

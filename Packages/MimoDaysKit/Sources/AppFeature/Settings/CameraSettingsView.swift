@@ -75,10 +75,16 @@ struct CameraSettingsView: View {
                         .accessibilityIdentifier("cameraSettings.opensIn")
                     sectionLabel(Text("Video length", bundle: .module))
                         .padding(.top, 16)
-                    SegmentedControl(selection: $settings.videoLength, options: CameraSettings.VideoLength.allCases) { Text($0.settingsLabel) }
+                    SegmentedControl(selection: $settings.videoLength, options: settings.lengths) { Text($0.settingsLabel) }
                         .padding(.top, 6)
                         .padding(.horizontal, 20)
                         .accessibilityIdentifier("cameraSettings.length")
+                    sectionLabel(shortButtonTitle)
+                        .padding(.top, 16)
+                    SegmentedControl(selection: $settings.shortLength, options: CameraSettings.VideoLength.shortOnes) { Text($0.settingsLabel) }
+                        .padding(.top, 6)
+                        .padding(.horizontal, 20)
+                        .accessibilityIdentifier("cameraSettings.shortLength")
                     // X01.
                     sectionLabel(Text("Video size", bundle: .module))
                         .padding(.top, 16)

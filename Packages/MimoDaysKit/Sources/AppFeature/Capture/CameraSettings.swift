@@ -12,7 +12,7 @@ struct CameraSettings: Codable, Equatable, Sendable {
         case video
     }
 
-    /// N10: 1, 2, 3 and 5 s for "one second a day" clips, next to 10 / 30 / 60; 10 stays the default.
+    /// N10: 10 / 30 / 60 and the short button left of them, 1, 2, 3 or 5 s as set in Settings; 10 stays the default.
     enum VideoLength: Int, Codable, CaseIterable, Sendable {
         case one = 1
         case two = 2
@@ -23,6 +23,9 @@ struct CameraSettings: Codable, Equatable, Sendable {
         case long = 60
 
         var duration: Duration { .seconds(rawValue) }
+
+        /// What the short button can be (Andrew, 2026-12-02).
+        static let shortOnes: [VideoLength] = [.one, .two, .three, .five]
     }
 
     /// Where the selfie window sits and how big it is (C04). Medium in the top right by default.
@@ -59,6 +62,13 @@ struct CameraSettings: Codable, Equatable, Sendable {
     /// Video until the person picks otherwise in Settings › Camera (or the camera's ••• sheet).
     var opensIn = Mode.video
     var videoLength = VideoLength.short
+    /// N10: the short button left of 10 s; 1 s until changed. Changing it while a short length is picked picks it.
+    var shortLength = VideoLength.one {
+        didSet { if VideoLength.shortOnes.contains(videoLength) { videoLength = shortLength } }
+    }
+
+    /// The camera's row and Video length: the short button, then 10 / 30 / 60.
+    var lengths: [VideoLength] { [shortLength, .short, .medium, .long] }
     /// P3.4: High, Balanced or Compact, for both cameras.
     var videoSize = VideoSize.high
     var recordsSound = true
@@ -90,6 +100,9 @@ struct CameraSettings: Codable, Equatable, Sendable {
         }
         opensIn = (try? container.decodeIfPresent(Mode.self, forKey: .opensIn)) ?? opensIn
         videoLength = (try? container.decodeIfPresent(VideoLength.self, forKey: .videoLength)) ?? videoLength
+        shortLength = (try? container.decodeIfPresent(VideoLength.self, forKey: .shortLength)).flatMap { $0 }
+            .flatMap { VideoLength.shortOnes.contains($0) ? $0 : nil } ?? shortLength
+        if !lengths.contains(videoLength) { videoLength = shortLength }
         videoSize = (try? container.decodeIfPresent(VideoSize.self, forKey: .videoSize)) ?? videoSize
         recordsSound = (try? container.decodeIfPresent(Bool.self, forKey: .recordsSound)) ?? recordsSound
         cameraSounds = (try? container.decodeIfPresent(Bool.self, forKey: .cameraSounds)) ?? cameraSounds

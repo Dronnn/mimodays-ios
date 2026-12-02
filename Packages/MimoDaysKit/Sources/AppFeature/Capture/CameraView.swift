@@ -261,7 +261,7 @@ struct CameraView: View {
         }
         .turned(picker, turn, alignment: Alignment(horizontal: sideways && withDuration ? chrome.physical(right: true) : .center, vertical: .center), direction: direction)
         if withDuration {
-            DurationPicker(selection: $model.settings.videoLength)
+            DurationPicker(selection: $model.settings.videoLength, lengths: model.settings.lengths)
                 .turned(chrome.durationPicker, turn, alignment: Alignment(horizontal: sideways ? chrome.physical(right: false) : .center, vertical: .center), direction: direction)
         }
     }
@@ -536,29 +536,19 @@ private struct ModeSwitch: View {
     }
 }
 
-/// C02: 1 s to 60 s; a row that doesn't fit (a narrow iPhone, large text) scrolls.
+/// C02: the short button (N10), 10 s / 30 s / 60 s.
 private struct DurationPicker: View {
     @Binding var selection: CameraSettings.VideoLength
+    let lengths: [CameraSettings.VideoLength]
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            chips
-            ScrollView(.horizontal) { chips.padding(.horizontal, 16) }
-                .scrollIndicators(.hidden)
-                .scrollPosition(id: .constant(Optional(selection)), anchor: .center)
-        }
-        .padding(.vertical, -8)
-    }
-
-    private var chips: some View {
         HStack(spacing: 6) {
-            ForEach(CameraSettings.VideoLength.allCases, id: \.self) { length in
+            ForEach(lengths, id: \.self) { length in
                 Button { selection = length } label: {
                     Text(length.label)
                         .textStyle(.cameraChip)
                         .foregroundStyle(selection == length ? CameraPalette.chipText : CameraPalette.cream)
-                        // Seven fit a 6.1" iPhone with room at the sides (52 did with none).
-                        .frame(minWidth: 44, minHeight: 28)
+                        .frame(minWidth: 52, minHeight: 28)
                         .background(
                             selection == length ? AnyShapeStyle(CameraPalette.cream) : AnyShapeStyle(CameraPalette.background.opacity(0.5)),
                             in: Capsule()
@@ -569,10 +559,9 @@ private struct DurationPicker: View {
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(selection == length ? .isSelected : [])
                 .accessibilityIdentifier("camera.length.\(length.rawValue)")
-                .id(length)
             }
         }
-        .scrollTargetLayout()
+        .padding(.vertical, -8)
     }
 }
 

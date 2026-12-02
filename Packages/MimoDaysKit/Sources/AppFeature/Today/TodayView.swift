@@ -92,6 +92,20 @@ struct TodayView: View {
     /// iPhone (T02) and iPad portrait: one column, the hero and capture first.
     private var narrow: some View {
         VStack(alignment: .leading, spacing: 0) {
+            firstScreen
+            tips
+                .padding(.top, 20)
+                .padding(.horizontal, 18)
+                .padding(.bottom, 12)
+        }
+        .frame(maxWidth: 520)
+        .frame(maxWidth: .infinity, minHeight: model.isEmpty ? nil : height, alignment: .top)
+    }
+
+    /// With nothing yet (T01) the movie card stands at the bottom of the screen; Leave a tip waits under it, a scroll
+    /// away (Andrew, 2026-12-02: the chip stays on an empty Today).
+    private var firstScreen: some View {
+        VStack(alignment: .leading, spacing: 0) {
             header
             greeting(oneLine: false)
                 .padding(.top, 18)
@@ -117,15 +131,11 @@ struct TodayView: View {
                     .padding(.top, 32)
                     .padding(.horizontal, 18)
             }
-            tips
-                .padding(.top, 20)
-                .padding(.horizontal, 18)
         }
         // On iPhone the wordmark sits up level with the status bar's bottom, as drawn.
         .statusBarLift(13)
-        .padding(.bottom, 12)
-        .frame(maxWidth: 520)
-        .frame(maxWidth: .infinity, minHeight: height, alignment: .top)
+        .padding(.bottom, model.isEmpty ? 12 : 0)
+        .frame(minHeight: model.isEmpty ? height : nil, alignment: .top)
     }
 
     /// S09 "On this day on Today".

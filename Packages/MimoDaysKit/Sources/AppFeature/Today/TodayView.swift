@@ -532,7 +532,7 @@ struct TodayView: View {
     // MARK: Rating (N15)
 
     /// A milestone to ask at, while Today is what's in front: not the Mosaic, not under the camera, Write a moment,
-    /// Settings, Find moments in Photos (its import and browsing too), What's New or App Lock.
+    /// Settings, Find moments in Photos, What's New or App Lock.
     private var reviewMoment: ReviewAsk.Milestone? {
         guard router.selectedTab == .today, (home?.side ?? .today) == .today, router.capture == nil, router.writing == nil,
               !router.isSettingsPresented, photosDay == nil, !whatsNewShown, appLock.map({ !$0.isLocked && !$0.isCovered }) ?? true,
@@ -545,8 +545,14 @@ struct TodayView: View {
         guard let milestone = reviewMoment else { return }
         try? await Task.sleep(for: .seconds(1.5))
         // Another window (iPad) may have asked meanwhile: only the one that claims it asks.
-        guard !Task.isCancelled, reviewMoment == milestone, model.reviewAsked(milestone) else { return }
+        guard !Task.isCancelled, reviewMoment == milestone, !Self.somethingPresented, model.reviewAsked(milestone) else { return }
         requestReview()
+    }
+
+    /// Anything presented over the window (a sheet, a picker, an import on from it): Today isn't what's in front.
+    private static var somethingPresented: Bool {
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first { $0.activationState == .foregroundActive }
+        return scene?.keyWindow?.rootViewController?.presentedViewController != nil
     }
 
     // MARK: Helpers

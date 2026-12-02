@@ -21,6 +21,14 @@ struct PauseSurprisesFocusFilter: SetFocusFilterIntent {
         return [filter]
     }
 
+    /// What iOS has now, on every opening: an end that never reached the app (the filter removed while its Focus
+    /// was on) doesn't keep surprises quiet for good. Nothing when iOS can't say.
+    @MainActor
+    static func checkWithIOS() async {
+        guard let filter = try? await current else { return }
+        await SurpriseFocus.set(isOn: filter.pausesSurprises)
+    }
+
     @MainActor
     func perform() async throws -> some IntentResult {
         await SurpriseFocus.set(isOn: pausesSurprises)

@@ -133,10 +133,12 @@ final class SurpriseCoordinator {
     /// when it ends, a day whose surprises were all skipped gets one more, as Remind me later brings one back.
     func focusChanged(isOn: Bool) async {
         await serially {
+            // The app checks with iOS on every opening: the same state again changes nothing.
+            guard isOn != (self.focusSince != nil) else { return }
             let now = self.clock.now()
             if isOn {
-                if self.focusSince == nil { self.setFocusSince(now) }
-            } else if self.focusSince != nil {
+                self.setFocusSince(now)
+            } else {
                 if let schedule = self.fetchSchedule() {
                     self.skipInFocus(self.fetchRecentPrompts(now: now, calendar: self.calendar(for: schedule)), now: now)
                 }

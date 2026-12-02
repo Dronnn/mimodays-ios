@@ -128,6 +128,18 @@ struct FocusFilterTests {
         #expect(todays("2026-11-11").allSatisfy { $0.outcome != .pending })
     }
 
+    /// The app checks with iOS on every opening: the Focus keeps its start, and an end with none on does nothing.
+    @Test func theSameStateAgainChangesNothing() async {
+        clock.set(date("2026-11-11 09:00"))
+        let coordinator = coordinator()
+        await coordinator.focusChanged(isOn: false)
+        #expect(coordinator.focusSince == nil)
+        await coordinator.focusChanged(isOn: true)
+        clock.set(date("2026-11-11 09:30"))
+        await coordinator.focusChanged(isOn: true)
+        #expect(coordinator.focusSince == date("2026-11-11 09:00"))
+    }
+
     @Test func sendASurpriseNowStillComes() async {
         clock.set(date("2026-11-11 09:00"))
         let coordinator = coordinator()

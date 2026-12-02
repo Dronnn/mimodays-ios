@@ -81,10 +81,12 @@ struct JournalingModelTests {
         let dated = try #require(await JournalingPhotoItem(photo: pick.photos[0]).loadFile())
         let read = try #require(await PhotoImportModel.read(dated, id: 0))
         #expect(read.capturedAt.instant == pick.photos[0].date)
+        // Between the start and the end of the import, however slow the machine (CI took 143 s once).
+        let before = Date().addingTimeInterval(-1)
         let undated = try #require(await JournalingPhotoItem(photo: pick.photos[1]).loadFile())
-        let now = Date()
         let fallback = try #require(await PhotoImportModel.read(undated, id: 1))
-        #expect(abs(fallback.capturedAt.instant.timeIntervalSince(now)) < 60)
+        let after = Date().addingTimeInterval(1)
+        #expect((before...after).contains(fallback.capturedAt.instant))
         // The copy is the import's, not the picker's file.
         #expect(dated.url != pick.photos[0].url)
     }

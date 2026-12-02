@@ -224,7 +224,40 @@ struct MovieComposerTests {
         // The simulated camera writes half a second at least, and a frame more.
         #expect(played.timeMapping.target.duration.seconds < 0.8, "\(played.timeMapping.target.duration.seconds)")
         let held = try #require(main.segments.last)
-        #expect(held.timeMapping.target.end.seconds > 0.99 && held.timeMapping.source.duration.seconds < 0.05, "then one frame holds")
+        // One frame at the source's rate (the simulated camera's 10 fps).
+        #expect(held.timeMapping.target.end.seconds > 0.99 && held.timeMapping.source.duration.seconds < 0.11, "then one frame holds")
+    }
+
+    /// Codex review: a day trimmed shorter than its second plays only its trim, sound too, then holds; the selfie holds
+    /// with it instead of leaving.
+    @Test func aTrimmedDayPlaysItsTrimThenHoldsBothCameras() async throws {
+        let engine = SimulatedCaptureEngine()
+        _ = await engine.start()
+        let saver = MomentSaver(context: context, store: store, clock: TestDateProvider(), freeBytes: { nil })
+        let capture = CaptureResult(
+            media: .video(try await engine.record(limit: .milliseconds(1500))), window: .init(), capturedAt: CaptureTime(instant: now, timeZone: .gmt)
+        )
+        let window = SelfieWindowFrame(frame: CGRect(x: 266.7, y: 111.1, width: 112, height: 150), preview: CGSize(width: 402, height: 536))
+        let moment = try await saver.save(MomentDraft(capture: capture, caption: "", window: window, promptID: nil))
+        let day = moment.localDay
+        let days = try MoviesModel.oneSecondDays(in: context, store: store, days: day...day)
+        let project = try movies.createOneSecond(title: "Day", period: day...day, days: days, aspectRatio: .portrait9x16, fit: .fill)
+        project.orderedClips[0].trimStart = 0
+        project.orderedClips[0].trimEnd = 0.3
+        let plan = MoviePlan(project, store: store)
+        #expect(plan.clips.map(\.duration) == [OneSecondPerDay.seconds] && plan.clips.first?.shown == 0.3)
+        let composed = try await MovieComposer.compose(plan, renderSize: portrait)
+        #expect(abs(composed.asset.duration.seconds - 1) < 0.01)
+        let tracks = composed.asset.tracks(withMediaType: .video).compactMap { $0 as? AVCompositionTrack }
+        let main = try #require(tracks.first)
+        let played = try #require(main.segments.first { !$0.isEmpty })
+        #expect(abs(played.timeMapping.target.duration.seconds - 0.3) < 0.01, "\(played.timeMapping.target.duration.seconds)")
+        #expect((main.segments.last?.timeMapping.target.end.seconds ?? 0) > 0.99)
+        let selfie = try #require(tracks.dropFirst().first { $0.segments.contains { !$0.isEmpty } }, "the recording has a selfie")
+        #expect((selfie.segments.last?.timeMapping.target.end.seconds ?? 0) > 0.99, "the selfie holds with it")
+        for audio in composed.asset.tracks(withMediaType: .audio).compactMap({ $0 as? AVCompositionTrack }) {
+            #expect(audio.segments.filter { !$0.isEmpty }.allSatisfy { $0.timeMapping.target.end.seconds < 0.31 }, "no sound past the trim")
+        }
     }
 
     @Test func aFadeDipsThroughBlack() async throws {

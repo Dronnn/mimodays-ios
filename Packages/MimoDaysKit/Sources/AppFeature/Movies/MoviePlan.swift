@@ -32,6 +32,9 @@ struct MoviePlan: Sendable, Equatable {
         /// U52: which camera goes where; nil is the window as recorded.
         var layout: ClipCameraLayout?
         var duration: Double
+        /// A video's seconds that play before its last frame holds for the rest of `duration` (N11: a trimmed or short
+        /// day of "One second per day"); nil plays all of `duration`.
+        var shown: Double? = nil
         /// How this clip comes in after the one before.
         var transition: MovieTransition
         /// U53, with `.atmosphere`: how long the sound leads and which.
@@ -155,6 +158,7 @@ struct MoviePlan: Sendable, Equatable {
         }
         let media: Clip.Media
         let duration: Double
+        var shown: Double?
         if moment.mediaType == .video || motion != nil {
             let main = moment.media.first { $0.relativePath == mainPath }
             let selfie = motion == nil ? moment.media.first { $0.relativePath == summary.selfiePath } : nil
@@ -164,6 +168,7 @@ struct MoviePlan: Sendable, Equatable {
             media = .video(start: start, selfieOffset: selfie?.startOffset ?? 0, hasAudio: main?.hasAudio ?? false)
             // N11: every day of "One second per day" is a second; a shorter video holds its last frame for the rest.
             duration = isOneSecond ? OneSecondPerDay.seconds : max(end - start, 0.1)
+            if isOneSecond { shown = min(max(end - start, 0.1), duration) }
         } else {
             media = .photo
             // A photo's trim is how long it shows (F06's Trim).
@@ -174,7 +179,8 @@ struct MoviePlan: Sendable, Equatable {
             momentID: moment.id, media: media, mainURL: mainURL, selfieURL: selfieURL,
             window: selfieURL == nil ? nil : clip.pipFrame ?? moment.pipLayout, placement: clip.selfiePlacement,
             // H.8: a moment kept in halves stays in halves until the clip picks otherwise.
-            layout: selfieURL == nil ? nil : clip.cameraLayout ?? (summary.isHalves ? .sideBySide : nil), duration: duration, transition: clip.transition,
+            layout: selfieURL == nil ? nil : clip.cameraLayout ?? (summary.isHalves ? .sideBySide : nil), duration: duration, shown: shown,
+            transition: clip.transition,
             atmosphere: clip.atmosphere, caption: caption,
             voiceURL: voice, soundOn: clip.clipAudio != .muted, volume: clip.clipVolume,
             pictureSize: moment.media.first { $0.relativePath == mainPath }.map { media in

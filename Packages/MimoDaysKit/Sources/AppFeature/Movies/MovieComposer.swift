@@ -96,18 +96,14 @@ enum MovieComposer {
                 guard let mainURL = clip.mainURL else { throw Failure.compositionFailed }
                 let asset = AVURLAsset(url: mainURL)
                 guard let source = try await asset.loadTracks(withMediaType: .video).first else { throw Failure.compositionFailed }
-                let sourceRange = CMTimeRange(start: time(start), duration: length)
+                // N11: a trimmed or short day of "One second per day" plays its trim, sound too, then holds.
+                let sourceRange = CMTimeRange(start: time(start), duration: time(clip.shown ?? clip.duration))
                 let picture = sourceRange.intersection(try await source.load(.timeRange))
                 guard picture.duration > .zero else { throw Failure.compositionFailed }
                 try mainTrack.insertTimeRange(picture, of: source, at: cursor)
                 // Video shorter than the clip's time (a short one in "One second per day", or a file whose length runs
                 // a frame past its video) plays at its speed, then its last frame holds for the rest, not black.
-                if picture.duration < length {
-                    let frame = CMTimeMinimum(CMTime(value: 1, timescale: 30), picture.duration)
-                    let held = cursor + picture.duration
-                    try mainTrack.insertTimeRange(CMTimeRange(start: picture.end - frame, duration: frame), of: source, at: held)
-                    mainTrack.scaleTimeRange(CMTimeRange(start: held, duration: frame), toDuration: length - picture.duration)
-                }
+                try await Self.holdLastFrame(of: picture, from: source, in: mainTrack, at: cursor + picture.duration, until: cursor + length)
                 var selfieOrientation = CGImagePropertyOrientation.up
                 var selfieTrackID: CMPersistentTrackID?
                 // Each asset stays in a local: a track holds its asset weakly, and inserting from a track whose
@@ -117,10 +113,14 @@ enum MovieComposer {
                 // it, in the preview and the export alike.
                 if let selfieAsset, let selfie = (try? await selfieAsset.loadTracks(withMediaType: .video))?.first,
                    let selfieRange = try? await selfie.load(.timeRange),
-                   let (part, at) = selfiePart(mainStart: start, length: clip.duration, offset: selfieOffset, selfieLength: selfieRange.duration.seconds),
+                   let (part, at) = selfiePart(mainStart: start, length: picture.duration.seconds, offset: selfieOffset, selfieLength: selfieRange.duration.seconds),
                    (try? selfieTrack.insertTimeRange(part, of: selfie, at: cursor + at)) != nil {
                     selfieOrientation = .init((try? await selfie.load(.preferredTransform)) ?? .identity)
                     selfieTrackID = selfieTrack.trackID
+                    // The selfie holds with the main picture when it ran with it to its end.
+                    if at + part.duration >= picture.duration - time(0.05) {
+                        try? await Self.holdLastFrame(of: part, from: selfie, in: selfieTrack, at: cursor + at + part.duration, until: cursor + length)
+                    }
                 }
                 if hasAudio, clip.soundOn, let audio = try await asset.loadTracks(withMediaType: .audio).first {
                     let available = try await audio.load(.timeRange)
@@ -355,6 +355,17 @@ enum MovieComposer {
 
     /// The part of the selfie stream that plays with `length` seconds of the main stream from `mainStart`, and
     /// how far into the clip it begins. Selfie second s is main second s + offset.
+    /// `range`'s last frame (one frame at the source's rate) stretched from `at` to `until`; nothing when there's no gap.
+    static func holdLastFrame(
+        of range: CMTimeRange, from source: AVAssetTrack, in track: AVMutableCompositionTrack, at: CMTime, until: CMTime
+    ) async throws {
+        guard until > at else { return }
+        let rate = Double((try? await source.load(.nominalFrameRate)) ?? 30)
+        let frame = CMTimeMinimum(time(1 / (rate > 0 ? rate : 30)), range.duration)
+        try track.insertTimeRange(CMTimeRange(start: range.end - frame, duration: frame), of: source, at: at)
+        track.scaleTimeRange(CMTimeRange(start: at, duration: frame), toDuration: until - at)
+    }
+
     static func selfiePart(mainStart: Double, length: Double, offset: Double, selfieLength: Double) -> (CMTimeRange, CMTime)? {
         let from = max(mainStart - offset, 0)
         let to = min(mainStart + length - offset, selfieLength)

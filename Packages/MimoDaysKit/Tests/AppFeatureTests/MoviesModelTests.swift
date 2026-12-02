@@ -391,6 +391,8 @@ struct MoviesModelTests {
         ))
         let motion = try await engine.record(limit: .seconds(1))
         let still = try await engine.capturePhoto(flash: .off, silent: true)
+        // A Live Photo here is the back camera's still and motion; the front camera's files go.
+        for selfie in [motion.selfieURL, still.selfieURL].compactMap(\.self) { try? FileManager.default.removeItem(at: selfie) }
         let live = try await saver.save(MomentDraft(
             capture: CaptureResult(
                 media: .photo(CapturedPhoto(mainURL: still.mainURL, mainPosition: .back, selfieURL: nil, motionURL: motion.mainURL)),

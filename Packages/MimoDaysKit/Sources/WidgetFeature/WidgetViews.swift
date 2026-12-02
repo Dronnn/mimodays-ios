@@ -63,6 +63,55 @@ public struct OnThisDayWidgetView: View {
         case let .memory(day):
             memory(day)
                 .widgetURL(WidgetLink.onThisDay)
+        case let .before(memory, today):
+            before(memory, today: today)
+                .widgetURL(WidgetLink.memory(memory.id))
+        }
+    }
+
+    /// "3 days ago · Paris": iOS's own words for how long ago, in the widget's language.
+    private func ago(_ memory: WidgetPayload.Memory, today: Int, withPlace: Bool = true) -> String {
+        let formatter = RelativeDateTimeFormatter()
+        formatter.locale = locale
+        formatter.dateTimeStyle = .named
+        formatter.unitsStyle = .full
+        let calendar = Calendar.current
+        let when = formatter.localizedString(for: WidgetContent.date(ofDay: memory.day, calendar: calendar), relativeTo: WidgetContent.date(ofDay: today, calendar: calendar))
+        guard withPlace, let place = memory.place else { return when }
+        return "\(when) · \(place)"
+    }
+
+    @ViewBuilder
+    private func before(_ memory: WidgetPayload.Memory, today: Int) -> some View {
+        let heading = Heading(Text("A little while ago", bundle: .module))
+        let caption = Text(verbatim: ago(memory, today: today))
+        if let image {
+            if isMedium {
+                HStack(spacing: 14) {
+                    PhotoTile(image: image).frame(width: 150)
+                    VStack(alignment: .leading, spacing: 8) {
+                        heading
+                        caption.textStyle(WidgetStyle.title).privacySensitive()
+                        Spacer(minLength: 0)
+                        Pill(Text("Open memory", bundle: .module), isPrimary: true)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .padding(12)
+            } else {
+                VStack(alignment: .leading, spacing: 4) {
+                    heading
+                    PhotoTile(image: image).accessibilityLabel(caption)
+                        .overlay(alignment: .bottomTrailing) { AgoLabel(text: ago(memory, today: today, withPlace: false)) }
+                }
+                .padding(12)
+            }
+        } else {
+            WordsTile(heading: Text("A little while ago", bundle: .module), star: false) {
+                caption.textStyle(WidgetStyle.title).privacySensitive()
+            } actions: {
+                Pill(Text("Open memory", bundle: .module), isPrimary: true)
+            }
         }
     }
 
@@ -321,6 +370,22 @@ private struct PhotoTile: View {
 }
 
 /// The year over On this day's picture.
+/// How long ago, on a small photo tile, where On this day shows the year.
+private struct AgoLabel: View {
+    let text: String
+
+    var body: some View {
+        Text(verbatim: text)
+            .textStyle(WidgetStyle.year)
+            .foregroundStyle(ColorToken.textLink.color)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .padding(.horizontal, 6)
+            .padding(.bottom, 2)
+            .privacySensitive()
+    }
+}
+
 private struct YearLabel: View {
     let key: Int
 

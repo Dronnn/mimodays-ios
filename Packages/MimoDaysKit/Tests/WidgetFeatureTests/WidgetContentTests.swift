@@ -28,9 +28,28 @@ import Testing
     @Test func onThisDayFollowsTheDay() {
         let payload = payload()
         #expect(WidgetContent.onThisDay(payload, today: 20_261_122) == .memory(payload.onThisDay[0]))
-        #expect(WidgetContent.onThisDay(payload, today: 20_261_123) == .empty)
+        #expect(WidgetContent.onThisDay(self.payload(random: []), today: 20_261_123) == .empty)
         // A day the app hasn't worked out: no guess.
         #expect(WidgetContent.onThisDay(payload, today: 20_261_129) == .placeholder)
+    }
+
+    /// Andrew, 2026-12-02: nobody waits a year. A day with nothing from earlier years shows a moment from before,
+    /// another each hour, never one from today or later.
+    @Test func aDayWithNothingShowsAMomentFromBefore() {
+        let today = WidgetPayload.Memory(id: UUID(), day: 20_261_123, place: nil, kind: .photo)
+        let payload = payload(random: [a, b, today, c])
+        var seen: Set<UUID> = []
+        for hour in 0..<24 {
+            guard case let .before(memory, day) = WidgetContent.onThisDay(payload, today: 20_261_123, hour: hour) else {
+                Issue.record("hour \(hour): no moment from before")
+                continue
+            }
+            #expect(day == 20_261_123 && memory.day < 20_261_123)
+            #expect(WidgetContent.onThisDay(payload, today: 20_261_123, hour: hour) == .before(memory, today: day))
+            seen.insert(memory.id)
+        }
+        #expect(seen == [a.id, b.id, c.id])
+        #expect(WidgetContent.onThisDay(self.payload(random: [today]), today: 20_261_123) == .empty)
     }
 
     @Test func randomShowsThePickOrTheFirst() {

@@ -6,9 +6,12 @@ public enum WidgetContent {
         /// The gallery, loading, nothing written yet or a day the app hasn't worked out: no memory.
         case placeholder
         case locked
-        /// Nothing on this day yet.
+        /// Nothing on this day yet, nor anything from before.
         case empty
         case memory(WidgetPayload.Day)
+        /// Nothing on this day in earlier years: a moment from before, so nobody waits a year (Andrew, 2026-12-02).
+        /// `today` for saying how long ago.
+        case before(WidgetPayload.Memory, today: Int)
     }
 
     public enum Random: Equatable, Sendable {
@@ -20,11 +23,15 @@ public enum WidgetContent {
         case memory(WidgetPayload.Memory, canSwap: Bool)
     }
 
-    public static func onThisDay(_ payload: WidgetPayload?, today: Int) -> OnThisDay {
+    /// `hour` turns the moment from before: another one each hour, the same one all through it.
+    public static func onThisDay(_ payload: WidgetPayload?, today: Int, hour: Int = 0) -> OnThisDay {
         guard let payload else { return .placeholder }
         if payload.isLocked { return .locked }
         guard (payload.firstDay...payload.lastDay).contains(today) else { return .placeholder }
-        return payload.onThisDay.first { $0.today == today }.map(OnThisDay.memory) ?? .empty
+        if let day = payload.onThisDay.first(where: { $0.today == today }) { return .memory(day) }
+        let earlier = payload.random.filter { $0.day < today }
+        guard !earlier.isEmpty else { return .empty }
+        return .before(earlier[(today % 1_000 * 24 + hour) % earlier.count], today: today)
     }
 
     public static func random(_ payload: WidgetPayload?, pick: UUID?) -> Random {

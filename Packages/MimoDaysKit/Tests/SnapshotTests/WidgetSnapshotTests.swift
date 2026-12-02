@@ -46,6 +46,22 @@ import WidgetFeature
         )
     }
 
+    /// Nothing on this day in earlier years: a moment from before (Andrew, 2026-12-02).
+    @Test func aMomentFromBefore() {
+        let board = HomeScreen {
+            HStack(spacing: 14) {
+                Small { OnThisDayWidgetView(content: .before(photo, today: 20_261_124), isMedium: false, image: picture) }
+                Small { OnThisDayWidgetView(content: .before(video, today: 20_261_124), isMedium: false, image: nil) }
+            }
+            Medium { OnThisDayWidgetView(content: .before(photo, today: 20_261_124), isMedium: true, image: picture) }
+        }
+        assertScreenSnapshots(
+            of: board,
+            variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .dark), SnapshotVariant(.iPhone, .light, .accessibilityExtraLarge)]
+                + SnapshotVariant.languages
+        )
+    }
+
     @Test func wordsEmptyAndLocked() {
         let board = HomeScreen {
             HStack(spacing: 14) {

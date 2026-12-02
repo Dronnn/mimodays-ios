@@ -1,6 +1,7 @@
 @testable import AppFeature
 import CoreHaptics
 import Foundation
+import Core
 import Testing
 
 /// N17 CC05: each milestone once, on its own screen; an update doesn't celebrate what was reached before it.
@@ -31,6 +32,22 @@ struct CelebrationTests {
         #expect(!log.claim(.firstMoment, among: Celebration.today, first, now: now, calendar: calendar), "another window")
         #expect(due(.init(moments: 9, surprises: 1)) == nil)
         #expect(due(.init(moments: 10, surprises: 1)) == .moments10)
+    }
+
+    /// O10 says it already: the first moment from onboarding gets no confetti, the next milestone still does.
+    @Test func onboardingsFirstMomentIsHadAlready() {
+        _ = due(.init())
+        log.had(.firstMoment)
+        #expect(due(.init(moments: 1)) == nil)
+        #expect(due(.init(moments: 10)) == .moments10)
+    }
+
+    @Test func theFirstMomentOfOnboardingTellsTheLog() {
+        var told = false
+        let flow = OnboardingFlow(permissions: PresetPermissionService(status: .granted), store: InMemoryOnboardingStore())
+        flow.firstMomentCelebrated = { told = true }
+        flow.firstMomentSaved(SavedMoment(photo: .placeholder, selfie: nil, capturedAt: now))
+        #expect(told)
     }
 
     @Test func moviesOnlyOnExportReady() {

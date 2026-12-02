@@ -97,7 +97,7 @@ public struct RootView: View {
             separatesWindow: true
         ))
         _home = State(initialValue: Home(preferences: dependencies.homePreferences))
-        let flow = Self.onboardingFlow(context: dependencies.modelContainer.mainContext, permissions: dependencies.permissions, surprises: surprises)
+        let flow = Self.onboardingFlow(context: dependencies.modelContainer.mainContext, permissions: dependencies.permissions, surprises: surprises, celebrations: dependencies.celebrations)
         let showsOnboarding = !dependencies.skipsOnboarding && !flow.isCompleted
         _onboarding = State(initialValue: showsOnboarding ? flow : nil)
         whatsNew = dependencies.whatsNewPreferences
@@ -229,8 +229,12 @@ public struct RootView: View {
         }
     }
 
-    private static func onboardingFlow(context: ModelContext, permissions: any PermissionService, surprises: SurpriseCoordinator) -> OnboardingFlow {
-        OnboardingFlow(permissions: permissions, store: SwiftDataOnboardingStore(context: context), surprises: OnboardingSurprises(surprises))
+    private static func onboardingFlow(
+        context: ModelContext, permissions: any PermissionService, surprises: SurpriseCoordinator, celebrations: CelebrationLog?
+    ) -> OnboardingFlow {
+        let flow = OnboardingFlow(permissions: permissions, store: SwiftDataOnboardingStore(context: context), surprises: OnboardingSurprises(surprises))
+        flow.firstMomentCelebrated = { celebrations?.had(.firstMoment) }
+        return flow
     }
 
     /// S08: everything is gone, so MimoDays starts again from onboarding with nothing open.
@@ -269,7 +273,7 @@ public struct RootView: View {
         mosaic.refresh()
         Task { await today.refresh() }
         closeWhatsNew()
-        onboarding = Self.onboardingFlow(context: memories.library.context, permissions: permissions, surprises: surprises)
+        onboarding = Self.onboardingFlow(context: memories.library.context, permissions: permissions, surprises: surprises, celebrations: celebrations)
     }
 
     /// DD04 has gone: what its Continue chose opens now.
@@ -300,7 +304,7 @@ public struct RootView: View {
     private func replayOnboarding() {
         closeWhatsNew()
         router.isSettingsPresented = false
-        let flow = Self.onboardingFlow(context: memories.library.context, permissions: permissions, surprises: surprises)
+        let flow = Self.onboardingFlow(context: memories.library.context, permissions: permissions, surprises: surprises, celebrations: celebrations)
         flow.restart()
         onboarding = flow
     }

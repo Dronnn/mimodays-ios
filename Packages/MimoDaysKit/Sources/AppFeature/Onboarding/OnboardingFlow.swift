@@ -90,6 +90,8 @@ final class OnboardingFlow {
     /// Whether iOS lets the reminders through: O10 promises a surprise only then.
     private(set) var remindersAllowed = false
     private(set) var isCompleted = false
+    /// N17: O10 says "Your first moment is here." already, so Today's confetti doesn't say it again (Andrew, 2026-12-02).
+    var firstMomentCelebrated: () -> Void = {}
 
     private let permissions: any PermissionService
     private let store: any OnboardingStore
@@ -236,6 +238,7 @@ final class OnboardingFlow {
         firstMoment = moment
         capture = nil
         isCompleted = true
+        firstMomentCelebrated()
         step = .firstMomentSaved
         // Relaunched after the reminders step, or allowed in Settings since.
         Task { remindersAllowed = await permissions.status(of: .notifications).isUsable }

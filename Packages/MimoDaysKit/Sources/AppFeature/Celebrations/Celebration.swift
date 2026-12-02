@@ -110,6 +110,11 @@ struct CelebrationLog {
         return true
     }
 
+    /// Had elsewhere (O10's first moment): never celebrated on its own.
+    func had(_ celebration: Celebration) {
+        mark([celebration])
+    }
+
     private func mark(_ celebrations: [Celebration]) {
         let done = defaults.stringArray(forKey: Self.doneKey) ?? []
         defaults.set(Array(Set(done + celebrations.map(\.rawValue))).sorted(), forKey: Self.doneKey)

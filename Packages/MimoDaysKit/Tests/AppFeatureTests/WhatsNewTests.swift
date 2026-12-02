@@ -2,7 +2,7 @@
 import Foundation
 import Testing
 
-/// §V17 LL03: What's new shows once after the 1.0.7 update.
+/// §V17 LL03 / R03: What's new shows once after an update (now 1.0.8).
 @MainActor
 struct WhatsNewTests {
     @Test func isDueUntilSeenAndStaysSeen() throws {
@@ -17,6 +17,7 @@ struct WhatsNewTests {
 
     @Test func anEarlierReleaseSeenIsStillDue() {
         #expect(WhatsNewSettings(seenRelease: "1.0.6").isDue)
+        #expect(WhatsNewSettings(seenRelease: "1.0.7").isDue, "1.0.7's was seen: 1.0.8's still shows")
         #expect(!WhatsNewSettings(seenRelease: WhatsNewSettings.release).isDue)
     }
 

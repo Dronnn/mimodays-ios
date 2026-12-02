@@ -23,7 +23,7 @@ struct LaunchConfigurationTests {
     @Test func footageAndLinkRoundTrip() {
         let configuration = LaunchConfiguration(
             isUITesting: true, demoFootage: URL(filePath: "/Users/me/clips", directoryHint: .isDirectory),
-            openURL: URL(string: "mimodays://capture?prompt=6F1C2B3A-0000-4000-8000-000000000001")
+            openURL: URL(string: "mimodays://capture?prompt=6F1C2B3A-0000-4000-8000-000000000001"), measuresCPU: true
         )
         #expect(LaunchConfiguration(arguments: ["MimoDays"] + configuration.arguments) == configuration)
     }

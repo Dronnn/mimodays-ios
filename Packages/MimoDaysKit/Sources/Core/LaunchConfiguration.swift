@@ -31,6 +31,7 @@ public struct LaunchConfiguration: Equatable, Sendable {
     public static let brokenStoreArgument = "-broken-store"
     public static let whatsNewArgument = "-whats-new"
     public static let journalingArgument = "-journaling"
+    public static let cpuProbeArgument = "-cpu-probe"
 
     public var isUITesting: Bool
     public var skipsOnboarding: Bool
@@ -49,6 +50,8 @@ public struct LaunchConfiguration: Equatable, Sendable {
     public var showsWhatsNew: Bool
     /// What Apple's Journaling Suggestions picker hands back, where it can't run (the simulator; UI tests only).
     public var journaling: JournalingFixture?
+    /// The app reports its CPU time to the idle CPU tests (UI tests only).
+    public var measuresCPU: Bool
 
     /// A stand-in for the suggestion picked in Apple's picker.
     public enum JournalingFixture: String, Sendable {
@@ -66,7 +69,7 @@ public struct LaunchConfiguration: Equatable, Sendable {
         isUITesting: Bool, skipsOnboarding: Bool = false, usesFakeCamera: Bool = false,
         seed: Seed? = nil, permissions: PermissionStatus? = nil, surpriseTap: SurpriseTap? = nil, demoFootage: URL? = nil,
         openURL: URL? = nil, breaksStore: Bool = false, showsWhatsNew: Bool = false,
-        journaling: JournalingFixture? = nil
+        journaling: JournalingFixture? = nil, measuresCPU: Bool = false
     ) {
         self.isUITesting = isUITesting
         self.skipsOnboarding = skipsOnboarding
@@ -79,6 +82,7 @@ public struct LaunchConfiguration: Equatable, Sendable {
         self.breaksStore = breaksStore
         self.showsWhatsNew = showsWhatsNew
         self.journaling = journaling
+        self.measuresCPU = measuresCPU
     }
 
     public init(arguments: [String] = ProcessInfo.processInfo.arguments) {
@@ -93,6 +97,7 @@ public struct LaunchConfiguration: Equatable, Sendable {
         breaksStore = arguments.contains(Self.brokenStoreArgument)
         showsWhatsNew = arguments.contains(Self.whatsNewArgument)
         journaling = Self.value(after: Self.journalingArgument, in: arguments).flatMap(JournalingFixture.init(rawValue:))
+        measuresCPU = arguments.contains(Self.cpuProbeArgument)
     }
 
     /// Launch arguments that reproduce this configuration, for `XCUIApplication.launchArguments`.
@@ -109,6 +114,7 @@ public struct LaunchConfiguration: Equatable, Sendable {
         if breaksStore { result.append(Self.brokenStoreArgument) }
         if showsWhatsNew { result.append(Self.whatsNewArgument) }
         if let journaling { result += [Self.journalingArgument, journaling.rawValue] }
+        if measuresCPU { result.append(Self.cpuProbeArgument) }
         return result
     }
 

@@ -15,6 +15,7 @@ struct MimoDaysApp: App {
             UIView.setAnimationsEnabled(false)
         }
         dependencies = try? AppDependencies(configuration: configuration)
+        if configuration.isUITesting, configuration.measuresCPU { CPUProbe.install() }
     }
 
     var body: some Scene {

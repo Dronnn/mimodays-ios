@@ -51,10 +51,12 @@ jobs:
             filter: >-
               -only-testing:MimoDaysUITests/CameraUITests -only-testing:MimoDaysUITests/AccessibilityUITests
               -only-testing:MimoDaysUITests/TodayUITests -only-testing:MimoDaysUITests/MapUITests
+              -only-testing:MimoDaysUITests/IdleCPUUITests
           - shard: 2
             filter: >-
               -skip-testing:MimoDaysUITests/CameraUITests -skip-testing:MimoDaysUITests/AccessibilityUITests
               -skip-testing:MimoDaysUITests/TodayUITests -skip-testing:MimoDaysUITests/MapUITests
+              -skip-testing:MimoDaysUITests/IdleCPUUITests
     steps:
       - uses: actions/checkout@v4
       - name: Select Xcode 27.2

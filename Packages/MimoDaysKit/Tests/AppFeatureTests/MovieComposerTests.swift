@@ -260,6 +260,18 @@ struct MovieComposerTests {
         }
     }
 
+    /// Codex review: the hold is the frame on screen at the trim's end, not a slice starting on the frame before it.
+    @Test func theHeldFrameIsTheOneOnScreenAtTheEnd() {
+        let mid = MovieComposer.lastFrame(endingAt: 0.55, origin: 0, rate: 10, from: 0)
+        #expect(abs(mid.start.seconds - 0.5) < 0.001 && abs(mid.end.seconds - 0.55) < 0.001)
+        let onEdge = MovieComposer.lastFrame(endingAt: 0.6, origin: 0, rate: 10, from: 0)
+        #expect(abs(onEdge.start.seconds - 0.5) < 0.001)
+        let late = MovieComposer.lastFrame(endingAt: 0.62, origin: 0.1, rate: 10, from: 0.1)
+        #expect(abs(late.start.seconds - 0.6) < 0.001)
+        let short = MovieComposer.lastFrame(endingAt: 0.03, origin: 0, rate: 10, from: 0)
+        #expect(short.start.seconds == 0)
+    }
+
     @Test func aFadeDipsThroughBlack() async throws {
         let ids = try await save(2)
         let project = try project(ids)

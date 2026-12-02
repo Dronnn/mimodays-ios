@@ -142,25 +142,28 @@ public protocol VoiceTranscriber: Sendable {
     func transcribe(_ url: URL) async -> String?
 }
 
-/// SpeechTranscriber, iOS 26 and later (Andrew, 2026-11-13: older systems get no transcript).
+/// SpeechAnalyzer, iOS 26 and later (Andrew, 2026-11-13: older systems get no transcript).
 public struct OnDeviceTranscriber: VoiceTranscriber {
-    private let locale: Locale
+    /// The languages to try, in order (Andrew, 2026-12-02): MimoDays' own, then the iPhone's.
+    private let locales: @Sendable () -> [Locale]
 
-    public init(locale: Locale = .current) {
-        self.locale = locale
+    public init(locales: @escaping @Sendable () -> [Locale] = {
+        [AppLanguage.shared.locale, Locale(identifier: AppLanguage.shared.systemCode)]
+    }) {
+        self.locales = locales
     }
 
     public func prepare() async {
-        guard #available(iOS 26, *), let transcriber = await Self.transcriber(for: locale) else { return }
-        _ = try? await AssetInventory.assetInstallationRequest(supporting: [transcriber])?.downloadAndInstall()
+        guard #available(iOS 26, *), let model = await TranscriptionModel.make(for: locales()) else { return }
+        _ = try? await AssetInventory.assetInstallationRequest(supporting: [model.module])?.downloadAndInstall()
     }
 
     public func transcribe(_ url: URL) async -> String? {
-        guard #available(iOS 26, *), let transcriber = await Self.transcriber(for: locale),
-              await AssetInventory.status(forModules: [transcriber]) == .installed,
+        guard #available(iOS 26, *), let model = await TranscriptionModel.make(for: locales()),
+              await AssetInventory.status(forModules: [model.module]) == .installed,
               let file = try? AVAudioFile(forReading: url) else { return nil }
-        let analyzer = SpeechAnalyzer(modules: [transcriber])
-        let words = Task { try await transcriber.results.reduce(into: "") { $0 += String($1.text.characters) } }
+        let analyzer = SpeechAnalyzer(modules: [model.module])
+        let words = model.words()
         do {
             if let end = try await analyzer.analyzeSequence(from: file) {
                 try await analyzer.finalizeAndFinish(through: end)
@@ -173,11 +176,50 @@ public struct OnDeviceTranscriber: VoiceTranscriber {
         let text = (try? await words.value)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return text.isEmpty ? nil : text
     }
+}
 
-    @available(iOS 26, *)
-    private static func transcriber(for locale: Locale) async -> SpeechTranscriber? {
-        guard SpeechTranscriber.isAvailable, let supported = await SpeechTranscriber.supportedLocale(equivalentTo: locale) else { return nil }
-        return SpeechTranscriber(locale: supported, preset: .transcription)
+/// The speech model where iOS has it for the language (9 of ours), else the dictation model (17 with it). Both run
+/// on this iPhone and iOS downloads them itself, so MimoDays doesn't grow (Andrew, 2026-12-02).
+@available(iOS 26, *)
+private enum TranscriptionModel {
+    case speech(SpeechTranscriber)
+    case dictation(DictationTranscriber)
+
+    /// The first language either model has; a language comes before the model.
+    static func make(for locales: [Locale]) async -> Self? {
+        for locale in locales {
+            if SpeechTranscriber.isAvailable, let supported = await SpeechTranscriber.supportedLocale(equivalentTo: locale) {
+                return .speech(SpeechTranscriber(locale: supported, preset: .transcription))
+            }
+            if let supported = await DictationTranscriber.supportedLocale(equivalentTo: locale) {
+                return .dictation(DictationTranscriber(locale: supported, preset: .longDictation))
+            }
+        }
+        return nil
+    }
+
+    var module: any SpeechModule {
+        switch self {
+        case let .speech(transcriber): transcriber
+        case let .dictation(transcriber): transcriber
+        }
+    }
+
+    func words() -> Task<String, any Error> {
+        switch self {
+        case let .speech(transcriber):
+            Task { try await transcriber.results.reduce(into: "") { $0 += String($1.text.characters) } }
+        case let .dictation(transcriber):
+            Task { try await transcriber.results.reduce(into: "") { $0 = TranscriptPieces.join($0, String($1.text.characters)) } }
+        }
+    }
+}
+
+/// Dictation hands over its sentences one by one; they're put together with a space where neither side has one.
+enum TranscriptPieces {
+    static func join(_ text: String, _ piece: String) -> String {
+        guard let last = text.last, let first = piece.first, !last.isWhitespace, !first.isWhitespace else { return text + piece }
+        return text + " " + piece
     }
 }
 

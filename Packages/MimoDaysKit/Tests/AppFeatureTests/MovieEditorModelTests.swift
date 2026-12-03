@@ -42,6 +42,9 @@ struct MovieEditorModelTests {
         return ids
     }
 
+    /// Long enough that a busy CI runner can't play it through before the microphone starts (N6: 5 s did).
+    private func longMovie() async throws -> [UUID] { try await save(12) }
+
     private func editor(_ ids: [UUID], voice: VoiceServices = .simulated) throws -> MovieEditorModel {
         let project = try movies.create(
             title: "October 2026", source: MovieSourceRule(kind: .selection, momentIDs: ids), length: .full,
@@ -411,7 +414,7 @@ struct MovieEditorModelTests {
     /// The microphone takes a moment to start while the movie already plays: the voice goes where the movie was once it
     /// had started, not before.
     @Test func theVoiceGoesWhereTheMovieWasOnceTheMicrophoneStarted() async throws {
-        let ids = try await save(2)
+        let ids = try await longMovie()
         let recorderClock = TestDateProvider()
         let spy = SpyRecorder(now: recorderClock.now)
         let model = try editor(ids, voice: VoiceServices(makeRecorder: { spy }, transcriber: SimulatedTranscriber()))
@@ -431,7 +434,7 @@ struct MovieEditorModelTests {
 
     /// The movie plays to its end: the take is done there and kept.
     @Test func theMoviesEndFinishesTheTake() async throws {
-        let ids = try await save(2)
+        let ids = try await longMovie()
         let recorderClock = TestDateProvider()
         let model = try editor(ids, voice: VoiceServices(makeRecorder: { SimulatedVoiceRecorder(now: recorderClock.now) }, transcriber: SimulatedTranscriber()))
         let take = try #require(model.newVoiceover())
@@ -445,7 +448,7 @@ struct MovieEditorModelTests {
     /// The movie reached its end while the microphone started: nothing to record over, so nothing is kept and
     /// everything is as it was.
     @Test func aMovieThatEndedAsTheMicrophoneStartedKeepsNothing() async throws {
-        let ids = try await save(2)
+        let ids = try await longMovie()
         let spy = SpyRecorder()
         let model = try editor(ids, voice: VoiceServices(makeRecorder: { spy }, transcriber: SimulatedTranscriber()))
         spy.onStart = {
@@ -482,7 +485,7 @@ struct MovieEditorModelTests {
     /// Export pushed over the editor (or the editor left) while a take records: it ends there, kept, and coming back
     /// doesn't pick it up again.
     @Test func closingTheEditorFinishesTheTake() async throws {
-        let ids = try await save(2)
+        let ids = try await longMovie()
         let recorderClock = TestDateProvider()
         let model = try editor(ids, voice: VoiceServices(makeRecorder: { SimulatedVoiceRecorder(now: recorderClock.now) }, transcriber: SimulatedTranscriber()))
         let take = try #require(model.newVoiceover())

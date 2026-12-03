@@ -61,7 +61,15 @@ final class EditMomentModel: Identifiable, PlaceChoosing {
     private let voiceServices: VoiceServices
     private let places: PlaceServices
     private var transcription: Task<Void, Never>?
-    @ObservationIgnored let voicePlayer = AVPlayer()
+    /// Made on the first play, not with the screen: every AVPlayer starts its own playback machinery at once, and most
+    /// screens never play their voice note (snapshot runs made hundreds and ran out of threads).
+    @ObservationIgnored private var madeVoicePlayer: AVPlayer?
+    var voicePlayer: AVPlayer {
+        if let madeVoicePlayer { return madeVoicePlayer }
+        let player = AVPlayer()
+        madeVoicePlayer = player
+        return player
+    }
     @ObservationIgnored private var voiceClock: Any?
     @ObservationIgnored private var voiceEnd: (any NSObjectProtocol)?
     private let logger = Logger(subsystem: "MimoDays", category: "EditMoment")
@@ -194,9 +202,9 @@ final class EditMomentModel: Identifiable, PlaceChoosing {
     }
 
     func stopVoice() {
-        voicePlayer.pause()
-        voicePlayer.replaceCurrentItem(with: nil)
-        if let voiceClock { voicePlayer.removeTimeObserver(voiceClock) }
+        madeVoicePlayer?.pause()
+        madeVoicePlayer?.replaceCurrentItem(with: nil)
+        if let voiceClock { madeVoicePlayer?.removeTimeObserver(voiceClock) }
         voiceClock = nil
         if let voiceEnd { NotificationCenter.default.removeObserver(voiceEnd) }
         voiceEnd = nil

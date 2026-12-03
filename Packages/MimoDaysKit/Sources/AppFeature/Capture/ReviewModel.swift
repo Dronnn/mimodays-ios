@@ -96,7 +96,15 @@ final class ReviewModel {
     private(set) var playsVoice = false
     /// The voice note being recorded, while its sheet is up.
     @ObservationIgnored private weak var voiceRecording: VoiceRecording?
-    let voicePlayer = AVPlayer()
+    /// Made on the first play, not with the screen: every AVPlayer starts its own playback machinery at once, and most
+    /// screens never play their voice note (snapshot runs made hundreds and ran out of threads).
+    @ObservationIgnored private var madeVoicePlayer: AVPlayer?
+    var voicePlayer: AVPlayer {
+        if let madeVoicePlayer { return madeVoicePlayer }
+        let player = AVPlayer()
+        madeVoicePlayer = player
+        return player
+    }
     private var voiceEndObserver: (any NSObjectProtocol)?
     private var transcription: Task<Void, Never>?
 
@@ -298,8 +306,8 @@ final class ReviewModel {
     }
 
     func stopVoice() {
-        voicePlayer.pause()
-        voicePlayer.replaceCurrentItem(with: nil)
+        madeVoicePlayer?.pause()
+        madeVoicePlayer?.replaceCurrentItem(with: nil)
         playsVoice = false
         // Its item is gone: the observer for its end goes too, not left behind with each Review (rev-capture).
         if let voiceEndObserver { NotificationCenter.default.removeObserver(voiceEndObserver) }
@@ -308,8 +316,8 @@ final class ReviewModel {
 
     /// How much of the voice note has played, 0...1.
     var voiceProgress: Double {
-        guard let voice, voice.duration > 0, voicePlayer.currentItem != nil else { return 0 }
-        return min(1, max(0, voicePlayer.currentTime().seconds / voice.duration))
+        guard let voice, voice.duration > 0, let player = madeVoicePlayer, player.currentItem != nil else { return 0 }
+        return min(1, max(0, player.currentTime().seconds / voice.duration))
     }
 
     var hasSelfie: Bool { capture.selfieURL != nil }

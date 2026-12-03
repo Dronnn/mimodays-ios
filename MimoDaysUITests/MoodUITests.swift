@@ -52,4 +52,14 @@ final class MoodUITests: XCTestCase {
         app.buttons["textMoment.cancel"].tap()
         XCTAssertTrue(app.buttons["today.addMoment"].waitForExistence(timeout: 5))
     }
+
+    /// Add a moment › Import from Photos opens Photos' own picker; cancelling it returns to Today.
+    @MainActor
+    func testImportOpensThePhotosPicker() {
+        openAddMoment("addMoment.import")
+        let cancel = app.buttons["Cancel"]
+        XCTAssertTrue(cancel.waitForExistence(timeout: 10))
+        cancel.tap()
+        XCTAssertTrue(app.buttons["today.addMoment"].waitForExistence(timeout: 5))
+    }
 }

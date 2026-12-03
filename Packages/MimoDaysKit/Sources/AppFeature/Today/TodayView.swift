@@ -38,6 +38,7 @@ struct TodayView: View {
     @State private var todayWindow = WindowProbe.Holder()
     /// N17: the celebration on show.
     @State private var celebrating: Celebration?
+    @State private var importsPhotos = false
 
     var body: some View {
         ScrollView {
@@ -51,6 +52,7 @@ struct TodayView: View {
         .background(ColorToken.canvas.color.ignoresSafeArea())
         .permissionExplainers(asker)
         .photoDaySuggestions(day: $photosDay)
+        .photoImport(isPresented: $importsPhotos)
         .toolbar(.hidden, for: .navigationBar)
         .navigationTitle(Text("Today", bundle: .module))
         .memoriesDestinations(thisYear: Calendar.current.component(.year, from: model.now))
@@ -288,8 +290,8 @@ struct TodayView: View {
         }
     }
 
-    /// DD01/DD02: "+ Add a moment" under the camera; its menu writes one (P8.11), logs a mood (P3c) or opens Journaling
-    /// Suggestions (P8.12).
+    /// DD01/DD02: "+ Add a moment" under the camera; its menu writes one (P8.11), logs a mood (P3c), imports from Photos
+    /// or opens Journaling Suggestions (P8.12).
     private var addMoment: some View {
         Menu {
             Button { router.open(.write) } label: {
@@ -301,6 +303,10 @@ struct TodayView: View {
                 Label { Text("Log a mood", bundle: .module) } icon: { Icon.glyphMood.image }
             }
             .accessibilityIdentifier("addMoment.mood")
+            Button { importsPhotos = true } label: {
+                Label { Text("Import from Photos", bundle: .module) } icon: { Icon.glyphPhotos.image }
+            }
+            .accessibilityIdentifier("addMoment.import")
             if router.offersJournaling {
                 Button { router.isPickingJournaling = true } label: {
                     Label {

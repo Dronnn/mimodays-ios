@@ -137,7 +137,7 @@ final class MapModel {
                 return MapMoment(
                     item: MemoryItem(
                         id: moment.id, localDay: moment.localDay, capturedAt: moment.capturedAt, timeZoneID: moment.timeZoneID,
-                        mediaType: moment.mediaType, origin: moment.origin, isFavorite: moment.isFavorite
+                        mediaType: moment.mediaType, origin: moment.origin, isFavorite: moment.isFavorite, paperMood: moment.paperMood
                     ),
                     latitude: latitude, longitude: longitude, place: location.placeLabel
                 )

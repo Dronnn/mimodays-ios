@@ -1,32 +1,38 @@
 import SwiftUI
+import UIKit
 
 /// §W7 MD06: our own five mood faces (Andrew, 2026-12-03), in place of the system emoji. Drawn on a 120×120 grid
-/// from the Penpot paths; the lines thicken with the size, so a 22 pt chip face reads like a 150 pt card face.
+/// from the Penpot paths; the lines thicken with the size, so a 22 pt chip face reads like a 150 pt card face. The same
+/// marks draw the SwiftUI face and a movie's mood card (`draw(_:in:rect:)`).
 public struct MoodFace: View {
     public enum Kind: CaseIterable, Sendable {
         case joyful, calm, okay, low, heavy
 
-        /// The face's fill, also a mood-only moment's card and tile colour (lightened there).
-        public var color: Color {
+        /// The face's fill.
+        var fillHex: UInt32 {
             switch self {
-            case .joyful: Color(hex: 0xF7BE78)
-            case .calm: Color(hex: 0xB2C596)
-            case .okay: Color(hex: 0xF8D7C3)
-            case .low: Color(hex: 0xD8DBC1)
-            case .heavy: Color(hex: 0xCDBDB8)
+            case .joyful: 0xF7BE78
+            case .calm: 0xB2C596
+            case .okay: 0xF8D7C3
+            case .low: 0xD8DBC1
+            case .heavy: 0xCDBDB8
             }
         }
 
-        /// The paper behind a mood-only moment: the face's colour washed out (MD04 #E4EAD7 for Calm).
-        public var paper: Color {
+        /// The paper behind a mood alone: the face's colour washed out (MD04 #E4EAD7 for Calm).
+        var paperHex: UInt32 {
             switch self {
-            case .joyful: Color(hex: 0xFBE3C4)
-            case .calm: Color(hex: 0xE4EAD7)
-            case .okay: Color(hex: 0xFBEADF)
-            case .low: Color(hex: 0xECEDE0)
-            case .heavy: Color(hex: 0xE8DEDB)
+            case .joyful: 0xFBE3C4
+            case .calm: 0xE4EAD7
+            case .okay: 0xFBEADF
+            case .low: 0xECEDE0
+            case .heavy: 0xE8DEDB
             }
         }
+
+        public var color: Color { Color(hex: fillHex) }
+        public var paper: Color { Color(hex: paperHex) }
+        public var paperUIColor: UIColor { MoodFace.uiColor(paperHex) }
     }
 
     let kind: Kind
@@ -41,62 +47,102 @@ public struct MoodFace: View {
             let k = side / 120
             context.translateBy(x: (size.width - side) / 2, y: (size.height - side) / 2)
             context.scaleBy(x: k, y: k)
-            // Strokes are drawn in grid units, so they scale with the face; never thinner than about 0.8 pt.
-            func width(_ grid: CGFloat) -> CGFloat { max(grid, 0.8 / k) }
-            let line = StrokeStyle(lineWidth: width(6), lineCap: .round, lineJoin: .round)
-            let ink = GraphicsContext.Shading.color(Self.plum)
-
-            let blob = Self.blob
-            context.fill(blob, with: .color(kind.color))
-            context.stroke(blob, with: .color(Self.cream), lineWidth: width(4))
-
-            switch kind {
-            case .joyful:
-                context.stroke(Self.arc(37, 55, 44, 43, 51, 55), with: ink, style: line)
-                context.stroke(Self.arc(69, 55, 76, 43, 83, 55), with: ink, style: line)
-                var mouth = Self.arc(38, 67, 60, 98, 82, 67)
-                mouth.closeSubpath()
-                context.fill(mouth, with: ink)
-                context.stroke(mouth, with: ink, style: StrokeStyle(lineWidth: width(5), lineJoin: .round))
-                Self.cheeks(in: context, y: 71, opacity: 0.45)
-                var ticks = Path()
-                ticks.move(to: CGPoint(x: 101, y: 15)); ticks.addLine(to: CGPoint(x: 107, y: 7))
-                ticks.move(to: CGPoint(x: 109, y: 23)); ticks.addLine(to: CGPoint(x: 118, y: 20))
-                ticks.move(to: CGPoint(x: 95, y: 10)); ticks.addLine(to: CGPoint(x: 95, y: 2))
-                context.stroke(ticks, with: .color(Self.coral), style: StrokeStyle(lineWidth: width(4), lineCap: .round))
-            case .calm:
-                context.stroke(Self.arc(37, 54, 44, 62, 51, 54), with: ink, style: line)
-                context.stroke(Self.arc(69, 54, 76, 62, 83, 54), with: ink, style: line)
-                context.stroke(Self.arc(48, 76, 60, 85, 72, 76), with: ink, style: line)
-                Self.cheeks(in: context, y: 69, opacity: 0.3)
-            case .okay:
-                Self.eyes(in: context, y: 54)
-                context.stroke(Self.arc(47, 77, 60, 80, 73, 77), with: ink, style: line)
-            case .low:
-                Self.eyes(in: context, y: 58)
-                context.stroke(Self.arc(48, 82, 60, 76, 72, 82), with: ink, style: line)
-            case .heavy:
-                context.stroke(Self.arc(37, 57, 44, 62, 51, 58), with: ink, style: line)
-                context.stroke(Self.arc(69, 58, 76, 62, 83, 57), with: ink, style: line)
-                var brows = Path()
-                brows.move(to: CGPoint(x: 36, y: 48)); brows.addLine(to: CGPoint(x: 50, y: 43))
-                brows.move(to: CGPoint(x: 70, y: 43)); brows.addLine(to: CGPoint(x: 84, y: 48))
-                context.stroke(brows, with: ink, style: line)
-                context.stroke(Self.arc(46, 85, 60, 74, 74, 85), with: ink, style: line)
-                var tear = Path()
-                tear.move(to: CGPoint(x: 88, y: 63))
-                tear.addQuadCurve(to: CGPoint(x: 88, y: 76), control: CGPoint(x: 93, y: 71))
-                tear.addQuadCurve(to: CGPoint(x: 88, y: 63), control: CGPoint(x: 83, y: 71))
-                context.fill(tear, with: .color(Color(hex: 0x9FB6C9)))
+            for mark in Self.marks(kind) {
+                let color = Color(hex: mark.hex).opacity(mark.opacity)
+                if mark.fillsPath { context.fill(mark.path, with: .color(color)) }
+                if let width = mark.lineWidth {
+                    // Grid units, so they scale with the face; never thinner than about 0.8 pt.
+                    context.stroke(mark.path, with: .color(color), style: StrokeStyle(lineWidth: max(width, 0.8 / k), lineCap: mark.cap, lineJoin: .round))
+                }
             }
         }
         .aspectRatio(1, contentMode: .fit)
         .accessibilityHidden(true)
     }
 
-    private static let plum = Color(hex: 0x4A2734)
-    private static let cream = Color(hex: 0xFBF6EF)
-    private static let coral = Color(hex: 0xED7342)
+    /// The face in a Core Graphics context, for pictures drawn without SwiftUI (a movie's mood card).
+    public static func draw(_ kind: Kind, in context: CGContext, rect: CGRect) {
+        let side = min(rect.width, rect.height)
+        let k = side / 120
+        context.saveGState()
+        context.translateBy(x: rect.minX + (rect.width - side) / 2, y: rect.minY + (rect.height - side) / 2)
+        context.scaleBy(x: k, y: k)
+        for mark in marks(kind) {
+            let color = uiColor(mark.hex).withAlphaComponent(mark.opacity).cgColor
+            if mark.fillsPath {
+                context.addPath(mark.path.cgPath)
+                context.setFillColor(color)
+                context.fillPath()
+            }
+            if let width = mark.lineWidth {
+                context.addPath(mark.path.cgPath)
+                context.setStrokeColor(color)
+                context.setLineWidth(max(width, 0.8 / k))
+                context.setLineCap(mark.cap)
+                context.setLineJoin(.round)
+                context.strokePath()
+            }
+        }
+        context.restoreGState()
+    }
+
+    /// The words on a mood's paper, plum in both appearances.
+    public static let ink = Color(hex: 0x2A1B21)
+    public static let inkUIColor = uiColor(0x2A1B21)
+
+    private static let plum: UInt32 = 0x4A2734
+    private static let cream: UInt32 = 0xFBF6EF
+    private static let coral: UInt32 = 0xED7342
+
+    /// One shape of a face: filled, stroked (in grid units), or both.
+    private struct Mark {
+        let path: Path
+        var hex: UInt32
+        var opacity: Double = 1
+        var fillsPath = false
+        var lineWidth: CGFloat?
+        var cap: CGLineCap = .round
+    }
+
+    private static func marks(_ kind: Kind) -> [Mark] {
+        var marks = [
+            Mark(path: blob, hex: kind.fillHex, fillsPath: true),
+            Mark(path: blob, hex: cream, lineWidth: 4),
+        ]
+        func line(_ path: Path) -> Mark { Mark(path: path, hex: plum, lineWidth: 6) }
+        switch kind {
+        case .joyful:
+            marks += [line(arc(37, 55, 44, 43, 51, 55)), line(arc(69, 55, 76, 43, 83, 55))]
+            var mouth = arc(38, 67, 60, 98, 82, 67)
+            mouth.closeSubpath()
+            marks.append(Mark(path: mouth, hex: plum, fillsPath: true, lineWidth: 5))
+            marks += cheeks(y: 71, opacity: 0.45)
+            var ticks = Path()
+            ticks.move(to: CGPoint(x: 101, y: 15)); ticks.addLine(to: CGPoint(x: 107, y: 7))
+            ticks.move(to: CGPoint(x: 109, y: 23)); ticks.addLine(to: CGPoint(x: 118, y: 20))
+            ticks.move(to: CGPoint(x: 95, y: 10)); ticks.addLine(to: CGPoint(x: 95, y: 2))
+            marks.append(Mark(path: ticks, hex: coral, lineWidth: 4))
+        case .calm:
+            marks += [line(arc(37, 54, 44, 62, 51, 54)), line(arc(69, 54, 76, 62, 83, 54)), line(arc(48, 76, 60, 85, 72, 76))]
+            marks += cheeks(y: 69, opacity: 0.3)
+        case .okay:
+            marks += eyes(y: 54) + [line(arc(47, 77, 60, 80, 73, 77))]
+        case .low:
+            marks += eyes(y: 58) + [line(arc(48, 82, 60, 76, 72, 82))]
+        case .heavy:
+            marks += [line(arc(37, 57, 44, 62, 51, 58)), line(arc(69, 58, 76, 62, 83, 57))]
+            var brows = Path()
+            brows.move(to: CGPoint(x: 36, y: 48)); brows.addLine(to: CGPoint(x: 50, y: 43))
+            brows.move(to: CGPoint(x: 70, y: 43)); brows.addLine(to: CGPoint(x: 84, y: 48))
+            marks += [line(brows), line(arc(46, 85, 60, 74, 74, 85))]
+            var tear = Path()
+            tear.move(to: CGPoint(x: 88, y: 63))
+            tear.addQuadCurve(to: CGPoint(x: 88, y: 76), control: CGPoint(x: 93, y: 71))
+            tear.addQuadCurve(to: CGPoint(x: 88, y: 63), control: CGPoint(x: 83, y: 71))
+            marks.append(Mark(path: tear, hex: 0x9FB6C9, fillsPath: true))
+        }
+        return marks
+    }
 
     /// The uneven outline every face shares.
     private static let blob: Path = {
@@ -121,16 +167,16 @@ public struct MoodFace: View {
         return path
     }
 
-    private static func eyes(in context: GraphicsContext, y: CGFloat) {
-        for x in [44.0, 76.0] {
-            context.fill(Path(ellipseIn: CGRect(x: x - 5, y: y - 5, width: 10, height: 10)), with: .color(plum))
-        }
+    private static func eyes(y: CGFloat) -> [Mark] {
+        [44.0, 76.0].map { Mark(path: Path(ellipseIn: CGRect(x: $0 - 5, y: y - 5, width: 10, height: 10)), hex: plum, fillsPath: true) }
     }
 
-    private static func cheeks(in context: GraphicsContext, y: CGFloat, opacity: Double) {
-        for x in [30.0, 90.0] {
-            context.fill(Path(ellipseIn: CGRect(x: x - 6, y: y - 6, width: 12, height: 12)), with: .color(coral.opacity(opacity)))
-        }
+    private static func cheeks(y: CGFloat, opacity: Double) -> [Mark] {
+        [30.0, 90.0].map { Mark(path: Path(ellipseIn: CGRect(x: $0 - 6, y: y - 6, width: 12, height: 12)), hex: coral, opacity: opacity, fillsPath: true) }
+    }
+
+    static func uiColor(_ hex: UInt32) -> UIColor {
+        UIColor(red: CGFloat(hex >> 16 & 0xFF) / 255, green: CGFloat(hex >> 8 & 0xFF) / 255, blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
     }
 }
 
@@ -139,11 +185,11 @@ public extension MoodFace.Kind {
     @MainActor func inlineImage(size: CGFloat = 18) -> Image {
         let key = "\(self)-\(size)"
         if let cached = MoodFaceImages.cache[key] { return Image(decorative: cached, scale: MoodFaceImages.scale) }
-        let renderer = ImageRenderer(content: MoodFace(self).frame(width: size, height: size))
-        renderer.scale = MoodFaceImages.scale
-        guard let image = renderer.cgImage else { return Image(decorative: CGImage.empty, scale: 1) }
-        MoodFaceImages.cache[key] = image
-        return Image(decorative: image, scale: MoodFaceImages.scale)
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: size, height: size), format: MoodFaceImages.format)
+        let image = renderer.image { MoodFace.draw(self, in: $0.cgContext, rect: CGRect(x: 0, y: 0, width: size, height: size)) }
+        guard let cgImage = image.cgImage else { return Image(uiImage: image) }
+        MoodFaceImages.cache[key] = cgImage
+        return Image(decorative: cgImage, scale: MoodFaceImages.scale)
     }
 }
 
@@ -151,13 +197,11 @@ public extension MoodFace.Kind {
 private enum MoodFaceImages {
     static let scale: CGFloat = 3
     static var cache: [String: CGImage] = [:]
-}
-
-private extension CGImage {
-    static let empty: CGImage = {
-        let context = CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(),
-                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-        return context.makeImage()!
+    static let format: UIGraphicsImageRendererFormat = {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = scale
+        format.opaque = false
+        return format
     }()
 }
 

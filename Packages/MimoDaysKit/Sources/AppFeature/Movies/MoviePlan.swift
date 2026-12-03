@@ -1,6 +1,7 @@
 @preconcurrency import AVFoundation
 import Core
 import CoreGraphics
+import DesignSystem
 import Foundation
 import Persistence
 import SwiftData
@@ -14,8 +15,14 @@ struct MoviePlan: Sendable, Equatable {
             case photo
             /// `start` seconds into the main stream; the selfie stream started `selfieOffset` later than it.
             case video(start: Double, selfieOffset: Double, hasAudio: Bool)
-            /// U51: words on paper or plum, or over the first frame of the clip after it.
-            case card(text: String, look: TextCardLook)
+            /// U51: words on paper or plum, or over the first frame of the clip after it. P3c: a mood alone, its face
+            /// and name over its few words, on paper of its colour.
+            case card(text: String, look: TextCardLook, mood: MoodCard? = nil)
+        }
+
+        struct MoodCard: Sendable, Equatable {
+            var face: MoodFace.Kind
+            var name: String
         }
 
         /// The moment's id; a text card's own id.
@@ -138,7 +145,12 @@ struct MoviePlan: Sendable, Equatable {
         // P8.11: a written moment is a paper card with the start of its words, timed like a photo.
         if moment.mediaType == .text {
             return Clip(
-                momentID: moment.id, media: .card(text: TextMoment.excerpt(moment.note ?? ""), look: .paper), mainURL: nil, selfieURL: nil,
+                momentID: moment.id,
+                media: .card(
+                    text: moment.paperExcerpt() ?? "", look: .paper,
+                    mood: moment.paperMood.map { Clip.MoodCard(face: $0.face, name: $0.nameString) }
+                ),
+                mainURL: nil, selfieURL: nil,
                 window: nil, placement: nil, layout: nil,
                 duration: min(max(clip.trimEnd ?? MovieSelection.photoSeconds, MoviePlan.shortestPhoto), MoviePlan.longestPhoto),
                 transition: clip.transition, atmosphere: clip.atmosphere, caption: caption,

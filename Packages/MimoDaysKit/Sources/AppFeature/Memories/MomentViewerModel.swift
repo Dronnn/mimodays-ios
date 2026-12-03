@@ -109,6 +109,11 @@ struct ViewerMoment: Equatable, Identifiable {
     /// The collections it's in, by name (M05 chips).
     var collections: [CollectionLink]
 
+    /// P3c: a mood alone (written, no words): the card shows its face.
+    var paperMood: Mood? {
+        mediaType == .text && (note ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? mood : nil
+    }
+
     /// What deleting it names (M15).
     var parts: MomentParts {
         MomentParts(mediaType: mediaType, hasSelfie: selfiePath != nil, hasNote: note != nil, hasVoiceNote: voice != nil)

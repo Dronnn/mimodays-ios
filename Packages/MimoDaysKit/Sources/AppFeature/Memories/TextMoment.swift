@@ -56,6 +56,15 @@ extension Moment {
     var isMoodOnly: Bool {
         mediaType == .text && mood != nil && (note ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
+
+    /// What a written moment's paper says: the start of its words, or a mood alone's few words.
+    func paperExcerpt(limit: Int = TextMoment.excerptLimit) -> String? {
+        guard mediaType == .text else { return nil }
+        return isMoodOnly ? title : TextMoment.excerpt(note ?? "", limit: limit)
+    }
+
+    /// A mood alone: its face on paper of its colour, where the words would be.
+    var paperMood: Mood? { isMoodOnly ? mood : nil }
 }
 
 extension MomentSaver {

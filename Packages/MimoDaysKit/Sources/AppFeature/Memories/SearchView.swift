@@ -215,7 +215,7 @@ struct SearchResults: View {
                 .overlay {
                     // P8.11: the words are beside it already; the paper and its "T" say it's written.
                     if hit.entry.item.mediaType == .text {
-                        PaperTileFace(glyphSize: 18)
+                        PaperTileFace(mood: hit.entry.item.paperMood, glyphSize: 18)
                     } else if let image = model.images[hit.id] {
                         Image(uiImage: image).filling()
                     }

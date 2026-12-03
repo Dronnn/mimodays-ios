@@ -17,6 +17,17 @@ extension Mood {
         }
     }
 
+    /// Its name as a string, for pictures drawn without SwiftUI (a movie's mood card).
+    var nameString: String {
+        switch self {
+        case .joyful: String(appLocalized: "Joyful", bundle: .module)
+        case .calm: String(appLocalized: "Calm", bundle: .module)
+        case .okay: String(appLocalized: "Okay", bundle: .module)
+        case .low: String(appLocalized: "Low", bundle: .module)
+        case .heavy: String(appLocalized: "Heavy", bundle: .module)
+        }
+    }
+
     /// §W7 MD06: our own face for it.
     var face: MoodFace.Kind {
         switch self {

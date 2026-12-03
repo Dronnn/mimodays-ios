@@ -29,8 +29,10 @@ struct MomentSummary: Equatable, Identifiable {
     /// Videos: the clip's length.
     var duration: Double?
     var hasVoiceNote = false
-    /// P8.11: a written moment's first words.
+    /// P8.11: a written moment's first words; a mood alone's few words (P3c).
     var excerpt: String?
+    /// P3c: a mood alone shows its face.
+    var paperMood: Mood?
 
     init(_ moment: Moment) {
         id = moment.id
@@ -53,7 +55,8 @@ struct MomentSummary: Equatable, Identifiable {
         title = moment.title
         duration = moment.mediaType == .video ? moment.media.compactMap(\.duration).max() : nil
         hasVoiceNote = !moment.voiceNotes.isEmpty
-        excerpt = moment.mediaType == .text ? TextMoment.excerpt(moment.note ?? "") : nil
+        excerpt = moment.paperExcerpt()
+        paperMood = moment.paperMood
     }
 }
 

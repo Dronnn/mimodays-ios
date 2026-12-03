@@ -17,6 +17,8 @@ struct MemoryItem: Equatable, Identifiable {
     var mediaType: MediaType
     var origin: MomentOrigin
     var isFavorite: Bool
+    /// P3c: a mood alone shows its face where the words would be.
+    var paperMood: Mood? = nil
 
     var captured: CaptureTime { CaptureTime(instant: capturedAt, timeZoneID: timeZoneID) }
 }
@@ -27,7 +29,7 @@ struct TileDetail: Equatable {
     /// Videos: the clip's length.
     var duration: Double?
     var hasVoiceNote: Bool
-    /// P8.11: a written moment's first words.
+    /// P8.11: a written moment's first words; a mood alone's few words (P3c).
     var excerpt: String?
     /// P8.6: a photo that keeps its Live Photo motion.
     var isLivePhoto = false
@@ -239,7 +241,7 @@ final class MemoriesModel {
             let items = try context.fetch(descriptor).map {
                 MemoryItem(
                     id: $0.id, localDay: $0.localDay, capturedAt: $0.capturedAt, timeZoneID: $0.timeZoneID,
-                    mediaType: $0.mediaType, origin: $0.origin, isFavorite: $0.isFavorite
+                    mediaType: $0.mediaType, origin: $0.origin, isFavorite: $0.isFavorite, paperMood: $0.paperMood
                 )
             }
             rows = Self.rows(items)
@@ -357,7 +359,7 @@ final class MemoriesModel {
             thumbnailPath: moment.media.first { $0.role == .thumbnail }?.relativePath,
             duration: moment.mediaType == .video ? moment.media.compactMap(\.duration).max() : nil,
             hasVoiceNote: !moment.voiceNotes.isEmpty,
-            excerpt: moment.mediaType == .text ? TextMoment.excerpt(moment.note ?? "", limit: TextMoment.tileExcerptLimit) : nil,
+            excerpt: moment.paperExcerpt(limit: TextMoment.tileExcerptLimit),
             isLivePhoto: moment.mediaType == .photo && moment.media.contains { $0.role == .livePhotoMotion }
         )
     }

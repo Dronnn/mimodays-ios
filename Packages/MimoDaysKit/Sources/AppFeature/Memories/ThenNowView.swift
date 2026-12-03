@@ -199,7 +199,7 @@ private struct ThenNowCard: View {
             .overlay {
                 if let summary {
                     if summary.mediaType == .text {
-                        PaperTileFace(excerpt: summary.excerpt, glyphSize: 20, isLarge: true)
+                        PaperTileFace(excerpt: summary.excerpt, mood: summary.paperMood, glyphSize: 20, isLarge: true)
                     } else if let image = summary.picturePath.flatMap({ model.images[$0] }) {
                         Image(uiImage: image).filling()
                     } else if let path = summary.picturePath, model.failed.contains(path) {

@@ -1,5 +1,6 @@
 import Core
 import DesignSystem
+import Persistence
 import SwiftUI
 
 /// `Surprise / Ribbon` (T02-T07): the mint oval with an apricot star. It hugs its words; with an action
@@ -150,12 +151,14 @@ struct StripTile: View {
     var isVideo = false
     /// P8.11: a written moment's words on paper instead of a picture.
     var paper: String??
+    /// P3c: a mood alone shows its face.
+    var paperMood: Mood?
 
     var body: some View {
         Color(hex: 0xC9B8AA)
             .overlay {
                 if let paper {
-                    PaperTileFace(excerpt: paper.map { String($0.prefix(TextMoment.tileExcerptLimit)) })
+                    PaperTileFace(excerpt: paper.map { String($0.prefix(TextMoment.tileExcerptLimit)) }, mood: paperMood)
                 } else if let image {
                     Image(uiImage: image).filling()
                 }

@@ -110,6 +110,20 @@ struct TodaySnapshotTests {
         assertScreenSnapshots(of: screen(await today()), variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .dark)])
     }
 
+    /// P3c: the latest moment and one in the strip are moods alone: their faces on their paper.
+    @Test func withMoods() async throws {
+        try await populate()
+        let saver = MomentSaver(context: container.mainContext, store: store, clock: clock, freeBytes: { nil })
+        var strip = TextMomentDraft(capturedAt: CaptureTime(instant: Self.date(2026, 11, 9, 20), timeZone: .gmt))
+        strip.mood = .heavy
+        _ = try saver.saveText(strip)
+        var latest = TextMomentDraft(capturedAt: CaptureTime(instant: Self.date(2026, 11, 11, 15, 10), timeZone: .gmt), caption: "Long walk by the river")
+        latest.mood = .joyful
+        latest.place = ReviewPlace(label: "Yerevan, Armenia", latitude: 40.18, longitude: 44.51, precision: .city, source: .gps)
+        _ = try saver.saveText(latest)
+        assertScreenSnapshots(of: screen(await today()), variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .dark)])
+    }
+
     /// The standard set plus X01, iPad landscape in two columns.
     private static let variants = SnapshotVariant.standard + [SnapshotVariant(.iPadLandscape, .light), SnapshotVariant(.iPadLandscape, .dark)]
 

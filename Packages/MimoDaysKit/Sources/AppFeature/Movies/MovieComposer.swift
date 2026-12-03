@@ -84,12 +84,12 @@ enum MovieComposer {
                 // The compositor draws the still or the card; the blank clip's frames are never read.
                 try mainTrack.insertTimeRange(fillerRange, of: filler, at: cursor)
                 mainTrack.scaleTimeRange(CMTimeRange(start: cursor, duration: fillerRange.duration), toDuration: length)
-                if case let .card(text, look) = clip.media {
+                if case let .card(text, look, mood) = clip.media {
                     // Kept compressed until the card is drawn: a decoded 4K frame per card would add up.
                     let still = look == .overClip ? await firstFrame(after: index, in: plan, canvas: renderSize).flatMap(Self.compressed) : nil
                     let canvas = renderSize
                     cards[index] = CardRaster(pool: pool) {
-                        cardImage(text, look: look, still: still.flatMap(Self.decoded), canvas: canvas, typefaces: typefaces)
+                        cardImage(text, look: look, mood: mood, still: still.flatMap(Self.decoded), canvas: canvas, typefaces: typefaces)
                     }
                 }
             case let .video(start, selfieOffset, hasAudio):
@@ -266,8 +266,11 @@ enum MovieComposer {
 
     /// `Editor / Text card`: the words in the heading face, centred, on paper, on plum, or on the next clip's first frame
     /// under a soft shade. Drawn once per composition at the movie's size.
-    static func cardImage(_ text: String, look: TextCardLook, still: CGImage?, canvas: CGSize, typefaces: Typefaces = .current) -> CIImage? {
+    static func cardImage(
+        _ text: String, look: TextCardLook, mood: MoviePlan.Clip.MoodCard? = nil, still: CGImage?, canvas: CGSize, typefaces: Typefaces = .current
+    ) -> CIImage? {
         let unit = min(canvas.width, canvas.height) / 402
+        if let mood { return moodCardImage(text, mood: mood, canvas: canvas, unit: unit, typefaces: typefaces) }
         let paragraph = NSMutableParagraphStyle()
         paragraph.alignment = .center
         var attributes: [NSAttributedString.Key: Any] = [
@@ -301,6 +304,37 @@ enum MovieComposer {
                 with: CGRect(x: (canvas.width - width) / 2, y: (canvas.height - bounds.height) / 2, width: width, height: bounds.height),
                 options: [.usesLineFragmentOrigin], context: nil
             )
+        }
+        return image.cgImage.map { CIImage(cgImage: $0) }
+    }
+
+    /// P3c: a mood alone, MD04 as a frame: the face, its name and its few words, centred on paper of its colour.
+    private static func moodCardImage(_ words: String, mood: MoviePlan.Clip.MoodCard, canvas: CGSize, unit: CGFloat, typefaces: Typefaces) -> CIImage? {
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.alignment = .center
+        let ink = MoodFace.inkUIColor
+        let name = NSAttributedString(string: mood.name, attributes: [
+            .font: TextStyle.displayTitle.ctFont(pointSize: 44 * unit, typefaces: typefaces) as UIFont, .paragraphStyle: paragraph, .foregroundColor: ink,
+        ])
+        let line = words.isEmpty ? nil : NSAttributedString(string: words, attributes: [
+            .font: TextStyle.paperExcerpt.ctFont(pointSize: 30 * unit, typefaces: typefaces) as UIFont, .paragraphStyle: paragraph, .foregroundColor: ink,
+        ])
+        let width = canvas.width - 64 * unit
+        func height(_ text: NSAttributedString?) -> CGFloat {
+            text?.boundingRect(with: CGSize(width: width, height: .greatestFiniteMagnitude), options: [.usesLineFragmentOrigin], context: nil).height ?? 0
+        }
+        let face = 170 * unit
+        let gap = 22 * unit
+        let total = face + gap + height(name) + (line == nil ? 0 : 10 * unit + height(line))
+        let image = renderer(canvas).image { context in
+            mood.face.paperUIColor.setFill()
+            context.fill(CGRect(origin: .zero, size: canvas))
+            var y = (canvas.height - total) / 2
+            MoodFace.draw(mood.face, in: context.cgContext, rect: CGRect(x: (canvas.width - face) / 2, y: y, width: face, height: face))
+            y += face + gap
+            name.draw(with: CGRect(x: (canvas.width - width) / 2, y: y, width: width, height: height(name)), options: [.usesLineFragmentOrigin], context: nil)
+            y += height(name) + 10 * unit
+            line?.draw(with: CGRect(x: (canvas.width - width) / 2, y: y, width: width, height: height(line)), options: [.usesLineFragmentOrigin], context: nil)
         }
         return image.cgImage.map { CIImage(cgImage: $0) }
     }

@@ -149,6 +149,24 @@ struct MovieComposerTests {
         #expect(abs(composed.asset.duration.seconds - plan.duration) < 0.01)
     }
 
+    /// P3c: a mood alone plays as its own card: its face and name over the few words, on paper of its colour.
+    @Test func aMoodAloneIsAMoodCard() async throws {
+        let ids = try await save(1)
+        let saver = MomentSaver(context: context, store: store, clock: TestDateProvider(), freeBytes: { nil })
+        var draft = TextMomentDraft(capturedAt: CaptureTime(instant: now, timeZone: .gmt), caption: "Long walk")
+        draft.mood = .calm
+        let mood = try saver.saveText(draft)
+        let project = try project(ids + [mood.id])
+        let plan = MoviePlan(project, store: store)
+        let card = try #require(plan.clips.last)
+        #expect(card.momentID == mood.id && card.duration == MovieSelection.photoSeconds)
+        #expect(card.media == .card(text: "Long walk", look: .paper, mood: MoviePlan.Clip.MoodCard(face: .calm, name: "Calm")))
+        let image = try #require(MovieComposer.cardImage("Long walk", look: .paper, mood: MoviePlan.Clip.MoodCard(face: .calm, name: "Calm"), still: nil, canvas: portrait))
+        #expect(image.extent.size == portrait)
+        let composed = try await MovieComposer.compose(plan, renderSize: portrait)
+        #expect(abs(composed.asset.duration.seconds - plan.duration) < 0.01)
+    }
+
     /// P8.6: a Live Photo plays its motion, without a window; with the motion gone, its still.
     @Test func aLivePhotoPlaysItsMotion() async throws {
         let engine = SimulatedCaptureEngine()

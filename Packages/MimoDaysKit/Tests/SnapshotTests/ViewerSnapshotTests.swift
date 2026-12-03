@@ -128,11 +128,11 @@ struct ViewerSnapshotTests {
             .background(ColorToken.canvas.color)
     }
 
-    /// P8.11: a written moment, Sat, Nov 21, 2026, 2:37 PM in Yerevan.
-    private func saveText(body: String = Self.textBody) throws -> UUID {
+    /// P8.11: a written moment, Sat, Nov 21, 2026, 2:37 PM in Yerevan; with no body, a mood alone (P3c).
+    private func saveText(body: String = Self.textBody, caption: String = "Rain day") throws -> UUID {
         var draft = TextMomentDraft(
             capturedAt: CaptureTime(instant: Date(timeIntervalSince1970: 1_795_257_420), timeZone: TimeZone(identifier: "Asia/Yerevan")!),
-            caption: "Rain day", body: body
+            caption: caption, body: body
         )
         draft.place = ReviewPlace(label: "Yerevan, Armenia", latitude: 40.18, longitude: 44.51, precision: .city, source: .gps)
         draft.tags = ["lena"]
@@ -142,8 +142,8 @@ struct ViewerSnapshotTests {
 
     private static let textBody = "Lena and I built a blanket fort and read three chapters with a flashlight. She fell asleep before the dragon came back. I stayed a little longer just to listen to the rain."
 
-    private func textPage(angle: Double, body: String = Self.textBody) async throws -> some View {
-        let id = try saveText(body: body)
+    private func textPage(angle: Double, body: String = Self.textBody, caption: String = "Rain day") async throws -> some View {
+        let id = try saveText(body: body, caption: caption)
         let model = MomentViewerModel(pager: MomentPager(ids: [id], start: id), library: library)
         await model.load(id)
         let moment = try #require(model.moments[id])
@@ -161,6 +161,18 @@ struct ViewerSnapshotTests {
             SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .dark), SnapshotVariant(.iPhone, .light, .accessibilityExtraLarge),
             SnapshotVariant(.iPhone, .light, rightToLeft: true),
         ])
+    }
+
+    /// P3c MD04: a mood alone, its face and name on Calm's paper, the few words and the tag under them; the back.
+    @Test func memoryCardMood() async throws {
+        assertScreenSnapshots(of: try await textPage(angle: 0, body: "", caption: "Long walk by the river"), variants: [
+            SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .dark), SnapshotVariant(.iPhone, .light, .accessibilityExtraLarge),
+            SnapshotVariant(.iPhone, .light, rightToLeft: true),
+        ])
+        assertScreenSnapshots(
+            of: try await textPage(angle: 180, body: "", caption: "Long walk by the river"), variants: [SnapshotVariant(.iPhone, .light)],
+            testName: "memoryCardMoodBack"
+        )
     }
 
     /// II05: the whole text on the back, no picture and no window; the longest text scrolls.

@@ -672,7 +672,7 @@ struct MovieEditorModelTests {
         model.setCardLook(.plum)
         model.setCardDuration(5)
         #expect(model.plan.clips[0].duration == 5)
-        guard case let .card(text, look) = model.plan.clips[0].media else { Issue.record("not a card"); return }
+        guard case let .card(text, look, _) = model.plan.clips[0].media else { Issue.record("not a card"); return }
         #expect(text.count == MovieEditorModel.cardLimit && look == .plum)
         #expect(model.canRemove, "a card can go even with one clip")
         model.remove()

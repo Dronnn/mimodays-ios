@@ -1,5 +1,6 @@
 import DesignSystem
 import MapKit
+import Persistence
 import SwiftUI
 
 /// `Map / Pin` and `Map / Cluster`: the newest photo in a cream frame, a coral count when more than one moment;
@@ -10,6 +11,8 @@ struct MapMarker: View {
     let isSelected: Bool
     /// P8.11: the newest moment is written: paper and its "T".
     var isPaper = false
+    /// P3c: a mood alone, its face on the paper.
+    var paperMood: Mood?
 
     var body: some View {
         ZStack {
@@ -25,7 +28,7 @@ struct MapMarker: View {
             Color(hex: 0xB9A89A)
                 .overlay {
                     if isPaper {
-                        PaperTileFace(glyphSize: 14).padding(-4)
+                        PaperTileFace(mood: paperMood, glyphSize: 14).padding(-4)
                     } else if let image {
                         Image(uiImage: image).filling()
                     }
@@ -58,6 +61,7 @@ final class PlaceAnnotation: NSObject, MKAnnotation {
     let count: Int
     let coverID: UUID
     let coverIsText: Bool
+    let coverMood: Mood?
     let latest: Date
     let title: String?
 
@@ -67,6 +71,7 @@ final class PlaceAnnotation: NSObject, MKAnnotation {
         count = place.moments.count
         coverID = place.moments.first?.id ?? UUID()
         coverIsText = place.moments.first?.item.mediaType == .text
+        coverMood = place.moments.first?.item.paperMood
         latest = place.moments.first?.item.capturedAt ?? .distantPast
         title = place.label
     }
@@ -93,8 +98,10 @@ final class MarkerView: MKAnnotationView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    func show(image: UIImage?, isPaper: Bool, count: Int, name: String, label: String, isSelected: Bool, typefaces: Typefaces) {
-        host.rootView = AnyView(MapMarker(image: image, count: count, isSelected: isSelected, isPaper: isPaper).environment(\.typefaces, typefaces))
+    func show(image: UIImage?, isPaper: Bool, paperMood: Mood?, count: Int, name: String, label: String, isSelected: Bool, typefaces: Typefaces) {
+        host.rootView = AnyView(
+            MapMarker(image: image, count: count, isSelected: isSelected, isPaper: isPaper, paperMood: paperMood).environment(\.typefaces, typefaces)
+        )
         accessibilityLabel = label
         // P4.2: Voice Control by the place's name, as on the Recent places tile.
         accessibilityUserInputLabels = [name]
@@ -254,7 +261,7 @@ struct MapCanvas: UIViewRepresentable {
             if parent.images[cover.coverID] == nil { parent.onLoad(cover.coverID) }
             let name = members.count == 1 ? (cover.title ?? String(appLocalized: "Unnamed place", bundle: .module)) : String(appLocalized: "\(members.count) places", bundle: .module)
             view.show(
-                image: parent.images[cover.coverID], isPaper: cover.coverIsText, count: count, name: name,
+                image: parent.images[cover.coverID], isPaper: cover.coverIsText, paperMood: cover.coverMood, count: count, name: name,
                 label: String(appLocalized: "Map marker: \(name) · \(String(appLocalized: "\(count) moments", bundle: .module))", bundle: .module),
                 isSelected: members.count == 1 && parent.selection == cover.id, typefaces: parent.typefaces
             )

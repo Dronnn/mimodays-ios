@@ -350,16 +350,6 @@ public enum Mood: String, CaseIterable, Codable, Sendable {
     case okay
     case low
     case heavy
-
-    public var emoji: String {
-        switch self {
-        case .joyful: "😄"
-        case .calm: "😌"
-        case .okay: "🙂"
-        case .low: "😕"
-        case .heavy: "😞"
-        }
-    }
 }
 
 public extension Moment {

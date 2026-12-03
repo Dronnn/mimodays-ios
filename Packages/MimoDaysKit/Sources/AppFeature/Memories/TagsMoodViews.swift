@@ -17,8 +17,19 @@ extension Mood {
         }
     }
 
-    /// "😄 Joyful".
-    var label: Text { Text(verbatim: emoji + " ") + name }
+    /// §W7 MD06: our own face for it.
+    var face: MoodFace.Kind {
+        switch self {
+        case .joyful: .joyful
+        case .calm: .calm
+        case .okay: .okay
+        case .low: .low
+        case .heavy: .heavy
+        }
+    }
+
+    /// "(face) Joyful", the face drawn inline.
+    @MainActor var label: Text { Text(face.inlineImage()).baselineOffset(-3) + Text(verbatim: " ") + name }
 }
 
 /// Tags as one line: "#bike, #lena".
@@ -310,9 +321,8 @@ struct MoodPickerSheet: View {
     private func row(_ mood: Mood, isLast: Bool) -> some View {
         Button { draft = mood } label: {
             HStack(spacing: 12) {
-                Text(verbatim: mood.emoji)
-                    .font(.system(size: 20))
-                    .accessibilityHidden(true)
+                MoodFace(mood.face)
+                    .frame(width: 28, height: 28)
                 mood.name
                     .textStyle(.rowTitle)
                     .foregroundStyle(ColorToken.textPrimary.color)

@@ -213,7 +213,7 @@ struct WriteMomentView: View {
             }
             .accessibilityIdentifier("textMoment.tags")
         }
-        ReviewChip(mark: model.mood?.emoji ?? "🙂", title: model.mood?.name ?? Text("Mood", bundle: .module), isFilled: model.mood != nil) {
+        ReviewChip(showsMood: true, mood: model.mood, title: model.mood?.name ?? Text("Mood", bundle: .module), isFilled: model.mood != nil) {
             choosesMood = true
         }
         .accessibilityLabel(Text("Mood", bundle: .module))

@@ -11,6 +11,8 @@ import WidgetFeature
 /// System tab bar on iPhone; floating tab bar / sidebar on iPad.
 public struct RootView: View {
     @State private var router: AppRouter
+    /// The widgets' next write after a save, once a burst (an import) has settled.
+    @State private var widgetRefresh: Task<Void, Never>?
     /// Set while onboarding runs; nil once it is finished or skipped.
     @State private var onboarding: OnboardingFlow?
     private let permissions: any PermissionService
@@ -212,10 +214,23 @@ public struct RootView: View {
             }
             refreshSurprises()
             purgeRecentlyDeleted()
+            // A fresh install or update, or a day turned meanwhile: the widgets get their shelf now, while the app is
+            // in front, where WidgetKit reloads them at once.
+            publishWidgets()
             // The iPhone may be in another zone now.
             if memoriesPreferences.value.days == .thisIPhone { relabelDays(.thisIPhone) }
         }
         .onReceive(NotificationCenter.default.publisher(for: CameraShortcut.requested)) { _ in openCameraShortcut() }
+        // A new, edited, deleted or hidden moment reaches the widgets at once, not only when the app leaves (a reload
+        // asked for in the background waits for iOS); a burst of saves writes the shelf once.
+        .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { _ in
+            widgetRefresh?.cancel()
+            widgetRefresh = Task {
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled else { return }
+                publishWidgets()
+            }
+        }
         .onChange(of: router.capture != nil) { _, isOpen in CameraShortcut.openCameras += isOpen ? 1 : -1 }
         .onDisappear { if router.capture != nil { CameraShortcut.openCameras -= 1 } }
         // Midnight, a clock change or a new time zone: hours follow the device.

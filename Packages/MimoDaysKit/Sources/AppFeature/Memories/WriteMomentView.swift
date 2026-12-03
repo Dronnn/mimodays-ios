@@ -88,7 +88,6 @@ struct WriteMomentView: View {
         } message: {
             Text("Nothing is lost. Try again in a moment.", bundle: .module)
         }
-        .accessibilityIdentifier("textMoment")
     }
 
     /// `Navigation / Editor bar`: Cancel, Write a moment, Save (coral once there are words).

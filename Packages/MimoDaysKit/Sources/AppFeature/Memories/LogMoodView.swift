@@ -22,6 +22,7 @@ struct LogMoodView: View {
     @State private var isSaving = false
     @State private var saveFailed = false
     @FocusState private var writesWords: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -87,7 +88,6 @@ struct LogMoodView: View {
         } message: {
             Text("Nothing is lost. Try again in a moment.", bundle: .module)
         }
-        .accessibilityIdentifier("logMood")
     }
 
     /// `Navigation / Editor bar`: Cancel, Log a mood, Save (coral once a face is picked).
@@ -120,11 +120,21 @@ struct LogMoodView: View {
         .frame(height: 44)
     }
 
-    /// MD02/MD03: the five in a row; the picked one larger in a coral ring, the others faded.
+    /// MD02/MD03: the five in a row; the picked one larger in a coral ring, the others faded. With the largest text
+    /// sizes the names don't fit five across: as many as fit, in rows.
+    @ViewBuilder
     private var faces: some View {
-        HStack(alignment: .top, spacing: 4) {
-            ForEach(Mood.allCases, id: \.self) { mood in
-                faceButton(mood)
+        if typeSize.isAccessibilitySize {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: 4, alignment: .top)], spacing: 16) {
+                ForEach(Mood.allCases, id: \.self) { mood in
+                    faceButton(mood)
+                }
+            }
+        } else {
+            HStack(alignment: .top, spacing: 4) {
+                ForEach(Mood.allCases, id: \.self) { mood in
+                    faceButton(mood)
+                }
             }
         }
     }
@@ -152,9 +162,8 @@ struct LogMoodView: View {
                 mood.name
                     .textStyle(isPicked ? .reviewChipOn : .reviewChip)
                     .foregroundStyle(isPicked ? ColorToken.textLink.color : ColorToken.textPrimary.color.opacity(isFaded ? 0.6 : 1))
-                    .lineLimit(2)
                     .multilineTextAlignment(.center)
-                    .minimumScaleFactor(0.7)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())

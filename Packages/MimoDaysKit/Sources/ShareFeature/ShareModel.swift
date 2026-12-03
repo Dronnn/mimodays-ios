@@ -38,11 +38,14 @@ public final class ShareModel {
         case failed
     }
 
-    public private(set) var phase = Phase.loading
-    public private(set) var previews: [Preview] = []
-    public private(set) var thumbnails: [Int: UIImage] = [:]
+    /// What a written moment keeps (TextMoment.bodyLimit).
+    public static let textLimit = 500
+
+    public internal(set) var phase = Phase.loading
+    public internal(set) var previews: [Preview] = []
+    public internal(set) var thumbnails: [Int: UIImage] = [:]
     /// Items Share offered that couldn't be read.
-    public private(set) var leftOut = 0
+    public internal(set) var leftOut = 0
     public var keepsPlace = true
 
     private let providers: [NSItemProvider]

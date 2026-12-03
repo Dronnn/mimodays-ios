@@ -1,43 +1,6 @@
 import DesignSystem
 import SwiftUI
 
-/// `List card`: rows on the cream card, 22 pt corners.
-struct DataCard<Content: View>: View {
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        VStack(spacing: 0) { content }
-            .background(ColorToken.surfaceCard.color, in: HandCutCard())
-    }
-}
-
-/// The plum hairline between a card's rows, from `leading` to the card's right edge.
-struct DataSeparator: View {
-    var leading: CGFloat = 16
-
-    var body: some View {
-        ColorToken.separator.color.frame(height: 1).padding(.leading, leading)
-    }
-}
-
-/// A row's 16/700 title over its 13.5/500 line.
-struct DataRowLabel: View {
-    let title: Text
-    var detail: Text?
-    var detailColor = ColorToken.textSecondary
-    var titleColor = ColorToken.textPrimary
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            title.textStyle(.rowTitle).foregroundStyle(titleColor.color)
-            if let detail {
-                detail.textStyle(.meta).foregroundStyle(detailColor.color)
-            }
-        }
-        .fixedSize(horizontal: false, vertical: true)
-    }
-}
-
 /// The 20 pt chevron at a row's end.
 struct DataChevron: View {
     var body: some View {
@@ -88,21 +51,6 @@ struct DataIconRow: View {
         .frame(minHeight: 52)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
-    }
-}
-
-/// A title, its line under it, and a coral switch (E01-E03, E05).
-struct DataToggleRow: View {
-    let title: Text
-    var detail: Text?
-    @Binding var isOn: Bool
-
-    var body: some View {
-        Toggle(isOn: $isOn) { DataRowLabel(title: title, detail: detail) }
-            .tint(ColorToken.actionCoral.color)
-            .padding(.horizontal, 16)
-            .padding(.vertical, detail == nil ? 8 : 10)
-            .frame(minHeight: 52)
     }
 }
 

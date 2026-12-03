@@ -446,29 +446,6 @@ struct VoiceBadge: View {
     }
 }
 
-/// `Badge / Video`: a play triangle and the length on a dark capsule - tiles and Day cards.
-struct VideoBadge: View {
-    let duration: Double
-
-    var body: some View {
-        HStack(spacing: 3) {
-            // The asset has room around the triangle: drawn 14.7 pt so the triangle itself is 7.2 x 8.8.
-            Icon.glyphPlay.image
-                .resizable()
-                .frame(width: 14.7, height: 14.7)
-                .offset(x: -1.2)
-                .frame(width: 9, height: 10)
-            Text(Duration.seconds(duration.rounded()), format: .time(pattern: .minuteSecond))
-                .textStyle(.tileBadge)
-        }
-        .foregroundStyle(.white)
-        .padding(.leading, 9)
-        .padding(.trailing, 8)
-        .frame(height: 22)
-        .background(Capsule().fill(ColorToken.mediaScrim.color))
-    }
-}
-
 /// `Moment / Tile`: the composed thumbnail in one of the strip's hand-cut shapes, its selfie window included, with a heart for a favourite,
 /// a mic for a voice note and the length of a video.
 struct MemoryTile: View {

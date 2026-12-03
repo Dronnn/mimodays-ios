@@ -2,22 +2,9 @@ import AVFoundation
 import DesignSystem
 import SwiftUI
 
-/// P8.6: "LIVE" over a Live Photo's tile or card; said as "Live Photo".
-struct LiveBadge: View {
-    var body: some View {
-        HStack(spacing: 4) {
-            Circle()
-                .strokeBorder(.white, style: StrokeStyle(lineWidth: 1.4, dash: [1.6, 1.4]))
-                .frame(width: 11, height: 11)
-            Text(verbatim: "LIVE")
-                .textStyle(.tileBadge)
-        }
-        .foregroundStyle(.white)
-        .padding(.horizontal, 7)
-        .frame(height: 20)
-        .background(Capsule().fill(ColorToken.mediaScrim.color))
-        .accessibilityElement()
-        .accessibilityLabel(Text("Live Photo", bundle: .module))
+extension LiveBadge {
+    init() {
+        self.init(label: Text("Live Photo", bundle: .module))
     }
 }
 

@@ -216,8 +216,8 @@ public final class AppDependencies {
         if configuration.isUITesting, let tap = configuration.surpriseTap {
             simulate(tap)
         }
-        if configuration.isUITesting, configuration.seed == .populated {
-            seedMoments()
+        if configuration.isUITesting, configuration.seed == .populated || configuration.seed == .withVideo {
+            seedMoments(withVideo: configuration.seed == .withVideo)
         }
         if configuration.isUITesting, configuration.seed == .movie {
             seedMovieMoments()
@@ -235,7 +235,7 @@ public final class AppDependencies {
     /// `-seed populated`: a few moments from the simulated camera, saved the normal way. The newest is from
     /// two hours ago in Yerevan, or midnight if that was yesterday: it is always today's; one is from a year ago
     /// today, for On this day.
-    private func seedMoments() {
+    private func seedMoments(withVideo: Bool = false) {
         let calendar = Calendar.current
         let now = Date()
         let dates = [
@@ -255,6 +255,10 @@ public final class AppDependencies {
                     ? ReviewPlace.current(city: "Yerevan", at: GeoPoint(latitude: 40.18111, longitude: 44.51361, horizontalAccuracy: 30)) : nil
                 _ = try? await momentSaver.save(MomentDraft(capture: capture, caption: "", window: window, promptID: nil, place: place))
             }
+            guard withVideo, let video = try? await engine.record(limit: .seconds(2)),
+                  let yesterday = Calendar.current.date(byAdding: .hour, value: -20, to: now) else { return }
+            let capture = CaptureResult(media: .video(video), window: .init(), capturedAt: CaptureTime(instant: yesterday, timeZone: .current))
+            _ = try? await momentSaver.save(MomentDraft(capture: capture, caption: "", window: window, promptID: nil))
         }
     }
 

@@ -108,11 +108,13 @@ final class IdleCPUUITests: XCTestCase {
 
     @MainActor
     func testMosaic() {
-        launch(.populated)
+        // A video among the pieces: its tile loops, which is what this measures.
+        launch(.withVideo)
         let mosaic = app.buttons["home.mosaic"]
         XCTAssertTrue(mosaic.waitForExistence(timeout: 10))
         mosaic.tap()
-        XCTAssertTrue(app.buttons.matching(identifier: "mosaic.piece").firstMatch.waitForExistence(timeout: 20))
+        let video = app.buttons.matching(NSPredicate(format: "identifier == 'mosaic.piece' AND label BEGINSWITH 'Video'")).firstMatch
+        XCTAssertTrue(video.waitForExistence(timeout: 30))
         idleCPU("mosaic", limit: Self.playing)
     }
 
@@ -127,6 +129,10 @@ final class IdleCPUUITests: XCTestCase {
     @MainActor
     func testMovies() {
         launch(.movie)
+        // The seed saves its eight moments after launch: measured once they are all in, not while it works.
+        let movie = app.buttons["today.movie"]
+        XCTAssertTrue(movie.waitForExistence(timeout: 10))
+        wait(for: [expectation(for: NSPredicate(format: "label CONTAINS '8 moments'"), evaluatedWith: movie)], timeout: 30)
         app.tabBars.firstMatch.buttons.element(boundBy: 3).tap()
         XCTAssertTrue(app.buttons["movies.new"].waitForExistence(timeout: 10))
         idleCPU("movies")

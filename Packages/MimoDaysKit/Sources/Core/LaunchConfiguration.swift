@@ -6,6 +6,8 @@ public struct LaunchConfiguration: Equatable, Sendable {
     public enum Seed: String, CaseIterable, Sendable {
         case empty
         case populated
+        /// `populated` with a short video yesterday, so Mosaic has a tile that plays.
+        case withVideo
         /// Enough moments this year for a movie.
         case movie
         /// A year of moments, three a day, for scrolling performance runs (P5.4).

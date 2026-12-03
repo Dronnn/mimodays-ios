@@ -77,17 +77,16 @@ struct JournalingModelTests {
 
     /// A photo without a date of its own is dated by the suggestion; without either, by its file's own date.
     @Test func aPhotoWithoutItsOwnDateTakesTheSuggestions() async throws {
-        // The undated file's own creation date stands in: the fixture writes it in `pick()`, however slow the machine
-        // (CI took over a minute from there to the read once).
-        let before = Date().addingTimeInterval(-1)
         let pick = try LaunchConfiguration.JournalingFixture.photos.pick()
         let dated = try #require(await JournalingPhotoItem(photo: pick.photos[0]).loadFile())
         let read = try #require(await PhotoImportModel.read(dated, id: 0))
         #expect(read.capturedAt.instant == pick.photos[0].date)
+        // The undated file's own creation date stands in, set here to a day long gone so the import's clock can't pass.
         let undated = try #require(await JournalingPhotoItem(photo: pick.photos[1]).loadFile())
+        let created = Date(timeIntervalSince1970: 1_790_000_000)
+        try FileManager.default.setAttributes([.creationDate: created], ofItemAtPath: undated.url.path(percentEncoded: false))
         let fallback = try #require(await PhotoImportModel.read(undated, id: 1))
-        let after = Date().addingTimeInterval(1)
-        #expect((before...after).contains(fallback.capturedAt.instant))
+        #expect(fallback.capturedAt.instant == created)
         // The copy is the import's, not the picker's file.
         #expect(dated.url != pick.photos[0].url)
     }

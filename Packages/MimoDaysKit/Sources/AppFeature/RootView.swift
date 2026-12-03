@@ -2,6 +2,7 @@ import Core
 import DesignSystem
 import os
 import Persistence
+import ShareFeature
 import SwiftData
 import SwiftUI
 import UIKit
@@ -20,6 +21,8 @@ public struct RootView: View {
     private let notificationTaps: SurpriseNotificationHandler
     private let camera: CameraServices
     private let momentSaver: MomentSaver
+    /// P3d: Saves from the share extension, waiting in the App Group.
+    private let shareInbox: ShareInbox?
     private let memoriesPreferences: MemoriesPreferences
     private let moviePreferences: MoviePreferences
     private let movieExports: MovieExportCenter
@@ -72,6 +75,7 @@ public struct RootView: View {
         notificationTaps = dependencies.notificationTaps
         camera = dependencies.camera
         momentSaver = dependencies.momentSaver
+        shareInbox = dependencies.shareInbox
         _today = State(initialValue: TodayModel(
             context: dependencies.modelContainer.mainContext, surprises: surprises, permissions: dependencies.permissions,
             store: dependencies.momentSaver.store, thumbnails: dependencies.thumbnails, reviewAsk: dependencies.reviewAsk,
@@ -214,6 +218,8 @@ public struct RootView: View {
             }
             refreshSurprises()
             purgeRecentlyDeleted()
+            // P3d: what was shared to MimoDays from other apps comes in.
+            Task { await ShareIntake.bringIn(shareInbox, library: memories.library, saver: momentSaver, lookup: camera.places.lookup) }
             // A fresh install or update, or a day turned meanwhile: the widgets get their shelf now, while the app is
             // in front, where WidgetKit reloads them at once.
             publishWidgets()
@@ -273,6 +279,8 @@ public struct RootView: View {
     private func startOver() {
         // Delete all data: the widgets' copies go with it.
         WidgetPublisher(context: memories.library.context, store: memories.library.store, shelf: WidgetShelf.shared).purge()
+        // …and what was shared but not brought in yet.
+        shareInbox?.removeAll()
         router.isSettingsPresented = false
         // Nothing waits for the camera to close: everything is gone.
         router.held = nil

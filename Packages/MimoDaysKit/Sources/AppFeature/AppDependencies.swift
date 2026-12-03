@@ -1,6 +1,7 @@
 import Core
 import Foundation
 import Persistence
+import ShareFeature
 import SwiftData
 import UserNotifications
 
@@ -14,6 +15,7 @@ public final class AppDependencies {
     let launchRoute: Route?
     /// UI tests: what the Journaling Suggestions stand-in picker hands back.
     let journalingFixture: LaunchConfiguration.JournalingFixture?
+    let shareInbox: ShareInbox?
     let surprises: SurpriseCoordinator
     let notificationTaps = SurpriseNotificationHandler()
     let camera: CameraServices
@@ -89,6 +91,7 @@ public final class AppDependencies {
         skipsOnboarding = configuration.skipsOnboarding
         launchRoute = configuration.isUITesting ? configuration.openURL.flatMap(AppRouter.route(from:)) : nil
         journalingFixture = configuration.isUITesting ? configuration.journaling : nil
+        shareInbox = .shared
         memoriesPreferences = .memories(configuration.isUITesting ? nil : .standard)
         moviePreferences = .movies(configuration.isUITesting ? nil : .standard)
         movieExports = MovieExportCenter(continuation: configuration.isUITesting ? nil : Self.continuedExport())

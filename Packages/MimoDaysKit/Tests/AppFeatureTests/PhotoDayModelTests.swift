@@ -1,5 +1,6 @@
 @testable import AppFeature
 import Foundation
+import ShareFeature
 import Synchronization
 import Testing
 import UIKit

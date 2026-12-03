@@ -10,6 +10,8 @@
 		18F5CBA930B2BB3C00DDA92F /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 18F5CBA830B2BB3C00DDA92F /* WidgetKit.framework */; };
 		18F5CBAB30B2BB3C00DDA92F /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 18F5CBAA30B2BB3C00DDA92F /* SwiftUI.framework */; };
 		18F5CBB630B2BB3D00DDA92F /* MimoDaysWidgetsExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 18F5CBA630B2BB3C00DDA92F /* MimoDaysWidgetsExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		5A4E0D003B2C1A0F00000000 /* MimoDaysShare.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 5A4E0D013B2C1A0F00000001 /* MimoDaysShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		5A4E0D0E3B2C1A0F0000000E /* ShareFeature in Frameworks */ = {isa = PBXBuildFile; productRef = 5A4E0D0D3B2C1A0F0000000D /* ShareFeature */; };
 		7E3A1C0F2B9D4E5F60718293 /* AppFeature in Frameworks */ = {isa = PBXBuildFile; productRef = 7E3A1C0E2B9D4E5F60718293 /* AppFeature */; };
 		7E3A1C112B9D4E5F60718293 /* Core in Frameworks */ = {isa = PBXBuildFile; productRef = 7E3A1C102B9D4E5F60718293 /* Core */; };
 		7E3A1C132B9D4E5F60718293 /* Core in Frameworks */ = {isa = PBXBuildFile; productRef = 7E3A1C122B9D4E5F60718293 /* Core */; };
@@ -23,6 +25,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = 18F5CBA530B2BB3C00DDA92F;
 			remoteInfo = MimoDaysWidgetsExtension;
+		};
+		5A4E0D023B2C1A0F00000002 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = DB059A0DDC8A801BF84C382D /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5A4E0D063B2C1A0F00000006;
+			remoteInfo = MimoDaysShare;
 		};
 		AD141B339408966AF005D552 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -47,6 +56,7 @@
 			dstSubfolder = PlugIns;
 			files = (
 				18F5CBB630B2BB3D00DDA92F /* MimoDaysWidgetsExtension.appex in Embed Foundation Extensions */,
+				5A4E0D003B2C1A0F00000000 /* MimoDaysShare.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 		};
@@ -60,6 +70,7 @@
 		18F5CBA630B2BB3C00DDA92F /* MimoDaysWidgetsExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = MimoDaysWidgetsExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		18F5CBA830B2BB3C00DDA92F /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = /System/Library/Frameworks/WidgetKit.framework; sourceTree = "<absolute>"; };
 		18F5CBAA30B2BB3C00DDA92F /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = /System/Library/Frameworks/SwiftUI.framework; sourceTree = "<absolute>"; };
+		5A4E0D013B2C1A0F00000001 /* MimoDaysShare.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = MimoDaysShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -69,6 +80,13 @@
 				Info.plist,
 			);
 			target = 18F5CBA530B2BB3C00DDA92F /* MimoDaysWidgetsExtension */;
+		};
+		5A4E0D043B2C1A0F00000004 /* Exceptions for "MimoDaysShare" folder in "MimoDaysShare" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 5A4E0D063B2C1A0F00000006 /* MimoDaysShare */;
 		};
 		7E3A1C162B9D4E5F60718293 /* Exceptions for "MimoDays" folder in "MimoDaysWidgetsExtension" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
@@ -91,6 +109,14 @@
 		3867631D356512F7B7C585A6 /* MimoDaysTests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = MimoDaysTests;
+			sourceTree = "<group>";
+		};
+		5A4E0D053B2C1A0F00000005 /* MimoDaysShare */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				5A4E0D043B2C1A0F00000004 /* Exceptions for "MimoDaysShare" folder in "MimoDaysShare" target */,
+			);
+			path = MimoDaysShare;
 			sourceTree = "<group>";
 		};
 		9AF324A7E5FC5C647DEB0D08 /* MimoDays */ = {
@@ -122,6 +148,12 @@
 				7E3A1C152B9D4E5F60718293 /* WidgetFeature in Frameworks */,
 			);
 		};
+		5A4E0D083B2C1A0F00000008 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			files = (
+				5A4E0D0E3B2C1A0F0000000E /* ShareFeature in Frameworks */,
+			);
+		};
 		942BEAD15C99257A725DBBFC /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			files = (
@@ -145,6 +177,7 @@
 				18C246BD30A477E40055D2C7 /* MimoDaysTests.xctest */,
 				18C246C730A477E40055D2C7 /* MimoDaysUITests.xctest */,
 				18F5CBA630B2BB3C00DDA92F /* MimoDaysWidgetsExtension.appex */,
+				5A4E0D013B2C1A0F00000001 /* MimoDaysShare.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -166,6 +199,7 @@
 				3867631D356512F7B7C585A6 /* MimoDaysTests */,
 				A9FA4F910594906409D995F3 /* MimoDaysUITests */,
 				18F5CBAC30B2BB3C00DDA92F /* MimoDaysWidgets */,
+				5A4E0D053B2C1A0F00000005 /* MimoDaysShare */,
 				18F5CBA730B2BB3C00DDA92F /* Frameworks */,
 				16F5C1FF61663F370A2775A4 /* Products */,
 			);
@@ -187,6 +221,7 @@
 			);
 			dependencies = (
 				18F5CBB530B2BB3D00DDA92F /* PBXTargetDependency */,
+				5A4E0D033B2C1A0F00000003 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				9AF324A7E5FC5C647DEB0D08 /* MimoDays */,
@@ -266,6 +301,27 @@
 			productReference = 18F5CBA630B2BB3C00DDA92F /* MimoDaysWidgetsExtension.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		5A4E0D063B2C1A0F00000006 /* MimoDaysShare */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5A4E0D0A3B2C1A0F0000000A /* Build configuration list for PBXNativeTarget "MimoDaysShare" */;
+			buildPhases = (
+				5A4E0D073B2C1A0F00000007 /* Sources */,
+				5A4E0D083B2C1A0F00000008 /* Frameworks */,
+				5A4E0D093B2C1A0F00000009 /* Resources */,
+			);
+			buildRules = (
+			);
+			fileSystemSynchronizedGroups = (
+				5A4E0D053B2C1A0F00000005 /* MimoDaysShare */,
+			);
+			name = MimoDaysShare;
+			packageProductDependencies = (
+				5A4E0D0D3B2C1A0F0000000D /* ShareFeature */,
+			);
+			productName = MimoDaysShare;
+			productReference = 5A4E0D013B2C1A0F00000001 /* MimoDaysShare.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -308,6 +364,7 @@
 				18C246BC30A477E40055D2C7 /* MimoDaysTests */,
 				18C246C630A477E40055D2C7 /* MimoDaysUITests */,
 				18F5CBA530B2BB3C00DDA92F /* MimoDaysWidgetsExtension */,
+				5A4E0D063B2C1A0F00000006 /* MimoDaysShare */,
 			);
 		};
 /* End PBXProject section */
@@ -319,6 +376,11 @@
 			);
 		};
 		2AA2B1B4529345E127B1C341 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			files = (
+			);
+		};
+		5A4E0D093B2C1A0F00000009 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			files = (
 			);
@@ -346,6 +408,11 @@
 			files = (
 			);
 		};
+		5A4E0D073B2C1A0F00000007 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			files = (
+			);
+		};
 		7C0967D0A11663BA53431B33 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			files = (
@@ -368,6 +435,11 @@
 			isa = PBXTargetDependency;
 			target = 18F5CBA530B2BB3C00DDA92F /* MimoDaysWidgetsExtension */;
 			targetProxy = 18F5CBB430B2BB3D00DDA92F /* PBXContainerItemProxy */;
+		};
+		5A4E0D033B2C1A0F00000003 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 5A4E0D063B2C1A0F00000006 /* MimoDaysShare */;
+			targetProxy = 5A4E0D023B2C1A0F00000002 /* PBXContainerItemProxy */;
 		};
 		91A3AD0599DEF0D463A61E2F /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
@@ -574,6 +646,74 @@
 			};
 			name = Release;
 		};
+		5A4E0D0B3B2C1A0F0000000B /* Debug configuration for PBXNativeTarget "MimoDaysShare" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = MimoDaysShare/MimoDaysShare.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 22;
+				DEVELOPMENT_TEAM = FP287HDXWV;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = MimoDaysShare/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = MimoDays;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0.8;
+				PRODUCT_BUNDLE_IDENTIFIER = com.mrmaier.MimoDays.MimoDaysShare;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
+				SDKROOT = auto;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) SHARE_EXTENSION";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		5A4E0D0C3B2C1A0F0000000C /* Release configuration for PBXNativeTarget "MimoDaysShare" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = MimoDaysShare/MimoDaysShare.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 22;
+				DEVELOPMENT_TEAM = FP287HDXWV;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = MimoDaysShare/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = MimoDays;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0.8;
+				PRODUCT_BUNDLE_IDENTIFIER = com.mrmaier.MimoDays.MimoDaysShare;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
+				SDKROOT = auto;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) SHARE_EXTENSION";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 		859E9C242B6CBB36809583DF /* Debug configuration for PBXNativeTarget "MimoDaysUITests" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -753,6 +893,14 @@
 			);
 			defaultConfigurationName = Release;
 		};
+		5A4E0D0A3B2C1A0F0000000A /* Build configuration list for PBXNativeTarget "MimoDaysShare" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5A4E0D0B3B2C1A0F0000000B /* Debug configuration for PBXNativeTarget "MimoDaysShare" */,
+				5A4E0D0C3B2C1A0F0000000C /* Release configuration for PBXNativeTarget "MimoDaysShare" */,
+			);
+			defaultConfigurationName = Release;
+		};
 		618A4673B5E57EBB68BBE9D3 /* Build configuration list for PBXNativeTarget "MimoDays" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -795,6 +943,10 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		5A4E0D0D3B2C1A0F0000000D /* ShareFeature */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ShareFeature;
+		};
 		7E3A1C0E2B9D4E5F60718293 /* AppFeature */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = AppFeature;

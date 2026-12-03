@@ -3,6 +3,7 @@
 import DesignSystem
 import Foundation
 import Persistence
+import ShareFeature
 import SwiftData
 import SwiftUI
 import Testing

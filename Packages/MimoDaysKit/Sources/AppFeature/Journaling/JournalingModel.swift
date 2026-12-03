@@ -1,6 +1,7 @@
 import Core
 import Foundation
 import Observation
+import ShareFeature
 import UIKit
 
 /// P8.12: what MimoDays takes from the suggestion picked in Apple's Journaling Suggestions picker - its photos and its

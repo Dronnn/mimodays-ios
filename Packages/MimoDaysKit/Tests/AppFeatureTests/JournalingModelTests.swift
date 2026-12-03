@@ -1,6 +1,7 @@
 @testable import AppFeature
 import Core
 import Foundation
+import ShareFeature
 import Testing
 
 /// P8.12: the suggestion picked in Apple's picker, through a stand-in for the picker.

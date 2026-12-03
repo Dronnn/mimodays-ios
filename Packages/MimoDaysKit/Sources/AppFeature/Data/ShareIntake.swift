@@ -23,7 +23,7 @@ enum ShareIntake {
             let taken = inbox.take(delivery)
             for text in taken.texts {
                 do {
-                    _ = try saver.saveText(TextMomentDraft(capturedAt: CaptureTime(instant: delivery.sharedAt, timeZone: .current), body: text))
+                    _ = try saver.saveText(TextMomentDraft(capturedAt: CaptureTime(instant: delivery.sharedAt, timeZone: delivery.timeZone), body: text))
                     cameIn = true
                 } catch {
                     logger.error("A shared text couldn't be saved: \(String(describing: error), privacy: .public)")

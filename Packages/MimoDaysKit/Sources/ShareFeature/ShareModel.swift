@@ -101,13 +101,6 @@ public final class ShareModel {
         phase = previews.isEmpty ? .empty : .ready
     }
 
-    /// The moments-to-be by day, oldest first, for the screen's sections.
-    public var days: [(day: Date, previews: [Preview])] {
-        let calendar = Calendar.current
-        let grouped = Dictionary(grouping: previews) { calendar.startOfDay(for: $0.capturedAt.instant) }
-        return grouped.keys.sorted().map { ($0, grouped[$0] ?? []) }
-    }
-
     public var hasPlaces: Bool { previews.contains(where: \.hasPlace) }
 
     /// Save: everything into one inbox folder, sealed last. False when it couldn't be written (no App Group, disk full).

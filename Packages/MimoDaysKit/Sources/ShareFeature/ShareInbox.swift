@@ -20,13 +20,18 @@ public struct ShareInbox: Sendable {
         public var sharedAt: Date
         public var keepsPlace: Bool
         public var items: [Item]
+        /// Where Save was tapped: a text keeps that day even if the app opens after a flight.
+        public var timeZoneID: String?
 
-        public init(id: UUID = UUID(), sharedAt: Date, keepsPlace: Bool, items: [Item]) {
+        public init(id: UUID = UUID(), sharedAt: Date, keepsPlace: Bool, items: [Item], timeZoneID: String? = TimeZone.current.identifier) {
             self.id = id
             self.sharedAt = sharedAt
             self.keepsPlace = keepsPlace
             self.items = items
+            self.timeZoneID = timeZoneID
         }
+
+        public var timeZone: TimeZone { timeZoneID.flatMap(TimeZone.init(identifier:)) ?? .current }
     }
 
     /// A Save taken out of the inbox: its files moved to tmp, ready for the import.
@@ -72,8 +77,8 @@ public struct ShareInbox: Sendable {
         }
 
         /// Writes the manifest last: from now on the Save is in the inbox.
-        public func finish(sharedAt: Date, keepsPlace: Bool, items: [Item]) throws {
-            let delivery = Delivery(id: id, sharedAt: sharedAt, keepsPlace: keepsPlace, items: items)
+        public func finish(sharedAt: Date, keepsPlace: Bool, items: [Item], timeZone: TimeZone = .current) throws {
+            let delivery = Delivery(id: id, sharedAt: sharedAt, keepsPlace: keepsPlace, items: items, timeZoneID: timeZone.identifier)
             let data = try JSONEncoder().encode(delivery)
             try data.write(to: url.appending(path: ShareInbox.manifest), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         }

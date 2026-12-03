@@ -80,7 +80,8 @@ public enum MediaMetadata {
     /// "+40.1811+044.5136+000.000/".
     public static func point(iso6709 text: String) -> GeoPoint? {
         guard let match = text.firstMatch(of: /^([+-]\d+(?:\.\d+)?)([+-]\d+(?:\.\d+)?)/),
-              let latitude = Double(match.1), let longitude = Double(match.2) else { return nil }
+              let latitude = Double(match.1), let longitude = Double(match.2),
+              abs(latitude) <= 90, abs(longitude) <= 180 else { return nil }
         return GeoPoint(latitude: latitude, longitude: longitude, horizontalAccuracy: 0)
     }
 

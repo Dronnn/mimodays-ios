@@ -198,6 +198,8 @@ struct PhotoImportTests {
         #expect(quickTime.timeZone.secondsFromGMT() == 4 * 3600)
         let point = try #require(MediaMetadata.point(iso6709: "+40.1811-074.0060+012.000/"))
         #expect(point.latitude == 40.1811 && point.longitude == -74.006)
+        // Degrees and minutes (ISO 6709's other form) aren't read as degrees.
+        #expect(MediaMetadata.point(iso6709: "+4030.0+04430.0/") == nil)
         #expect(MediaMetadata.captureTime(exif: nil, offset: nil) == nil)
         #expect(MediaMetadata.point(gps: nil) == nil)
     }

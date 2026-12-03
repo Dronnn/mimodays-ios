@@ -37,15 +37,16 @@ struct ShareIntakeTests {
         let folder = try inbox.open()
         let name = try folder.put(photo)
         let sharedAt = Date(timeIntervalSince1970: 1_800_000_000)
-        try folder.finish(sharedAt: sharedAt, keepsPlace: false, items: [.photo(file: name, motion: nil, isLivePhoto: false), .text("  A long walk  ")])
+        let tokyo = try #require(TimeZone(identifier: "Asia/Tokyo"))
+        try folder.finish(sharedAt: sharedAt, keepsPlace: false, items: [.photo(file: name, motion: nil, isLivePhoto: false), .text("  A long walk  ")], timeZone: tokyo)
 
         #expect(await bringIn(inbox))
         let saved = try moments()
         #expect(saved.count == 2)
-        // The photo keeps the day it was taken, without its place; the text is dated when it was shared.
+        // The photo keeps the day it was taken, without its place; the text is dated when and where it was shared.
         #expect(saved[0].mediaType == .photo && saved[0].origin == .imported && saved[0].location == nil)
         #expect(saved[0].capturedAt == MediaMetadata.captureTime(exif: "2026:11:11 18:42:05", offset: "+04:00")?.instant)
-        #expect(saved[1].mediaType == .text && saved[1].note == "A long walk" && saved[1].capturedAt == sharedAt)
+        #expect(saved[1].mediaType == .text && saved[1].note == "A long walk" && saved[1].capturedAt == sharedAt && saved[1].timeZoneID == "Asia/Tokyo")
         #expect(inbox.deliveries().isEmpty)
 
         #expect(await bringIn(inbox) == false)

@@ -63,6 +63,8 @@ public enum Icon: String, CaseIterable, Sendable {
     case glyphScissors
     case glyphCrop
     case glyphText
+    /// P3c §W7 MD01: the outline face, Log a mood and a mood chip before a mood is picked.
+    case glyphMood
     case glyphMusic
     case glyphRefresh
     case glyphUndo

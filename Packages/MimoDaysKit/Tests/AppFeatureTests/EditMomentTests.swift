@@ -52,6 +52,19 @@ struct EditMomentTests {
         try #require(try container.mainContext.fetch(FetchDescriptor<Moment>()).first)
     }
 
+    /// P3c: a mood alone saves with no words; without its mood, a written moment needs them again.
+    @Test func aMoodAloneKeepsSavingWithoutWords() throws {
+        let saver = MomentSaver(context: container.mainContext, store: store, clock: TestDateProvider(), freeBytes: { nil })
+        var draft = TextMomentDraft(capturedAt: CaptureTime(instant: .now, timeZone: .current), caption: "Long walk")
+        draft.mood = .calm
+        let edit = try edit(try saver.saveText(draft).id)
+        #expect(edit.note.isEmpty && edit.canSave)
+        edit.mood = .joyful
+        #expect(edit.canSave)
+        edit.mood = nil
+        #expect(!edit.canSave)
+    }
+
     @Test func wordsAndFavoriteAreSavedTrimmed() async throws {
         let edit = try edit(try await save())
         #expect(edit.caption == "First snow" && edit.place?.label == "Yerevan" && edit.voice == nil && !edit.hasChanges)

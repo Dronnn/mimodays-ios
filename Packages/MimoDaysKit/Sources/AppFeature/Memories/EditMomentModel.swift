@@ -103,9 +103,9 @@ final class EditMomentModel: Identifiable, PlaceChoosing {
             || tags != originalTags || mood != originalMood
     }
 
-    /// P8.11: a written moment keeps words in its body.
+    /// P8.11: a written moment keeps words in the body, or its mood (P3c: a mood alone).
     var canSave: Bool {
-        mediaType != .text || !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        mediaType != .text || !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || mood != nil
     }
 
     func loadThumbnail() async {

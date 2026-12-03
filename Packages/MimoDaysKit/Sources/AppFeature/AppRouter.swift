@@ -44,6 +44,8 @@ public enum Route: Equatable, Sendable {
     case newMovie(MovieSourceRule?)
     /// P8.11: Write a moment on Today, the one left unfinished when there is one.
     case write
+    /// P3c §W7: Log a mood on Today, a new one each time.
+    case logMood
     /// P8.2 Random memory: its Memory Card.
     case memory(UUID)
     /// P8.2 On this day.
@@ -72,6 +74,8 @@ public struct WriteRequest: Equatable, Identifiable, Sendable {
     public var id = UUID()
     /// P8.12 DD05: a Journaling Suggestion's writing prompt, as the hint.
     public var prompt: String?
+    /// P3c §W7: Log a mood instead of Write a moment.
+    public var logsMood = false
 }
 
 public struct CaptureRequest: Equatable, Identifiable, Sendable {
@@ -152,6 +156,7 @@ public final class AppRouter {
         // The words being written stay: everything waits for them to be saved or discarded.
         if writing != nil {
             if case .write = route { return }
+            if case .logMood = route { return }
             held = route
             return
         }
@@ -198,6 +203,11 @@ public final class AppRouter {
             newMovie = nil
             selectedTab = .today
             writing = WriteRequest()
+        case .logMood:
+            isSettingsPresented = false
+            newMovie = nil
+            selectedTab = .today
+            writing = WriteRequest(logsMood: true)
         }
     }
 

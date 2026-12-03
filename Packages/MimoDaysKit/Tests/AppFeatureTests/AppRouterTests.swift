@@ -61,6 +61,19 @@ struct AppRouterTests {
         #expect(router.capture?.promptID == prompt && router.writing == nil && router.held == nil)
     }
 
+    /// P3c: Log a mood opens on Today like Write a moment, and neither opens over the other.
+    @Test func logAMoodOpensOnToday() {
+        let router = AppRouter(selectedTab: .memories)
+        router.open(.logMood)
+        #expect(router.writing?.logsMood == true && router.selectedTab == .today)
+        router.open(.write)
+        #expect(router.writing?.logsMood == true && router.held == nil)
+        router.writing = nil
+        router.open(.write)
+        router.open(.logMood)
+        #expect(router.writing?.logsMood == false)
+    }
+
     @Test func surpriseOpensCameraOnTodayOverSettings() {
         let router = AppRouter(selectedTab: .memories)
         router.open(.settings)

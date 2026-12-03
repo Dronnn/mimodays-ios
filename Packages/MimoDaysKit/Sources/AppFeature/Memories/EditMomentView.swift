@@ -337,7 +337,8 @@ struct EditMomentView: View {
             MoodFace(mood.face)
                 .frame(width: 36, height: 36)
         } else {
-            MoodGlyph()
+            Icon.glyphMood.image
+                .resizable()
                 .frame(width: 20, height: 20)
                 .foregroundStyle(ColorToken.textPrimary.color)
                 .frame(width: 36, height: 36)

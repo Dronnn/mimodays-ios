@@ -486,12 +486,20 @@ public struct RootView: View {
             }
         }
         .sheet(item: $router.writing, onDismiss: coverDismissed) { request in
-            WriteMomentView(model: WriteMomentModel(
-                draft: camera.writing.load(), now: CaptureTime(instant: .now, timeZone: .current), drafts: camera.writing, places: camera.places,
-                prompt: request.prompt
-            )) { _ in
-                savedKind = .today
-                showsSavedToast = true
+            if request.logsMood {
+                // A mood is one tap: nothing is kept on disk, and the words being written elsewhere stay untouched.
+                LogMoodView(model: WriteMomentModel(kind: .mood, now: CaptureTime(instant: .now, timeZone: .current), drafts: nil, places: camera.places)) { _ in
+                    savedKind = .today
+                    showsSavedToast = true
+                }
+            } else {
+                WriteMomentView(model: WriteMomentModel(
+                    draft: camera.writing.load(), now: CaptureTime(instant: .now, timeZone: .current), drafts: camera.writing, places: camera.places,
+                    prompt: request.prompt
+                )) { _ in
+                    savedKind = .today
+                    showsSavedToast = true
+                }
             }
         }
         // P8.12: Apple's picker, DD04, then the photo's import review or Write a moment; closing returns to Today.

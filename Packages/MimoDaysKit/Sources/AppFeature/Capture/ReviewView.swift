@@ -532,7 +532,7 @@ struct ReviewChip: View {
                         .frame(width: 18, height: 18)
                 } else if showsMood {
                     Group {
-                        if let mood { MoodFace(mood.face) } else { MoodGlyph() }
+                        if let mood { MoodFace(mood.face) } else { Icon.glyphMood.image.resizable() }
                     }
                     .frame(width: 20, height: 20)
                 } else if let mark {

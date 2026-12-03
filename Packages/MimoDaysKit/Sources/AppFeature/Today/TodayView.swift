@@ -288,13 +288,19 @@ struct TodayView: View {
         }
     }
 
-    /// DD01/DD02: "+ Add a moment" under the camera; its menu writes one (P8.11) or opens Journaling Suggestions (P8.12).
+    /// DD01/DD02: "+ Add a moment" under the camera; its menu writes one (P8.11), logs a mood (P3c) or opens Journaling
+    /// Suggestions (P8.12).
     private var addMoment: some View {
         Menu {
             Button { router.open(.write) } label: {
                 Label { Text("Write a moment", bundle: .module) } icon: { Icon.glyphText.image }
             }
             .accessibilityIdentifier("addMoment.write")
+            // P3c §W7 MD01: just how you feel.
+            Button { router.open(.logMood) } label: {
+                Label { Text("Log a mood", bundle: .module) } icon: { Icon.glyphMood.image }
+            }
+            .accessibilityIdentifier("addMoment.mood")
             if router.offersJournaling {
                 Button { router.isPickingJournaling = true } label: {
                     Label {

@@ -161,42 +161,11 @@ private extension CGImage {
     }()
 }
 
-/// MD01's 20 pt outline face: the Log a mood menu item, and a mood chip with no mood yet. Takes the foreground style.
-public struct MoodGlyph: View {
-    public init() {}
-
-    public var body: some View {
-        Canvas { context, size in
-            let k = min(size.width, size.height) / 20
-            context.scaleBy(x: k, y: k)
-            let ink = GraphicsContext.Shading.foreground
-            var face = Path()
-            face.move(to: CGPoint(x: 10, y: 2.2))
-            face.addCurve(to: CGPoint(x: 17.8, y: 10.1), control1: CGPoint(x: 14.6, y: 2), control2: CGPoint(x: 18, y: 5.4))
-            face.addCurve(to: CGPoint(x: 9.8, y: 17.8), control1: CGPoint(x: 17.6, y: 14.6), control2: CGPoint(x: 14.4, y: 17.9))
-            face.addCurve(to: CGPoint(x: 2.2, y: 9.9), control1: CGPoint(x: 5.3, y: 17.7), control2: CGPoint(x: 2.1, y: 14.4))
-            face.addCurve(to: CGPoint(x: 10, y: 2.2), control1: CGPoint(x: 2.3, y: 5.4), control2: CGPoint(x: 5.6, y: 2.3))
-            face.closeSubpath()
-            context.stroke(face, with: ink, style: StrokeStyle(lineWidth: 1.7, lineJoin: .round))
-            for x in [7.3, 12.7] {
-                context.fill(Path(ellipseIn: CGRect(x: x - 1.1, y: 7.3, width: 2.2, height: 2.2)), with: ink)
-            }
-            var smile = Path()
-            smile.move(to: CGPoint(x: 6.8, y: 12))
-            smile.addQuadCurve(to: CGPoint(x: 13.2, y: 12), control: CGPoint(x: 10, y: 14.8))
-            context.stroke(smile, with: ink, style: StrokeStyle(lineWidth: 1.7, lineCap: .round))
-        }
-        .aspectRatio(1, contentMode: .fit)
-        .accessibilityHidden(true)
-    }
-}
-
 #Preview {
     VStack(spacing: 16) {
         HStack { ForEach(MoodFace.Kind.allCases, id: \.self) { MoodFace($0).frame(width: 62) } }
         HStack { ForEach(MoodFace.Kind.allCases, id: \.self) { MoodFace($0).frame(width: 22) } }
         MoodFace(.calm).frame(width: 150)
-        MoodGlyph().frame(width: 20).foregroundStyle(.brown)
     }
     .padding()
     .background(Color(hex: 0xF3E8DE))

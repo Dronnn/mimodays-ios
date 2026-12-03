@@ -9,27 +9,33 @@ final class ShareExtensionUITests: XCTestCase {
 
     @MainActor
     func testAPhotoSharedFromPhotosBecomesAMoment() throws {
+        // CI builds with CODE_SIGNING_ALLOWED=NO: no App Group entitlement, so the extension has no inbox to save into.
+        try XCTSkipIf(ProcessInfo.processInfo.environment["MIMODAYS_CI"] == "1", "CI builds unsigned: no App Group")
         let photos = XCUIApplication(bundleIdentifier: "com.apple.mobileslideshow")
         photos.launch()
         // First launch: Photos' welcome.
-        for title in ["Continue", "Not Now"] where photos.buttons[title].waitForExistence(timeout: 3) {
+        for (title, wait) in [("Continue", 8.0), ("Not Now", 3.0)] where photos.buttons[title].waitForExistence(timeout: wait) {
             photos.buttons[title].tap()
         }
         let photo = photos.images.matching(identifier: "PXGGridLayout-Info").firstMatch
+        // Photos reopens where it was left (a photo, a share sheet): back to the library grid.
+        if !photo.waitForExistence(timeout: 5) {
+            for button in [photos.buttons["Close"], photos.navigationBars.buttons.firstMatch, photos.buttons["LibraryTab"]] where button.exists {
+                button.tap()
+            }
+        }
         XCTAssertTrue(photo.waitForExistence(timeout: 10))
         photo.tap()
         let share = photos.buttons["Share"]
-        if !share.waitForExistence(timeout: 5) { print("TREE1", photos.debugDescription) }
-        XCTAssertTrue(share.exists)
+        XCTAssertTrue(share.waitForExistence(timeout: 5))
         share.tap()
         // Share's row lists a few apps; the rest are under More.
         var target = photos.cells.matching(identifier: "shareCell").matching(NSPredicate(format: "label == 'MimoDays'")).firstMatch
         if !target.waitForExistence(timeout: 5) {
             photos.cells.matching(identifier: "shareCell").matching(NSPredicate(format: "label == 'More'")).firstMatch.tap()
             target = photos.descendants(matching: .any).matching(NSPredicate(format: "label == 'MimoDays'")).firstMatch
-            if !target.waitForExistence(timeout: 5) { print("TREE2", photos.debugDescription) }
         }
-        XCTAssertTrue(target.exists)
+        XCTAssertTrue(target.waitForExistence(timeout: 5))
         target.tap()
         let save = photos.buttons["share.save"]
         XCTAssertTrue(save.waitForExistence(timeout: 15))
@@ -41,8 +47,8 @@ final class ShareExtensionUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = LaunchConfiguration(isUITesting: true, skipsOnboarding: true, seed: .empty, permissions: .granted).arguments
         app.launch()
+        // Memories: the photo is a moment on its own day.
         app.tabBars.buttons.element(boundBy: 1).tap()
-        XCTAssertTrue(app.descendants(matching: .any)["mosaic.piece"].firstMatch.waitForExistence(timeout: 15) ||
-            app.descendants(matching: .any).matching(identifier: "memories.tile").firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "memories.tile").firstMatch.waitForExistence(timeout: 15))
     }
 }

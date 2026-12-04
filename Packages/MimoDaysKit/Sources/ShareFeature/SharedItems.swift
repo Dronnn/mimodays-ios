@@ -75,22 +75,28 @@ public enum SharedItems {
         switch item.value {
         case let text as String: return text
         case let text as NSAttributedString: return text.string
-        case let data as Data: return text(from: data)
-        case let url as URL where url.isFileURL: return (try? Data(contentsOf: url)).flatMap(text(from:))
+        case let data as Data: if let text = text(from: data) { return text }
+        case let url as URL where url.isFileURL: if let text = (try? Data(contentsOf: url)).flatMap(text(from:)) { return text }
         default: break
         }
         if let data = await data(provider, type: .plainText) { return text(from: data) }
         return nil
     }
 
-    /// UTF-8 text, or a property list or keyed archive holding a string (never bytes guessed as another encoding).
+    /// UTF-8 text, UTF-16 text with its byte-order mark, or a property list or keyed archive holding a string; bytes
+    /// that are none of these are left out, never guessed as another encoding.
     nonisolated static func text(from data: Data) -> String? {
-        guard data.starts(with: Data("bplist".utf8)) else { return String(data: data, encoding: .utf8) }
-        if let object = try? NSKeyedUnarchiver.unarchivedObject(ofClasses: [NSString.self, NSAttributedString.self], from: data) {
-            return (object as? String) ?? (object as? NSAttributedString)?.string
+        if data.starts(with: [0xff, 0xfe]) || data.starts(with: [0xfe, 0xff]) { return String(data: data, encoding: .utf16) }
+        if data.starts(with: Data("bplist".utf8)) {
+            if let object = try? NSKeyedUnarchiver.unarchivedObject(ofClasses: [NSString.self, NSAttributedString.self], from: data),
+               let text = (object as? String) ?? (object as? NSAttributedString)?.string {
+                return text
+            }
+            if let text = (try? PropertyListSerialization.propertyList(from: data, format: nil)) as? String { return text }
         }
-        let plist = try? PropertyListSerialization.propertyList(from: data, format: nil)
-        return plist as? String
+        // Text with NULs in it is UTF-16 without its mark (or not text at all).
+        guard let text = String(data: data, encoding: .utf8), !text.contains("\u{0}") else { return nil }
+        return text
     }
 
     private static func data

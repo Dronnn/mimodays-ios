@@ -95,6 +95,14 @@ struct SharedTextTests {
 
     /// Bytes that aren't UTF-8 are left out, never guessed as another encoding (the CJK garble of 2026-12-04).
     @Test func otherBytesAreNotGuessed() {
-        #expect(SharedItems.text(from: Data([0xff, 0xfe, 0x41, 0xd8])) == nil)
+        #expect(SharedItems.text(from: Data([0x41, 0xd8, 0xff])) == nil)
+        #expect(SharedItems.text(from: Data("A".utf16.flatMap { [UInt8($0 & 0xff), UInt8($0 >> 8)] })) == nil)
+    }
+
+    /// Codex review: text that only starts like a property list, and UTF-16 with its mark, still come in.
+    @Test func textThatLooksLikeAnArchiveOrIsUTF16IsKept() throws {
+        #expect(SharedItems.text(from: Data("bplist example".utf8)) == "bplist example")
+        let utf16 = try #require("Шин маркет".data(using: .utf16))
+        #expect(SharedItems.text(from: utf16) == "Шин маркет")
     }
 }

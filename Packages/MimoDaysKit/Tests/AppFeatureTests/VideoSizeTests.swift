@@ -14,15 +14,14 @@ struct VideoSizeTests {
         #expect(rates == rates.sorted(by: >), "Smaller sizes ask for less")
     }
 
-    /// Andrew, 2026-12-04: a fixed size a minute, the same on every iPhone, shown before any video is taken.
+    /// Andrew, 2026-12-04: a rounded size a minute, the same on every iPhone, shown before any video is taken.
     @Test func everySizeSaysHowMuchAMinuteTakes() {
-        #expect(VideoSize.high.megabytesPerMinute == 130)
-        #expect(VideoSize.balanced.megabytesPerMinute == 90)
-        #expect(VideoSize.compact.megabytesPerMinute == 38)
-        // Balanced and Compact follow from what their encoders are asked: two streams for a minute.
+        #expect(VideoSize.high.megabytesPerMinute == 150)
+        #expect(VideoSize.balanced.megabytesPerMinute == 100)
+        #expect(VideoSize.compact.megabytesPerMinute == 50)
+        // Rounded up, never below what two streams at the encoder's asked rate take in a minute.
         for size in [VideoSize.balanced, .compact] {
-            let fromBitRate = Double(2 * size.averageBitRate!) * 60 / 8 / 1_000_000
-            #expect(abs(Double(size.megabytesPerMinute) - fromBitRate) <= 1)
+            #expect(Double(size.megabytesPerMinute) >= Double(2 * size.averageBitRate!) * 60 / 8 / 1_000_000)
         }
     }
 

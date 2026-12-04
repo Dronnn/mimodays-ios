@@ -23,7 +23,7 @@ struct VideoSizePicker: View {
     /// The size a minute is fixed per size, the same on every iPhone (Andrew, 2026-12-04): `VideoSize.megabytesPerMinute`.
     private var caption: Text {
         let same = Text("Both cameras always record at the same size.", bundle: .module, comment: "Under the video size picker (P3.4)")
-        let minute = Text("About \(size.megabytesPerMinute) MB a minute with both cameras.", bundle: .module, comment: "Under the video size picker: about how much a minute of video takes at this size")
+        let minute = Text("~\(size.megabytesPerMinute) MB a minute with both cameras.", bundle: .module, comment: "Under the video size picker: about how much a minute of video takes at this size")
         let caption = Text("\(minute) \(same)", bundle: .module, comment: "Under the video size picker: the measured size a minute, then that both cameras record at the same size")
         return reduced.map { Text("\(caption) \($0)", bundle: .module) } ?? caption
     }

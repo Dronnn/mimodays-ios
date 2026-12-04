@@ -16,14 +16,14 @@ public enum VideoSize: String, Codable, CaseIterable, Sendable {
         }
     }
 
-    /// About how many MB a minute of video takes with both cameras, shown under the size picker, the same on every
-    /// iPhone (Andrew, 2026-12-04). High is the encoder's own 1080p 30 fps HEVC: iOS Camera settings say 65 MB a
-    /// minute for one camera. Balanced and Compact follow from `averageBitRate` (two streams; 6 and 2.5 Mbit/s).
+    /// Roughly how many MB a minute of video takes with both cameras, shown under the size picker, the same on every
+    /// iPhone and rounded up (Andrew, 2026-12-04). High: iOS Camera settings say 65 MB a minute for one 1080p 30 fps
+    /// camera; Balanced and Compact: two streams at `averageBitRate` (6 and 2.5 Mbit/s) take about 90 and 38.
     public var megabytesPerMinute: Int {
         switch self {
-        case .high: 130
-        case .balanced: 90
-        case .compact: 38
+        case .high: 150
+        case .balanced: 100
+        case .compact: 50
         }
     }
 

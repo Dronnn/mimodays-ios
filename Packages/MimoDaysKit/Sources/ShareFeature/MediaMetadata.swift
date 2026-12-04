@@ -77,9 +77,10 @@ public enum MediaMetadata {
         return GeoPoint(latitude: south ? -latitude : latitude, longitude: west ? -longitude : longitude, horizontalAccuracy: 0)
     }
 
-    /// "+40.1811+044.5136+000.000/".
+    /// "+40.1811+044.5136+000.000/": decimal degrees, two digits then three; ISO 6709's degrees-and-minutes form
+    /// ("+4030.0+04430.0/") has more and is left out.
     public static func point(iso6709 text: String) -> GeoPoint? {
-        guard let match = text.firstMatch(of: /^([+-]\d+(?:\.\d+)?)([+-]\d+(?:\.\d+)?)/),
+        guard let match = text.firstMatch(of: /^([+-]\d{2}(?:\.\d+)?)([+-]\d{3}(?:\.\d+)?)(?![\d.])/),
               let latitude = Double(match.1), let longitude = Double(match.2),
               abs(latitude) <= 90, abs(longitude) <= 180 else { return nil }
         return GeoPoint(latitude: latitude, longitude: longitude, horizontalAccuracy: 0)

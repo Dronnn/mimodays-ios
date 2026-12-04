@@ -200,6 +200,9 @@ struct PhotoImportTests {
         #expect(point.latitude == 40.1811 && point.longitude == -74.006)
         // Degrees and minutes (ISO 6709's other form) aren't read as degrees.
         #expect(MediaMetadata.point(iso6709: "+4030.0+04430.0/") == nil)
+        #expect(MediaMetadata.point(iso6709: "+0030.0+00045.0/") == nil)
+        #expect(MediaMetadata.point(iso6709: "+40.1811+044.5136/")?.longitude == 44.5136)
+        #expect(MediaMetadata.point(iso6709: "+40.1811+044.5136CRSWGS_84/")?.latitude == 40.1811)
         #expect(MediaMetadata.captureTime(exif: nil, offset: nil) == nil)
         #expect(MediaMetadata.point(gps: nil) == nil)
     }

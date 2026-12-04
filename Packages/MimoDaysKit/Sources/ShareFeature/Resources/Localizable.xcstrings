@@ -2407,6 +2407,143 @@
         }
       }
     },
+    "Live Photos come in from here as photos. To keep the motion, use Import from Photos in MimoDays.": {
+      "comment": "Share screen: Photos' Share hands over a Live Photo's still only",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تصل الصور الحية من هنا كصور عادية. للاحتفاظ بالحركة، استخدم «استيراد من «الصور»» في MimoDays."
+          }
+        },
+        "be": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live Photo адсюль трапляюць як звычайныя фота. Каб захаваць рух, выкарыстоўвай «Імпарт з Фота» ў MimoDays."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live Photos kommen von hier als Fotos an. Damit die Bewegung bleibt, nutze „Aus Fotos importieren“ in MimoDays."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live Photos come in from here as photos. To keep the motion, use Import from Photos in MimoDays."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las Live Photos llegan desde aquí como fotos. Para conservar el movimiento, usa «Importar de Fotos» en MimoDays."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les Live Photos arrivent d’ici comme des photos. Pour garder le mouvement, utilise « Importer depuis Photos » dans MimoDays."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "תמונות Live Photo מגיעות מכאן כתמונות רגילות. כדי לשמור על התנועה, השתמש ב„ייבוא מתמונות“ ב־MimoDays."
+          }
+        },
+        "hy": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live Photo-ները այստեղից գալիս են որպես սովորական լուսանկարներ։ Շարժումը պահելու համար օգտագործիր «Ներմուծել Լուսանկարներից»-ը MimoDays-ում։"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Da qui le Live Photo arrivano come foto. Per tenere il movimento, usa «Importa da Foto» in MimoDays."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ここからはLive Photosが写真として届きます。動きも残すには、MimoDaysの「「写真」から読み込む」を使ってください。"
+          }
+        },
+        "ka": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live Photo აქედან ჩვეულებრივ ფოტოდ მოდის. მოძრაობის შესანარჩუნებლად MimoDays-ში გამოიყენე „იმპორტი ფოტოებიდან“."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live Photo бұл жерден қарапайым фото болып келеді. Қозғалысты сақтау үшін MimoDays-тегі «Фотосуреттерден импорттау» мүмкіндігін қолдан."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "여기서는 Live Photo가 사진으로 들어옵니다. 움직임까지 남기려면 MimoDays의 ‘사진에서 가져오기’를 사용하세요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live Photos komen hier binnen als foto's. Wil je de beweging houden, gebruik dan ‘Importeer uit Foto's’ in MimoDays."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live Photos trafiają stąd jako zwykłe zdjęcia. Aby zachować ruch, użyj „Importuj ze Zdjęć” w MimoDays."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Daqui, as Live Photos chegam como fotos. Para manter o movimento, use “Importar de Fotos” no MimoDays."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отсюда Live Photo приходят как обычные фото. Чтобы сохранить движение, используй «Импорт из Фото» в MimoDays."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live Photos kommer in härifrån som bilder. Vill du behålla rörelsen använder du ”Importera från Bilder” i MimoDays."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live Photo'lar buradan fotoğraf olarak gelir. Hareketi korumak için MimoDays'de “Fotoğraflar'dan içe aktar”ı kullan."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Звідси Live Photo надходять як звичайні фото. Щоб зберегти рух, використовуй «Імпорт із «Фотографій»» у MimoDays."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从这里传来的实况照片会存为普通照片。想保留动态，请在 MimoDays 中使用“从“照片”导入”。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "從這裡傳來的原況照片會存成一般照片。想保留動態，請在 MimoDays 使用「從「照片」匯入」。"
+          }
+        }
+      }
+    },
     "MimoDays takes photos, videos, Live Photos and text.": {
       "localizations": {
         "ar": {

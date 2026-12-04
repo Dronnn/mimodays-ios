@@ -312,14 +312,9 @@ final class TodayModel {
                 loaded[key] = image
                 continue
             }
-            do {
-                let image = try await thumbnails.thumbnail(for: store.url(for: key.path), maxPixelSize: key.maxPixelSize)
-                loaded[key] = UIImage(cgImage: image)
-            } catch {
-                // N19: the hero stayed grey until Today was opened again; the state says if it happened in the background.
-                let state = UIApplication.shared.applicationState.rawValue
-                logger.error("Today picture failed (app state \(state, privacy: .public)): \(String(describing: error), privacy: .public)")
-            }
+            guard let url = try? store.url(for: key.path),
+                  let image = try? await thumbnails.thumbnail(for: url, maxPixelSize: key.maxPixelSize) else { continue }
+            loaded[key] = UIImage(cgImage: image)
         }
         guard load == imageLoad else { return }
         images = loaded

@@ -118,6 +118,8 @@ struct LogMoodView: View {
         .buttonStyle(.plain)
         .padding(.horizontal, 16)
         .frame(height: 44)
+        // Clear of the sheet's rounded top (Andrew, 2026-12-04: Cancel and Save sat too close to it).
+        .padding(.top, 12)
     }
 
     /// MD02/MD03: the five in a row; the picked one larger in a coral ring, the others faded. With the largest text

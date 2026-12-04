@@ -63,4 +63,46 @@ struct ShareModelTests {
         #expect(model.phase == .empty)
         #expect(!model.save())
     }
+    /// Photos' Share hands a third-party extension only a Live Photo's still (on device, 2026-12-04): no Live badge,
+    /// and the screen says how to keep the motion.
+    @Test func aLivePhotoWithoutItsMotionIsAPhotoAndSaysSo() async throws {
+        let model = ShareModel(providers: [], inbox: ShareInbox(directory: root.appending(path: "Inbox")))
+        await model.show([.file(PickedFile(url: try photo(), isVideo: false, isLivePhoto: true))], offered: 1)
+        #expect(model.previews.map(\.kind) == [.photo(isLivePhoto: false)])
+        #expect(model.livePhotosAsStills == 1)
+    }
+
+    @Test func aLivePhotoWithItsMotionKeepsItsBadge() async throws {
+        let model = ShareModel(providers: [], inbox: ShareInbox(directory: root.appending(path: "Inbox")))
+        let still = try photo()
+        let motion = root.appending(path: "motion.mov")
+        try Data().write(to: motion)
+        await model.show([.file(PickedFile(url: still, isVideo: false, motionURL: motion, isLivePhoto: true))], offered: 1)
+        #expect(model.previews.map(\.kind) == [.photo(isLivePhoto: true)])
+        #expect(model.livePhotosAsStills == 0)
+    }
+}
+
+/// Shared text arrives as bytes too: UTF-8, or a property list or keyed archive with the string (Notes, 2026-12-04).
+struct SharedTextTests {
+    @Test func bytesAreReadAsUTF8OrAnArchivedString() throws {
+        #expect(SharedItems.text(from: Data("Шин маркет".utf8)) == "Шин маркет")
+        let archive = try NSKeyedArchiver.archivedData(withRootObject: "домашка нем" as NSString, requiringSecureCoding: true)
+        #expect(SharedItems.text(from: archive) == "домашка нем")
+        let plist = try PropertyListSerialization.data(fromPropertyList: "стр 108-109", format: .binary, options: 0)
+        #expect(SharedItems.text(from: plist) == "стр 108-109")
+    }
+
+    /// Bytes that aren't UTF-8 are left out, never guessed as another encoding (the CJK garble of 2026-12-04).
+    @Test func otherBytesAreNotGuessed() {
+        #expect(SharedItems.text(from: Data([0x41, 0xd8, 0xff])) == nil)
+        #expect(SharedItems.text(from: Data("A".utf16.flatMap { [UInt8($0 & 0xff), UInt8($0 >> 8)] })) == nil)
+    }
+
+    /// Codex review: text that only starts like a property list, and UTF-16 with its mark, still come in.
+    @Test func textThatLooksLikeAnArchiveOrIsUTF16IsKept() throws {
+        #expect(SharedItems.text(from: Data("bplist example".utf8)) == "bplist example")
+        let utf16 = try #require("Шин маркет".data(using: .utf16))
+        #expect(SharedItems.text(from: utf16) == "Шин маркет")
+    }
 }

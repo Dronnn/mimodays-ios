@@ -76,7 +76,7 @@ struct CameraView: View {
         // P8.20: a minute's recording outlasts the auto-lock, which would stop it.
         .keepsScreenOn(model.isRecording)
         .sheet(isPresented: $showsSettings, onDismiss: explainMicrophone) {
-            CameraSettingsSheet(settings: $model.settings, lenses: model.lenses, chooseLens: model.chooseBackLens, sizeRates: model.videoSizes?.rates() ?? [:], reducedWidth: model.reducedWidth)
+            CameraSettingsSheet(settings: $model.settings, lenses: model.lenses, chooseLens: model.chooseBackLens, reducedWidth: model.reducedWidth)
         }
         .sheet(isPresented: $adjustsSelfie, onDismiss: explainMicrophone) {
             SelfieWindowSheet(placement: $model.settings.selfieWindow)

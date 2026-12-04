@@ -712,7 +712,6 @@ struct CaptureFlowView: View {
             )
             camera?.repeating = saver.flatMap { ThenNow.capturedTime(of: request.repeatOf, in: $0.context) }
             if request.mayStartByItself { camera?.startsByItself = camera?.settings.startsByItself ?? .off }
-            camera?.videoSizes = services.videoSizes
         }
     }
 }

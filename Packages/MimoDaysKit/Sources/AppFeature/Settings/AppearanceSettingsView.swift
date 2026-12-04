@@ -22,6 +22,7 @@ struct AppearanceSettingsScreen: View {
 struct AppearanceSettingsView: View {
     @Binding var settings: AppearanceSettings
     let language: String
+    var transcript = TranscriptLanguage.shared
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -54,6 +55,14 @@ struct AppearanceSettingsView: View {
                             SettingsValueRow(title: Text("Language", bundle: .module), value: Text(verbatim: language))
                         }
                         .accessibilityIdentifier("appearanceSettings.language")
+                        // Voice notes are written down from iOS 26 on; before that there is nothing to choose.
+                        if #available(iOS 26, *) {
+                            DataSeparator()
+                            NavigationLink(value: SettingsRoute.transcriptLanguage) {
+                                SettingsValueRow(title: Text("Voice-note language", bundle: .module), value: voiceLanguage)
+                            }
+                            .accessibilityIdentifier("appearanceSettings.transcriptLanguage")
+                        }
                     }
                     .padding(.horizontal, 16)
                     .padding(.top, 26)
@@ -68,6 +77,11 @@ struct AppearanceSettingsView: View {
 }
 
 extension AppearanceSettingsView {
+    /// The voice-note language's own name, or "Same as MimoDays".
+    var voiceLanguage: Text {
+        transcript.code.map { Text(verbatim: AppLanguage.nativeName($0)) } ?? Text("Same as MimoDays", bundle: .module)
+    }
+
     /// H.9: a switch per screen for the videos that play in its tiles.
     var motion: some View {
         VStack(alignment: .leading, spacing: 0) {

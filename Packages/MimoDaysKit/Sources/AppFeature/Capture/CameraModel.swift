@@ -145,8 +145,6 @@ final class CameraModel {
     }
 
     let isSurprise: Bool
-    /// P3.4: measures each video for the size picker; none in tests.
-    var videoSizes: VideoSizeMeter?
     /// P8.8 GG02: capturing again the moment taken then.
     var repeating: CaptureTime?
     let engine: any CaptureEngine
@@ -464,7 +462,6 @@ final class CameraModel {
             let recorded = arranged(try await engine.record(limit: limit, only: only), as: shot)
             await setTorch(.off).value
             guard let video = await MediaCheck.checked(recorded) else { throw CaptureError.recordingFailed }
-            measure(video)
             phase = .ready
             deliver(result(.video(video), selfie: video.selfieURL, at: capturedAt, as: shot))
         } catch {
@@ -474,16 +471,6 @@ final class CameraModel {
             // Any other reason (no space, no camera) is still said.
             if !stoppedBeforeItBegan || error as? CaptureError != .recordingFailed { failure = CaptureFailure(error) }
         }
-    }
-
-    /// P3.4: the take's files and length, for the MB a minute under the size picker.
-    private func measure(_ video: CapturedVideo) {
-        guard let videoSizes else { return }
-        let files = [video.mainURL] + (video.selfieURL.map { [$0] } ?? [])
-        let bytes = files.reduce(Int64(0)) { sum, url in
-            sum + Int64((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
-        }
-        videoSizes.record(settings.videoSize, streams: files.count, bytes: bytes, seconds: video.duration)
     }
 
     private func deliver(_ capture: CaptureResult) {

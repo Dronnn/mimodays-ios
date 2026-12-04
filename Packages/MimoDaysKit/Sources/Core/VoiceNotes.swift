@@ -144,17 +144,31 @@ public protocol VoiceTranscriber: Sendable {
 
 /// SpeechAnalyzer, iOS 26 and later (Andrew, 2026-11-13: older systems get no transcript).
 public struct OnDeviceTranscriber: VoiceTranscriber {
-    /// The languages to try, in order (Andrew, 2026-12-02): MimoDays' own, then the iPhone's.
+    /// The languages to try, in order: the voice-note language chosen in Settings (2026-12-04), MimoDays' own, then
+    /// the iPhone's (2026-12-02).
     private let locales: @Sendable () -> [Locale]
 
-    public init(locales: @escaping @Sendable () -> [Locale] = {
-        [AppLanguage.shared.locale, Locale(identifier: AppLanguage.shared.systemCode)]
-    }) {
+    public init(locales: @escaping @Sendable () -> [Locale] = { TranscriptLanguage.shared.locales() }) {
         self.locales = locales
     }
 
+    /// iOS can turn speech in this language into words on this iPhone (iOS 26 and later).
+    public static func canTranscribe(_ code: String) async -> Bool {
+        guard #available(iOS 26, *) else { return false }
+        return await TranscriptionModel.make(for: [Locale(identifier: code)]) != nil
+    }
+
     public func prepare() async {
-        guard #available(iOS 26, *), let model = await TranscriptionModel.make(for: locales()) else { return }
+        let locales = locales()
+        guard #available(iOS 26, *), let model = await TranscriptionModel.make(for: locales) else { return }
+        // Each language chosen reserves its model and iOS allows only a few: those no longer tried are let go.
+        let reserved = await AssetInventory.reservedLocales
+        if reserved.count >= AssetInventory.maximumReservedLocales {
+            let tried = Set(locales.map { $0.language.languageCode })
+            for locale in reserved where !tried.contains(locale.language.languageCode) {
+                await AssetInventory.release(reservedLocale: locale)
+            }
+        }
         _ = try? await AssetInventory.assetInstallationRequest(supporting: [model.module])?.downloadAndInstall()
     }
 

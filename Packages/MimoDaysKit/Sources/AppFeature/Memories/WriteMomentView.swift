@@ -118,6 +118,8 @@ struct WriteMomentView: View {
         .buttonStyle(.plain)
         .padding(.horizontal, 16)
         .frame(height: 44)
+        // Clear of the sheet's rounded top (Andrew, 2026-12-04: Cancel and Save sat too close to it).
+        .padding(.top, 12)
     }
 
     private var captionField: some View {

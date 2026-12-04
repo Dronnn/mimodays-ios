@@ -43,7 +43,7 @@ let package = Package(
         .testTarget(name: "WidgetFeatureTests", dependencies: ["WidgetFeature"]),
         .testTarget(name: "ShareFeatureTests", dependencies: ["ShareFeature", "Core"]),
         // Integration tests: in-memory SwiftData + temporary file store.
-        .testTarget(name: "IntegrationTests", dependencies: ["Core", "Persistence", "TestSupport"]),
+        .testTarget(name: "IntegrationTests", dependencies: ["Core", "Persistence", "TestSupport"], resources: [.copy("Fixtures")]),
         // Screen snapshots: light/dark, iPhone regular/compact, iPad, AX3.
         .testTarget(name: "SnapshotTests", dependencies: ["AppFeature", "DesignSystem", "ShareFeature", "TestSupport", "WidgetFeature"]),
     ]

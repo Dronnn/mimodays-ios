@@ -10,8 +10,6 @@ struct CameraSettingsSheet: View {
     var lenses: [BackLens] = []
     /// A lens tap, also on the chosen one (it may have been pinched away from).
     var chooseLens: (BackLens) -> Void = { _ in }
-    /// P3.4: what each video size took on this phone.
-    var sizeRates: [VideoSize: VideoSizeMeter.Rate] = [:]
     /// P3.3: both cameras record narrower than the size right now.
     var reducedWidth: Int32?
     @Environment(\.dismiss) private var dismiss
@@ -66,7 +64,7 @@ struct CameraSettingsSheet: View {
                     }
                     // X02.
                     section(Text("Video size", bundle: .module, comment: "Section over High / Balanced / Compact (P3.4)")) {
-                        VideoSizePicker(size: $settings.videoSize, rates: sizeRates, reducedWidth: reducedWidth)
+                        VideoSizePicker(size: $settings.videoSize, reducedWidth: reducedWidth)
                     }
                     VStack(spacing: 0) {
                         toggle(Text("Record sound", bundle: .module), isOn: $settings.recordsSound, id: "cameraSettings.sound")

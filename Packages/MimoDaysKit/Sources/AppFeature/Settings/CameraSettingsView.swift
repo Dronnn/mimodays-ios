@@ -15,8 +15,7 @@ struct CameraSettingsScreen: View {
             if let services, let settings {
                 CameraSettingsView(
                     settings: Binding { settings } set: { self.settings = $0; services.settings.save($0) },
-                    access: access,
-                    sizeRates: services.videoSizes.rates()
+                    access: access
                 )
             } else {
                 // An empty group never appears, so its task would never load the settings.
@@ -58,8 +57,6 @@ struct CameraSettingsView: View {
 
     @Binding var settings: CameraSettings
     let access: Access
-    /// P3.4: what each video size took on this phone.
-    var sizeRates: [VideoSize: VideoSizeMeter.Rate] = [:]
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
 
@@ -88,7 +85,7 @@ struct CameraSettingsView: View {
                     // X01.
                     sectionLabel(Text("Video size", bundle: .module))
                         .padding(.top, 16)
-                    VideoSizePicker(size: $settings.videoSize, rates: sizeRates)
+                    VideoSizePicker(size: $settings.videoSize)
                         .padding(.top, 6)
                         .padding(.horizontal, 20)
                     DataCard {

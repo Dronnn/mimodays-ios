@@ -121,7 +121,7 @@ final class AccessibilityUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "today.hero").firstMatch.waitForExistence(timeout: 20))
         try audit("today")
         app.tabBars.firstMatch.buttons.element(boundBy: 1).tap()
-        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "memories.tile").firstMatch.waitForExistence(timeout: 20))
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "mosaic.piece").firstMatch.waitForExistence(timeout: 20))
         try audit("memories")
     }
 

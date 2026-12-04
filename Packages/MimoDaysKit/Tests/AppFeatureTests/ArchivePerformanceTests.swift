@@ -71,15 +71,20 @@ struct ArchivePerformanceTests {
     @Test func mosaicLaysOutTheArchiveQuickly() {
         let model = MemoriesModel(context: context, store: store, thumbnails: ThumbnailPipeline(), clock: TestDateProvider(Self.now), calendar: { Self.utc })
         model.refresh()
-        let view = MosaicView(model: model)
         var pieces = 0
+        var labels = 0
         let elapsed = time {
-            for month in view.months {
+            for month in MosaicMonths.months(model.rows) {
                 let moments = month.items.map { MosaicLayout.Moment(id: $0.id, prefersLarge: $0.isFavorite || $0.mediaType == .video) }
-                pieces += MosaicLayout.chapter(moments, width: 402).tiles.count
+                let chapter = MosaicLayout.chapter(moments, width: 402, labelHeight: 24)
+                pieces += chapter.tiles.count
+                // N28: each block's days, as the screen writes them.
+                let days = Dictionary(uniqueKeysWithValues: month.items.map { ($0.id, $0.localDay) })
+                for slot in chapter.blocks where !MosaicMonths.days(slot.ids.compactMap { days[$0] }).isEmpty { labels += 1 }
             }
         }
         #expect(pieces == Self.count)
+        #expect(labels > Self.count / 3)
         #expect(elapsed < .seconds(3), "Mosaic layout took \(elapsed)")
     }
 

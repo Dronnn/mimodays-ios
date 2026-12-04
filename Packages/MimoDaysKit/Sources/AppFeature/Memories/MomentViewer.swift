@@ -190,7 +190,8 @@ struct MomentViewer: View {
         switch model.origin {
         case .day: Self.day(moment.captured)
         case .today: Text("Today", bundle: .module)
-        case .mosaic: Text("Mosaic", bundle: .module)
+        // N28: the Mosaic is Memories' timeline now.
+        case .mosaic: Text("Memories", bundle: .module)
         case .onThisDay: Text("On this day", bundle: .module)
         case .favorites: Text("Favorites", bundle: .module)
         case .search: Text("Search", bundle: .module)

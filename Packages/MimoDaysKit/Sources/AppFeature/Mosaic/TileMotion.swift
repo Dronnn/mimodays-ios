@@ -9,7 +9,6 @@ import SwiftUI
 /// The screens whose tiles move (H.9, Andrew 2026-11-16), each switched in Settings › Appearance.
 enum MotionScreen: CaseIterable, Sendable {
     case today
-    case mosaic
     case memories
     case map
     case search
@@ -17,7 +16,6 @@ enum MotionScreen: CaseIterable, Sendable {
     var title: Text {
         switch self {
         case .today: Text("Today", bundle: .module)
-        case .mosaic: Text("Mosaic", bundle: .module)
         case .memories: Text("Memories", bundle: .module)
         case .map: Text("Map", bundle: .module)
         case .search: Text("Search", bundle: .module)
@@ -74,7 +72,6 @@ enum TilesAtOnce: String, Codable, CaseIterable, Sendable {
 /// Which screens' video tiles play on their own; all on until switched off.
 struct MotionSettings: Codable, Equatable, Sendable {
     var today = true
-    var mosaic = true
     var memories = true
     var map = true
     var search = true
@@ -86,7 +83,7 @@ struct MotionSettings: Codable, Equatable, Sendable {
     init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         today = try container.decodeIfPresent(Bool.self, forKey: .today) ?? today
-        mosaic = try container.decodeIfPresent(Bool.self, forKey: .mosaic) ?? mosaic
+        // 1.0.8's Mosaic switch went with the Mosaic to Memories (N28): Memories' own switch rules it now.
         memories = try container.decodeIfPresent(Bool.self, forKey: .memories) ?? memories
         map = try container.decodeIfPresent(Bool.self, forKey: .map) ?? map
         search = try container.decodeIfPresent(Bool.self, forKey: .search) ?? search
@@ -98,7 +95,6 @@ struct MotionSettings: Codable, Equatable, Sendable {
         get {
             switch screen {
             case .today: today
-            case .mosaic: mosaic
             case .memories: memories
             case .map: map
             case .search: search
@@ -107,7 +103,6 @@ struct MotionSettings: Codable, Equatable, Sendable {
         set {
             switch screen {
             case .today: today = newValue
-            case .mosaic: mosaic = newValue
             case .memories: memories = newValue
             case .map: map = newValue
             case .search: search = newValue

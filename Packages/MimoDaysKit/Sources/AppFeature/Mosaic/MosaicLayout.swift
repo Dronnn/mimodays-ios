@@ -23,9 +23,16 @@ enum MosaicLayout {
         let tilt: Double
     }
 
+    /// A block's moments and the place of its label above it (N28: the days it shows).
+    struct BlockSlot: Equatable {
+        let ids: [UUID]
+        let label: CGRect
+    }
+
     struct Chapter: Equatable {
         let tiles: [Tile]
         let height: CGFloat
+        var blocks: [BlockSlot] = []
     }
 
     static let margin: CGFloat = 12
@@ -93,12 +100,13 @@ enum MosaicLayout {
         return blocks
     }
 
-    /// The month laid out across `width` points.
-    static func chapter(_ moments: [Moment], width: CGFloat) -> Chapter {
+    /// The month laid out across `width` points; `labelHeight` above each block for the label of its days.
+    static func chapter(_ moments: [Moment], width: CGFloat, labelHeight: CGFloat = 0) -> Chapter {
         let count = lanes(width: width)
         let lane = max(0, (width - 2 * margin - CGFloat(count - 1) * gap) / CGFloat(count))
         let unit = max(0, (lane - 2 * gap) / 3)
         var tiles: [Tile] = []
+        var slots: [BlockSlot] = []
         var tops = [CGFloat](repeating: 0, count: count)
         var index = 0
         for block in blocks(moments) {
@@ -111,13 +119,17 @@ enum MosaicLayout {
             if let large = members.firstIndex(where: \.prefersLarge), large > 0 {
                 members.insert(members.remove(at: large), at: 0)
             }
+            if labelHeight > 0 {
+                slots.append(BlockSlot(ids: members.map(\.id), label: CGRect(x: left, y: tops[column], width: lane, height: labelHeight)))
+                tops[column] += labelHeight
+            }
             let (cells, height) = cells(block, unit: unit)
             for (member, cell) in zip(members, cells) {
                 tiles.append(tile(member.id, in: cell.offsetBy(dx: left, dy: tops[column])))
             }
             tops[column] += height + blockGap
         }
-        return Chapter(tiles: tiles, height: max(0, (tops.max() ?? 0) - blockGap))
+        return Chapter(tiles: tiles, height: max(0, (tops.max() ?? 0) - blockGap), blocks: slots)
     }
 
     /// The block's cells, larger piece first, and its height.

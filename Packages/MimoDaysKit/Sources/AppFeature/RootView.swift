@@ -35,10 +35,8 @@ public struct RootView: View {
     private let celebrations: CelebrationLog?
     @State private var today: TodayModel
     @State private var memories: MemoriesModel
-    /// The home's other side (U13): its own tiles, always newest first.
+    /// Memories' Mosaic (N28): its own tiles, the main picture and the selfie apart.
     @State private var mosaic: MemoriesModel
-    /// U16: which home side shows, and the turn between them.
-    @State private var home: Home
     /// U40: Mosaic pieces grow into their Memory Card; the stack's destinations need it too.
     @Namespace private var mosaicZoom
     /// C12 toast after a save.
@@ -98,11 +96,12 @@ public struct RootView: View {
         memories.newestFirst = memoriesPreferences.value.newestFirst
         CaptureTime.followsDeviceTimeZone = memoriesPreferences.value.days == .thisIPhone
         _memories = State(initialValue: memories)
-        _mosaic = State(initialValue: MemoriesModel(
+        let mosaic = MemoriesModel(
             context: dependencies.modelContainer.mainContext, store: dependencies.momentSaver.store, thumbnails: dependencies.thumbnails,
             separatesWindow: true
-        ))
-        _home = State(initialValue: Home(preferences: dependencies.homePreferences))
+        )
+        mosaic.newestFirst = memoriesPreferences.value.newestFirst
+        _mosaic = State(initialValue: mosaic)
         let flow = Self.onboardingFlow(context: dependencies.modelContainer.mainContext, permissions: dependencies.permissions, surprises: surprises, celebrations: dependencies.celebrations)
         let showsOnboarding = !dependencies.skipsOnboarding && !flow.isCompleted
         _onboarding = State(initialValue: showsOnboarding ? flow : nil)
@@ -195,8 +194,10 @@ public struct RootView: View {
         .onChange(of: memoriesPreferences.value.opensIn) { _, mode in memories.mode = mode.memoriesMode }
         .onChange(of: memoriesPreferences.value.newestFirst) { _, newestFirst in
             memories.newestFirst = newestFirst
+            mosaic.newestFirst = newestFirst
             memories.scrolledRow = nil
             memories.refresh()
+            mosaic.refresh()
         }
         .onChange(of: memoriesPreferences.value.days) { _, days in
             CaptureTime.followsDeviceTimeZone = days == .thisIPhone
@@ -291,7 +292,6 @@ public struct RootView: View {
         router.moviesPath = []
         router.todayPath = NavigationPath()
         router.selectedTab = .today
-        home.reset()
         memories.refresh()
         mosaic.refresh()
         Task { await today.refresh() }
@@ -476,17 +476,18 @@ public struct RootView: View {
                         NavigationStack(path: $router.moviesPath) { MoviesScreen() }
                     } else if tab == .today {
                         // The camera's last capture opens on Today.
-                        NavigationStack(path: $router.todayPath) { HomeView(today: today, mosaic: mosaic) }
-                            .environment(\.mosaicZoom, mosaicZoom)
+                        NavigationStack(path: $router.todayPath) { TodayView(model: today) }
+                            .tileMotionScreen(.today)
                     } else {
                         NavigationStack {
                             switch tab {
-                            case .memories: MemoriesView(model: memories)
+                            case .memories: MemoriesView(model: memories, mosaic: mosaic)
                             case .map: MapScreen()
                             case .today, .movies: EmptyView()
                             }
                         }
-                        .environment(\.mosaicZoom, nil)
+                        // A Mosaic piece grows into its Memory Card (U40).
+                        .environment(\.mosaicZoom, tab == .memories ? mosaicZoom : nil)
                         // H.9: the pages pushed on the tab move as it does.
                         .tileMotionScreen(tab == .map ? .map : .memories)
                     }
@@ -497,7 +498,6 @@ public struct RootView: View {
         }
         .tabViewStyle(.sidebarAdaptable)
         .tint(ColorToken.textLink.color)
-        .environment(home)
         .sheet(isPresented: $router.isSettingsPresented) {
             SettingsScreen(surprises: surprises)
         }

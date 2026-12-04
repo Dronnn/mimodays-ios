@@ -33,8 +33,6 @@ public final class AppDependencies {
     let movieExports: MovieExportCenter
     let privacyPreferences: PrivacyPreferences
     let appearancePreferences: AppearancePreferences
-    /// U16: the home side last shown, and whether the flip hint was shown.
-    let homePreferences: HomePreferences
     /// §V17 LL03: shown once after the 1.0.7 update.
     let whatsNewPreferences: WhatsNewPreferences
     let appLock: AppLock
@@ -98,8 +96,6 @@ public final class AppDependencies {
         let privacyPreferences = PrivacyPreferences.privacy(configuration.isUITesting ? nil : .standard)
         self.privacyPreferences = privacyPreferences
         appearancePreferences = .appearance(configuration.isUITesting ? nil : .standard)
-        let homePreferences = HomePreferences.home(configuration.isUITesting ? nil : .standard)
-        self.homePreferences = homePreferences
         whatsNewPreferences = configuration.isUITesting
             ? .whatsNew(nil, seen: !configuration.showsWhatsNew) : .whatsNew(.standard, seen: false)
         // UI tests keep notification requests in memory so nothing is left on the simulator.
@@ -149,7 +145,8 @@ public final class AppDependencies {
                 moviePreferences.reset()
                 privacyPreferences.reset()
                 appearancePreferences.reset()
-                homePreferences.reset()
+                // N28: the home's Today | Mosaic side, kept by 1.0.8 and earlier.
+                UserDefaults.standard.removeObject(forKey: "homeSettings")
                 cameraSettings.save(CameraSettings())
                 UserDefaults.standard.removeObject(forKey: BackupReminder.key)
                 UserDefaults.standard.removeObject(forKey: MoviesModel.dismissedKey)

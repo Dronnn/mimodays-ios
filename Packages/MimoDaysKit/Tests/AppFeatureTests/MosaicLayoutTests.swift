@@ -26,6 +26,25 @@ struct MosaicLayoutTests {
         }
     }
 
+    /// N28: every block gets a label above it in its lane, the pieces below it; nothing overlaps.
+    @Test func eachBlockHasItsLabelAboveIt() {
+        let month = moments(17, large: [3])
+        let plain = MosaicLayout.chapter(month, width: 402)
+        let labeled = MosaicLayout.chapter(month, width: 402, labelHeight: 20)
+        #expect(plain.blocks.isEmpty)
+        #expect(labeled.blocks.map(\.ids.count) == MosaicLayout.blocks(month).map(\.count))
+        #expect(labeled.blocks.flatMap(\.ids).sorted { $0.uuidString < $1.uuidString } == month.map(\.id))
+        #expect(labeled.height == plain.height + 20 * CGFloat(labeled.blocks.count))
+        let frames = Dictionary(uniqueKeysWithValues: labeled.tiles.map { ($0.id, $0.frame) })
+        for slot in labeled.blocks {
+            #expect(slot.label.height == 20)
+            for id in slot.ids { #expect(frames[id]!.minY >= slot.label.maxY) }
+        }
+        // On iPad the blocks go side by side, each label in its own lane.
+        let wide = MosaicLayout.chapter(month, width: 1024, labelHeight: 20)
+        #expect(Set(wide.blocks.map(\.label.minX)).count == MosaicLayout.lanes(width: 1024))
+    }
+
     @Test func onlyAMonthOfOneHasASinglePiece() {
         #expect(MosaicLayout.blocks(moments(1)) == [.single])
         for count in 2...40 {
@@ -172,5 +191,25 @@ struct TileMotionTests {
 
     @Test func aTileCopyIsNamedAfterItsVideo() {
         #expect(LoopPreviews.path(for: "originals/c4/c4949e7f.mov") == "cache/loops/c4949e7f.mp4")
+    }
+}
+
+/// N28: the days over a Mosaic block, in the month's own date format.
+@MainActor
+struct MosaicDaysLabelTests {
+    @Test func oneDayOrSeveralInTheirLanguage() {
+        #expect(MosaicMonths.days([20260204], locale: Locale(identifier: "ru")) == "4 февраля")
+        #expect(MosaicMonths.days([20260204, 20260202, 20260204], locale: Locale(identifier: "ru")) == "2, 4 февраля")
+        #expect(MosaicMonths.days([20260204, 20260202], locale: Locale(identifier: "en")) == "February 2, 4")
+        #expect(MosaicMonths.days([20260204, 20260202], locale: Locale(identifier: "de")) == "2., 4. Februar")
+        #expect(MosaicMonths.days([20260204, 20260202], locale: Locale(identifier: "ja")) == "2月2、4日")
+        #expect(MosaicMonths.days([]).isEmpty)
+    }
+
+    @Test func theLineMarksEachYearOnce() {
+        #expect(MonthScrubber.yearStarts([202602, 202601, 202512, 202511, 202401]) == [0, 2, 4])
+        #expect(MonthScrubber.index(at: -5, track: 100, count: 5) == 0)
+        #expect(MonthScrubber.index(at: 49, track: 100, count: 5) == 2)
+        #expect(MonthScrubber.index(at: 500, track: 100, count: 5) == 4)
     }
 }

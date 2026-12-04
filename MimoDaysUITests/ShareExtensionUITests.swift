@@ -49,6 +49,6 @@ final class ShareExtensionUITests: XCTestCase {
         app.launch()
         // Memories: the photo is a moment on its own day.
         app.tabBars.buttons.element(boundBy: 1).tap()
-        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "memories.tile").firstMatch.waitForExistence(timeout: 15))
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "mosaic.piece").firstMatch.waitForExistence(timeout: 15))
     }
 }

@@ -82,7 +82,8 @@ struct SearchSnapshotTests {
     /// Memories with the search on (M08 lives there, under the system field).
     private func screen(_ model: SearchModel) -> some View {
         let memories = MemoriesModel(context: container.mainContext, store: store, thumbnails: ThumbnailPipeline())
-        return NavigationStack { MemoriesView(model: memories, search: model) }
+        let mosaic = MemoriesModel(context: container.mainContext, store: store, thumbnails: ThumbnailPipeline(), separatesWindow: true)
+        return NavigationStack { MemoriesView(model: memories, mosaic: mosaic, search: model) }
             .environment(AppRouter())
     }
 

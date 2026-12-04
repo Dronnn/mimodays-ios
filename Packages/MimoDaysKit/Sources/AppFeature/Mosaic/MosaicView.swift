@@ -4,68 +4,42 @@ import DesignSystem
 import SwiftData
 import SwiftUI
 
-/// U13-U15: the home's other side. Every moment as a piece of a mosaic, month by month, newest first; favorites and
-/// videos take the larger pieces. A piece opens its Memory Card. Under ten moments a note says it grows (U14).
-struct MosaicView: View {
-    /// Its own tiles source, newest first whatever Memories is set to.
+/// N28: Memories' timeline as the Mosaic (U13-U16), month by month in Memories' order; favorites and videos take the
+/// larger pieces, and over each block its days ("2, 4 February"). A piece opens its Memory Card, or is ticked while
+/// selecting (M13). A list of month chapters for Memories' lazy stack, each one the scroll anchor of its month.
+struct MosaicMonths: View {
+    /// Its own tiles source: the main picture and the selfie apart (U13).
     let model: MemoriesModel
-    /// The home's side facing the person: only then do the pieces move.
-    var isFacing = true
-    @State private var width: CGFloat = 0
-    @State private var isShown = false
+    let width: CGFloat
+    @Binding var selection: Set<UUID>?
+    /// U16: pieces drift and videos loop where Memories' Motion is on and nothing covers the tab.
+    var isLive = false
     @Environment(\.mosaicZoom) private var zoom
-    @Environment(\.tileMotion) private var motion
+    /// The language's own direction, for the labels inside the left-to-right mosaic.
+    @Environment(\.layoutDirection) private var direction
+    /// Above each block, room for one line of its days at any text size.
+    @ScaledMetric(relativeTo: .caption) private var labelHeight: CGFloat = 24
 
-    /// U16: pieces drift and videos loop on the side shown, not behind a Memory Card; the Mosaic's Motion setting,
-    /// Reduce Motion and Low Power Mode keep them still (H.9).
-    private var isLive: Bool { isFacing && isShown && motion?.isOn == true }
-
-    /// A month: yyyymm and its moments, newest first.
+    /// A month: yyyymm and its moments, in Memories' order.
     struct Month: Identifiable, Equatable {
         let id: Int
         let items: [MemoryItem]
     }
 
-    /// U14's note shows for the first nine moments (Andrew, 2026-11-15).
-    static let growingUntil = 10
-
     var body: some View {
-        ScrollView {
-            // Lazy, so only the months near the screen are built and load their thumbnails (E.5).
-            LazyVStack(alignment: .leading, spacing: 0) {
-                HomeHeader()
-                title
-                    .padding(.top, 13)
-                    .padding(.horizontal, 24)
-                ForEach(Array(months.enumerated()), id: \.element.id) { index, month in
-                    chapter(month, doodle: Self.doodles[index % Self.doodles.count])
-                        .padding(.top, 19)
-                }
-                if model.isLoaded, model.allIDs.count < Self.growingUntil {
-                    growingNote
-                        .padding(.top, 56)
-                        .padding(.horizontal, 20)
-                }
-            }
-            // On iPhone the wordmark sits up level with the status bar's bottom, as on Today.
-            .statusBarLift(13)
-            .padding(.bottom, 72)
-            .frame(maxWidth: .infinity, alignment: .leading)
+        ForEach(Array(months.enumerated()), id: \.element.id) { index, month in
+            chapter(month, doodle: Self.doodles[index % Self.doodles.count])
+                .padding(.top, index == 0 ? 22 : 19)
+                .id(month.id)
         }
-        .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
-        .scrollBounceBehavior(.basedOnSize)
-        .background(ColorToken.canvas.color.ignoresSafeArea())
-        .task { model.refresh() }
-        .onAppear { isShown = true }
-        .onDisappear { isShown = false }
-        .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { _ in model.refresh() }
-        .accessibilityIdentifier("mosaic")
     }
 
-    /// Month rows with their moments, newest first.
-    var months: [Month] {
+    /// Month rows with their moments.
+    var months: [Month] { Self.months(model.rows) }
+
+    static func months(_ rows: [MemoryRow]) -> [Month] {
         var months: [Month] = []
-        for row in model.rows {
+        for row in rows {
             switch row {
             case let .month(key, _): months.append(Month(id: key, items: []))
             case let .day(_, items):
@@ -76,31 +50,6 @@ struct MosaicView: View {
         return months
     }
 
-    // MARK: Pieces
-
-    /// "Your mosaic", and how many moments since when.
-    private var title: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("Your mosaic", bundle: .module)
-                .textStyle(.mosaicTitle)
-                .foregroundStyle(ColorToken.textPrimary.color)
-                .accessibilityAddTraits(.isHeader)
-            if model.isLoaded {
-                count
-                    .textStyle(.noteMeta)
-                    .foregroundStyle(ColorToken.textSecondary.color)
-            }
-        }
-    }
-
-    private var count: Text {
-        let count = model.allIDs.count
-        guard count >= Self.growingUntil, let first = months.last else {
-            return Text("\(count) moments so far", bundle: .module)
-        }
-        return Text("\(count) moments since \(Self.monthName(first.id, now: model.now))", bundle: .module)
-    }
-
     /// "November", or "November 2025" from another year.
     static func monthName(_ key: Int, now: Date) -> String {
         let year = key / 100
@@ -109,6 +58,33 @@ struct MosaicView: View {
         guard let date = components.date else { return "" }
         let thisYear = Calendar.current.component(.year, from: now) == year
         return date.formatted(thisYear ? .dateTime.month(.wide) : .dateTime.month(.wide).year().locale(AppLanguage.shared.locale))
+    }
+
+    /// N28: a block's days in one month, earliest first: "4 February", "2, 4 February", "February 2, 4", "2., 4. Februar",
+    /// "2月2、4日". The month's own date format, with every day's number where the day goes.
+    static func days(_ keys: [Int], locale: Locale = AppLanguage.shared.locale) -> String {
+        let keys = Array(Set(keys)).sorted()
+        guard let last = keys.last else { return "" }
+        let format = Date.FormatStyle(locale: locale, timeZone: .gmt).day().month(.wide).attributedStyle
+        func written(_ key: Int) -> (text: AttributedString, day: Range<AttributedString.Index>?) {
+            let text = MemoriesView.dayDate(key).formatted(format)
+            return (text, text.runs[\.dateField].first { $0.0 == .day }?.1)
+        }
+        var (text, day) = written(last)
+        guard keys.count > 1, let day else { return String(text.characters) }
+        // German writes "4." for the day: each earlier day gets its dot too.
+        let suffix = text[day.upperBound...].characters.first == "." ? "." : ""
+        let separator = switch locale.language.languageCode?.identifier {
+        case "ja", "zh": "、"
+        case "ar": "، "
+        default: ", "
+        }
+        let earlier = keys.dropLast().compactMap { key in
+            let (other, range) = written(key)
+            return range.map { String(other[$0].characters) + suffix }
+        }
+        text.replaceSubrange(day, with: AttributedString((earlier + [String(text[day].characters)]).joined(separator: separator)))
+        return String(text.characters)
     }
 
     /// U13: a hand-drawn mark by each month, in turn: the apricot star near the trailing edge, then the ticks just
@@ -128,7 +104,7 @@ struct MosaicView: View {
     private func chapter(_ month: Month, doodle: Doodle) -> some View {
         let layout = MosaicLayout.chapter(
             month.items.map { MosaicLayout.Moment(id: $0.id, prefersLarge: $0.isFavorite || $0.mediaType == .video) },
-            width: width
+            width: width, labelHeight: labelHeight
         )
         let items = Dictionary(uniqueKeysWithValues: month.items.map { ($0.id, $0) })
         return VStack(alignment: .leading, spacing: 0) {
@@ -155,6 +131,19 @@ struct MosaicView: View {
                     .accessibilityHidden(true)
             }
             ZStack(alignment: .topLeading) {
+                // The layout counts from the left edge; a mosaic reads the same either way, its labels in their language.
+                ForEach(layout.blocks, id: \.ids) { slot in
+                    Text(Self.days(slot.ids.compactMap { items[$0]?.localDay }))
+                        .textStyle(.labelCaps)
+                        .foregroundStyle(ColorToken.textSecondary.color)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .padding(.horizontal, 6)
+                        .frame(width: slot.label.width, height: slot.label.height, alignment: .bottomLeading)
+                        .environment(\.layoutDirection, direction)
+                        .offset(x: slot.label.minX, y: slot.label.minY)
+                        .accessibilityAddTraits(.isHeader)
+                }
                 ForEach(layout.tiles, id: \.id) { tile in
                     if let item = items[tile.id] {
                         piece(item, tile)
@@ -162,44 +151,36 @@ struct MosaicView: View {
                 }
             }
             .frame(width: width, height: layout.height, alignment: .topLeading)
-            // The layout counts from the left edge; a mosaic reads the same either way.
             .environment(\.layoutDirection, .leftToRight)
             .padding(.top, 2)
         }
     }
 
     private func piece(_ item: MemoryItem, _ tile: MosaicLayout.Tile) -> some View {
-        MomentTileLink(MemoriesRoute.moment(MomentPager(ids: model.allIDs, start: item.id, origin: .mosaic))) {
-            MosaicPiece(
-                item: item, detail: model.details[item.id], image: model.images[item.id], selfie: model.selfies[item.id],
-                isLive: isLive
-            )
-                .frame(width: tile.frame.width, height: tile.frame.height)
-                .modifier(ZoomSource(id: item.id, namespace: zoom))
+        Group {
+            if selection != nil {
+                SelectableTile(selection: $selection, id: item.id, shape: AnyShape(MemoryCardOutline())) {
+                    pieceFace(item, tile, isLive: false)
+                }
+            } else {
+                MomentTileLink(MemoriesRoute.moment(MomentPager(ids: model.allIDs, start: item.id, origin: .mosaic))) {
+                    pieceFace(item, tile, isLive: isLive)
+                        .modifier(ZoomSource(id: item.id, namespace: zoom))
+                }
+                .buttonStyle(.plain)
+            }
         }
-        .buttonStyle(.plain)
         .rotationEffect(.degrees(tile.tilt))
         .offset(x: tile.frame.minX, y: tile.frame.minY)
         .task { await model.load(item.id) }
         .accessibilityIdentifier("mosaic.piece")
     }
 
-    /// U14: "Your mosaic grows with every moment".
-    private var growingNote: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Your mosaic grows with every moment", bundle: .module)
-                .textStyle(.mosaicNoteTitle)
-                .foregroundStyle(ColorToken.textPrimary.color)
-            Text("Each one finds its place here, month by month. Tap any piece to open it.", bundle: .module)
-                .textStyle(.pageIntro)
-                .foregroundStyle(ColorToken.textBody.color)
-        }
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(20)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(HandCutCard(cornerRadius: 24).fill(ColorToken.surfaceCard.color))
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("mosaic.growing")
+    private func pieceFace(_ item: MemoryItem, _ tile: MosaicLayout.Tile, isLive: Bool) -> some View {
+        MosaicPiece(
+            item: item, detail: model.details[item.id], image: model.images[item.id], selfie: model.selfies[item.id], isLive: isLive
+        )
+        .frame(width: tile.frame.width, height: tile.frame.height)
     }
 }
 
@@ -249,15 +230,22 @@ struct MosaicPiece: View {
                 if let duration = detail?.duration {
                     VideoBadge(duration: duration)
                         .padding(10)
+                } else if detail?.isLivePhoto == true {
+                    // N28: what the timeline's tiles showed, on the pieces that took their place.
+                    LiveBadge().scaleEffect(0.85, anchor: .bottomLeading).padding(8)
                 }
             }
             .overlay(alignment: .bottomTrailing) {
-                if item.isFavorite {
-                    HeartShape()
-                        .fill(ColorToken.actionCoral.color)
-                        .frame(width: 16, height: 14)
-                        .padding(12)
+                HStack(spacing: 6) {
+                    // A voice note alone already shows its own; any other moment with one gets the badge.
+                    if detail?.hasVoiceNote == true, item.paperFace != .voice { VoiceBadge() }
+                    if item.isFavorite {
+                        HeartShape()
+                            .fill(ColorToken.actionCoral.color)
+                            .frame(width: 16, height: 14)
+                    }
                 }
+                .padding(item.isFavorite ? 12 : 8)
             }
             .contentShape(MemoryCardOutline())
             .onScrollVisibilityChange(threshold: 0.3) { visible in
@@ -291,10 +279,15 @@ struct MosaicPiece: View {
 
     private var label: Text {
         let time = Text(item.captured.instant, format: .dateTime.month(.wide).day().hour().minute())
-        let kind = MemoryTile.kind(item.mediaType, face: item.paperFace)
-        return item.isFavorite
+        let kind = detail?.isLivePhoto == true ? Text("Live Photo", bundle: .module) : MemoryTile.kind(item.mediaType, face: item.paperFace)
+        var text = item.isFavorite
             ? Text("\(kind) from \(time), favorite", bundle: .module)
             : Text("\(kind) from \(time)", bundle: .module)
+        // N28: as much as the timeline's tiles read.
+        if let excerpt = detail?.excerpt { text = text + Text(verbatim: ", ") + Text(excerpt) }
+        if item.origin == .randomPrompt { text = text + Text(verbatim: ", ") + Text("surprise", bundle: .module) }
+        if detail?.hasVoiceNote == true { text = text + Text(verbatim: ", ") + Text("Description has voice note", bundle: .module) }
+        return text
     }
 }
 

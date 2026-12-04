@@ -91,7 +91,7 @@ final class IdleCPUUITests: XCTestCase {
     func testMemories() {
         launch(.populated)
         app.tabBars.firstMatch.buttons.element(boundBy: 1).tap()
-        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "memories.tile").firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "mosaic.piece").firstMatch.waitForExistence(timeout: 10))
         idleCPU("memories")
     }
 
@@ -99,7 +99,7 @@ final class IdleCPUUITests: XCTestCase {
     func testViewer() {
         launch(.populated)
         app.tabBars.firstMatch.buttons.element(boundBy: 1).tap()
-        let tile = app.descendants(matching: .any).matching(identifier: "memories.tile").firstMatch
+        let tile = app.descendants(matching: .any).matching(identifier: "mosaic.piece").firstMatch
         XCTAssertTrue(tile.waitForExistence(timeout: 10))
         tile.tap()
         XCTAssertTrue(app.buttons["viewer.favorite"].waitForExistence(timeout: 10))
@@ -110,9 +110,10 @@ final class IdleCPUUITests: XCTestCase {
     func testMosaic() {
         // A video among the pieces: its tile loops, which is what this measures.
         launch(.withVideo)
-        let mosaic = app.buttons["home.mosaic"]
-        XCTAssertTrue(mosaic.waitForExistence(timeout: 10))
-        mosaic.tap()
+        // N28: the Mosaic is Memories' timeline.
+        let memories = app.tabBars.firstMatch.buttons.element(boundBy: 1)
+        XCTAssertTrue(memories.waitForExistence(timeout: 10))
+        memories.tap()
         let video = app.buttons.matching(NSPredicate(format: "identifier == 'mosaic.piece' AND label BEGINSWITH 'Video'")).firstMatch
         XCTAssertTrue(video.waitForExistence(timeout: 30))
         idleCPU("mosaic", limit: Self.playing)

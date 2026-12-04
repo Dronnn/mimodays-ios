@@ -115,8 +115,6 @@ final class MovieEditorModel {
     private(set) var isPlaying = false
     /// The composer couldn't make the movie (a clip's file is unreadable); the stage says so.
     private(set) var failed = false
-    /// N6: the step where the last take gave up, and how long it had waited; read by the tests' diagnostics.
-    private(set) var abandonedAt: String?
     private let library: MediaLibrary
     private let clock: any DateProvider
     private let voice: VoiceServices
@@ -602,31 +600,27 @@ final class MovieEditorModel {
         // Finished meanwhile: that put everything back already.
         guard voiceover === take else { return false }
         time = 0
-        let began = ContinuousClock.now
-        let waited = { "\(ContinuousClock.now - began)" }
-        guard duration > 0 else { return abandon(take, "no duration") }
-        guard await wait(for: take, until: { player.currentItem?.status == .readyToPlay }) else { return abandon(take, "ready, \(waited())") }
+        guard duration > 0 else { return abandon(take) }
+        guard await wait(for: take, until: { player.currentItem?.status == .readyToPlay }) else { return abandon(take) }
         guard await player.seek(to: .zero, toleranceBefore: .zero, toleranceAfter: .zero), voiceover === take
-        else { return abandon(take, "seek, \(waited())") }
+        else { return abandon(take) }
         selected = 0
         player.play()
         isPlaying = true
-        guard await wait(for: take, until: { player.timeControlStatus == .playing }) else {
-            return abandon(take, "play, \(waited()), control \(player.timeControlStatus.rawValue), waiting \(player.reasonForWaitingToPlay?.rawValue ?? "-"), rate \(player.rate)")
-        }
+        guard await wait(for: take, until: { player.timeControlStatus == .playing }) else { return abandon(take) }
         // At most what's left of the movie; the movie's end stops it anyway.
         take.limit = duration - max(player.currentTime().seconds, 0)
-        guard take.limit > 0 else { return abandon(take, "limit") }
+        guard take.limit > 0 else { return abandon(take) }
         let session = AVAudioSession.sharedInstance()
         playbackSession = (session.category, session.mode)
         guard take.start() else {
             try? session.setActive(false, options: .notifyOthersOnDeactivation)
-            return abandon(take, "microphone")
+            return abandon(take)
         }
         // Where the movie is now the microphone has really started: the voice goes there. Already at its end, there's
         // nothing to record over.
         voiceoverStart = max(player.currentTime().seconds, 0)
-        guard voiceoverStart < duration, let item = player.currentItem, !Self.atEnd(item) else { return abandon(take, "at the end") }
+        guard voiceoverStart < duration, let item = player.currentItem, !Self.atEnd(item) else { return abandon(take) }
         take.limit = duration - voiceoverStart
         voiceoverEnd = NotificationCenter.default.addObserver(forName: AVPlayerItem.didPlayToEndTimeNotification, object: item, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.finishVoiceover(take) }
@@ -658,9 +652,8 @@ final class MovieEditorModel {
     }
 
     /// A take that couldn't start: everything as it was, nothing recorded.
-    private func abandon(_ take: VoiceRecording, _ step: String) -> Bool {
+    private func abandon(_ take: VoiceRecording) -> Bool {
         guard voiceover === take else { return false }
-        abandonedAt = step
         voiceover = nil
         stopWatchingTheEnd()
         take.finish()

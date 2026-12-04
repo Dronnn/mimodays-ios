@@ -1,6 +1,5 @@
 import Core
 import DesignSystem
-import os
 import Persistence
 import StoreKit
 import SwiftData
@@ -662,13 +661,7 @@ struct TodayView: View {
     /// Both streams, silent, round and round (Andrew, 2026-11-16: the hero is the one tile whose selfie plays).
     private func playHero() async {
         stopHero()
-        guard let id = heroPlaying, let library else { return }
-        guard let loaded = await library.loop(id, withSelfie: true) else {
-            // N19: a hero that doesn't play isn't tried again until Today is opened again.
-            Logger(subsystem: "MimoDays", category: "Today").error("Today hero video didn't load (app state \(UIApplication.shared.applicationState.rawValue, privacy: .public))")
-            return
-        }
-        guard !Task.isCancelled else { return }
+        guard let id = heroPlaying, let library, let loaded = await library.loop(id, withSelfie: true), !Task.isCancelled else { return }
         let player = ViewerVideoPlayer(duration: loaded.video.timing.duration, silent: true)
         await player.load(main: loaded.main, selfie: loaded.selfie)
         guard !Task.isCancelled else { return player.stop() }

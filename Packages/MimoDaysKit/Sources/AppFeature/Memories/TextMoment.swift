@@ -51,15 +51,31 @@ enum TextMoment {
     }
 }
 
+extension Moment {
+    /// P3c §W7: a written moment with a mood and no words in the body; it shows its face where the words would be.
+    var isMoodOnly: Bool {
+        mediaType == .text && mood != nil && (note ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// What a written moment's paper says: the start of its words, or a mood alone's few words.
+    func paperExcerpt(limit: Int = TextMoment.excerptLimit) -> String? {
+        guard mediaType == .text else { return nil }
+        return isMoodOnly ? title : TextMoment.excerpt(note ?? "", limit: limit)
+    }
+
+    /// A mood alone: its face on paper of its colour, where the words would be.
+    var paperMood: Mood? { isMoodOnly ? mood : nil }
+}
+
 extension MomentSaver {
-    /// P8.11: saves the written moment; nothing is saved without words in the body.
+    /// P8.11: saves the written moment; nothing is saved without words in the body, or a mood (P3c, a mood alone).
     func saveText(_ draft: TextMomentDraft) throws -> Moment {
         let body = TextMoment.cleaned(draft.body, limit: TextMoment.bodyLimit)
-        guard !body.isEmpty else { throw SaveError.failed }
+        guard !body.isEmpty || draft.mood != nil else { throw SaveError.failed }
         let moment = Moment(captured: draft.capturedAt, origin: .manual, mediaType: .text, promptID: nil, createdAt: clock.now())
         let caption = TextMoment.cleaned(draft.caption, limit: TextMoment.captionLimit)
         moment.title = caption.isEmpty ? nil : caption
-        moment.note = body
+        moment.note = body.isEmpty ? nil : body
         moment.tags = draft.tags
         moment.mood = draft.mood
         context.insert(moment)

@@ -127,7 +127,8 @@ struct TrimSheet: View {
         case let .video(clipStart, _, _):
             guard let url = plan.mainURL else { return }
             start = clipStart
-            end = clipStart + plan.duration
+            // N11: a day of "One second per day" shows its trim, not the second it holds for.
+            end = clipStart + (plan.shown ?? plan.duration)
             let asset = AVURLAsset(url: url)
             let total = (try? await asset.load(.duration).seconds) ?? end
             length = max(total, end)
@@ -181,12 +182,13 @@ private struct TrimRange: View {
                 handle.offset(x: x0 - 10)
                     // In the strip's space: the handle's own would put the finger's x near zero.
                     .gesture(DragGesture(coordinateSpace: .named(Self.strip)).onChanged {
-                        start = min(max($0.location.x / width * length, 0), end - shortest)
+                        // A video shorter than `shortest` (a day of "One second per day") never starts before 0.
+                        start = max(min($0.location.x / width * length, end - shortest), 0)
                     })
                     .accessibilityElement()
                     .accessibilityLabel(Text("Start", bundle: .module))
                     .accessibilityValue(Text(MovieEditorView.clock(start)))
-                    .accessibilityAdjustableAction { start = min(max(start + ($0 == .increment ? 0.5 : -0.5), 0), end - shortest) }
+                    .accessibilityAdjustableAction { start = max(min(start + ($0 == .increment ? 0.5 : -0.5), end - shortest), 0) }
                     .accessibilityIdentifier("trim.start")
                 handle.offset(x: x1)
                     .gesture(DragGesture(coordinateSpace: .named(Self.strip)).onChanged {

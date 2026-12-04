@@ -39,4 +39,25 @@ struct WriteMomentSnapshotTests {
             SnapshotVariant(.iPhone, .light, rightToLeft: true), SnapshotVariant(.iPad, .light),
         ])
     }
+
+    /// P3c §W7 MD02: Log a mood before a face is picked.
+    @Test func logMoodEmpty() {
+        assertScreenSnapshots(of: LogMoodView(model: WriteMomentModel(kind: .mood, now: time, drafts: nil)), variants: [
+            SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .dark), SnapshotVariant(.iPhone, .light, .accessibilityExtraLarge),
+            SnapshotVariant(.iPhoneCompact, .light),
+        ] + SnapshotVariant.languages)
+    }
+
+    /// MD03: Calm picked, a few words, a place and a tag.
+    @Test func logMoodPicked() {
+        let model = WriteMomentModel(kind: .mood, now: time, drafts: nil)
+        model.mood = .calm
+        model.caption = "Long walk by the river"
+        model.choose(ReviewPlace(label: "Yerevan", latitude: 40.18, longitude: 44.51, precision: .city, source: .manual))
+        model.tags = ["lena"]
+        assertScreenSnapshots(of: LogMoodView(model: model), variants: [
+            SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .dark), SnapshotVariant(.iPhone, .light, rightToLeft: true),
+            SnapshotVariant(.iPad, .light),
+        ])
+    }
 }

@@ -29,8 +29,10 @@ struct MomentSummary: Equatable, Identifiable {
     /// Videos: the clip's length.
     var duration: Double?
     var hasVoiceNote = false
-    /// P8.11: a written moment's first words.
+    /// P8.11: a written moment's first words; a mood alone's few words (P3c).
     var excerpt: String?
+    /// P3c: a mood alone shows its face.
+    var paperMood: Mood?
 
     init(_ moment: Moment) {
         id = moment.id
@@ -53,7 +55,8 @@ struct MomentSummary: Equatable, Identifiable {
         title = moment.title
         duration = moment.mediaType == .video ? moment.media.compactMap(\.duration).max() : nil
         hasVoiceNote = !moment.voiceNotes.isEmpty
-        excerpt = moment.mediaType == .text ? TextMoment.excerpt(moment.note ?? "") : nil
+        excerpt = moment.paperExcerpt()
+        paperMood = moment.paperMood
     }
 }
 
@@ -80,6 +83,15 @@ final class TodayModel {
     private(set) var surprise = SurpriseStatus.onItsWay
     /// When the ribbon may change by itself; Today refreshes then.
     private(set) var surpriseChangesAt: Date?
+    /// N15: a milestone to ask for a rating at, once Today is in front.
+    private(set) var reviewDue: ReviewAsk.Milestone?
+    /// N17: a milestone to celebrate, once Today is in front.
+    private(set) var celebrationDue: Celebration?
+    private var celebrationCounts = Celebration.Counts()
+    /// N16 TT01: "Made by one person" at the end of Today.
+    private(set) var showsTipCard = false
+    /// The rating was asked in this visit: no tip card with it.
+    private var reviewAskedThisVisit = false
     /// Decoded pictures by stored path and size.
     private(set) var images: [ImageKey: UIImage] = [:]
     /// The newest image load: an older one finishing later doesn't put back what it saw.
@@ -102,12 +114,22 @@ final class TodayModel {
     private let thumbnails: ThumbnailPipeline
     private let clock: any DateProvider
     private let calendar: () -> Calendar
+    /// Nil never asks (tests).
+    private let reviewAsk: ReviewAsk?
+    /// Nil never shows the tip card (tests).
+    private let tipCard: TipCard?
+    /// Nil never celebrates (tests).
+    private let celebrations: CelebrationLog?
     private let logger = Logger(subsystem: "MimoDays", category: "Today")
 
     init(
         context: ModelContext, surprises: SurpriseCoordinator, permissions: any PermissionService, store: MediaStore,
-        thumbnails: ThumbnailPipeline, clock: any DateProvider = SystemDateProvider(), calendar: @escaping () -> Calendar = { .current }
+        thumbnails: ThumbnailPipeline, clock: any DateProvider = SystemDateProvider(), calendar: @escaping () -> Calendar = { .current },
+        reviewAsk: ReviewAsk? = nil, tipCard: TipCard? = nil, celebrations: CelebrationLog? = nil
     ) {
+        self.reviewAsk = reviewAsk
+        self.tipCard = tipCard
+        self.celebrations = celebrations
         self.context = context
         self.surprises = surprises
         self.permissions = permissions
@@ -179,7 +201,40 @@ final class TodayModel {
         let status = await surprises.todayStatus(latestCapture: latest?.captured.instant)
         surprise = status.status
         surpriseChangesAt = status.changesAt
+        let surprisesCaught = (try? context.fetchCount(FetchDescriptor<SurprisePrompt>(predicate: #Predicate { $0.capturedMomentID != nil }))) ?? 0
+        // A render is stored inside the project, not as a relationship: counted here, there are few projects.
+        let made = ((try? context.fetch(FetchDescriptor<MovieProject>())) ?? []).filter { $0.render != nil }
+        let firstMoment = fetch(Self.alive, sort: [SortDescriptor(\.capturedAt)], limit: 1).first?.capturedAt
+        reviewDue = reviewAsk?.due(ReviewAsk.Counts(surprises: surprisesCaught, movies: made.count, moments: count), now: now)
+        celebrationCounts = Celebration.Counts(
+            moments: count, surprises: surprisesCaught, movies: made.count, yearMovies: made.count(where: \.isYearMovie), firstMoment: firstMoment
+        )
+        celebrationDue = celebrations?.due(among: Celebration.today, celebrationCounts, now: now, calendar: calendar)
+        let yearMovie = made.filter(\.isYearMovie).compactMap(\.render?.renderedAt).max()
+        showsTipCard = celebrationDue == nil && reviewDue == nil && !reviewAskedThisVisit
+            && tipCard?.isDue(TipCard.Facts(firstMoment: firstMoment, moments: count, yearMovie: yearMovie), now: now, calendar: calendar) == true
         await loadImages()
+    }
+
+    /// Celebrated: that one, and the rest reached with it. False when another window celebrated it first.
+    func celebrated(_ celebration: Celebration) -> Bool {
+        celebrationDue = nil
+        return celebrations?.claim(celebration, among: Celebration.today, celebrationCounts, now: clock.now(), calendar: calendar()) ?? false
+    }
+
+    /// Leave a tip or Not now on the tip card.
+    func putAwayTipCard() {
+        showsTipCard = false
+        tipCard?.putAway(now: clock.now())
+    }
+
+    /// The system was asked: that milestone, and this version, are done.
+    /// True when this call claimed it; false when it was asked already (another window, another version).
+    func reviewAsked(_ milestone: ReviewAsk.Milestone) -> Bool {
+        reviewDue = nil
+        reviewAskedThisVisit = true
+        showsTipCard = false
+        return reviewAsk?.claim(milestone) ?? false
     }
 
     /// Capture from Today. While a surprise is ready the camera answers it (T03).
@@ -257,9 +312,14 @@ final class TodayModel {
                 loaded[key] = image
                 continue
             }
-            guard let url = try? store.url(for: key.path),
-                  let image = try? await thumbnails.thumbnail(for: url, maxPixelSize: key.maxPixelSize) else { continue }
-            loaded[key] = UIImage(cgImage: image)
+            do {
+                let image = try await thumbnails.thumbnail(for: store.url(for: key.path), maxPixelSize: key.maxPixelSize)
+                loaded[key] = UIImage(cgImage: image)
+            } catch {
+                // N19: the hero stayed grey until Today was opened again; the state says if it happened in the background.
+                let state = UIApplication.shared.applicationState.rawValue
+                logger.error("Today picture failed (app state \(state, privacy: .public)): \(String(describing: error), privacy: .public)")
+            }
         }
         guard load == imageLoad else { return }
         images = loaded

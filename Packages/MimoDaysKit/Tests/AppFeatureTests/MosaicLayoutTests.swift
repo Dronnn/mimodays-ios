@@ -101,6 +101,16 @@ struct MosaicLayoutTests {
 /// leaves.
 @MainActor
 struct TileMotionTests {
+    /// N9: Playing at once Off: the screen's switch on, still nothing plays.
+    @Test func offPlaysNone() {
+        let loops = TileMotion()
+        loops.isOn = true
+        loops.limit = TilesAtOnce.off.count(thermal: .nominal)
+        let id = UUID()
+        loops.setOnScreen(id, true)
+        #expect(!loops.plays(id))
+    }
+
     @Test func theFirstFourVideosOnScreenLoop() {
         let loops = TileMotion()
         loops.isOn = true
@@ -136,6 +146,9 @@ struct TileMotionTests {
         #expect(TilesAtOnce.all.count(thermal: .nominal) == .max)
         #expect(TilesAtOnce.all.count(thermal: .serious) == 4)
         #expect(TilesAtOnce.four.count(thermal: .critical) == 1)
+        // N9: Off plays none, whatever the heat.
+        #expect(TilesAtOnce.off.count(thermal: .nominal) == 0)
+        #expect(TilesAtOnce.off.count(thermal: .critical) == 0)
         #expect([4, 8, 12].contains(TilesAtOnce.automatic.count(thermal: .nominal)))
         let loops = TileMotion()
         loops.isOn = true

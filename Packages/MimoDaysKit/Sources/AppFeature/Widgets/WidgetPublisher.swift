@@ -61,9 +61,15 @@ struct WidgetPublisher {
             let count = sameDay.count { $0.localDay == cover.localDay }
             return WidgetPayload.Day(today: today, count: count, cover: memory(cover, showsPhotos: showsPhotos))
         }
+        // N14.4: this month's moments, hidden ones too (a count shows nothing of them).
+        let month = days[0] / 100
+        let monthMoments = (try? context.fetchCount(FetchDescriptor<Moment>(
+            predicate: #Predicate { $0.deletedAt == nil && $0.localDay > month * 100 && $0.localDay < month * 100 + 100 }
+        ))) ?? 0
         return WidgetPayload(
             showsPhotos: showsPhotos, language: language, firstDay: days[0], lastDay: days[days.count - 1],
-            onThisDay: onThisDay, random: randomPool(visibility).map { memory($0, showsPhotos: showsPhotos) }
+            onThisDay: onThisDay, random: randomPool(visibility).map { memory($0, showsPhotos: showsPhotos) },
+            month: month, monthMoments: monthMoments
         )
     }
 

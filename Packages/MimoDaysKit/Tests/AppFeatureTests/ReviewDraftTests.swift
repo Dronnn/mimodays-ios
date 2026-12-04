@@ -180,6 +180,20 @@ struct ReviewDraftTests {
         #expect(review.hasAnnotations && review.hasChosenPlace)
     }
 
+    /// Retake asks before dropping tags or a mood too: on their own they were thrown away without a word (plan-4 P0.5).
+    @Test func tagsOrAMoodCountAsSomethingToKeep() async throws {
+        let review = ReviewModel(capture: try await capture())
+        defer { review.discard() }
+        #expect(!review.hasAnnotations)
+        review.tags = ["bike"]
+        #expect(review.hasAnnotations)
+        review.tags = []
+        review.mood = .joyful
+        #expect(review.hasAnnotations)
+        review.mood = nil
+        #expect(!review.hasAnnotations)
+    }
+
     /// P8.8: what's captured again survives a relaunch, and Save links it.
     @Test func aRepeatSurvivesARelaunch() async throws {
         defer { drafts.clear() }

@@ -60,7 +60,7 @@ struct TodaySnapshotTests {
         try await save(at: Self.date(2026, 11, 11, 14, 37), place: "Yerevan, Armenia", surprise: latestIsSurprise)
     }
 
-    private func today(_ notifications: PermissionStatus = .granted) async -> TodayModel {
+    private func today(_ notifications: PermissionStatus = .granted, tipCard: TipCard? = nil) async -> TodayModel {
         let permissions = PresetPermissionService(status: notifications)
         let surprises = SurpriseCoordinator(
             context: container.mainContext, notifications: FakeNotificationScheduler(), permissions: permissions,
@@ -68,7 +68,7 @@ struct TodaySnapshotTests {
         )
         let model = TodayModel(
             context: container.mainContext, surprises: surprises, permissions: permissions, store: store,
-            thumbnails: ThumbnailPipeline(), clock: clock, calendar: { Self.calendar }
+            thumbnails: ThumbnailPipeline(), clock: clock, calendar: { Self.calendar }, tipCard: tipCard
         )
         await model.refresh()
         return model
@@ -110,6 +110,20 @@ struct TodaySnapshotTests {
         assertScreenSnapshots(of: screen(await today()), variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .dark)])
     }
 
+    /// P3c: the latest moment and one in the strip are moods alone: their faces on their paper.
+    @Test func withMoods() async throws {
+        try await populate()
+        let saver = MomentSaver(context: container.mainContext, store: store, clock: clock, freeBytes: { nil })
+        var strip = TextMomentDraft(capturedAt: CaptureTime(instant: Self.date(2026, 11, 9, 20), timeZone: .gmt))
+        strip.mood = .heavy
+        _ = try saver.saveText(strip)
+        var latest = TextMomentDraft(capturedAt: CaptureTime(instant: Self.date(2026, 11, 11, 15, 10), timeZone: .gmt), caption: "Long walk by the river")
+        latest.mood = .joyful
+        latest.place = ReviewPlace(label: "Yerevan, Armenia", latitude: 40.18, longitude: 44.51, precision: .city, source: .gps)
+        _ = try saver.saveText(latest)
+        assertScreenSnapshots(of: screen(await today()), variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .dark)])
+    }
+
     /// The standard set plus X01, iPad landscape in two columns.
     private static let variants = SnapshotVariant.standard + [SnapshotVariant(.iPadLandscape, .light), SnapshotVariant(.iPadLandscape, .dark)]
 
@@ -141,6 +155,15 @@ struct TodaySnapshotTests {
         assertScreenSnapshots(of: view, variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .dark), SnapshotVariant(.iPhone, .light, .accessibilityExtraLarge)])
     }
 
+    /// N14.6 FO03: a Focus with Pause surprises is on.
+    @Test func focusRibbon() {
+        let view = SurpriseRibbon(status: .focus, now: clock.now()) {}
+            .padding(18)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .background(ColorToken.canvas.color)
+        assertScreenSnapshots(of: view, variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .dark)] + SnapshotVariant.languages)
+    }
+
     /// P8.7: after "Remind me later" - coming back, no time left, couldn't be set.
     @Test func ribbonsAfterRemindMeLater() {
         let now = clock.now()
@@ -170,4 +193,55 @@ struct TodaySnapshotTests {
             variants: [SnapshotVariant(.iPhone, .light)]
         )
     }
+
+    /// A moment written a year ago today is On this day's cover: paper with its words, not a blank card (plan-4 P0.7).
+    @Test func onThisDayWrittenCover() async throws {
+        try await populate()
+        let saver = MomentSaver(context: container.mainContext, store: store, clock: clock, freeBytes: { nil })
+        // Later that day than the photo, so it's the cover.
+        _ = try saver.saveText(TextMomentDraft(
+            capturedAt: CaptureTime(instant: Self.date(2025, 11, 11, 18), timeZone: .gmt), caption: "First snow",
+            body: "Lena ran outside in her pyjamas and caught snowflakes on her tongue until her cheeks went red."
+        ))
+        let model = await today()
+        #expect(model.onThisDay?.cover.mediaType == .text)
+        assertScreenSnapshots(
+            of: NavigationStack { TodayView(model: model).defaultScrollAnchor(.bottom) }.environment(AppRouter()),
+            variants: [SnapshotVariant(.iPhone, .light)]
+        )
+    }
+
+    /// N16 TT01: put away in June, back on the first moment's anniversary, at the very end with Leave a tip under it.
+    @Test func tipCardAtTheEnd() async throws {
+        try await populate()
+        let tipCard = TipCard(defaults: UserDefaults(suiteName: "TodaySnapshotTests-\(UUID().uuidString)")!)
+        tipCard.putAway(now: Self.date(2026, 6, 1))
+        let model = await today(tipCard: tipCard)
+        #expect(model.showsTipCard)
+        assertScreenSnapshots(
+            of: NavigationStack { TodayView(model: model).defaultScrollAnchor(.bottom) }.environment(AppRouter()),
+            variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .dark)] + SnapshotVariant.languages
+        )
+    }
+
+    /// N17 CC01-CC04: confetti, fireworks and the message over Today, mid-way; Reduce Motion is the message alone.
+    @Test(arguments: [Celebration.firstMoment, .moments365])
+    func celebration(_ celebration: Celebration) async throws {
+        try await populate()
+        let model = await today()
+        let board = ZStack {
+            screen(model)
+            Canvas { context, size in
+                CelebrationPieces(kind: celebration.kind, size: size).draw(in: &context, at: 1.2)
+            }
+            .ignoresSafeArea()
+            CelebrationMessage(celebration: celebration).padding(.horizontal, 36)
+        }
+        assertScreenSnapshots(
+            of: board,
+            variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .dark)] + SnapshotVariant.languages,
+            testName: "celebration-\(celebration)"
+        )
+    }
 }
+

@@ -27,6 +27,8 @@ enum MotionScreen: CaseIterable, Sendable {
 
 /// How many tiles of a screen play at once (Andrew, 2026-11-18); Automatic goes by the iPhone.
 enum TilesAtOnce: String, Codable, CaseIterable, Sendable {
+    /// N9: no video plays in a tile anywhere; the switches per screen keep their state for when it's back on.
+    case off
     case automatic
     case four
     case eight
@@ -42,6 +44,7 @@ enum TilesAtOnce: String, Codable, CaseIterable, Sendable {
     /// Tiles playing at once; fewer while the iPhone is hot.
     func count(thermal: ProcessInfo.ThermalState) -> Int {
         let count = switch self {
+        case .off: 0
         case .automatic: Self.deviceDefault
         case .four: 4
         case .eight: 8
@@ -57,6 +60,7 @@ enum TilesAtOnce: String, Codable, CaseIterable, Sendable {
 
     var title: Text {
         switch self {
+        case .off: Text("Off", bundle: .module)
         case .automatic:
             Text("Automatic (\(Self.deviceDefault))", bundle: .module, comment: "Settings › Appearance › Motion: how many videos play at once, chosen by the iPhone; the argument is that number")
         case .four: Text(4, format: .number)

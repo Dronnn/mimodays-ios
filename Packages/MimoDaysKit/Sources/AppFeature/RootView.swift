@@ -2,6 +2,7 @@ import Core
 import DesignSystem
 import os
 import Persistence
+import ShareFeature
 import SwiftData
 import SwiftUI
 import UIKit
@@ -11,6 +12,8 @@ import WidgetFeature
 /// System tab bar on iPhone; floating tab bar / sidebar on iPad.
 public struct RootView: View {
     @State private var router: AppRouter
+    /// The widgets' next write after a save, once a burst (an import) has settled.
+    @State private var widgetRefresh: Task<Void, Never>?
     /// Set while onboarding runs; nil once it is finished or skipped.
     @State private var onboarding: OnboardingFlow?
     private let permissions: any PermissionService
@@ -18,6 +21,8 @@ public struct RootView: View {
     private let notificationTaps: SurpriseNotificationHandler
     private let camera: CameraServices
     private let momentSaver: MomentSaver
+    /// P3d: Saves from the share extension, waiting in the App Group.
+    private let shareInbox: ShareInbox?
     private let memoriesPreferences: MemoriesPreferences
     private let moviePreferences: MoviePreferences
     private let movieExports: MovieExportCenter
@@ -27,6 +32,7 @@ public struct RootView: View {
     private let appLock: AppLock
     private let eraser: AppEraser
     private let tipStore: any TipStore
+    private let celebrations: CelebrationLog?
     @State private var today: TodayModel
     @State private var memories: MemoriesModel
     /// The home's other side (U13): its own tiles, always newest first.
@@ -46,6 +52,8 @@ public struct RootView: View {
     @State private var memoryGone = false
     /// A notification tap or link that came while App Lock was on: opened once unlocked.
     @State private var heldRoute: Route?
+    /// N14.2: the held camera came from a surprise's or a control's opening, so it may still start by itself.
+    @State private var heldRouteMayStart = false
     /// §V17 LL03: over Today, once, for someone who used MimoDays before 1.0.7.
     @State private var showsWhatsNew: Bool
     private let whatsNew: WhatsNewPreferences
@@ -67,9 +75,11 @@ public struct RootView: View {
         notificationTaps = dependencies.notificationTaps
         camera = dependencies.camera
         momentSaver = dependencies.momentSaver
+        shareInbox = dependencies.shareInbox
         _today = State(initialValue: TodayModel(
             context: dependencies.modelContainer.mainContext, surprises: surprises, permissions: dependencies.permissions,
-            store: dependencies.momentSaver.store, thumbnails: dependencies.thumbnails
+            store: dependencies.momentSaver.store, thumbnails: dependencies.thumbnails, reviewAsk: dependencies.reviewAsk,
+            tipCard: dependencies.tipCard, celebrations: dependencies.celebrations
         ))
         let memories = MemoriesModel(
             context: dependencies.modelContainer.mainContext, store: dependencies.momentSaver.store, thumbnails: dependencies.thumbnails
@@ -83,6 +93,7 @@ public struct RootView: View {
         appLock = dependencies.appLock
         eraser = dependencies.eraser
         tipStore = dependencies.tipStore
+        celebrations = dependencies.celebrations
         memories.mode = memoriesPreferences.value.opensIn.memoriesMode
         memories.newestFirst = memoriesPreferences.value.newestFirst
         CaptureTime.followsDeviceTimeZone = memoriesPreferences.value.days == .thisIPhone
@@ -92,7 +103,7 @@ public struct RootView: View {
             separatesWindow: true
         ))
         _home = State(initialValue: Home(preferences: dependencies.homePreferences))
-        let flow = Self.onboardingFlow(context: dependencies.modelContainer.mainContext, permissions: dependencies.permissions, surprises: surprises)
+        let flow = Self.onboardingFlow(context: dependencies.modelContainer.mainContext, permissions: dependencies.permissions, surprises: surprises, celebrations: dependencies.celebrations)
         let showsOnboarding = !dependencies.skipsOnboarding && !flow.isCompleted
         _onboarding = State(initialValue: showsOnboarding ? flow : nil)
         whatsNew = dependencies.whatsNewPreferences
@@ -115,6 +126,7 @@ public struct RootView: View {
             } else {
                 tabs
                     .accessibilityHidden(showsWhatsNew)
+                    .environment(\.whatsNewShown, showsWhatsNew)
                     .overlay {
                         if showsWhatsNew { WhatsNewView(onContinue: closeWhatsNew) }
                     }
@@ -135,6 +147,7 @@ public struct RootView: View {
         .environment(appLock)
         .environment(\.appEraser, eraser)
         .environment(\.tipStore, tipStore)
+        .environment(\.celebrations, celebrations)
         .environment(\.didEraseEverything, startOver)
         .environment(\.replayOnboarding, replayOnboarding)
         .environment(\.mediaLibrary, memories.library)
@@ -163,6 +176,9 @@ public struct RootView: View {
         // notification's is. Not during onboarding.
         .onOpenURL { url in
             guard onboarding == nil, let route = AppRouter.route(from: url) else { return }
+            // N14.4: the Lock Screen's Catch is a control: its camera may start by itself.
+            CameraShortcut.isOpening = route == CameraShortcut.route && url.query()?.contains("control=1") == true
+            defer { CameraShortcut.isOpening = false }
             open(route)
         }
         // Planned surprises carry their words: scheduled again in the language just chosen.
@@ -202,10 +218,25 @@ public struct RootView: View {
             }
             refreshSurprises()
             purgeRecentlyDeleted()
+            // P3d: what was shared to MimoDays from other apps comes in.
+            Task { await ShareIntake.bringIn(shareInbox, library: memories.library, saver: momentSaver, lookup: camera.places.lookup) }
+            // A fresh install or update, or a day turned meanwhile: the widgets get their shelf now, while the app is
+            // in front, where WidgetKit reloads them at once.
+            publishWidgets()
             // The iPhone may be in another zone now.
             if memoriesPreferences.value.days == .thisIPhone { relabelDays(.thisIPhone) }
         }
         .onReceive(NotificationCenter.default.publisher(for: CameraShortcut.requested)) { _ in openCameraShortcut() }
+        // A new, edited, deleted or hidden moment reaches the widgets at once, not only when the app leaves (a reload
+        // asked for in the background waits for iOS); a burst of saves writes the shelf once.
+        .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { _ in
+            widgetRefresh?.cancel()
+            widgetRefresh = Task {
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled else { return }
+                publishWidgets()
+            }
+        }
         .onChange(of: router.capture != nil) { _, isOpen in CameraShortcut.openCameras += isOpen ? 1 : -1 }
         .onDisappear { if router.capture != nil { CameraShortcut.openCameras -= 1 } }
         // Midnight, a clock change or a new time zone: hours follow the device.
@@ -219,8 +250,12 @@ public struct RootView: View {
         }
     }
 
-    private static func onboardingFlow(context: ModelContext, permissions: any PermissionService, surprises: SurpriseCoordinator) -> OnboardingFlow {
-        OnboardingFlow(permissions: permissions, store: SwiftDataOnboardingStore(context: context), surprises: OnboardingSurprises(surprises))
+    private static func onboardingFlow(
+        context: ModelContext, permissions: any PermissionService, surprises: SurpriseCoordinator, celebrations: CelebrationLog?
+    ) -> OnboardingFlow {
+        let flow = OnboardingFlow(permissions: permissions, store: SwiftDataOnboardingStore(context: context), surprises: OnboardingSurprises(surprises))
+        flow.firstMomentCelebrated = { celebrations?.had(.firstMoment) }
+        return flow
     }
 
     /// S08: everything is gone, so MimoDays starts again from onboarding with nothing open.
@@ -244,6 +279,8 @@ public struct RootView: View {
     private func startOver() {
         // Delete all data: the widgets' copies go with it.
         WidgetPublisher(context: memories.library.context, store: memories.library.store, shelf: WidgetShelf.shared).purge()
+        // …and what was shared but not brought in yet.
+        shareInbox?.removeAll()
         router.isSettingsPresented = false
         // Nothing waits for the camera to close: everything is gone.
         router.held = nil
@@ -259,7 +296,7 @@ public struct RootView: View {
         mosaic.refresh()
         Task { await today.refresh() }
         closeWhatsNew()
-        onboarding = Self.onboardingFlow(context: memories.library.context, permissions: permissions, surprises: surprises)
+        onboarding = Self.onboardingFlow(context: memories.library.context, permissions: permissions, surprises: surprises, celebrations: celebrations)
     }
 
     /// DD04 has gone: what its Continue chose opens now.
@@ -290,7 +327,7 @@ public struct RootView: View {
     private func replayOnboarding() {
         closeWhatsNew()
         router.isSettingsPresented = false
-        let flow = Self.onboardingFlow(context: memories.library.context, permissions: permissions, surprises: surprises)
+        let flow = Self.onboardingFlow(context: memories.library.context, permissions: permissions, surprises: surprises, celebrations: celebrations)
         flow.restart()
         onboarding = flow
     }
@@ -323,7 +360,10 @@ public struct RootView: View {
 
     /// P8.1: Siri, Shortcuts, the Action button or a control asked for the camera.
     private func openCameraShortcut() {
-        if CameraShortcut.take(inBackground: scenePhase == .background) { open(CameraShortcut.route) }
+        guard CameraShortcut.take(inBackground: scenePhase == .background) else { return }
+        CameraShortcut.isOpening = true
+        defer { CameraShortcut.isOpening = false }
+        open(CameraShortcut.route)
     }
 
     /// The camera or Write a moment closed: what came meanwhile opens now, unless App Lock came down meanwhile - then
@@ -331,6 +371,7 @@ public struct RootView: View {
     private func coverDismissed() {
         guard appLock.isLockedOrDue else { return router.captureDismissed() }
         guard router.capture == nil, router.writing == nil else { return }
+        heldRouteMayStart = false
         if let surprise = router.heldSurprise {
             heldRoute = .capture(promptID: surprise)
         } else if let held = router.held {
@@ -344,6 +385,8 @@ public struct RootView: View {
         // Not before the launch's review is back, which would then close what this opened.
         guard resumedLaunch, let heldRoute else { return }
         self.heldRoute = nil
+        CameraShortcut.isOpening = heldRouteMayStart
+        defer { CameraShortcut.isOpening = false }
         open(heldRoute)
     }
 
@@ -367,6 +410,7 @@ public struct RootView: View {
             // A surprise waiting there stays ahead of a plain camera (rev-codex-surprises 3).
             if case .capture(_?)? = heldRoute, route == CameraShortcut.route { return }
             heldRoute = route
+            heldRouteMayStart = CameraShortcut.isOpening
             return
         }
         if let onboarding, case let .capture(promptID?) = route {
@@ -376,6 +420,7 @@ public struct RootView: View {
         // A camera shortcut waits for onboarding to finish (P8.1); its own first capture is part of it.
         if onboarding != nil, route == CameraShortcut.route {
             heldRoute = route
+            heldRouteMayStart = CameraShortcut.isOpening
             return
         }
         if case let .capture(promptID?) = route {
@@ -464,12 +509,20 @@ public struct RootView: View {
             }
         }
         .sheet(item: $router.writing, onDismiss: coverDismissed) { request in
-            WriteMomentView(model: WriteMomentModel(
-                draft: camera.writing.load(), now: CaptureTime(instant: .now, timeZone: .current), drafts: camera.writing, places: camera.places,
-                prompt: request.prompt
-            )) { _ in
-                savedKind = .today
-                showsSavedToast = true
+            if request.logsMood {
+                // A mood is one tap: nothing is kept on disk, and the words being written elsewhere stay untouched.
+                LogMoodView(model: WriteMomentModel(kind: .mood, now: CaptureTime(instant: .now, timeZone: .current), drafts: nil, places: camera.places)) { _ in
+                    savedKind = .today
+                    showsSavedToast = true
+                }
+            } else {
+                WriteMomentView(model: WriteMomentModel(
+                    draft: camera.writing.load(), now: CaptureTime(instant: .now, timeZone: .current), drafts: camera.writing, places: camera.places,
+                    prompt: request.prompt
+                )) { _ in
+                    savedKind = .today
+                    showsSavedToast = true
+                }
             }
         }
         // P8.12: Apple's picker, DD04, then the photo's import review or Write a moment; closing returns to Today.
@@ -658,6 +711,7 @@ struct CaptureFlowView: View {
                 }
             )
             camera?.repeating = saver.flatMap { ThenNow.capturedTime(of: request.repeatOf, in: $0.context) }
+            if request.mayStartByItself { camera?.startsByItself = camera?.settings.startsByItself ?? .off }
             camera?.videoSizes = services.videoSizes
         }
     }
@@ -671,4 +725,9 @@ struct SavedCapture {
     var selfie: UIImage?
     var capturedAt: Date
     var thenNow = SavedToast.Kind.today
+}
+
+extension EnvironmentValues {
+    /// What's New is over the tabs: Today doesn't ask for a rating behind it (N15).
+    @Entry var whatsNewShown = false
 }

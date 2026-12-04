@@ -42,7 +42,11 @@ struct WritingDraftStore: Sendable {
 @MainActor
 @Observable
 final class WriteMomentModel: Identifiable, PlaceChoosing {
+    /// Words (II01), or just a mood (P3c §W7 MD02), saved as a written moment with no body.
+    enum Kind { case words, mood }
+
     let id = UUID()
+    let kind: Kind
     private(set) var draft: TextMomentDraft {
         didSet { if !isFinished { drafts?.save(draft) } }
     }
@@ -82,7 +86,11 @@ final class WriteMomentModel: Identifiable, PlaceChoosing {
 
     /// A new moment written now, or the one left unfinished (`draft`). `prompt`: a Journaling Suggestion's, the hint
     /// from now on (P8.12).
-    init(draft: TextMomentDraft? = nil, now: CaptureTime, drafts: WritingDraftStore?, places: PlaceServices = .simulated, prompt: String? = nil) {
+    init(
+        kind: Kind = .words, draft: TextMomentDraft? = nil, now: CaptureTime, drafts: WritingDraftStore?, places: PlaceServices = .simulated,
+        prompt: String? = nil
+    ) {
+        self.kind = kind
         var start = draft ?? TextMomentDraft(capturedAt: now)
         if let prompt { start.prompt = prompt }
         self.draft = start
@@ -94,8 +102,13 @@ final class WriteMomentModel: Identifiable, PlaceChoosing {
     /// DD05: the suggestion's prompt, only a hint.
     var prompt: String? { draft.prompt }
 
-    /// Save needs words in the body.
-    var canSave: Bool { TextMoment.canSave(draft) }
+    /// Save needs words in the body, or the mood when that's all it is.
+    var canSave: Bool {
+        switch kind {
+        case .words: TextMoment.canSave(draft)
+        case .mood: draft.mood != nil
+        }
+    }
 
     /// Cancel asks first once anything was written or picked.
     var hasEdits: Bool {
@@ -105,7 +118,9 @@ final class WriteMomentModel: Identifiable, PlaceChoosing {
     }
 
     func save(with saver: MomentSaver) throws -> Moment {
-        let moment = try saver.saveText(draft)
+        let moment = try saver.saveText(kind == .mood ? TextMomentDraft(
+            capturedAt: draft.capturedAt, caption: draft.caption, place: draft.place, tags: draft.tags, mood: draft.mood
+        ) : draft)
         finish()
         return moment
     }

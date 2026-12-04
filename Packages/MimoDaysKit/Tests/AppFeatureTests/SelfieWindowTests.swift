@@ -85,6 +85,24 @@ struct SelfieWindowSettingsTests {
         #expect(UserDefaultsCameraSettingsStore(defaults: defaults).load().selfieWindow == .init(corner: .bottomLeft, scale: .large))
     }
 
+    /// N10: one short button left of 10 s, 1 s until changed; changing it while a short length is picked picks it.
+    @Test func theShortButtonIsOneSecondUntilChanged() throws {
+        var settings = CameraSettings()
+        #expect(settings.shortLength == .one && settings.videoLength == .short)
+        #expect(settings.lengths == [.one, .short, .medium, .long])
+        settings.shortLength = .three
+        #expect(settings.lengths == [.three, .short, .medium, .long] && settings.videoLength == .short)
+        settings.videoLength = .three
+        settings.shortLength = .five
+        #expect(settings.videoLength == .five)
+        // Saved with a short length the button no longer has, or a short button it can't be: back in line.
+        let saved = #"{"videoLength":2,"shortLength":10}"#
+        let loaded = try JSONDecoder().decode(CameraSettings.self, from: Data(saved.utf8))
+        #expect(loaded.shortLength == .one && loaded.videoLength == .one)
+        let kept = try JSONDecoder().decode(CameraSettings.self, from: Data(#"{"videoLength":5,"shortLength":5}"#.utf8))
+        #expect(kept.shortLength == .five && kept.videoLength == .five)
+    }
+
     /// S03 added the video quality: settings saved before it keep everything else and get 1080p.
     @Test func settingsSavedBeforeVideoQualityStillLoad() throws {
         let defaults = try #require(UserDefaults(suiteName: "CameraSettingsUpgradeTests"))

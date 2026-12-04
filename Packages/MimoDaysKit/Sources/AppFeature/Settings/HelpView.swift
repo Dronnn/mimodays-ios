@@ -11,6 +11,19 @@ enum AppLinks {
     static let review = URL(string: "https://apps.apple.com/app/id6835025354?action=write-review")
 }
 
+/// R01/R02/R04 "Rate MimoDays": the App Store's own review page, never a screen of ours (5.6.1).
+struct RateRow: View {
+    let id: String
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        Button { if let review = AppLinks.review { openURL(review) } } label: {
+            DataIconRow(icon: .glyphStar, title: Text("Rate MimoDays", bundle: .module))
+        }
+        .accessibilityIdentifier(id)
+    }
+}
+
 /// S07 "How it works": one short page each.
 enum HelpArticle: String, CaseIterable, Hashable {
     case surprises
@@ -224,10 +237,7 @@ struct HelpView: View {
                             .accessibilityIdentifier("help.feedback")
                             DataSeparator(leading: 64)
                         }
-                        Button { if let review = AppLinks.review { openURL(review) } } label: {
-                            DataIconRow(icon: .glyphStar, title: Text("Rate MimoDays", bundle: .module))
-                        }
-                        .accessibilityIdentifier("help.rate")
+                        RateRow(id: "help.rate")
                         DataSeparator(leading: 64)
                         NavigationLink(value: SettingsRoute.dataUse(back: .help)) {
                             DataIconRow(icon: .glyphLock, title: Text("Privacy statement", bundle: .module))

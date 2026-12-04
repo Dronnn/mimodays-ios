@@ -4,6 +4,7 @@ import DesignSystem
 import Foundation
 import OSLog
 import Photos
+import ShareFeature
 import SwiftUI
 import UIKit
 

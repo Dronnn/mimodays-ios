@@ -1,6 +1,8 @@
 import Core
 import DesignSystem
+import os
 import Persistence
+import StoreKit
 import SwiftData
 import SwiftUI
 import UIKit
@@ -18,6 +20,10 @@ struct TodayView: View {
     @Environment(\.typefaces) private var typefaces
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.requestReview) private var requestReview
+    @Environment(Home.self) private var home: Home?
+    @Environment(AppLock.self) private var appLock: AppLock?
+    @Environment(\.whatsNewShown) private var whatsNewShown
     @Environment(MemoriesPreferences.self) private var memoriesPreferences: MemoriesPreferences?
     @Environment(\.tileMotion) private var motion
     @Environment(\.mediaLibrary) private var library
@@ -28,6 +34,11 @@ struct TodayView: View {
     @State private var heroHalves: CaptureFormat?
     /// P8.5: the day Find moments in Photos is open for.
     @State private var photosDay: Int?
+    /// The window Today is in, for the rating ask.
+    @State private var todayWindow = WindowProbe.Holder()
+    /// N17: the celebration on show.
+    @State private var celebrating: Celebration?
+    @State private var importsPhotos = false
 
     var body: some View {
         ScrollView {
@@ -41,6 +52,7 @@ struct TodayView: View {
         .background(ColorToken.canvas.color.ignoresSafeArea())
         .permissionExplainers(asker)
         .photoDaySuggestions(day: $photosDay)
+        .photoImport(isPresented: $importsPhotos)
         .toolbar(.hidden, for: .navigationBar)
         .navigationTitle(Text("Today", bundle: .module))
         .memoriesDestinations(thisYear: Calendar.current.component(.year, from: model.now))
@@ -55,9 +67,19 @@ struct TodayView: View {
         .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { _ in
             Task { await model.refresh() }
         }
+        // N14.6: a Focus began or ended while Today is open.
+        .onReceive(NotificationCenter.default.publisher(for: SurpriseFocus.changed)) { _ in
+            Task { await model.refresh() }
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await model.refresh() } }
         }
+        .task(id: celebrationMoment) { await celebrate() }
+        .overlay {
+            if let celebrating { CelebrationOverlay(celebration: celebrating) { self.celebrating = nil } }
+        }
+        .task(id: reviewMoment) { await askForReview() }
+        .background(WindowProbe(holder: todayWindow))
         // Midnight, or a new time zone, while Today stays open.
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
             Task { await model.refresh() }
@@ -71,6 +93,20 @@ struct TodayView: View {
 
     /// iPhone (T02) and iPad portrait: one column, the hero and capture first.
     private var narrow: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            firstScreen
+            tips
+                .padding(.top, 20)
+                .padding(.horizontal, 18)
+                .padding(.bottom, 12)
+        }
+        .frame(maxWidth: 520)
+        .frame(maxWidth: .infinity, minHeight: model.isEmpty ? nil : height, alignment: .top)
+    }
+
+    /// With nothing yet (T01) the movie card stands at the bottom of the screen; Leave a tip waits under it, a scroll
+    /// away (Andrew, 2026-12-02: the chip stays on an empty Today).
+    private var firstScreen: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
             greeting(oneLine: false)
@@ -100,9 +136,8 @@ struct TodayView: View {
         }
         // On iPhone the wordmark sits up level with the status bar's bottom, as drawn.
         .statusBarLift(13)
-        .padding(.bottom, 12)
-        .frame(maxWidth: 520)
-        .frame(maxWidth: .infinity, minHeight: height, alignment: .top)
+        .padding(.bottom, model.isEmpty ? 12 : 0)
+        .frame(minHeight: model.isEmpty ? height : nil, alignment: .top)
     }
 
     /// S09 "On this day on Today".
@@ -127,6 +162,7 @@ struct TodayView: View {
                         }
                     }
                     movieCard
+                    tips
                 }
                 .frame(width: 400)
                 .padding(.top, 8)
@@ -136,6 +172,15 @@ struct TodayView: View {
         .padding(.horizontal, 28)
         .padding(.bottom, 24)
         .frame(maxWidth: 1180)
+        .frame(maxWidth: .infinity)
+    }
+
+    /// N16: the tip card when it's due (TT01), then Leave a tip, always last (TT03).
+    private var tips: some View {
+        VStack(spacing: 14) {
+            if model.showsTipCard { TipSuggestionCard(putAway: model.putAwayTipCard) }
+            LeaveTipChip(id: "today.leaveTip")
+        }
         .frame(maxWidth: .infinity)
     }
 
@@ -245,13 +290,23 @@ struct TodayView: View {
         }
     }
 
-    /// DD01/DD02: "+ Add a moment" under the camera; its menu writes one (P8.11) or opens Journaling Suggestions (P8.12).
+    /// DD01/DD02: "+ Add a moment" under the camera; its menu writes one (P8.11), logs a mood (P3c), imports from Photos
+    /// or opens Journaling Suggestions (P8.12).
     private var addMoment: some View {
         Menu {
             Button { router.open(.write) } label: {
                 Label { Text("Write a moment", bundle: .module) } icon: { Icon.glyphText.image }
             }
             .accessibilityIdentifier("addMoment.write")
+            // P3c §W7 MD01: just how you feel.
+            Button { router.open(.logMood) } label: {
+                Label { Text("Log a mood", bundle: .module) } icon: { Icon.glyphMood.image }
+            }
+            .accessibilityIdentifier("addMoment.mood")
+            Button { importsPhotos = true } label: {
+                Label { Text("Import from Photos", bundle: .module) } icon: { Icon.glyphPhotos.image }
+            }
+            .accessibilityIdentifier("addMoment.import")
             if router.offersJournaling {
                 Button { router.isPickingJournaling = true } label: {
                     Label {
@@ -360,7 +415,7 @@ struct TodayView: View {
                 Task {
                     if await !model.turnOn(request: { await asker.request($0, using: permissions) }), let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                 }
-            case .onItsWay, .passed, .later, .retryFailed: break
+            case .onItsWay, .passed, .later, .retryFailed, .focus: break
             }
         }
         .padding(.horizontal, isWide ? 0 : 18)
@@ -401,7 +456,7 @@ struct TodayView: View {
                         StripTile(
                             image: model.image(moment.thumbnailPath, TodayModel.tilePixels), style: style,
                             id: moment.id, isVideo: moment.mediaType == .video,
-                            paper: moment.mediaType == .text ? .some(moment.excerpt) : nil
+                            paper: moment.mediaType == .text ? .some(moment.excerpt) : nil, paperMood: moment.paperMood
                         )
                     }
                     .buttonStyle(.plain)
@@ -427,7 +482,7 @@ struct TodayView: View {
                         .aspectRatio(1, contentMode: .fit)
                         .overlay {
                             if moment.mediaType == .text {
-                                PaperTileFace(excerpt: moment.excerpt.map { String($0.prefix(TextMoment.tileExcerptLimit)) })
+                                PaperTileFace(excerpt: moment.excerpt.map { String($0.prefix(TextMoment.tileExcerptLimit)) }, mood: moment.paperMood)
                             } else if let image {
                                 Image(uiImage: image).filling()
                             }
@@ -456,6 +511,12 @@ struct TodayView: View {
             NavigationLink(value: MemoriesRoute.onThisDay) {
                 OnThisDayCard(
                     image: model.image(day.cover.picturePath, TodayModel.heroPixels),
+                    // Fewer lines than the hero: the card is lower and its caption takes the bottom.
+                    paper: day.cover.mediaType == .text
+                        ? PaperHero(
+                            title: day.cover.paperMood == nil ? day.cover.title : nil, excerpt: day.cover.excerpt, mood: day.cover.paperMood,
+                            excerptLines: typeSize >= .xLarge ? 1 : 2
+                        ) : nil,
                     caption: Text("Years ago and count: \(Text(yearsAgo(day.yearsAgo))) · \(Text("\(day.count) moments", bundle: .module))", bundle: .module)
                 )
             }
@@ -519,6 +580,52 @@ struct TodayView: View {
         }
     }
 
+    // MARK: Rating (N15)
+
+    /// A milestone to ask at, while Today is what's in front: not the Mosaic, not under the camera, Write a moment,
+    /// Settings, Find moments in Photos, What's New or App Lock.
+    /// Today is what's in front: nothing over it, the app open and unlocked.
+    private var todayInFront: Bool {
+        router.selectedTab == .today && (home?.side ?? .today) == .today && router.capture == nil && router.writing == nil
+            && !router.isSettingsPresented && photosDay == nil && !whatsNewShown && (appLock.map { !$0.isLocked && !$0.isCovered } ?? true)
+            && scenePhase == .active
+    }
+
+    /// N15: the rating comes only after a celebration (CC05).
+    private var reviewMoment: ReviewAsk.Milestone? {
+        guard todayInFront, celebrating == nil, model.celebrationDue == nil else { return nil }
+        return model.reviewDue
+    }
+
+    private var celebrationMoment: Celebration? {
+        guard todayInFront, celebrating == nil else { return nil }
+        return model.celebrationDue
+    }
+
+    /// N17: a moment after the camera or Review has gone, over Today.
+    private func celebrate() async {
+        guard let celebration = celebrationMoment else { return }
+        try? await Task.sleep(for: .seconds(0.6))
+        guard !Task.isCancelled, celebrationMoment == celebration, !somethingPresented, model.celebrated(celebration) else { return }
+        celebrating = celebration
+    }
+
+    /// The system's own prompt; it may show nothing. A moment after a cover has gone, not as it goes.
+    private func askForReview() async {
+        guard let milestone = reviewMoment else { return }
+        try? await Task.sleep(for: .seconds(1.5))
+        // Another window (iPad) may have asked meanwhile: only the one that claims it asks.
+        guard !Task.isCancelled, reviewMoment == milestone, !somethingPresented, model.reviewAsked(milestone) else { return }
+        requestReview()
+    }
+
+    /// Anything presented over Today's own window (a sheet, a picker, an import on from it), or Today out of its
+    /// window: Today isn't what's in front. Another iPad window's sheets don't count.
+    private var somethingPresented: Bool {
+        guard let root = todayWindow.window?.rootViewController else { return true }
+        return root.presentedViewController != nil
+    }
+
     // MARK: Helpers
 
     private func pager(from id: UUID) -> MomentPager { model.pager(from: id) }
@@ -527,7 +634,7 @@ struct TodayView: View {
     private func heroPicture(_ latest: MomentSummary) -> HeroMedia {
         // II06: the latest moment written in words is paper with them.
         if latest.mediaType == .text {
-            return .view(AnyView(PaperHero(title: latest.title, excerpt: latest.excerpt)))
+            return .view(AnyView(PaperHero(title: latest.paperMood == nil ? latest.title : nil, excerpt: latest.excerpt, mood: latest.paperMood)))
         }
         guard latest.mediaType == .video, let image = model.image(latest.picturePath, TodayModel.heroPixels) else {
             return media(latest.picturePath, TodayModel.heroPixels)
@@ -555,7 +662,13 @@ struct TodayView: View {
     /// Both streams, silent, round and round (Andrew, 2026-11-16: the hero is the one tile whose selfie plays).
     private func playHero() async {
         stopHero()
-        guard let id = heroPlaying, let library, let loaded = await library.loop(id, withSelfie: true), !Task.isCancelled else { return }
+        guard let id = heroPlaying, let library else { return }
+        guard let loaded = await library.loop(id, withSelfie: true) else {
+            // N19: a hero that doesn't play isn't tried again until Today is opened again.
+            Logger(subsystem: "MimoDays", category: "Today").error("Today hero video didn't load (app state \(UIApplication.shared.applicationState.rawValue, privacy: .public))")
+            return
+        }
+        guard !Task.isCancelled else { return }
         let player = ViewerVideoPlayer(duration: loaded.video.timing.duration, silent: true)
         await player.load(main: loaded.main, selfie: loaded.selfie)
         guard !Task.isCancelled else { return player.stop() }
@@ -575,7 +688,7 @@ struct TodayView: View {
 
     /// "Photo, Today, 2:37 PM, Yerevan, with selfie" (A07).
     private func describe(_ moment: MomentSummary, withSelfie: Bool) -> Text {
-        var text = MemoryTile.kind(moment.mediaType)
+        var text = MemoryTile.kind(moment.mediaType, mood: moment.paperMood)
         text = text + Text(verbatim: ", ") + model.timeText(moment.captured)
         if let excerpt = moment.excerpt { text = text + Text(verbatim: ", ") + Text(excerpt) }
         if let place = moment.place { text = text + Text(verbatim: ", ") + Text(place) }
@@ -596,5 +709,33 @@ struct TodayView: View {
 private struct MovieCardButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.opacity(configuration.isPressed ? 0.7 : 1)
+    }
+}
+
+/// Hands over the window it's in.
+private struct WindowProbe: UIViewRepresentable {
+    @MainActor final class Holder { weak var window: UIWindow? }
+
+    let holder: Holder
+
+    func makeUIView(context: Context) -> Probe { Probe(holder: holder) }
+
+    func updateUIView(_ view: Probe, context: Context) {}
+
+    final class Probe: UIView {
+        let holder: Holder
+
+        init(holder: Holder) {
+            self.holder = holder
+            super.init(frame: .zero)
+            isUserInteractionEnabled = false
+        }
+
+        required init?(coder: NSCoder) { nil }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            holder.window = window
+        }
     }
 }

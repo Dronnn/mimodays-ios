@@ -251,7 +251,7 @@ struct EditMomentView: View {
             } action: {
                 editsTags = true
             }
-            row(mark: model.mood?.emoji ?? "🙂", title: Text("Mood", bundle: .module), id: "edit.mood") {
+            row(title: Text("Mood", bundle: .module), id: "edit.mood") {
                 model.mood?.name ?? Text("None", bundle: .module)
             } action: {
                 choosesMood = true
@@ -302,7 +302,7 @@ struct EditMomentView: View {
     ) -> some View {
         Button(action: action) {
             HStack(spacing: 14) {
-                if let icon { disc(icon) } else { markDisc(mark ?? "") }
+                if let icon { disc(icon) } else if let mark { markDisc(mark) } else { moodDisc }
                 title
                     .textStyle(.rowTitle)
                     .foregroundStyle(ColorToken.textPrimary.color)
@@ -331,7 +331,23 @@ struct EditMomentView: View {
         .accessibilityIdentifier(id)
     }
 
-    /// A disc with a character in the glyph's place: "#", a mood's emoji.
+    /// The mood row's own face in the disc's place, or the outline face on a peach disc before one is picked.
+    @ViewBuilder private var moodDisc: some View {
+        if let mood = model.mood {
+            MoodFace(mood.face)
+                .frame(width: 36, height: 36)
+        } else {
+            Icon.glyphMood.image
+                .resizable()
+                .frame(width: 20, height: 20)
+                .foregroundStyle(ColorToken.textPrimary.color)
+                .frame(width: 36, height: 36)
+                .background(ColorToken.accentPeach.color, in: Circle())
+                .accessibilityHidden(true)
+        }
+    }
+
+    /// A disc with a character in the glyph's place: "#".
     private func markDisc(_ mark: String) -> some View {
         Text(verbatim: mark)
             .textStyle(.rowTitle)

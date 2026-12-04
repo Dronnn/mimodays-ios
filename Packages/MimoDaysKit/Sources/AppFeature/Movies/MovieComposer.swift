@@ -84,26 +84,26 @@ enum MovieComposer {
                 // The compositor draws the still or the card; the blank clip's frames are never read.
                 try mainTrack.insertTimeRange(fillerRange, of: filler, at: cursor)
                 mainTrack.scaleTimeRange(CMTimeRange(start: cursor, duration: fillerRange.duration), toDuration: length)
-                if case let .card(text, look) = clip.media {
+                if case let .card(text, look, mood) = clip.media {
                     // Kept compressed until the card is drawn: a decoded 4K frame per card would add up.
                     let still = look == .overClip ? await firstFrame(after: index, in: plan, canvas: renderSize).flatMap(Self.compressed) : nil
                     let canvas = renderSize
                     cards[index] = CardRaster(pool: pool) {
-                        cardImage(text, look: look, still: still.flatMap(Self.decoded), canvas: canvas, typefaces: typefaces)
+                        cardImage(text, look: look, mood: mood, still: still.flatMap(Self.decoded), canvas: canvas, typefaces: typefaces)
                     }
                 }
             case let .video(start, selfieOffset, hasAudio):
                 guard let mainURL = clip.mainURL else { throw Failure.compositionFailed }
                 let asset = AVURLAsset(url: mainURL)
                 guard let source = try await asset.loadTracks(withMediaType: .video).first else { throw Failure.compositionFailed }
-                let sourceRange = CMTimeRange(start: time(start), duration: length)
-                // The file's length can run a frame past its video; that last bit is stretched over, not left black.
+                // N11: a trimmed or short day of "One second per day" plays its trim, sound too, then holds.
+                let sourceRange = CMTimeRange(start: time(start), duration: time(clip.shown ?? clip.duration))
                 let picture = sourceRange.intersection(try await source.load(.timeRange))
                 guard picture.duration > .zero else { throw Failure.compositionFailed }
                 try mainTrack.insertTimeRange(picture, of: source, at: cursor)
-                if picture.duration != length {
-                    mainTrack.scaleTimeRange(CMTimeRange(start: cursor, duration: picture.duration), toDuration: length)
-                }
+                // Video shorter than the clip's time (a short one in "One second per day", or a file whose length runs
+                // a frame past its video) plays at its speed, then its last frame holds for the rest, not black.
+                try Self.holdLastFrame(of: picture, from: source, in: mainTrack, at: cursor + picture.duration, until: cursor + length)
                 var selfieOrientation = CGImagePropertyOrientation.up
                 var selfieTrackID: CMPersistentTrackID?
                 // Each asset stays in a local: a track holds its asset weakly, and inserting from a track whose
@@ -113,10 +113,15 @@ enum MovieComposer {
                 // it, in the preview and the export alike.
                 if let selfieAsset, let selfie = (try? await selfieAsset.loadTracks(withMediaType: .video))?.first,
                    let selfieRange = try? await selfie.load(.timeRange),
-                   let (part, at) = selfiePart(mainStart: start, length: clip.duration, offset: selfieOffset, selfieLength: selfieRange.duration.seconds),
+                   let (part, at) = selfiePart(mainStart: start, length: clip.shown ?? clip.duration, offset: selfieOffset, selfieLength: selfieRange.duration.seconds),
                    (try? selfieTrack.insertTimeRange(part, of: selfie, at: cursor + at)) != nil {
                     selfieOrientation = .init((try? await selfie.load(.preferredTransform)) ?? .identity)
                     selfieTrackID = selfieTrack.trackID
+                    // N11: in a trimmed or short day the selfie holds with the main picture when it ran to the trim's end
+                    // (within a frame); elsewhere it plays as recorded.
+                    if let shown = clip.shown, at + part.duration >= time(shown - 1.0 / 30) {
+                        try? Self.holdLastFrame(of: part, from: selfie, in: selfieTrack, at: cursor + at + part.duration, until: cursor + length)
+                    }
                 }
                 if hasAudio, clip.soundOn, let audio = try await asset.loadTracks(withMediaType: .audio).first {
                     let available = try await audio.load(.timeRange)
@@ -261,8 +266,11 @@ enum MovieComposer {
 
     /// `Editor / Text card`: the words in the heading face, centred, on paper, on plum, or on the next clip's first frame
     /// under a soft shade. Drawn once per composition at the movie's size.
-    static func cardImage(_ text: String, look: TextCardLook, still: CGImage?, canvas: CGSize, typefaces: Typefaces = .current) -> CIImage? {
+    static func cardImage(
+        _ text: String, look: TextCardLook, mood: MoviePlan.Clip.MoodCard? = nil, still: CGImage?, canvas: CGSize, typefaces: Typefaces = .current
+    ) -> CIImage? {
         let unit = min(canvas.width, canvas.height) / 402
+        if let mood { return moodCardImage(text, mood: mood, canvas: canvas, unit: unit, typefaces: typefaces) }
         let paragraph = NSMutableParagraphStyle()
         paragraph.alignment = .center
         var attributes: [NSAttributedString.Key: Any] = [
@@ -296,6 +304,37 @@ enum MovieComposer {
                 with: CGRect(x: (canvas.width - width) / 2, y: (canvas.height - bounds.height) / 2, width: width, height: bounds.height),
                 options: [.usesLineFragmentOrigin], context: nil
             )
+        }
+        return image.cgImage.map { CIImage(cgImage: $0) }
+    }
+
+    /// P3c: a mood alone, MD04 as a frame: the face, its name and its few words, centred on paper of its colour.
+    private static func moodCardImage(_ words: String, mood: MoviePlan.Clip.MoodCard, canvas: CGSize, unit: CGFloat, typefaces: Typefaces) -> CIImage? {
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.alignment = .center
+        let ink = MoodFace.inkUIColor
+        let name = NSAttributedString(string: mood.name, attributes: [
+            .font: TextStyle.displayTitle.ctFont(pointSize: 44 * unit, typefaces: typefaces) as UIFont, .paragraphStyle: paragraph, .foregroundColor: ink,
+        ])
+        let line = words.isEmpty ? nil : NSAttributedString(string: words, attributes: [
+            .font: TextStyle.paperExcerpt.ctFont(pointSize: 30 * unit, typefaces: typefaces) as UIFont, .paragraphStyle: paragraph, .foregroundColor: ink,
+        ])
+        let width = canvas.width - 64 * unit
+        func height(_ text: NSAttributedString?) -> CGFloat {
+            text?.boundingRect(with: CGSize(width: width, height: .greatestFiniteMagnitude), options: [.usesLineFragmentOrigin], context: nil).height ?? 0
+        }
+        let face = 170 * unit
+        let gap = 22 * unit
+        let total = face + gap + height(name) + (line == nil ? 0 : 10 * unit + height(line))
+        let image = renderer(canvas).image { context in
+            mood.face.paperUIColor.setFill()
+            context.fill(CGRect(origin: .zero, size: canvas))
+            var y = (canvas.height - total) / 2
+            MoodFace.draw(mood.face, in: context.cgContext, rect: CGRect(x: (canvas.width - face) / 2, y: y, width: face, height: face))
+            y += face + gap
+            name.draw(with: CGRect(x: (canvas.width - width) / 2, y: y, width: width, height: height(name)), options: [.usesLineFragmentOrigin], context: nil)
+            y += height(name) + 10 * unit
+            line?.draw(with: CGRect(x: (canvas.width - width) / 2, y: y, width: width, height: height(line)), options: [.usesLineFragmentOrigin], context: nil)
         }
         return image.cgImage.map { CIImage(cgImage: $0) }
     }
@@ -351,6 +390,19 @@ enum MovieComposer {
 
     /// The part of the selfie stream that plays with `length` seconds of the main stream from `mainStart`, and
     /// how far into the clip it begins. Selfie second s is main second s + offset.
+    /// The frame on screen at `range`'s end, stretched from `at` to `until`; nothing when there's no gap. A millisecond
+    /// slice before the end holds that one frame whatever the source's frame rate (variable too).
+    static func holdLastFrame(
+        of range: CMTimeRange, from source: AVAssetTrack, in track: AVMutableCompositionTrack, at: CMTime, until: CMTime
+    ) throws {
+        guard until > at, range.duration > .zero else { return }
+        let held = CMTimeRange(start: CMTimeMaximum(range.end - heldSlice, range.start), end: range.end)
+        try track.insertTimeRange(held, of: source, at: at)
+        track.scaleTimeRange(CMTimeRange(start: at, duration: held.duration), toDuration: until - at)
+    }
+
+    static let heldSlice = CMTime(value: 1, timescale: 1000)
+
     static func selfiePart(mainStart: Double, length: Double, offset: Double, selfieLength: Double) -> (CMTimeRange, CMTime)? {
         let from = max(mainStart - offset, 0)
         let to = min(mainStart + length - offset, selfieLength)

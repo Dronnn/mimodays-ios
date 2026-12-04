@@ -94,6 +94,18 @@ struct MoviesSnapshotTests {
         assertScreenSnapshots(of: page(MoviesView(model: model)), variants: variants)
     }
 
+    /// N7: in January the year before is offered as One second per day, in place of last month.
+    @Test func yearReady() async throws {
+        let ids = try await save([20260105, 20260301, 20260614, 20260901, 20261110, 20261212])
+        let movies = MovieStore(context: context, store: store, now: { TestDateProvider().now() })
+        _ = try movies.create(title: "Summer 2026", source: MovieSourceRule(kind: .selection), length: .short, aspectRatio: .portrait9x16, fit: .fill, momentIDs: Array(ids.prefix(2)))
+        let january = TestDateProvider(gmt.date(from: DateComponents(year: 2027, month: 1, day: 3, hour: 9))!)
+        let model = MoviesModel(library: library, clock: january, calendar: { gmt }, defaults: defaults)
+        model.refresh()
+        #expect(model.yearSuggestion?.year == 2026)
+        assertScreenSnapshots(of: page(MoviesView(model: model)), variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .light, language: "ru")])
+    }
+
     /// F01e.
     @Test func empty() {
         let model = MoviesModel(library: library, clock: TestDateProvider(), calendar: { gmt }, defaults: defaults)

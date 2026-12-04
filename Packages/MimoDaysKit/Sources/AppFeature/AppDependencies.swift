@@ -1,6 +1,7 @@
 import Core
 import Foundation
 import Persistence
+import ShareFeature
 import SwiftData
 import UserNotifications
 
@@ -14,6 +15,7 @@ public final class AppDependencies {
     let launchRoute: Route?
     /// UI tests: what the Journaling Suggestions stand-in picker hands back.
     let journalingFixture: LaunchConfiguration.JournalingFixture?
+    let shareInbox: ShareInbox?
     let surprises: SurpriseCoordinator
     let notificationTaps = SurpriseNotificationHandler()
     let camera: CameraServices
@@ -40,6 +42,12 @@ public final class AppDependencies {
     let eraser: AppEraser
     /// D01: StoreKit, or fixed US prices in UI tests.
     let tipStore: any TipStore
+    /// N15: the rating prompt's rules; none in UI tests, where a system sheet would stop them.
+    let reviewAsk: ReviewAsk?
+    /// N16: Today's tip card; none in UI tests.
+    let tipCard: TipCard?
+    /// N17: celebrations; none in UI tests, where they would cover the screen.
+    let celebrations: CelebrationLog?
     /// Finishes tips approved later; lives as long as the app.
     private let tipTransactions: Task<Void, Never>?
 
@@ -83,6 +91,7 @@ public final class AppDependencies {
         skipsOnboarding = configuration.skipsOnboarding
         launchRoute = configuration.isUITesting ? configuration.openURL.flatMap(AppRouter.route(from:)) : nil
         journalingFixture = configuration.isUITesting ? configuration.journaling : nil
+        shareInbox = .shared
         memoriesPreferences = .memories(configuration.isUITesting ? nil : .standard)
         moviePreferences = .movies(configuration.isUITesting ? nil : .standard)
         movieExports = MovieExportCenter(continuation: configuration.isUITesting ? nil : Self.continuedExport())
@@ -193,18 +202,25 @@ public final class AppDependencies {
         if configuration.isUITesting {
             tipStore = SampleTipStore()
             tipTransactions = nil
+            reviewAsk = nil
+            tipCard = nil
+            celebrations = nil
         } else {
+            reviewAsk = ReviewAsk()
+            tipCard = TipCard()
+            celebrations = CelebrationLog()
             tipStore = StoreKitTipStore()
             tipTransactions = StoreKitTipStore.listenForTransactions()
         }
         UNUserNotificationCenter.current().delegate = notificationTaps
         notificationTaps.remindLater = { [surprises] in await surprises.remindLater(promptID: $0) }
+        SurpriseFocus.handler = { [surprises] in await surprises.focusChanged(isOn: $0) }
         SurpriseNotificationHandler.registerActions()
         if configuration.isUITesting, let tap = configuration.surpriseTap {
             simulate(tap)
         }
-        if configuration.isUITesting, configuration.seed == .populated {
-            seedMoments()
+        if configuration.isUITesting, configuration.seed == .populated || configuration.seed == .withVideo {
+            seedMoments(withVideo: configuration.seed == .withVideo)
         }
         if configuration.isUITesting, configuration.seed == .movie {
             seedMovieMoments()
@@ -222,7 +238,7 @@ public final class AppDependencies {
     /// `-seed populated`: a few moments from the simulated camera, saved the normal way. The newest is from
     /// two hours ago in Yerevan, or midnight if that was yesterday: it is always today's; one is from a year ago
     /// today, for On this day.
-    private func seedMoments() {
+    private func seedMoments(withVideo: Bool = false) {
         let calendar = Calendar.current
         let now = Date()
         let dates = [
@@ -242,6 +258,10 @@ public final class AppDependencies {
                     ? ReviewPlace.current(city: "Yerevan", at: GeoPoint(latitude: 40.18111, longitude: 44.51361, horizontalAccuracy: 30)) : nil
                 _ = try? await momentSaver.save(MomentDraft(capture: capture, caption: "", window: window, promptID: nil, place: place))
             }
+            guard withVideo, let video = try? await engine.record(limit: .seconds(2)),
+                  let yesterday = Calendar.current.date(byAdding: .hour, value: -20, to: now) else { return }
+            let capture = CaptureResult(media: .video(video), window: .init(), capturedAt: CaptureTime(instant: yesterday, timeZone: .current))
+            _ = try? await momentSaver.save(MomentDraft(capture: capture, caption: "", window: window, promptID: nil))
         }
     }
 

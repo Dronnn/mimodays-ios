@@ -112,6 +112,18 @@ struct HomeSnapshotTests {
         assertScreenSnapshots(of: await home(.mosaic), variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .dark)])
     }
 
+    /// P3c MD05: a mood alone among the pieces, its face on its paper with its few words.
+    @Test func mosaicWithAMood() async throws {
+        try await populate(8, video: true)
+        let saver = MomentSaver(context: container.mainContext, store: store, clock: clock, freeBytes: { nil })
+        var draft = TextMomentDraft(capturedAt: CaptureTime(instant: Self.date(2026, 11, 10, 9), timeZone: .gmt), caption: "Long walk")
+        draft.mood = .calm
+        let mood = try saver.saveText(draft)
+        mood.id = UUID(uuidString: "00000000-0000-4000-8000-000000000099")!
+        try container.mainContext.save()
+        assertScreenSnapshots(of: await home(.mosaic), variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .dark)])
+    }
+
     /// U14: the first few moments, and the note that it grows.
     @Test func mosaicFirstFew() async throws {
         try await populate(3, video: true)

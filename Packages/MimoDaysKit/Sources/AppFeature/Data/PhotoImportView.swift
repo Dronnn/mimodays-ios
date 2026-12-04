@@ -2,6 +2,7 @@ import Core
 import DesignSystem
 import Photos
 import PhotosUI
+import ShareFeature
 import SwiftUI
 
 /// E05: what was picked, where it goes, and "Import N" for the ones not already here.

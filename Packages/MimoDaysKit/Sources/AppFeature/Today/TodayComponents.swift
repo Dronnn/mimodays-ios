@@ -1,5 +1,6 @@
 import Core
 import DesignSystem
+import Persistence
 import SwiftUI
 
 /// `Surprise / Ribbon` (T02-T07): the mint oval with an apricot star. It hugs its words; with an action
@@ -55,15 +56,21 @@ struct SurpriseRibbon: View {
     /// A whole sentence rather than a few words: smaller, across the width.
     private var isLong: Bool {
         switch status {
-        case .passed: true
+        case .passed, .focus: true
         default: false
         }
     }
 
     /// P8.7 (FF02): "A little later · Your surprise will be back today." on one line.
     private var words: Text {
-        guard status == .later else { return Text(message) }
-        return Text(message) + Text(verbatim: " · ") + Text(resource("Your surprise will be back today."))
+        switch status {
+        case .later: Text(message) + Text(verbatim: " · ") + Text(resource("Your surprise will be back today."))
+        // N14.6 FO03: iOS doesn't tell which Focus it is.
+        case .focus: Text(message) + Text(verbatim: " · ") + Text(LocalizedStringResource(
+            "Surprises are quiet until it ends.", bundle: .atURL(Bundle.module.bundleURL), comment: "N14.6 FO03: Today's ribbon after Focus is on"
+        ))
+        default: Text(message)
+        }
     }
 
     private var message: LocalizedStringResource {
@@ -77,6 +84,7 @@ struct SurpriseRibbon: View {
         case .later: resource("A little later")
         case .retryFailed(.noTime): resource("No time left for another surprise today.")
         case .retryFailed(.failed): resource("Couldn't set the reminder.")
+        case .focus: LocalizedStringResource("Focus is on", bundle: .atURL(Bundle.module.bundleURL), comment: "N14.6 FO03: Today's ribbon while a Focus with Pause surprises is on")
         }
     }
 
@@ -85,7 +93,7 @@ struct SurpriseRibbon: View {
         case .ready: resource("Open")
         case .paused: resource("Resume")
         case .off: resource("Turn on")
-        case .onItsWay, .passed, .later, .retryFailed: nil
+        case .onItsWay, .passed, .later, .retryFailed, .focus: nil
         }
     }
 
@@ -143,12 +151,14 @@ struct StripTile: View {
     var isVideo = false
     /// P8.11: a written moment's words on paper instead of a picture.
     var paper: String??
+    /// P3c: a mood alone shows its face.
+    var paperMood: Mood?
 
     var body: some View {
         Color(hex: 0xC9B8AA)
             .overlay {
                 if let paper {
-                    PaperTileFace(excerpt: paper.map { String($0.prefix(TextMoment.tileExcerptLimit)) })
+                    PaperTileFace(excerpt: paper.map { String($0.prefix(TextMoment.tileExcerptLimit)) }, mood: paperMood)
                 } else if let image {
                     Image(uiImage: image).filling()
                 }
@@ -166,6 +176,8 @@ struct StripTile: View {
 /// T06: an earlier year's moment in the hero's cream frame, with "One year ago · 3 moments".
 struct OnThisDayCard: View {
     let image: UIImage?
+    /// A written cover is paper with its words, as the hero shows it (plan-4 P0.7).
+    var paper: PaperHero?
     let caption: Text
 
     var body: some View {
@@ -176,17 +188,20 @@ struct OnThisDayCard: View {
                 .shadow(color: Color(hex: 0x4B2938).opacity(0.14), radius: 7, y: 4)
             Color(hex: 0x9C8573)
                 .overlay {
-                    if let image { Image(uiImage: image).filling() }
+                    if let paper { paper } else if let image { Image(uiImage: image).filling() }
                 }
                 .overlay(alignment: .bottom) {
-                    LinearGradient(colors: [.clear, Color(hex: 0x221821).opacity(0.5)], startPoint: .top, endPoint: .bottom)
-                        .frame(maxHeight: .infinity)
-                        .padding(.top, 60)
+                    // Paper takes no shade: its caption is dark.
+                    if paper == nil {
+                        LinearGradient(colors: [.clear, Color(hex: 0x221821).opacity(0.5)], startPoint: .top, endPoint: .bottom)
+                            .frame(maxHeight: .infinity)
+                            .padding(.top, 60)
+                    }
                 }
                 .clipShape(HeroBlob())
             caption
                 .textStyle(.hand)
-                .foregroundStyle(.white)
+                .foregroundStyle(paper == nil ? Color.white : ColorToken.textSecondary.color)
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .padding(.leading, 22)
                 .padding(.bottom, 28)
@@ -194,5 +209,13 @@ struct OnThisDayCard: View {
         .aspectRatio(362 / 200, contentMode: .fit)
         .environment(\.layoutDirection, .leftToRight)
         .accessibilityElement(children: .combine)
+        // The paper's words are hidden from VoiceOver; the card says them.
+        .accessibilityLabel(paperWords.map { Text(verbatim: $0 + ", ") + caption } ?? caption)
+    }
+
+    private var paperWords: String? {
+        guard let paper else { return nil }
+        let words = [paper.title, paper.excerpt].compactMap(\.self).joined(separator: ", ")
+        return words.isEmpty ? nil : words
     }
 }

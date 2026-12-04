@@ -15,11 +15,17 @@ struct MimoDaysApp: App {
             UIView.setAnimationsEnabled(false)
         }
         dependencies = try? AppDependencies(configuration: configuration)
+        if configuration.isUITesting, configuration.measuresCPU { CPUProbe.install() }
     }
 
     var body: some Scene {
         WindowGroup {
             AppLaunchView(configuration: configuration, opened: dependencies)
+                // N14.6: a Focus that ended while iOS couldn't tell the app. Not the scene phase here: read in the App,
+                // it rebuilt the whole window over and over on a new install (onboarding saving each time, 110% CPU).
+                .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+                    if !configuration.isUITesting { Task { await PauseSurprisesFocusFilter.checkWithIOS() } }
+                }
         }
         // rev-app 10: iOS wakes the app now and then, and the surprise plan reaches ahead without it being opened.
         .backgroundTask(.appRefresh(SurpriseBackgroundRefresh.identifier)) { [dependencies] in

@@ -85,4 +85,38 @@ struct TextMomentTests {
         let days = try MoviesModel.oneSecondDays(in: container.mainContext, store: store, days: OneSecondPerDay.days(ofMonth: 202611))
         #expect(days.map(\.picked) == [moment.id])
     }
+
+    /// P3c §W7: a mood alone is a written moment with the mood, the few words as its caption and no body.
+    @Test func aMoodAloneSaves() throws {
+        let model = WriteMomentModel(kind: .mood, now: CaptureTime(instant: now, timeZone: .current), drafts: nil)
+        #expect(!model.canSave)
+        model.caption = " Long walk by the river "
+        model.tags = ["walks"]
+        #expect(!model.canSave)
+        model.mood = .calm
+        #expect(model.canSave && model.hasEdits)
+        let moment = try model.save(with: saver)
+        #expect(moment.mediaType == .text && moment.note == nil && moment.title == "Long walk by the river")
+        #expect(moment.mood == .calm && moment.tags == ["walks"] && moment.isMoodOnly)
+        // Write a moment still needs words, a mood or not.
+        let words = WriteMomentModel(now: CaptureTime(instant: now, timeZone: .current), drafts: nil)
+        words.mood = .joyful
+        #expect(!words.canSave)
+    }
+
+    @Test func onlyAWrittenMomentWithAMoodAndNoWordsIsAMoodAlone() throws {
+        var withWords = draft("Rain all day")
+        withWords.mood = .low
+        #expect(try !saver.saveText(withWords).isMoodOnly)
+        #expect(try !saver.saveText(draft("Sun")).isMoodOnly)
+    }
+
+    /// The day counts a mood like any written moment.
+    @Test func oneSecondPerDayCountsAMood() throws {
+        var mood = draft("")
+        mood.mood = .heavy
+        let moment = try saver.saveText(mood)
+        let days = try MoviesModel.oneSecondDays(in: container.mainContext, store: store, days: OneSecondPerDay.days(ofMonth: 202611))
+        #expect(days.map(\.picked) == [moment.id])
+    }
 }

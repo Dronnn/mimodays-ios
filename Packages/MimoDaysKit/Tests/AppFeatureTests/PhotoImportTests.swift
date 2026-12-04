@@ -4,6 +4,7 @@ import CoreGraphics
 import Foundation
 import ImageIO
 import Persistence
+import ShareFeature
 import SwiftData
 import Testing
 import TestSupport
@@ -30,7 +31,7 @@ struct PhotoImportTests {
     }
 
     /// A small JPEG taken "2026:11:11 18:42:05" at +04:00, at the Cascade.
-    nonisolated fileprivate static let photo: Data = {
+    nonisolated static let photo: Data = {
         let context = CGContext(
             data: nil, width: 64, height: 48, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
@@ -189,16 +190,21 @@ struct PhotoImportTests {
     }
 
     @Test func datesZonesAndPlacesAreReadFromTheFiles() throws {
-        let exif = try #require(PhotoImportModel.captureTime(exif: "2026:11:11 18:42:05", offset: "-03:30"))
+        let exif = try #require(MediaMetadata.captureTime(exif: "2026:11:11 18:42:05", offset: "-03:30"))
         #expect(exif.instant == Date(timeIntervalSince1970: 1_794_408_125 + 4 * 3600 + 3 * 3600 + 1800))
         #expect(exif.timeZone.secondsFromGMT() == -(3 * 3600 + 1800))
-        let quickTime = try #require(PhotoImportModel.captureTime(iso8601: "2026-11-11T18:42:05+0400"))
+        let quickTime = try #require(MediaMetadata.captureTime(iso8601: "2026-11-11T18:42:05+0400"))
         #expect(quickTime.instant == Date(timeIntervalSince1970: 1_794_408_125))
         #expect(quickTime.timeZone.secondsFromGMT() == 4 * 3600)
-        let point = try #require(PhotoImportModel.point(iso6709: "+40.1811-074.0060+012.000/"))
+        let point = try #require(MediaMetadata.point(iso6709: "+40.1811-074.0060+012.000/"))
         #expect(point.latitude == 40.1811 && point.longitude == -74.006)
-        #expect(PhotoImportModel.captureTime(exif: nil, offset: nil) == nil)
-        #expect(PhotoImportModel.point(gps: nil) == nil)
+        // Degrees and minutes (ISO 6709's other form) aren't read as degrees.
+        #expect(MediaMetadata.point(iso6709: "+4030.0+04430.0/") == nil)
+        #expect(MediaMetadata.point(iso6709: "+0030.0+00045.0/") == nil)
+        #expect(MediaMetadata.point(iso6709: "+40.1811+044.5136/")?.longitude == 44.5136)
+        #expect(MediaMetadata.point(iso6709: "+40.1811+044.5136CRSWGS_84/")?.latitude == 40.1811)
+        #expect(MediaMetadata.captureTime(exif: nil, offset: nil) == nil)
+        #expect(MediaMetadata.point(gps: nil) == nil)
     }
 
     // MARK: Live Photos (P8.6)

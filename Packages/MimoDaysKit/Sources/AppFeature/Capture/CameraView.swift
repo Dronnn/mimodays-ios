@@ -142,6 +142,10 @@ struct CameraView: View {
                 overPreview(turn, chrome, shape: shape, windowArea: windowArea, insideShape: !fills && windowArea == shape)
                     .id(turnIdentity)
                     .transition(.opacity)
+                if let seconds = model.countdown {
+                    StartByItselfCountdown(seconds: seconds, total: model.countdownLength, isVideo: model.mode == .video, notNow: model.cancelStartByItself)
+                        .transition(.opacity)
+                }
             }
             // Boxes are placed on the screen left to right; each lays itself out in the language's direction.
             .environment(\.layoutDirection, .leftToRight)
@@ -261,7 +265,7 @@ struct CameraView: View {
         }
         .turned(picker, turn, alignment: Alignment(horizontal: sideways && withDuration ? chrome.physical(right: true) : .center, vertical: .center), direction: direction)
         if withDuration {
-            DurationPicker(selection: $model.settings.videoLength)
+            DurationPicker(selection: $model.settings.videoLength, lengths: model.settings.lengths)
                 .turned(chrome.durationPicker, turn, alignment: Alignment(horizontal: sideways ? chrome.physical(right: false) : .center, vertical: .center), direction: direction)
         }
     }
@@ -536,13 +540,14 @@ private struct ModeSwitch: View {
     }
 }
 
-/// C02: 10 s / 30 s / 60 s.
+/// C02: the short button (N10), 10 s / 30 s / 60 s.
 private struct DurationPicker: View {
     @Binding var selection: CameraSettings.VideoLength
+    let lengths: [CameraSettings.VideoLength]
 
     var body: some View {
         HStack(spacing: 6) {
-            ForEach(CameraSettings.VideoLength.allCases, id: \.self) { length in
+            ForEach(lengths, id: \.self) { length in
                 Button { selection = length } label: {
                     Text(length.label)
                         .textStyle(.cameraChip)

@@ -34,6 +34,8 @@ public enum MainTab: String, CaseIterable, Hashable, Sendable {
 public enum Route: Equatable, Sendable {
     case tab(MainTab)
     case settings
+    /// N16: Settings › Donations, from Leave a tip.
+    case donations
     /// Opens the camera. `promptID` is set when answering a surprise.
     case capture(promptID: UUID?)
     /// P8.8 "Capture this again": a plain camera whose moment links to this one.
@@ -42,6 +44,8 @@ public enum Route: Equatable, Sendable {
     case newMovie(MovieSourceRule?)
     /// P8.11: Write a moment on Today, the one left unfinished when there is one.
     case write
+    /// P3c §W7: Log a mood on Today, a new one each time.
+    case logMood
     /// P8.2 Random memory: its Memory Card.
     case memory(UUID)
     /// P8.2 On this day.
@@ -70,6 +74,8 @@ public struct WriteRequest: Equatable, Identifiable, Sendable {
     public var id = UUID()
     /// P8.12 DD05: a Journaling Suggestion's writing prompt, as the hint.
     public var prompt: String?
+    /// P3c §W7: Log a mood instead of Write a moment.
+    public var logsMood = false
 }
 
 public struct CaptureRequest: Equatable, Identifiable, Sendable {
@@ -77,6 +83,10 @@ public struct CaptureRequest: Equatable, Identifiable, Sendable {
     public var promptID: UUID?
     /// P8.8: the moment this captures again.
     public var repeatOf: UUID?
+
+    /// N14.2: opened from a surprise or a control (the Lock Screen, Control Center, Siri, the Action button), so the
+    /// camera may start by itself; not from the app's own buttons.
+    public var mayStartByItself = false
 
     public var isSurprise: Bool { promptID != nil }
 
@@ -89,6 +99,8 @@ public struct CaptureRequest: Equatable, Identifiable, Sendable {
 public final class AppRouter {
     public var selectedTab: MainTab
     public var isSettingsPresented = false
+    /// Settings opens on Donations (N16 Leave a tip). Every way into Settings sets it.
+    var settingsOpensDonations = false
     /// The camera, then Review. A route that comes while it's up waits until it closes (Andrew, 2026-11-19): a Review
     /// left behind would go on saving and writing while its draft opened again.
     public var capture: CaptureRequest?
@@ -144,6 +156,7 @@ public final class AppRouter {
         // The words being written stay: everything waits for them to be saved or discarded.
         if writing != nil {
             if case .write = route { return }
+            if case .logMood = route { return }
             held = route
             return
         }
@@ -152,6 +165,10 @@ public final class AppRouter {
             dismissAll()
             selectedTab = tab
         case .settings:
+            settingsOpensDonations = false
+            isSettingsPresented = true
+        case .donations:
+            settingsOpensDonations = true
             isSettingsPresented = true
         case let .newMovie(source):
             dismissAll()
@@ -163,7 +180,7 @@ public final class AppRouter {
             isSettingsPresented = false
             newMovie = nil
             selectedTab = .today
-            capture = CaptureRequest(promptID: promptID)
+            capture = CaptureRequest(promptID: promptID, mayStartByItself: promptID != nil || CameraShortcut.isOpening)
         case let .captureAgain(source):
             isSettingsPresented = false
             newMovie = nil
@@ -186,6 +203,11 @@ public final class AppRouter {
             newMovie = nil
             selectedTab = .today
             writing = WriteRequest()
+        case .logMood:
+            isSettingsPresented = false
+            newMovie = nil
+            selectedTab = .today
+            writing = WriteRequest(logsMood: true)
         }
     }
 

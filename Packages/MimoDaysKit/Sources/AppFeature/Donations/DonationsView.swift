@@ -61,6 +61,9 @@ struct DonationsView: View {
                     DataNote(text: Text("Prices are set by the App Store for your country and charged to your Apple Account. Donations are optional, consumable tips. They do not unlock features.", bundle: .module))
                         .padding(.horizontal, 6)
                         .padding(.top, 12)
+                    DataCard { RateRow(id: "donations.rate") }
+                        .buttonStyle(.plain)
+                        .padding(.top, 24)
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 8)

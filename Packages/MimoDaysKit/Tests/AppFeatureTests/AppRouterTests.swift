@@ -20,6 +20,16 @@ struct AppRouterTests {
         #expect(router.capture == nil)
     }
 
+    /// N16: Leave a tip opens Settings on Donations; the gear opens Settings itself.
+    @Test func leaveATipOpensDonations() {
+        let router = AppRouter()
+        router.open(.donations)
+        #expect(router.isSettingsPresented && router.settingsOpensDonations)
+        router.isSettingsPresented = false
+        router.open(.settings)
+        #expect(router.isSettingsPresented && !router.settingsOpensDonations)
+    }
+
     /// The camera or Review isn't cut short by a link: it opens once they close, the latest one.
     @Test func aLinkWaitsForTheCameraToClose() {
         let router = AppRouter(selectedTab: .movies)
@@ -49,6 +59,19 @@ struct AppRouterTests {
         router.writing = nil
         router.captureDismissed()
         #expect(router.capture?.promptID == prompt && router.writing == nil && router.held == nil)
+    }
+
+    /// P3c: Log a mood opens on Today like Write a moment, and neither opens over the other.
+    @Test func logAMoodOpensOnToday() {
+        let router = AppRouter(selectedTab: .memories)
+        router.open(.logMood)
+        #expect(router.writing?.logsMood == true && router.selectedTab == .today)
+        router.open(.write)
+        #expect(router.writing?.logsMood == true && router.held == nil)
+        router.writing = nil
+        router.open(.write)
+        router.open(.logMood)
+        #expect(router.writing?.logsMood == false)
     }
 
     @Test func surpriseOpensCameraOnTodayOverSettings() {

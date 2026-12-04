@@ -172,7 +172,7 @@ struct OnThisDayView: View {
             Color(hex: 0x9C8573)
                 .overlay {
                     if moment.mediaType == .text {
-                        PaperTileFace(excerpt: moment.excerpt, glyphSize: 20, isLarge: true)
+                        PaperTileFace(excerpt: moment.excerpt, mood: moment.paperMood, glyphSize: 20, isLarge: true)
                     } else if let image = model.image(moment.picturePath) {
                         Image(uiImage: image).filling()
                     }
@@ -189,7 +189,7 @@ struct OnThisDayView: View {
                 }
                 .environment(\.layoutDirection, .leftToRight)
                 .accessibilityElement()
-                .accessibilityLabel(MemoryTile.kind(moment.mediaType))
+                .accessibilityLabel(MemoryTile.kind(moment.mediaType, mood: moment.paperMood))
                 .accessibilityAddTraits(.isImage)
                 .padding(.horizontal, 16)
             if let caption = moment.title ?? moment.place {

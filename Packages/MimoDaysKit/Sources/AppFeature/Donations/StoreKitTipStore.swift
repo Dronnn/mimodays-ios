@@ -81,6 +81,7 @@ enum TipsApprovedLater {
     private static let key = "tipsApprovedLater"
 
     static func record(in defaults: UserDefaults = .standard) {
+        TipCard.tipped(in: defaults)
         defaults.set(defaults.integer(forKey: key) + 1, forKey: key)
     }
 

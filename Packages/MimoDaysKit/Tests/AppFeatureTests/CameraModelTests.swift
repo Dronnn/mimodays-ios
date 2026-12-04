@@ -201,7 +201,7 @@ struct CameraModelInterruptionTests {
         func setBackLens(_ lens: BackLens) async throws { try await base.setBackLens(lens) }
         func flip() async throws -> CameraSetup { try await base.flip() }
         func setMicrophone(_ enabled: Bool) async throws { try await base.setMicrophone(enabled) }
-        func capturePhoto(flash: FlashMode, silent: Bool) async throws -> CapturedPhoto { try await base.capturePhoto(flash: flash, silent: silent) }
+        func capturePhoto(flash: FlashMode, silent: Bool, only: CameraPosition?) async throws -> CapturedPhoto { try await base.capturePhoto(flash: flash, silent: silent, only: only) }
         func record(limit _: Duration?) async throws -> CapturedVideo {
             await withCheckedContinuation { stop = $0 }
             throw CaptureError.recordingFailed
@@ -236,7 +236,7 @@ struct CameraModelInterruptionTests {
         func setBackLens(_ lens: BackLens) async throws { try await base.setBackLens(lens) }
         func flip() async throws -> CameraSetup { try await base.flip() }
         func setMicrophone(_ enabled: Bool) async throws { try await base.setMicrophone(enabled) }
-        func capturePhoto(flash: FlashMode, silent: Bool) async throws -> CapturedPhoto { try await base.capturePhoto(flash: flash, silent: silent) }
+        func capturePhoto(flash: FlashMode, silent: Bool, only: CameraPosition?) async throws -> CapturedPhoto { try await base.capturePhoto(flash: flash, silent: silent, only: only) }
         func record(limit: Duration?) async throws -> CapturedVideo { try await base.record(limit: limit) }
         func stopRecording() async { await base.stopRecording() }
         func setTorch(_ mode: FlashMode) async { await base.setTorch(mode) }
@@ -258,7 +258,7 @@ struct CameraModelInterruptionTests {
         func setBackLens(_ lens: BackLens) async throws { try await base.setBackLens(lens) }
         func flip() async throws -> CameraSetup { try await base.flip() }
         func setMicrophone(_ enabled: Bool) async throws { try await base.setMicrophone(enabled) }
-        func capturePhoto(flash: FlashMode, silent: Bool) async throws -> CapturedPhoto { try await base.capturePhoto(flash: flash, silent: silent) }
+        func capturePhoto(flash: FlashMode, silent: Bool, only: CameraPosition?) async throws -> CapturedPhoto { try await base.capturePhoto(flash: flash, silent: silent, only: only) }
         func record(limit _: Duration?) async throws -> CapturedVideo {
             var video = try await base.record(limit: .milliseconds(600))
             video.selfieOffset = 0.3
@@ -315,6 +315,56 @@ struct CameraModelInterruptionTests {
         #expect(result.selfieURL != nil)
     }
 
+    /// A hidden selfie window takes no photo (as it records no video): only the big camera shoots, so a rear
+    /// camera that fails can never hand the hidden front picture over as the photo (plan-4 P0.4).
+    @Test func aHiddenSelfieTakesNoPhotoEvenWhenTheRearCameraFails() async throws {
+        let engine = RearPhotoFailsEngine()
+        var results: [CaptureResult] = []
+        var settings = CameraSettings()
+        settings.opensIn = .photo
+        let model = CameraModel(
+            engine: engine, store: InMemoryCameraSettingsStore(settings), isSurprise: false,
+            microphoneStatus: { .denied }, onCapture: { results.append($0) }
+        )
+        await model.start()
+        #expect(model.mainPosition == .back)
+        model.toggleSelfie()
+        await model.shutter()
+        #expect(await engine.asked == [.back])
+        #expect(results.isEmpty)
+        #expect(model.failure != nil)
+    }
+
+    /// Two cameras whose rear photo fails: asked for every camera it hands the front one over as the photo, as the
+    /// real engine keeps a one-camera moment; asked for the rear camera alone it fails.
+    private actor RearPhotoFailsEngine: CaptureEngine {
+        func setVideoSize(_ size: VideoSize) {}
+        private let base = SimulatedCaptureEngine()
+        private(set) var asked: [CameraPosition?] = []
+
+        func start() async throws -> CameraSetup { try await base.start() }
+        func stop() async {}
+        func backLenses() async -> [BackLens] { await base.backLenses() }
+        func setBackLens(_ lens: BackLens) async throws { try await base.setBackLens(lens) }
+        func flip() async throws -> CameraSetup { try await base.flip() }
+        func setMicrophone(_ enabled: Bool) async throws { try await base.setMicrophone(enabled) }
+        func capturePhoto(flash: FlashMode, silent: Bool, only: CameraPosition?) async throws -> CapturedPhoto {
+            asked.append(only)
+            if only == .back { throw CaptureError.photoFailed }
+            let photo = try await base.capturePhoto(flash: flash, silent: silent)
+            guard let front = photo.selfieURL else { throw CaptureError.photoFailed }
+            try? FileManager.default.removeItem(at: photo.mainURL)
+            return CapturedPhoto(mainURL: front, mainPosition: .front, selfieURL: nil)
+        }
+        func record(limit: Duration?) async throws -> CapturedVideo { try await base.record(limit: limit) }
+        func stopRecording() async { await base.stopRecording() }
+        func setTorch(_ mode: FlashMode) async { await base.setTorch(mode) }
+        func setCaptureHold(_ hold: DeviceHold) async { await base.setCaptureHold(hold) }
+        @MainActor func previewLayer(for _: CameraPosition) -> CALayer? { nil }
+        @MainActor func setPreviewHold(_: DeviceHold) {}
+        nonisolated var events: AsyncStream<CaptureEvent> { base.events }
+    }
+
     /// The simulated camera, with a photo that comes only once released and a stop that doesn't cut it short.
     private actor HeldPhotoEngine: CaptureEngine {
         func setVideoSize(_ size: VideoSize) {}
@@ -329,9 +379,9 @@ struct CameraModelInterruptionTests {
         func setBackLens(_ lens: BackLens) async throws { try await base.setBackLens(lens) }
         func flip() async throws -> CameraSetup { try await base.flip() }
         func setMicrophone(_ enabled: Bool) async throws { try await base.setMicrophone(enabled) }
-        func capturePhoto(flash: FlashMode, silent: Bool) async throws -> CapturedPhoto {
+        func capturePhoto(flash: FlashMode, silent: Bool, only: CameraPosition?) async throws -> CapturedPhoto {
             await withCheckedContinuation { held = $0 }
-            return try await base.capturePhoto(flash: flash, silent: silent)
+            return try await base.capturePhoto(flash: flash, silent: silent, only: only)
         }
         func record(limit: Duration?) async throws -> CapturedVideo { try await base.record(limit: limit) }
         func stopRecording() async { await base.stopRecording() }
@@ -629,7 +679,7 @@ struct CameraZoomFocusTests {
         func stop() async {}
         func flip() async throws -> CameraSetup { try await base.flip() }
         func setMicrophone(_ enabled: Bool) async throws {}
-        func capturePhoto(flash: FlashMode, silent: Bool) async throws -> CapturedPhoto { try await base.capturePhoto(flash: flash, silent: silent) }
+        func capturePhoto(flash: FlashMode, silent: Bool, only: CameraPosition?) async throws -> CapturedPhoto { try await base.capturePhoto(flash: flash, silent: silent, only: only) }
         func record(limit: Duration?) async throws -> CapturedVideo { try await base.record(limit: limit) }
         func stopRecording() async {}
         func setTorch(_ mode: FlashMode) async {}

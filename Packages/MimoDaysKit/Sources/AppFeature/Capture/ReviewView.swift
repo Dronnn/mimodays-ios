@@ -192,7 +192,8 @@ struct ReviewView: View {
             switch (model.hasCaption, model.hasChosenPlace) {
             case (true, true): Text("Retake and drop the caption and place?", bundle: .module, comment: "Review (C07): confirmation before Retake throws away the caption written and the place picked")
             case (false, true): Text("Retake and drop the place?", bundle: .module, comment: "Review (C07): confirmation before Retake throws away the place picked")
-            default: Text("Retake and drop the caption?", bundle: .module, comment: "Review (C07): confirmation before Retake throws away the caption written")
+            case (true, false): Text("Retake and drop the caption?", bundle: .module, comment: "Review (C07): confirmation before Retake throws away the caption written")
+            case (false, false): Text("Retake and drop what you added?", bundle: .module, comment: "Review (C07): confirmation before Retake throws away the tags or mood chosen for the take")
             }
         }
     }
@@ -290,7 +291,7 @@ struct ReviewView: View {
             }
             .accessibilityIdentifier("review.tags")
         }
-        ReviewChip(mark: model.mood?.emoji ?? "🙂", title: model.mood?.name ?? Text("Mood", bundle: .module), isFilled: model.mood != nil) {
+        ReviewChip(showsMood: true, mood: model.mood, title: model.mood?.name ?? Text("Mood", bundle: .module), isFilled: model.mood != nil) {
             choosesMood = true
         }
         .accessibilityLabel(Text("Mood", bundle: .module))
@@ -514,8 +515,11 @@ private struct CaptionField: View {
 /// first words).
 struct ReviewChip: View {
     var icon: Icon?
-    /// A character in the glyph's place: "#", a mood's emoji.
+    /// A character in the glyph's place: "#".
     var mark: String?
+    /// The mood chip: the mood's face, or the outline face before one is picked.
+    var showsMood = false
+    var mood: Mood?
     let title: Text
     var isFilled = false
     let action: () -> Void
@@ -526,6 +530,11 @@ struct ReviewChip: View {
                 if let icon {
                     icon.image
                         .frame(width: 18, height: 18)
+                } else if showsMood {
+                    Group {
+                        if let mood { MoodFace(mood.face) } else { Icon.glyphMood.image.resizable() }
+                    }
+                    .frame(width: 20, height: 20)
                 } else if let mark {
                     Text(verbatim: mark)
                         .textStyle(.reviewChip)

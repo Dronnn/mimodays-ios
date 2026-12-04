@@ -17,8 +17,30 @@ extension Mood {
         }
     }
 
-    /// "😄 Joyful".
-    var label: Text { Text(verbatim: emoji + " ") + name }
+    /// Its name as a string, for pictures drawn without SwiftUI (a movie's mood card).
+    var nameString: String {
+        switch self {
+        case .joyful: String(appLocalized: "Joyful", bundle: .module)
+        case .calm: String(appLocalized: "Calm", bundle: .module)
+        case .okay: String(appLocalized: "Okay", bundle: .module)
+        case .low: String(appLocalized: "Low", bundle: .module)
+        case .heavy: String(appLocalized: "Heavy", bundle: .module)
+        }
+    }
+
+    /// §W7 MD06: our own face for it.
+    var face: MoodFace.Kind {
+        switch self {
+        case .joyful: .joyful
+        case .calm: .calm
+        case .okay: .okay
+        case .low: .low
+        case .heavy: .heavy
+        }
+    }
+
+    /// "(face) Joyful", the face drawn inline.
+    @MainActor var label: Text { Text(face.inlineImage()).baselineOffset(-3) + Text(verbatim: " ") + name }
 }
 
 /// Tags as one line: "#bike, #lena".
@@ -310,9 +332,8 @@ struct MoodPickerSheet: View {
     private func row(_ mood: Mood, isLast: Bool) -> some View {
         Button { draft = mood } label: {
             HStack(spacing: 12) {
-                Text(verbatim: mood.emoji)
-                    .font(.system(size: 20))
-                    .accessibilityHidden(true)
+                MoodFace(mood.face)
+                    .frame(width: 28, height: 28)
                 mood.name
                     .textStyle(.rowTitle)
                     .foregroundStyle(ColorToken.textPrimary.color)

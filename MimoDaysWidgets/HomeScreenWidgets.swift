@@ -23,7 +23,8 @@ struct OnThisDayEntry: TimelineEntry {
     let payload: WidgetPayload?
 }
 
-/// The app works out a week ahead; the widget turns the page at each midnight.
+/// The app works out a week ahead; the widget turns the page each hour for a day (a moment from before changes
+/// hourly), then at each midnight.
 struct OnThisDayProvider: TimelineProvider {
     func placeholder(in context: Context) -> OnThisDayEntry {
         OnThisDayEntry(date: .now, payload: nil)
@@ -37,8 +38,10 @@ struct OnThisDayProvider: TimelineProvider {
         let payload = shelf?.read()
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: .now)
-        let midnights = (1...7).compactMap { calendar.date(byAdding: .day, value: $0, to: today) }
-        let entries = [OnThisDayEntry(date: .now, payload: payload)] + midnights.map { OnThisDayEntry(date: $0, payload: payload) }
+        let hour = calendar.dateInterval(of: .hour, for: .now)?.start ?? .now
+        let hours = (1...24).compactMap { calendar.date(byAdding: .hour, value: $0, to: hour) }
+        let midnights = (2...7).compactMap { calendar.date(byAdding: .day, value: $0, to: today) }
+        let entries = ([.now] + hours + midnights).map { OnThisDayEntry(date: $0, payload: payload) }
         completion(Timeline(entries: entries, policy: .never))
     }
 }
@@ -48,8 +51,33 @@ struct OnThisDayEntryView: View {
     @Environment(\.widgetFamily) private var family
 
     var body: some View {
-        let content = WidgetContent.onThisDay(entry.payload, today: WidgetContent.dayKey(entry.date, calendar: .current))
-        let image: UIImage? = if case let .memory(day) = content { picture(day.cover.image, in: entry.payload) } else { nil }
+        if family == .accessoryInline {
+            // N14.4 LS01: the line over the clock.
+            let calendar = Calendar.current
+            InlineView(
+                content: WidgetContent.inline(
+                    entry.payload, today: WidgetContent.dayKey(entry.date, calendar: calendar), hour: calendar.component(.hour, from: entry.date)
+                ),
+                date: entry.date
+            )
+            .widgetLanguage(language(entry.payload))
+            .containerBackground(for: .widget) {}
+        } else {
+            homeScreen
+        }
+    }
+
+    @ViewBuilder
+    private var homeScreen: some View {
+        let calendar = Calendar.current
+        let content = WidgetContent.onThisDay(
+            entry.payload, today: WidgetContent.dayKey(entry.date, calendar: calendar), hour: calendar.component(.hour, from: entry.date)
+        )
+        let image: UIImage? = switch content {
+        case let .memory(day): picture(day.cover.image, in: entry.payload)
+        case let .before(memory, _): picture(memory.image, in: entry.payload)
+        default: nil
+        }
         OnThisDayWidgetView(content: content, isMedium: family == .systemMedium, image: image)
             .widgetLanguage(language(entry.payload))
             .widgetCard()
@@ -61,7 +89,7 @@ struct OnThisDayWidget: Widget {
         StaticConfiguration(kind: "OnThisDay", provider: OnThisDayProvider()) { OnThisDayEntryView(entry: $0) }
             .configurationDisplayName(Text(WidgetText.onThisDay))
             .description(Text(WidgetText.onThisDayDescription))
-            .supportedFamilies([.systemSmall, .systemMedium])
+            .supportedFamilies([.systemSmall, .systemMedium, .accessoryInline])
             .contentMarginsDisabled()
     }
 }

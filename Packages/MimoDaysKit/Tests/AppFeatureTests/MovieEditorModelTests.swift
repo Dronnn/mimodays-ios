@@ -42,6 +42,9 @@ struct MovieEditorModelTests {
         return ids
     }
 
+    /// Long enough that a busy CI runner can't play it through before the microphone starts (N6: 5 s did).
+    private func longMovie() async throws -> [UUID] { try await save(12) }
+
     private func editor(_ ids: [UUID], voice: VoiceServices = .simulated) throws -> MovieEditorModel {
         let project = try movies.create(
             title: "October 2026", source: MovieSourceRule(kind: .selection, momentIDs: ids), length: .full,
@@ -411,7 +414,7 @@ struct MovieEditorModelTests {
     /// The microphone takes a moment to start while the movie already plays: the voice goes where the movie was once it
     /// had started, not before.
     @Test func theVoiceGoesWhereTheMovieWasOnceTheMicrophoneStarted() async throws {
-        let ids = try await save(2)
+        let ids = try await longMovie()
         let recorderClock = TestDateProvider()
         let spy = SpyRecorder(now: recorderClock.now)
         let model = try editor(ids, voice: VoiceServices(makeRecorder: { spy }, transcriber: SimulatedTranscriber()))
@@ -421,7 +424,7 @@ struct MovieEditorModelTests {
             Thread.sleep(forTimeInterval: 0.25)
         }
         let take = try #require(model.newVoiceover())
-        #expect(await model.startVoiceover(take))
+        #expect(await model.startVoiceover(take), "\(stage(model))")
         recorderClock.advance(by: 1)
         model.finishVoiceover(take)
         let track = try #require(model.track)
@@ -431,11 +434,11 @@ struct MovieEditorModelTests {
 
     /// The movie plays to its end: the take is done there and kept.
     @Test func theMoviesEndFinishesTheTake() async throws {
-        let ids = try await save(2)
+        let ids = try await longMovie()
         let recorderClock = TestDateProvider()
         let model = try editor(ids, voice: VoiceServices(makeRecorder: { SimulatedVoiceRecorder(now: recorderClock.now) }, transcriber: SimulatedTranscriber()))
         let take = try #require(model.newVoiceover())
-        #expect(await model.startVoiceover(take))
+        #expect(await model.startVoiceover(take), "\(stage(model))")
         recorderClock.advance(by: 1)
         await model.player.seek(to: CMTime(seconds: model.duration - 0.1, preferredTimescale: 600))
         #expect(await eventually { model.voiceover == nil })
@@ -445,7 +448,7 @@ struct MovieEditorModelTests {
     /// The movie reached its end while the microphone started: nothing to record over, so nothing is kept and
     /// everything is as it was.
     @Test func aMovieThatEndedAsTheMicrophoneStartedKeepsNothing() async throws {
-        let ids = try await save(2)
+        let ids = try await longMovie()
         let spy = SpyRecorder()
         let model = try editor(ids, voice: VoiceServices(makeRecorder: { spy }, transcriber: SimulatedTranscriber()))
         spy.onStart = {
@@ -455,7 +458,7 @@ struct MovieEditorModelTests {
         }
         let take = try #require(model.newVoiceover())
         #expect(await model.startVoiceover(take) == false)
-        #expect(spy.starts == 1 && take.isFinished && model.voiceover == nil && model.track == nil)
+        #expect(spy.starts == 1 && take.isFinished && model.voiceover == nil && model.track == nil, "\(stage(model))")
         #expect(!model.isPlaying && !model.player.isMuted && !model.canUndo)
         #expect(!FileManager.default.fileExists(atPath: take.url.path()))
     }
@@ -482,11 +485,11 @@ struct MovieEditorModelTests {
     /// Export pushed over the editor (or the editor left) while a take records: it ends there, kept, and coming back
     /// doesn't pick it up again.
     @Test func closingTheEditorFinishesTheTake() async throws {
-        let ids = try await save(2)
+        let ids = try await longMovie()
         let recorderClock = TestDateProvider()
         let model = try editor(ids, voice: VoiceServices(makeRecorder: { SimulatedVoiceRecorder(now: recorderClock.now) }, transcriber: SimulatedTranscriber()))
         let take = try #require(model.newVoiceover())
-        #expect(await model.startVoiceover(take))
+        #expect(await model.startVoiceover(take), "\(stage(model))")
         recorderClock.advance(by: 1)
         model.close()
         #expect(model.voiceover == nil && model.track?.kind == .voiceover && !model.player.isMuted && !model.isPlaying)
@@ -672,7 +675,7 @@ struct MovieEditorModelTests {
         model.setCardLook(.plum)
         model.setCardDuration(5)
         #expect(model.plan.clips[0].duration == 5)
-        guard case let .card(text, look) = model.plan.clips[0].media else { Issue.record("not a card"); return }
+        guard case let .card(text, look, _) = model.plan.clips[0].media else { Issue.record("not a card"); return }
         #expect(text.count == MovieEditorModel.cardLimit && look == .plum)
         #expect(model.canRemove, "a card can go even with one clip")
         model.remove()
@@ -749,6 +752,16 @@ private final class SpyRecorder: VoiceRecorder {
     var level: Float { inner.level }
     var isRecording: Bool { inner.isRecording }
     func stop() { inner.stop() }
+}
+
+/// N6: where the stage stood when a take didn't start; the voiceover tests failed now and then on CI after waiting
+/// minutes for it.
+@MainActor
+private func stage(_ model: MovieEditorModel) -> String {
+    let item = model.player.currentItem
+    return "item \(item.map { String(describing: $0.status.rawValue) } ?? "none"), error \(String(describing: item?.error)), "
+        + "control \(model.player.timeControlStatus.rawValue), waiting \(model.player.reasonForWaitingToPlay?.rawValue ?? "-"), "
+        + "failed \(model.failed), duration \(model.duration), gave up at \(model.abandonedAt ?? "-")"
 }
 
 /// Up to three seconds for `condition`.

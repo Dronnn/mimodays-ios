@@ -12,12 +12,32 @@ struct CameraSettings: Codable, Equatable, Sendable {
         case video
     }
 
+    /// N10: 10 / 30 / 60 and the short button left of them, 1, 2, 3 or 5 s as set in Settings; 10 stays the default.
     enum VideoLength: Int, Codable, CaseIterable, Sendable {
+        case one = 1
+        case two = 2
+        case three = 3
+        case five = 5
         case short = 10
         case medium = 30
         case long = 60
 
         var duration: Duration { .seconds(rawValue) }
+
+        /// What the short button can be (Andrew, 2026-12-02).
+        static let shortOnes: [VideoLength] = [.one, .two, .three, .five]
+    }
+
+    /// N14.2 AR01: opened from a surprise, the Lock Screen, Control Center or Siri, the camera starts by itself:
+    /// at once, or after a 3 or 5 second countdown. Off until the person picks otherwise (Andrew, 2026-12-02).
+    enum StartByItself: Int, Codable, CaseIterable, Sendable {
+        case off = -1
+        case atOnce = 0
+        case three = 3
+        case five = 5
+
+        /// The countdown, in seconds.
+        var seconds: Int { max(0, rawValue) }
     }
 
     /// Where the selfie window sits and how big it is (C04). Medium in the top right by default.
@@ -54,6 +74,13 @@ struct CameraSettings: Codable, Equatable, Sendable {
     /// Video until the person picks otherwise in Settings › Camera (or the camera's ••• sheet).
     var opensIn = Mode.video
     var videoLength = VideoLength.short
+    /// N10: the short button left of 10 s; 1 s until changed. Changing it while a short length is picked picks it.
+    var shortLength = VideoLength.one {
+        didSet { if VideoLength.shortOnes.contains(videoLength) { videoLength = shortLength } }
+    }
+
+    /// The camera's row and Video length: the short button, then 10 / 30 / 60.
+    var lengths: [VideoLength] { [shortLength, .short, .medium, .long] }
     /// P3.4: High, Balanced or Compact, for both cameras.
     var videoSize = VideoSize.high
     var recordsSound = true
@@ -67,6 +94,7 @@ struct CameraSettings: Codable, Equatable, Sendable {
     var backLens = BackLens.wide
     /// H.8: the selfie in its window, or both cameras in halves (9:16 and 16:9; 1:1 keeps the window).
     var arrangement = PiPLayout.Arrangement.window
+    var startsByItself = StartByItself.off
 
     init() {}
 
@@ -85,6 +113,9 @@ struct CameraSettings: Codable, Equatable, Sendable {
         }
         opensIn = (try? container.decodeIfPresent(Mode.self, forKey: .opensIn)) ?? opensIn
         videoLength = (try? container.decodeIfPresent(VideoLength.self, forKey: .videoLength)) ?? videoLength
+        shortLength = (try? container.decodeIfPresent(VideoLength.self, forKey: .shortLength)).flatMap { $0 }
+            .flatMap { VideoLength.shortOnes.contains($0) ? $0 : nil } ?? shortLength
+        if !lengths.contains(videoLength) { videoLength = shortLength }
         videoSize = (try? container.decodeIfPresent(VideoSize.self, forKey: .videoSize)) ?? videoSize
         recordsSound = (try? container.decodeIfPresent(Bool.self, forKey: .recordsSound)) ?? recordsSound
         cameraSounds = (try? container.decodeIfPresent(Bool.self, forKey: .cameraSounds)) ?? cameraSounds
@@ -93,6 +124,7 @@ struct CameraSettings: Codable, Equatable, Sendable {
         flash = (try? container.decodeIfPresent(FlashMode.self, forKey: .flash)) ?? flash
         backLens = (try? container.decodeIfPresent(BackLens.self, forKey: .backLens)) ?? backLens
         arrangement = (try? container.decodeIfPresent(PiPLayout.Arrangement.self, forKey: .arrangement)) ?? arrangement
+        startsByItself = (try? container.decodeIfPresent(StartByItself.self, forKey: .startsByItself)) ?? startsByItself
     }
 }
 

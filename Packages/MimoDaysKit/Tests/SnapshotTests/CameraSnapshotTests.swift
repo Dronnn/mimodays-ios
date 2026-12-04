@@ -46,6 +46,20 @@ struct CameraSnapshotTests {
         open: {}
     )
 
+    /// N14.2 AR02: opened from a surprise with Start by itself at 5 s.
+    @Test func startByItselfCountdown() async {
+        var settings = CameraSettings()
+        settings.opensIn = .video
+        let model = CameraModel(
+            engine: SimulatedCaptureEngine(), store: InMemoryCameraSettingsStore(settings), isSurprise: true,
+            microphoneStatus: { .granted }, onCapture: { _ in }
+        )
+        model.startsByItself = .five
+        await model.start()
+        assertScreenSnapshots(of: screen(model), variants: [SnapshotVariant(.iPhone, .light)] + SnapshotVariant.languages)
+        model.cancelStartByItself()
+    }
+
     @Test func photo() async {
         assertScreenSnapshots(of: screen(await camera()))
     }
@@ -70,8 +84,11 @@ struct CameraSnapshotTests {
         assertScreenSnapshots(of: screen(model), variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .light, rightToLeft: true)] + SnapshotVariant.languages)
     }
 
+    /// N10: seven lengths; on a narrow iPhone the row scrolls, the chosen one in view.
     @Test func videoIdle() async {
-        assertScreenSnapshots(of: screen(await camera(mode: .video), last: true), variants: [SnapshotVariant(.iPhone, .light)])
+        assertScreenSnapshots(
+            of: screen(await camera(mode: .video), last: true), variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhoneCompact, .light)]
+        )
     }
 
     /// 7.5 s into a 10 s clip: "00:07 / 00:10".

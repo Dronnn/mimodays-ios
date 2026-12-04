@@ -1,6 +1,7 @@
 @testable import AppFeature
 @testable import Core
 import DesignSystem
+import CoreImage
 import Foundation
 import Persistence
 import SwiftData
@@ -161,6 +162,19 @@ struct MovieEditorSnapshotTests {
     }
 
     /// F12.
+    /// P3c: a mood alone's frame in the movie, as the exporter draws it.
+    @Test func moodCardFrame() throws {
+        let canvas = CGSize(width: 402, height: 714)
+        let card = try #require(MovieComposer.cardImage(
+            "Long walk by the river", look: .paper, mood: MoviePlan.Clip.MoodCard(face: .calm, name: "Calm"), still: nil, canvas: canvas
+        ))
+        let image = try #require(CIContext().createCGImage(card, from: card.extent))
+        assertScreenSnapshots(
+            of: Image(uiImage: UIImage(cgImage: image)).frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.black),
+            variants: [SnapshotVariant(.iPhone, .light)]
+        )
+    }
+
     @Test func rendering() {
         assertScreenSnapshots(
             of: page(MovieRendering(progress: 0.42, remaining: 20, cover: nil, cancel: {}).background(ColorToken.canvas.color.ignoresSafeArea())),

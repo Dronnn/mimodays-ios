@@ -1,6 +1,7 @@
 @preconcurrency import AVFoundation
 import Core
 import CoreGraphics
+import DesignSystem
 import Foundation
 import Persistence
 import SwiftData
@@ -14,8 +15,14 @@ struct MoviePlan: Sendable, Equatable {
             case photo
             /// `start` seconds into the main stream; the selfie stream started `selfieOffset` later than it.
             case video(start: Double, selfieOffset: Double, hasAudio: Bool)
-            /// U51: words on paper or plum, or over the first frame of the clip after it.
-            case card(text: String, look: TextCardLook)
+            /// U51: words on paper or plum, or over the first frame of the clip after it. P3c: a mood alone, its face
+            /// and name over its few words, on paper of its colour.
+            case card(text: String, look: TextCardLook, mood: MoodCard? = nil)
+        }
+
+        struct MoodCard: Sendable, Equatable {
+            var face: MoodFace.Kind
+            var name: String
         }
 
         /// The moment's id; a text card's own id.
@@ -32,6 +39,9 @@ struct MoviePlan: Sendable, Equatable {
         /// U52: which camera goes where; nil is the window as recorded.
         var layout: ClipCameraLayout?
         var duration: Double
+        /// A video's seconds that play before its last frame holds for the rest of `duration` (N11: a trimmed or short
+        /// day of "One second per day"); nil plays all of `duration`.
+        var shown: Double? = nil
         /// How this clip comes in after the one before.
         var transition: MovieTransition
         /// U53, with `.atmosphere`: how long the sound leads and which.
@@ -102,7 +112,10 @@ struct MoviePlan: Sendable, Equatable {
         }
         let clips: [(Int, Clip)] = MovieStore.liveClips(of: project).compactMap { clip in
             guard let moment = clip.moment,
-                  let planned = Self.clip(clip, moment, showsDates: project.showsDates, showsPlaces: project.showsPlaces, store: store)
+                  let planned = Self.clip(
+                      clip, moment, showsDates: project.showsDates, showsPlaces: project.showsPlaces,
+                      isOneSecond: project.sourceRule.kind == .oneSecondPerDay, store: store
+                  )
             else { return nil }
             return (clip.position, planned)
         }
@@ -124,13 +137,20 @@ struct MoviePlan: Sendable, Equatable {
     }
 
     @MainActor
-    private static func clip(_ clip: MovieClip, _ moment: Moment, showsDates: Bool, showsPlaces: Bool, store: MediaStore) -> Clip? {
+    private static func clip(
+        _ clip: MovieClip, _ moment: Moment, showsDates: Bool, showsPlaces: Bool, isOneSecond: Bool, store: MediaStore
+    ) -> Clip? {
         let summary = MomentSummary(moment)
         let caption = captionLine(summary, showsDates: showsDates, showsPlaces: showsPlaces)
         // P8.11: a written moment is a paper card with the start of its words, timed like a photo.
         if moment.mediaType == .text {
             return Clip(
-                momentID: moment.id, media: .card(text: TextMoment.excerpt(moment.note ?? ""), look: .paper), mainURL: nil, selfieURL: nil,
+                momentID: moment.id,
+                media: .card(
+                    text: moment.paperExcerpt() ?? "", look: .paper,
+                    mood: moment.paperMood.map { Clip.MoodCard(face: $0.face, name: $0.nameString) }
+                ),
+                mainURL: nil, selfieURL: nil,
                 window: nil, placement: nil, layout: nil,
                 duration: min(max(clip.trimEnd ?? MovieSelection.photoSeconds, MoviePlan.shortestPhoto), MoviePlan.longestPhoto),
                 transition: clip.transition, atmosphere: clip.atmosphere, caption: caption,
@@ -150,6 +170,7 @@ struct MoviePlan: Sendable, Equatable {
         }
         let media: Clip.Media
         let duration: Double
+        var shown: Double?
         if moment.mediaType == .video || motion != nil {
             let main = moment.media.first { $0.relativePath == mainPath }
             let selfie = motion == nil ? moment.media.first { $0.relativePath == summary.selfiePath } : nil
@@ -157,7 +178,9 @@ struct MoviePlan: Sendable, Equatable {
             let start = min(max(clip.trimStart ?? 0, 0), max(length - 0.1, 0))
             let end = min(clip.trimEnd ?? start + MovieSelection.longestVideoSeconds, length)
             media = .video(start: start, selfieOffset: selfie?.startOffset ?? 0, hasAudio: main?.hasAudio ?? false)
-            duration = max(end - start, 0.1)
+            // N11: every day of "One second per day" is a second; a shorter video holds its last frame for the rest.
+            duration = isOneSecond ? OneSecondPerDay.seconds : max(end - start, 0.1)
+            if isOneSecond { shown = min(max(end - start, 0.1), duration) }
         } else {
             media = .photo
             // A photo's trim is how long it shows (F06's Trim).
@@ -168,7 +191,8 @@ struct MoviePlan: Sendable, Equatable {
             momentID: moment.id, media: media, mainURL: mainURL, selfieURL: selfieURL,
             window: selfieURL == nil ? nil : clip.pipFrame ?? moment.pipLayout, placement: clip.selfiePlacement,
             // H.8: a moment kept in halves stays in halves until the clip picks otherwise.
-            layout: selfieURL == nil ? nil : clip.cameraLayout ?? (summary.isHalves ? .sideBySide : nil), duration: duration, transition: clip.transition,
+            layout: selfieURL == nil ? nil : clip.cameraLayout ?? (summary.isHalves ? .sideBySide : nil), duration: duration, shown: shown,
+            transition: clip.transition,
             atmosphere: clip.atmosphere, caption: caption,
             voiceURL: voice, soundOn: clip.clipAudio != .muted, volume: clip.clipVolume,
             pictureSize: moment.media.first { $0.relativePath == mainPath }.map { media in

@@ -4,7 +4,7 @@ import SwiftUI
 
 /// §V17 LL03: whether this release's What's new is still to show. A new install meets the onboarding pages instead.
 struct WhatsNewSettings: Codable, Equatable, Sendable {
-    static let release = "1.0.7"
+    static let release = "1.0.8"
     /// The release whose What's new was shown, or wasn't needed.
     var seenRelease: String?
 
@@ -24,14 +24,15 @@ extension DevicePreference<WhatsNewSettings> {
     }
 }
 
-/// LL03: once, over Today, for someone who used MimoDays before 1.0.7. Continue closes it for good.
+/// LL03/R03: once, over Today, for someone who used MimoDays before 1.0.8. Continue closes it for good.
 struct WhatsNewView: View {
     let onContinue: () -> Void
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Text("What's new in MimoDays", bundle: .module, comment: "What's new (LL03) title, shown once after the 1.0.7 update")
+                Text("What's new in MimoDays", bundle: .module, comment: "What's new (LL03) title, shown once after an update")
                     .textStyle(.displayHeadline)
                     .foregroundStyle(ColorToken.textPrimary.color)
                     .accessibilityAddTraits(.isHeader)
@@ -48,9 +49,22 @@ struct WhatsNewView: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            Button(action: onContinue) { Text("Continue", bundle: .module) }
-                .buttonStyle(.primary)
-                .accessibilityIdentifier("whatsNew.continue")
+            VStack(spacing: 4) {
+                // §W1 R03: a quiet link to the App Store's write-review page, never a gate.
+                Button { if let review = AppLinks.review { openURL(review) } } label: {
+                    Text("Enjoying MimoDays? Rate it on the App Store", bundle: .module, comment: "What's new (R03): the link above Continue, opens the App Store review page")
+                        .textStyle(TextStyle(.label, size: 15, weight: 700, lineHeight: 1.2, relativeTo: .subheadline))
+                        .foregroundStyle(ColorToken.textLink.color)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity, minHeight: Size.minimumTapTarget)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("whatsNew.rate")
+                Button(action: onContinue) { Text("Continue", bundle: .module) }
+                    .buttonStyle(.primary)
+                    .accessibilityIdentifier("whatsNew.continue")
+            }
                 .padding(.horizontal, Spacing.screenMargin)
                 .padding(.top, 12)
                 .padding(.bottom, 18)
@@ -67,42 +81,42 @@ struct WhatsNewView: View {
     }
 }
 
+/// R03: what 1.0.8 brings.
 enum WhatsNewItem: CaseIterable {
-    case camera, widgets, words, photos, suggestions
+    case shortVideo, yearMovie, everyMoment, mosaicStill, celebrations
 
     var glyph: Icon {
         switch self {
-        case .camera: .glyphCamera
-        case .widgets: .glyphCollection
-        case .words: .glyphText
-        case .photos: .glyphPhotos
-        case .suggestions: .glyphSparkle
+        case .shortVideo: .glyphCamera
+        case .yearMovie: .glyphFilm
+        case .everyMoment: .glyphPhotos
+        case .mosaicStill: .glyphPause
+        case .celebrations: .glyphSparkle
         }
     }
 
     var title: LocalizedStringResource {
         switch self {
-        case .camera: LocalizedStringResource("The camera in one press", bundle: .atURL(Bundle.module.bundleURL), comment: "What's new row title")
-        case .widgets: LocalizedStringResource("Widgets", bundle: .atURL(Bundle.module.bundleURL))
-        case .words: LocalizedStringResource("Moments in words", bundle: .atURL(Bundle.module.bundleURL), comment: "What's new row title: text moments")
-        case .photos: LocalizedStringResource("From your photo library", bundle: .atURL(Bundle.module.bundleURL), comment: "What's new row title: importing from Photos")
-        case .suggestions: LocalizedStringResource("Journaling Suggestions", bundle: .atURL(Bundle.module.bundleURL), comment: "What's new row title: Apple's Journaling Suggestions")
+        case .shortVideo: Self.words("Even shorter videos", comment: "What's new 1.0.8 row title")
+        case .yearMovie: Self.words("Your year as one movie", comment: "What's new 1.0.8 row title")
+        case .everyMoment: Self.words("Every moment in movies", comment: "What's new 1.0.8 row title")
+        case .mosaicStill: Self.words("The Mosaic can stand still", comment: "What's new 1.0.8 row title")
+        case .celebrations: Self.words("Little celebrations", comment: "What's new 1.0.8 row title")
         }
     }
 
     var line: LocalizedStringResource {
         switch self {
-        case .camera:
-            LocalizedStringResource("From the Lock Screen, Control Center, Siri or the Action button.", bundle: .atURL(Bundle.module.bundleURL), comment: "What's new row: where the camera control is")
-        case .widgets:
-            LocalizedStringResource("On this day and Random memory on your Home Screen.", bundle: .atURL(Bundle.module.bundleURL), comment: "What's new row: the two widgets")
-        case .words:
-            LocalizedStringResource("Write a moment when there's nothing to film.", bundle: .atURL(Bundle.module.bundleURL), comment: "What's new row: text moments")
-        case .photos:
-            LocalizedStringResource("Bring in photos, Live Photos and videos.", bundle: .atURL(Bundle.module.bundleURL), comment: "What's new row: importing from Photos")
-        case .suggestions:
-            LocalizedStringResource("Start a moment from a suggestion iOS makes on your iPhone.", bundle: .atURL(Bundle.module.bundleURL), comment: "What's new row: Journaling Suggestions")
+        case .shortVideo: Self.words("A 1, 2, 3 or 5 second button next to 10 s. Pick it in Camera settings.", comment: "What's new 1.0.8 row: the short video button")
+        case .yearMovie: Self.words("From New Year's Eve, MimoDays offers your year, one second a day.", comment: "What's new 1.0.8 row: the year movie")
+        case .everyMoment: Self.words("Photos and moments in words join movies too.", comment: "What's new 1.0.8 row: movies take every kind of moment")
+        case .mosaicStill: Self.words("Playing at once can now be Off.", comment: "What's new 1.0.8 row: the Playing at once setting's Off")
+        case .celebrations: Self.words("Confetti for your first steps, fireworks for the big ones.", comment: "What's new 1.0.8 row: celebrations")
         }
+    }
+
+    private static func words(_ key: String.LocalizationValue, comment: StaticString) -> LocalizedStringResource {
+        LocalizedStringResource(key, bundle: .atURL(Bundle.module.bundleURL), comment: comment)
     }
 }
 

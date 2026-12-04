@@ -6,6 +6,7 @@ import ImageIO
 import Observation
 import os
 import Persistence
+import ShareFeature
 import SwiftData
 import UIKit
 import UniformTypeIdentifiers
@@ -277,84 +278,11 @@ final class PhotoImportModel: Identifiable {
     }
 
     nonisolated static func read(_ url: URL, isVideo: Bool, id: Int, sourceDate: Date? = nil) async -> Picked? {
-        let fallback = { sourceDate.map { CaptureTime(instant: $0, timeZone: .current) } ?? fileTime(url) }
-        guard let checksum = try? MediaStore.sha256(of: url) else { return nil }
-        if isVideo {
-            let asset = AVURLAsset(url: url)
-            guard let duration = try? await asset.load(.duration).seconds, duration > 0 else { return nil }
-            let metadata = (try? await asset.load(.metadata)) ?? []
-            func value(_ identifier: AVMetadataIdentifier) async -> String? {
-                guard let item = metadata.first(where: { $0.identifier == identifier }) else { return nil }
-                return try? await item.load(.stringValue)
-            }
-            let created = await value(.quickTimeMetadataCreationDate)
-            var time = created.flatMap(captureTime(iso8601:))
-            if time == nil, let item = try? await asset.load(.creationDate), let date = try? await item.load(.dateValue) {
-                time = CaptureTime(instant: date, timeZone: .current)
-            }
-            let location = await value(.quickTimeMetadataLocationISO6709)
-            let hasAudio = !((try? await asset.loadTracks(withMediaType: .audio)) ?? []).isEmpty
-            return Picked(
-                id: id, url: url, isVideo: true, capturedAt: time ?? fallback(), point: location.flatMap(point(iso6709:)), checksum: checksum, duration: duration,
-                hasAudio: hasAudio
-            )
-        }
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] else { return nil }
-        let exif = properties[kCGImagePropertyExifDictionary] as? [CFString: Any]
-        let tiff = properties[kCGImagePropertyTIFFDictionary] as? [CFString: Any]
-        let time = captureTime(
-            exif: (exif?[kCGImagePropertyExifDateTimeOriginal] ?? tiff?[kCGImagePropertyTIFFDateTime]) as? String,
-            offset: exif?[kCGImagePropertyExifOffsetTimeOriginal] as? String
-        ) ?? fallback()
+        guard let checksum = try? MediaStore.sha256(of: url), let info = await MediaMetadata.read(url, isVideo: isVideo) else { return nil }
+        let time = info.capturedAt ?? sourceDate.map { CaptureTime(instant: $0, timeZone: .current) } ?? fileTime(url)
         return Picked(
-            id: id, url: url, isVideo: false, capturedAt: time, point: point(gps: properties[kCGImagePropertyGPSDictionary] as? [CFString: Any]),
-            checksum: checksum, duration: nil, hasAudio: false
+            id: id, url: url, isVideo: isVideo, capturedAt: time, point: info.point, checksum: checksum, duration: info.duration, hasAudio: info.hasAudio
         )
-    }
-
-    /// EXIF's "2026:11:11 18:42:05" with "+04:00"; without an offset, the time is read where this iPhone is.
-    nonisolated static func captureTime(exif: String?, offset: String?) -> CaptureTime? {
-        guard let exif else { return nil }
-        let zone = offset.flatMap(zone(offset:)) ?? .current
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.timeZone = zone
-        formatter.dateFormat = "yyyy:MM:dd HH:mm:ss"
-        guard let instant = formatter.date(from: exif) else { return nil }
-        return CaptureTime(instant: instant, timeZone: zone)
-    }
-
-    /// QuickTime's "2026-11-11T18:42:05+0400".
-    nonisolated static func captureTime(iso8601 text: String) -> CaptureTime? {
-        guard let instant = try? Date(text, strategy: .iso8601) else { return nil }
-        let zone = text.firstMatch(of: /([+-]\d{2}):?(\d{2})$/).flatMap { zone(offset: "\($0.1):\($0.2)") } ?? .gmt
-        return CaptureTime(instant: instant, timeZone: zone)
-    }
-
-    /// "+04:00" as a fixed-offset zone.
-    nonisolated static func zone(offset: String) -> TimeZone? {
-        guard let match = offset.firstMatch(of: /^([+-])(\d{2}):?(\d{2})$/), let hours = Int(match.2), let minutes = Int(match.3) else { return nil }
-        return TimeZone(secondsFromGMT: (match.1 == "-" ? -1 : 1) * (hours * 3600 + minutes * 60))
-    }
-
-    nonisolated static func point(gps: [CFString: Any]?) -> GeoPoint? {
-        guard let gps, let latitude = number(gps[kCGImagePropertyGPSLatitude]), let longitude = number(gps[kCGImagePropertyGPSLongitude]) else { return nil }
-        let south = (gps[kCGImagePropertyGPSLatitudeRef] as? String) == "S"
-        let west = (gps[kCGImagePropertyGPSLongitudeRef] as? String) == "W"
-        return GeoPoint(latitude: south ? -latitude : latitude, longitude: west ? -longitude : longitude, horizontalAccuracy: 0)
-    }
-
-    /// "+40.1811+044.5136+000.000/".
-    nonisolated static func point(iso6709 text: String) -> GeoPoint? {
-        guard let match = text.firstMatch(of: /^([+-]\d+(?:\.\d+)?)([+-]\d+(?:\.\d+)?)/),
-              let latitude = Double(match.1), let longitude = Double(match.2) else { return nil }
-        return GeoPoint(latitude: latitude, longitude: longitude, horizontalAccuracy: 0)
-    }
-
-    private nonisolated static func number(_ value: Any?) -> Double? {
-        (value as? NSNumber)?.doubleValue ?? (value as? String).flatMap(Double.init)
     }
 
     /// No date in the file: when the copy was made.
@@ -367,33 +295,4 @@ final class PhotoImportModel: Identifiable {
 /// A picked item that can hand over its original file (PhotosPickerItem; a stand-in in tests).
 protocol PhotoPickerItemLoading: Sendable {
     func loadFile() async throws -> PickedFile?
-}
-
-/// The picked photo or video, copied to tmp as Photos stores it (HEIC stays HEIC, with its EXIF).
-struct PickedFile: Transferable {
-    let url: URL
-    let isVideo: Bool
-    /// P8.6: a Live Photo's paired motion.
-    var motionURL: URL?
-    /// A Live Photo, with or without its motion: without it, E05 asks before importing the still alone.
-    var isLivePhoto = false
-    /// P8.12: when the file has no date of its own, the one its source gave (a Journaling Suggestion's photo).
-    var date: Date?
-
-    static var transferRepresentation: some TransferRepresentation {
-        FileRepresentation(importedContentType: .movie) { received in PickedFile(url: try copy(received.file), isVideo: true) }
-        FileRepresentation(importedContentType: .image) { received in PickedFile(url: try copy(received.file), isVideo: false) }
-    }
-
-    static func target(extension pathExtension: String) throws -> URL {
-        let folder = FileManager.default.temporaryDirectory.appending(path: "Import", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        return folder.appending(path: "\(UUID().uuidString).\(pathExtension.isEmpty ? "dat" : pathExtension)")
-    }
-
-    static func copy(_ file: URL) throws -> URL {
-        let target = try target(extension: file.pathExtension)
-        try FileManager.default.copyItem(at: file, to: target)
-        return target
-    }
 }

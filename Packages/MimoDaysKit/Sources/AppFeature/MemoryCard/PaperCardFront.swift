@@ -131,12 +131,19 @@ struct PaperCardFront: View {
                     .padding(.top, 14)
             }
             if let transcript = voice?.transcript {
-                Text("Transcript in quotes: \(transcript)", bundle: .module)
-                    .textStyle(.paperExcerpt)
+                // The whole transcript, a size down from the excerpt; a long one scrolls in its place (Andrew, 2026-12-05).
+                let words = Text("Transcript in quotes: \(transcript)", bundle: .module)
+                    .textStyle(Self.transcriptStyle)
                     .foregroundStyle(ColorToken.textPrimary.color)
                     .multilineTextAlignment(.center)
-                    .lineLimit(4)
-                    .padding(.top, 10)
+                    .frame(maxWidth: .infinity)
+                ViewThatFits(in: .vertical) {
+                    words.fixedSize(horizontal: false, vertical: true)
+                    ScrollView { words }
+                        .scrollBounceBehavior(.basedOnSize)
+                        .accessibilityIdentifier("card.voice.transcript")
+                }
+                .padding(.top, 10)
             }
             if !moment.tags.isEmpty {
                 Text(verbatim: TagList.text(moment.tags))
@@ -166,6 +173,8 @@ struct PaperCardFront: View {
         .frame(width: size.width, height: size.height)
         .background(ColorToken.surfaceCard.color)
     }
+
+    private static let transcriptStyle = TextStyle(.hand, size: 20, lineHeight: 1.3, relativeTo: .body)
 
     private var wordsSide: some View {
         VStack(alignment: .leading, spacing: 10) {

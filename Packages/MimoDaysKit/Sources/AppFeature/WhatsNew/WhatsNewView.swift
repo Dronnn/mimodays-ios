@@ -51,7 +51,7 @@ struct WhatsNewView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 4) {
                 // §W1 R03: a quiet link to the App Store's write-review page, never a gate.
-                Button { if let review = AppLinks.review { openURL(review) } } label: {
+                Button { StorePage.open(fallback: openURL) } label: {
                     Text("Enjoying MimoDays? Rate it on the App Store", bundle: .module, comment: "What's new (R03): the link above Continue, opens the App Store review page")
                         .textStyle(TextStyle(.label, size: 15, weight: 700, lineHeight: 1.2, relativeTo: .subheadline))
                         .foregroundStyle(ColorToken.textLink.color)

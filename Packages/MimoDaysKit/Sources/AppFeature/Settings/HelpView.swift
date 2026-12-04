@@ -1,5 +1,6 @@
 import DesignSystem
 import MessageUI
+import StoreKit
 import SwiftUI
 import UIKit
 
@@ -11,13 +12,55 @@ enum AppLinks {
     static let review = URL(string: "https://apps.apple.com/app/id6835025354?action=write-review")
 }
 
-/// R01/R02/R04 "Rate MimoDays": the App Store's own review page, never a screen of ours (5.6.1).
+/// "Rate MimoDays" opens MimoDays' own App Store page inside the app, where the stars and Write a Review are, so
+/// nobody leaves MimoDays to rate it (Andrew, 2026-12-05); the App Store app only if the page can't load.
+@MainActor
+enum StorePage {
+    static let appID = 6835025354
+
+    static func open(fallback: OpenURLAction) {
+        guard let presenter = UIApplication.shared.connectedScenes
+            .compactMap({ ($0 as? UIWindowScene)?.keyWindow?.rootViewController })
+            .first?.topmostPresented
+        else {
+            if let review = AppLinks.review { fallback(review) }
+            return
+        }
+        let store = SKStoreProductViewController()
+        let delegate = Dismisser()
+        store.delegate = delegate
+        objc_setAssociatedObject(store, &Dismisser.key, delegate, .OBJC_ASSOCIATION_RETAIN)
+        presenter.present(store, animated: true)
+        store.loadProduct(withParameters: [SKStoreProductParameterITunesItemIdentifier: NSNumber(value: appID)]) { loaded, _ in
+            guard !loaded else { return }
+            Task { @MainActor in
+                store.dismiss(animated: true)
+                if let review = AppLinks.review { fallback(review) }
+            }
+        }
+    }
+
+    private final class Dismisser: NSObject, SKStoreProductViewControllerDelegate {
+        nonisolated(unsafe) static var key = 0
+        func productViewControllerDidFinish(_ controller: SKStoreProductViewController) {
+            controller.dismiss(animated: true)
+        }
+    }
+}
+
+private extension UIViewController {
+    var topmostPresented: UIViewController {
+        presentedViewController?.topmostPresented ?? self
+    }
+}
+
+/// R01/R02/R04 "Rate MimoDays": the App Store's own page, never a screen of ours (5.6.1).
 struct RateRow: View {
     let id: String
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        Button { if let review = AppLinks.review { openURL(review) } } label: {
+        Button { StorePage.open(fallback: openURL) } label: {
             DataIconRow(icon: .glyphStar, title: Text("Rate MimoDays", bundle: .module))
         }
         .accessibilityIdentifier(id)

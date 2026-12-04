@@ -35,6 +35,15 @@ struct MemoriesView: View {
         _isSearching = State(initialValue: search != nil)
     }
 
+    /// N28: the months of the Mosaic, newest or oldest first as shown.
+    private var months: [Int] {
+        mosaic.rows.compactMap { row -> Int? in if case let .month(key, _) = row { key } else { nil } }
+    }
+
+    private var showsScrubber: Bool {
+        model.mode == .timeline && selection == nil && !isSearching && months.count >= MonthScrubber.fewestMonths
+    }
+
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
@@ -79,10 +88,11 @@ struct MemoriesView: View {
             .frame(maxWidth: .infinity)
         }
         .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = min($0, 1180) }
+        // The line for the months stands in for the scroll bar (Andrew, 2026-12-05).
+        .scrollIndicators(showsScrubber ? .hidden : .automatic)
         .overlay(alignment: .trailing) {
             // N28: the line to jump through the months, once there are a few of them.
-            let months = mosaic.rows.compactMap { row -> Int? in if case let .month(key, _) = row { key } else { nil } }
-            if model.mode == .timeline, selection == nil, !isSearching, months.count >= MonthScrubber.fewestMonths {
+            if showsScrubber {
                 MonthScrubber(months: months, current: model.scrolledRow.map { $0 > 999_999 ? $0 / 100 : $0 }) { month in
                     model.scrolledRow = month
                 }

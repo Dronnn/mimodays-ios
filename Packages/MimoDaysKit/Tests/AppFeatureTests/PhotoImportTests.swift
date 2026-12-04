@@ -315,7 +315,7 @@ struct PhotoImportTests {
         let moment = try #require(try moments().first)
         var document = BackupDocument(createdAt: Date())
         document.moments = [BackupDocument.MomentRecord(moment)]
-        #expect(document.neededVersion == BackupDocument.currentVersion)
+        #expect(document.neededVersion == 2)
         document.moments[0].media.removeAll { $0.role == MediaRole.livePhotoMotion.rawValue }
         #expect(document.neededVersion == BackupDocument.firstVersion)
     }

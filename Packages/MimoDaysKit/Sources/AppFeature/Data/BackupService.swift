@@ -52,6 +52,8 @@ struct BackupService {
         document.movies = projects().map { BackupDocument.MovieRecord($0, includesRender: includesRenders) }
         let hiddenDays = ((try? context.fetch(FetchDescriptor<HiddenDay>())) ?? []).map(\.localDay).sorted()
         document.hiddenDays = hiddenDays.isEmpty ? nil : hiddenDays
+        let lockedDays = ((try? context.fetch(FetchDescriptor<LockedDay>())) ?? []).map(\.localDay).sorted()
+        document.lockedDays = lockedDays.isEmpty ? nil : lockedDays
         document.formatVersion = document.neededVersion
         let paths = document.moments.flatMap(\.paths) + document.movies.flatMap(\.paths)
         var seen: Set<String> = []
@@ -249,6 +251,11 @@ struct BackupService {
         for day in Set(document.hiddenDays ?? []) where !daysHere.contains(day) && !rulesHere.contains(day) {
             context.insert(HiddenDay(localDay: day))
         }
+        // N27: a locked day always comes back locked; locking never opens anything here.
+        let lockedHere = Set(((try? context.fetch(FetchDescriptor<LockedDay>())) ?? []).map(\.localDay))
+        for day in Set(document.lockedDays ?? []) where !lockedHere.contains(day) {
+            context.insert(LockedDay(localDay: day))
+        }
 
         var wanted = 0
         var restored = 0
@@ -405,6 +412,10 @@ struct BackupService {
         let paths = moments.flatMap { $0.media.map(\.relativePath) + $0.voiceNotes.map(\.relativePath) }
             + projects.flatMap { $0.audioTracks.map(\.relativePath) + ($0.render.map { [$0.relativePath] } ?? []) }
         let hiddenDays = try context.fetch(FetchDescriptor<HiddenDay>())
+        // N27: a moment kept from this iPhone (its backup files damaged) keeps its day's lock.
+        let keptDays = Set(kept.values.map(\.localDay))
+        let lockedDays = try context.fetch(FetchDescriptor<LockedDay>())
+        for day in lockedDays where !keptDays.contains(day.localDay) { context.delete(day) }
         for project in projects { context.delete(project) }
         for collection in collections { context.delete(collection) }
         for day in hiddenDays { context.delete(day) }

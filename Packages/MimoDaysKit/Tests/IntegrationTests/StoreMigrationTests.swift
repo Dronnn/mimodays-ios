@@ -138,6 +138,10 @@ struct StoreMigrationTests {
         #expect(preferences.preferredTab == .movies && preferences.appearance == .dark)
         #expect(preferences.defaultExportOptions == ExportOptions(includesLocation: true, includesVoiceNotes: false, includesNotes: false))
 
+        // N27 (V3): nothing comes over locked or in the vault.
+        #expect(moments.allSatisfy { !$0.isLocked && !$0.isInVault })
+        #expect(try context.fetchCount(FetchDescriptor<LockedDay>()) == 0)
+
         let hidden = try context.fetch(FetchDescriptor<HiddenDay>())
         #expect(hidden.map(\.localDay) == (fromV1 ? [] : [2026_11_12]))
 

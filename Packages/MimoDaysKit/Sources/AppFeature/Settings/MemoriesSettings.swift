@@ -68,6 +68,7 @@ enum MomentDays {
         if changed > 0 {
             do {
                 try MemoryVisibility.remapHiddenDays(context, oldDays: oldDays)
+                try MomentLocks.remapLockedDays(context, oldDays: oldDays)
                 try context.save()
             } catch {
                 // All of it or none: new days left unsaved would go out with the next save, without their hidden days.

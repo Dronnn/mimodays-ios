@@ -10,9 +10,11 @@ import Persistence
 struct BackupDocument: Codable, Equatable {
     static let format = "MimoDays backup"
     /// Raise when a reader of this version couldn't restore the new layout.
-    static let currentVersion = 2
+    static let currentVersion = 3
     /// 1.0.5 reads version 1. A backup with nothing hidden, no mood and no Then & Now stays at 1 so it still restores
     /// there; with any of them it is 2, which 1.0.5 refuses rather than bring hidden moments back into memories.
+    /// N27 (1.0.9): with a locked moment, a locked day or anything in the vault it is 3, which 1.0.7-1.0.8 refuse rather
+    /// than show them open.
     static let firstVersion = 1
     static let manifestPath = "manifest.json"
     static let mediaFolder = "media"
@@ -21,7 +23,7 @@ struct BackupDocument: Codable, Equatable {
     var formatVersion = Self.currentVersion
     var archiveID = UUID()
     var createdAt: Date
-    var schemaVersion = SchemaV2.versionIdentifier.description
+    var schemaVersion = SchemaV3.versionIdentifier.description
     /// Store-relative path -> checksum and size.
     var files: [String: FileEntry] = [:]
     var moments: [MomentRecord] = []
@@ -29,6 +31,8 @@ struct BackupDocument: Codable, Equatable {
     var movies: [MovieRecord] = []
     /// P8.3: days hidden from memories (`Moment.localDay` keys). Missing in version 1.
     var hiddenDays: [Int]?
+    /// N27: days under the pattern (`Moment.localDay` keys). Missing before version 3.
+    var lockedDays: [Int]?
 
     /// The lowest version that can restore everything in it.
     var neededVersion: Int {
@@ -37,7 +41,9 @@ struct BackupDocument: Codable, Equatable {
             || movies.contains { $0.sourceRule.kind == .oneSecondPerDay }
             || moments.contains { $0.media.contains { $0.role == MediaRole.livePhotoMotion.rawValue } }
             || moments.contains { $0.mediaType == MediaType.text.rawValue }
-        return usesNewFields ? Self.currentVersion : Self.firstVersion
+        let usesLock = !(lockedDays ?? []).isEmpty || moments.contains { $0.isLocked == true || $0.isInVault == true }
+        if usesLock { return 3 }
+        return usesNewFields ? 2 : Self.firstVersion
     }
 
     struct FileEntry: Codable, Equatable {
@@ -68,6 +74,9 @@ struct BackupDocument: Codable, Equatable {
         var location: LocationRecord?
         /// Version 2 (P8.3, P8.8, P8.10); missing when unset.
         var isHiddenFromMemories: Bool?
+        /// N27, version 3.
+        var isLocked: Bool?
+        var isInVault: Bool?
         var repeatOf: UUID?
         var mood: String?
 
@@ -244,6 +253,8 @@ extension BackupDocument.MomentRecord {
         pipLayout = moment.pipLayout
         captureFormat = moment.captureFormatRaw
         isHiddenFromMemories = moment.isHiddenFromMemories ? true : nil
+        isLocked = moment.isLocked ? true : nil
+        isInVault = moment.isInVault ? true : nil
         repeatOf = moment.repeatOfMomentID
         mood = moment.moodRaw
         createdAt = moment.createdAt
@@ -280,6 +291,8 @@ extension BackupDocument.MomentRecord {
         moment.pipLayout = pipLayout
         moment.captureFormatRaw = captureFormat ?? CaptureFormat.portrait.rawValue
         moment.isHiddenFromMemories = isHiddenFromMemories ?? false
+        moment.isLocked = isLocked ?? false
+        moment.isInVault = isInVault ?? false
         moment.repeatOfMomentID = repeatOf
         moment.moodRaw = mood
         moment.modifiedAt = modifiedAt

@@ -89,6 +89,7 @@ struct AppEraser {
         try deleteAll(SurpriseSchedule.self)
         try deleteAll(Moment.self)
         try deleteAll(HiddenDay.self)
+        try deleteAll(LockedDay.self)
         try deleteAll(BackupManifest.self)
         try deleteAll(AppPreferences.self)
         try context.save()

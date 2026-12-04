@@ -308,6 +308,28 @@ struct BackupTests {
         #expect(records(empty) == records(phone))
     }
 
+    /// N27: locked moments, locked days and the vault come back as they were; the backup is version 3, which
+    /// 1.0.7-1.0.8 refuse rather than show them open.
+    @Test func locksAndTheVaultComeBack() async throws {
+        let phone = try library()
+        let ids = try await fill(phone)
+        let byID = Dictionary(uniqueKeysWithValues: try phone.context.fetch(FetchDescriptor<Moment>()).map { ($0.id, $0) })
+        byID[ids[0]]?.isLocked = true
+        byID[ids[1]]?.isInVault = true
+        phone.context.insert(LockedDay(localDay: 2026_11_13))
+        try phone.context.save()
+        let (url, document) = try backUp(phone)
+        #expect(document.formatVersion == 3 && document.lockedDays == [2026_11_13])
+
+        let empty = try library()
+        _ = try restore(url, into: empty)
+        let back = Dictionary(uniqueKeysWithValues: try empty.context.fetch(FetchDescriptor<Moment>()).map { ($0.id, $0) })
+        #expect(back[ids[0]]?.isLocked == true && back[ids[0]]?.isInVault == false)
+        #expect(back[ids[1]]?.isInVault == true && back[ids[1]]?.isLocked == false)
+        #expect(try empty.context.fetch(FetchDescriptor<LockedDay>()).map(\.localDay) == [2026_11_13])
+        #expect(records(empty) == records(phone))
+    }
+
     /// P8.11: a written moment comes back with its words and no files; the backup is version 2. Without words it's no moment.
     @Test func aWrittenMomentComesBack() async throws {
         let phone = try library()

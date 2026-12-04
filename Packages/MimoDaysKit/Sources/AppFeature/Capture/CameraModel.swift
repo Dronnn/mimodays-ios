@@ -397,13 +397,36 @@ final class CameraModel {
         switch (mode, phase) {
         case (.photo, .ready) where canCapture: await takePhoto()
         case (.video, .ready) where canCapture: await record()
-        case (.video, .recording):
-            // Stop can come while the recording is still starting (torch, microphone): it's kept for it.
-            stopsRecording = true
-            if case .recording(startedAt: nil) = phase { stoppedBeforeItBegan = true }
-            await engine.stopRecording()
+        case (_, .recording) where !isHoldRecording: await stopRecording()
         default: break
         }
+    }
+
+    /// Plan-5 P1.1 (Andrew, 2026-12-04): the shutter held past `holdDelay`, in photo or video mode, records a video
+    /// until it is let go, then the usual Review. At most a minute. A tap is the shutter as before.
+    static let holdDelay = Duration.milliseconds(300)
+    private(set) var isHoldRecording = false
+
+    func holdBegan() async {
+        guard canCapture else { return }
+        if startingByItself != nil { cancelStartByItself() }
+        isHoldRecording = true
+        await record(length: .long)
+        isHoldRecording = false
+        // Photo mode keeps no microphone running once the held video is done.
+        if mode == .photo { await refreshMicrophone() }
+    }
+
+    func holdEnded() async {
+        guard isHoldRecording, isRecording else { return }
+        await stopRecording()
+    }
+
+    /// Stop can come while the recording is still starting (torch, microphone): it's kept for it.
+    private func stopRecording() async {
+        stopsRecording = true
+        if case .recording(startedAt: nil) = phase { stoppedBeforeItBegan = true }
+        await engine.stopRecording()
     }
 
     /// Stop was tapped for the recording now starting or running.
@@ -432,12 +455,12 @@ final class CameraModel {
         }
     }
 
-    private func record() async {
+    private func record(length: CameraSettings.VideoLength? = nil) async {
         let capturedAt = now
         // The big camera as it was at the shutter: heat dropping the front camera as the clip ends resets the swap.
         let shot = shot
         // The length chosen at the shutter, not one picked while the torch and microphone start.
-        recordingLength = settings.videoLength
+        recordingLength = length ?? settings.videoLength
         let limit = recordingLength.duration
         phase = .recording(startedAt: nil)
         stopsRecording = false

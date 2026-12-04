@@ -413,6 +413,50 @@ struct CameraModelInterruptionTests {
         #expect(await !engine.isRecording)
     }
 
+    /// Plan-5 P1.1: the shutter held in photo mode records a video for up to a minute, and letting go stops it;
+    /// a tap meanwhile (another finger) doesn't stop it.
+    @Test func aHeldShutterInPhotoModeRecordsUntilLetGo() async throws {
+        let engine = SimulatedCaptureEngine()
+        var results: [CaptureResult] = []
+        var settings = CameraSettings()
+        settings.opensIn = .photo
+        settings.videoLength = .one
+        let model = CameraModel(
+            engine: engine, store: InMemoryCameraSettingsStore(settings), isSurprise: false,
+            microphoneStatus: { .denied }, onCapture: { results.append($0) }
+        )
+        await model.start()
+        async let holding: Void = model.holdBegan()
+        while await !engine.isRecording { await Task.yield() }
+        #expect(model.isHoldRecording && model.recordingLength == .long)
+        await model.shutter()
+        try await Task.sleep(for: .milliseconds(1200))
+        #expect(await engine.isRecording)
+        await model.holdEnded()
+        await holding
+        #expect(!model.isHoldRecording && !model.isRecording && model.mode == .photo)
+        let result = try #require(results.first)
+        guard case .video = result.media else { Issue.record("not a video"); return }
+        #expect(results.count == 1)
+        results.forEach { $0.discardFiles() }
+    }
+
+    /// Let go before the recording began: nothing is kept and nothing failed.
+    @Test func aHoldLetGoAtOnceKeepsNothing() async {
+        let engine = SimulatedCaptureEngine()
+        var results: [CaptureResult] = []
+        let model = CameraModel(
+            engine: engine, store: InMemoryCameraSettingsStore(CameraSettings()), isSurprise: false,
+            microphoneStatus: { .denied }, onCapture: { results.append($0) }
+        )
+        await model.start()
+        async let holding: Void = model.holdBegan()
+        while !model.isRecording { await Task.yield() }
+        await model.holdEnded()
+        await holding
+        #expect(results.isEmpty && !model.isRecording && model.failure == nil)
+    }
+
     /// 9.19: the flash button lights the rear camera while a video records, also when pressed mid-recording.
     @Test func flashLightsTheRearCameraWhileRecording() async throws {
         let engine = SimulatedCaptureEngine()

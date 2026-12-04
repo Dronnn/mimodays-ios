@@ -290,7 +290,17 @@ struct CameraView: View {
             let sideways = turn.hold.isLandscape
             let direction = layoutDirection
             ZStack {
-                if model.isRecording {
+                // A held shutter (plan-5 P1.1) stays the same view while it records, so letting go still reaches it.
+                if !model.isRecording || model.isHoldRecording {
+                    ShutterButton(model: model) { Task { await model.shutter() } }
+                        .disabled(!model.canCapture && !model.isHoldRecording)
+                        .opacity(model.needsRotation && !model.isHoldRecording ? 0.35 : 1)
+                        .accessibilityHint(model.needsRotation ? rotateHint : Text(verbatim: ""))
+                        .turned(bar.shutter(84), turn, direction: direction)
+                }
+                if model.isHoldRecording {
+                    // Only the held shutter while it records: nothing else to tap.
+                } else if model.isRecording {
                     if !sideways {
                         Text("Tap to stop", bundle: .module)
                             .textStyle(.hand)
@@ -303,11 +313,6 @@ struct CameraView: View {
                 } else {
                     ModeSwitch(mode: $model.mode, isVertical: sideways)
                         .turned(bar.modeSwitch, turn, alignment: sideways ? .center : .top, direction: direction)
-                    ShutterButton(mode: model.mode) { Task { await model.shutter() } }
-                        .disabled(!model.canCapture)
-                        .opacity(model.needsRotation ? 0.35 : 1)
-                        .accessibilityHint(model.needsRotation ? rotateHint : Text(verbatim: ""))
-                        .turned(bar.shutter(84), turn, direction: direction)
                     if let lastCapture {
                         LastCaptureButton(capture: lastCapture)
                             .turned(bar.lastCapture, turn, direction: direction)
@@ -414,23 +419,63 @@ private struct FlipButton: View {
     }
 }
 
-/// 84 pt ring with a cream (photo) or coral (video) disk.
+/// 84 pt ring with a cream (photo) or coral (video) disk. A tap is the shutter; held past `CameraModel.holdDelay` it
+/// records a video until let go (plan-5 P1.1), the ring filling up to the minute as the stop button's does.
 private struct ShutterButton: View {
-    let mode: CameraSettings.Mode
-    let action: () -> Void
+    let model: CameraModel
+    let tap: () -> Void
+    @State private var press: Task<Void, Never>?
+    @State private var held = false
+    @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
-        Button(action: action) {
+        TimelineView(.periodic(from: .now, by: model.isHoldRecording ? 0.1 : 3600)) { context in
             ZStack {
                 Circle().strokeBorder(CameraPalette.cream, lineWidth: 4)
+                if model.isHoldRecording {
+                    Circle()
+                        .trim(from: 0, to: model.recordingProgress(at: context.date))
+                        .stroke(CameraPalette.coral, style: StrokeStyle(lineWidth: 4.5, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                        .padding(2)
+                }
                 Circle()
-                    .fill(mode == .photo ? CameraPalette.cream : CameraPalette.coral)
+                    .fill(model.mode == .photo && !model.isHoldRecording ? CameraPalette.cream : CameraPalette.coral)
                     .frame(width: 66, height: 66)
+                    .scaleEffect(model.isHoldRecording ? 0.8 : 1)
             }
             .frame(width: 84, height: 84)
+            .contentShape(Circle())
+            // Dimmed as a disabled button is.
+            .opacity(isEnabled ? 1 : 0.5)
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(mode == .photo ? Text("Take photo", bundle: .module) : Text("Record video", bundle: .module))
+        .gesture(
+            DragGesture(minimumDistance: 0)
+                .onChanged { _ in
+                    guard press == nil else { return }
+                    press = Task {
+                        try? await Task.sleep(for: CameraModel.holdDelay)
+                        guard !Task.isCancelled else { return }
+                        held = true
+                        await model.holdBegan()
+                    }
+                }
+                .onEnded { _ in
+                    if held {
+                        Task { await model.holdEnded() }
+                    } else {
+                        press?.cancel()
+                        tap()
+                    }
+                    press = nil
+                    held = false
+                }
+        )
+        .animation(.easeOut(duration: 0.15), value: model.isHoldRecording)
+        .accessibilityElement()
+        .accessibilityAddTraits(.isButton)
+        .accessibilityLabel(model.mode == .photo ? Text("Take photo", bundle: .module) : Text("Record video", bundle: .module))
+        .accessibilityAction { tap() }
         .accessibilityIdentifier("camera.shutter")
     }
 }

@@ -186,8 +186,6 @@ struct CameraServices {
     var drafts: ReviewDraftStore
     var voice: VoiceServices
     var places: PlaceServices
-    /// P3.4: the MB a minute each video size takes on this phone.
-    var videoSizes: VideoSizeMeter
     /// P8.11: where a moment being written waits.
     var writing = WritingDraftStore.temporary
 
@@ -197,8 +195,7 @@ struct CameraServices {
             makeEngine: { SimulatedCaptureEngine() }, settings: InMemoryCameraSettingsStore(),
             drafts: ReviewDraftStore(root: FileManager.default.temporaryDirectory.appending(path: "Review-\(UUID().uuidString)")),
             voice: .simulated,
-            places: .simulated,
-            videoSizes: VideoSizeMeter(defaults: nil)
+            places: .simulated
         )
     }
 }

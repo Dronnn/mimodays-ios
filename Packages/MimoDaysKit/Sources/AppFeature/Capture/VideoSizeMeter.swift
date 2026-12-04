@@ -40,14 +40,17 @@ final class VideoSizeMeter {
         tallies = all
     }
 
-    /// Both cameras when measured, as most videos are taken; else one camera; nil before enough is known.
+    /// Both cameras when measured, as most videos are taken; else one camera. Before enough is known, a size that sets
+    /// the encoder's bit rate is estimated from it for both cameras (Andrew, 2026-12-04); High waits for a measure.
     func rate(for size: VideoSize) -> Rate? {
         for streams in [2, 1] {
             guard let tally = tallies[Self.slot(size, streams: streams)], tally.seconds >= Self.enoughSeconds else { continue }
             let perMinute = Double(tally.bytes) / tally.seconds * 60 / 1_000_000
             return Rate(megabytesPerMinute: max(Int(perMinute.rounded()), 1), bothCameras: streams == 2)
         }
-        return nil
+        guard let bitRate = size.averageBitRate else { return nil }
+        let perMinute = Double(2 * bitRate) * 60 / 8 / 1_000_000
+        return Rate(megabytesPerMinute: max(Int(perMinute.rounded()), 1), bothCameras: true)
     }
 
     /// Seconds of video measured at a size, with any number of cameras.

@@ -21,13 +21,23 @@ struct VideoSizeTests {
         #expect(meter.rate(for: .high) == nil)
     }
 
+    /// Andrew, 2026-12-04: Balanced and Compact said nothing until a video was taken at them. Their encoder's bit rate
+    /// for both cameras stands in until then; High leaves the encoder its own, so it waits for a measure.
+    @Test func aSizeWithABitRateIsEstimatedUntilMeasured() {
+        let meter = VideoSizeMeter(defaults: nil)
+        // 2 × 6 Mbit/s for 60 s = 90 MB; 2 × 2.5 Mbit/s = 37.5 MB.
+        #expect(meter.rate(for: .balanced) == .init(megabytesPerMinute: 90, bothCameras: true))
+        #expect(meter.rate(for: .compact) == .init(megabytesPerMinute: 38, bothCameras: true))
+        meter.record(.compact, streams: 2, bytes: 30_000_000, seconds: 60)
+        #expect(meter.rate(for: .compact) == .init(megabytesPerMinute: 30, bothCameras: true))
+    }
+
     @Test func theRateIsTheAverageOfEveryTake() {
         let meter = VideoSizeMeter(defaults: nil)
         // 60 MB over 30 s and 50 MB over 30 s: 110 MB a minute.
         meter.record(.high, streams: 2, bytes: 60_000_000, seconds: 30)
         meter.record(.high, streams: 2, bytes: 50_000_000, seconds: 30)
         #expect(meter.rate(for: .high) == .init(megabytesPerMinute: 110, bothCameras: true))
-        #expect(meter.rate(for: .compact) == nil)
     }
 
     /// Most videos have both cameras: that rate wins once there is one; one camera stands in until then.
@@ -52,7 +62,7 @@ struct VideoSizeTests {
         let meter = VideoSizeMeter(defaults: nil)
         meter.record(.high, streams: 2, bytes: 0, seconds: 30)
         meter.record(.high, streams: 2, bytes: 10, seconds: 0)
-        #expect(meter.rates().isEmpty)
+        #expect(meter.rate(for: .high) == nil)
     }
 
     /// X02: a size chosen in the camera's ••• sheet reaches the running camera, once per change.

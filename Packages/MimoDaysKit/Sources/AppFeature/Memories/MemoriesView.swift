@@ -467,7 +467,7 @@ struct MemoryTile: View {
             .aspectRatio(1, contentMode: .fit)
             .overlay {
                 if item.mediaType == .text {
-                    PaperTileFace(excerpt: detail?.excerpt, mood: item.paperMood)
+                    PaperTileFace(excerpt: detail?.excerpt, face: item.paperFace)
                 } else if let image {
                     Image(uiImage: image).filling()
                 }
@@ -511,8 +511,9 @@ struct MemoryTile: View {
     }
 
     /// The first word of a tile's VoiceOver description; "Mood: Calm" for a mood alone (P3c).
-    static func kind(_ type: MediaType, mood: Mood? = nil) -> Text {
-        if let mood { return Text("Mood: \(mood.name)", bundle: .module) }
+    static func kind(_ type: MediaType, face: PaperFace? = nil) -> Text {
+        if let mood = face?.mood { return Text("Mood: \(mood.name)", bundle: .module) }
+        if face == .voice { return Text("Voice note", bundle: .module) }
         return switch type {
         case .video: Text("Video", bundle: .module)
         case .text: Text("Written moment", bundle: .module)
@@ -524,7 +525,7 @@ struct MemoryTile: View {
     private var label: Text {
         var clock = Date.FormatStyle(date: .omitted, time: .shortened)
         clock.timeZone = item.captured.timeZone
-        var text = showsLivePhoto && detail?.isLivePhoto == true ? Text("Live Photo", bundle: .module) : MemoryTile.kind(item.mediaType, mood: item.paperMood)
+        var text = showsLivePhoto && detail?.isLivePhoto == true ? Text("Live Photo", bundle: .module) : MemoryTile.kind(item.mediaType, face: item.paperFace)
         text = text + Text(verbatim: ", ") + Text(item.capturedAt, format: clock)
         // P8.11: the words are read too.
         if let excerpt = detail?.excerpt { text = text + Text(verbatim: ", ") + Text(excerpt) }

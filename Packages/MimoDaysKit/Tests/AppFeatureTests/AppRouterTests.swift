@@ -74,6 +74,15 @@ struct AppRouterTests {
         #expect(router.writing?.logsMood == false)
     }
 
+    /// P2.3 §X1 VN01: Voice note opens its sheet on Today; another writing sheet waits for it.
+    @Test func recordVoiceOpensItsSheetOnToday() {
+        let router = AppRouter(selectedTab: .memories)
+        router.open(.recordVoice)
+        #expect(router.writing?.recordsVoice == true && router.writing?.logsMood == false && router.selectedTab == .today)
+        router.open(.logMood)
+        #expect(router.writing?.recordsVoice == true && router.held == nil)
+    }
+
     @Test func surpriseOpensCameraOnTodayOverSettings() {
         let router = AppRouter(selectedTab: .memories)
         router.open(.settings)

@@ -206,7 +206,7 @@ struct AddMomentsSheet: View {
         items = ((try? library.context.fetch(descriptor)) ?? []).filter { !excluded.contains($0.id) }.map {
             MemoryItem(
                 id: $0.id, localDay: $0.localDay, capturedAt: $0.capturedAt, timeZoneID: $0.timeZoneID,
-                mediaType: $0.mediaType, origin: $0.origin, isFavorite: $0.isFavorite, paperMood: $0.paperMood
+                mediaType: $0.mediaType, origin: $0.origin, isFavorite: $0.isFavorite, paperFace: $0.paperFace
             )
         }
     }

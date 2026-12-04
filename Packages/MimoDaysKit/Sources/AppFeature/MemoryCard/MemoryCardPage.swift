@@ -72,7 +72,8 @@ struct MemoryCardPage: View {
             VStack(alignment: .leading, spacing: 0) {
                 twoSided(card)
                     .padding(.horizontal, side)
-                if let voice = moment.voice, !flip.showsBack {
+                // A voice note alone plays from its own front (P2.3 §X1 VN04).
+                if let voice = moment.voice, !flip.showsBack, moment.paperFace != .voice {
                     // A little wider than the card: 370 pt under a 359 pt one (U20).
                     VoicePill(model: model, id: moment.id, voice: voice, onPhoto: false)
                         .padding(.horizontal, -5.5)
@@ -119,7 +120,7 @@ struct MemoryCardPage: View {
         return ZStack {
             Group {
                 if moment.mediaType == .text {
-                    PaperCardFront(moment: moment, size: card, cornerOnRight: cornerOnRight, actions: cardActions)
+                    PaperCardFront(moment: moment, size: card, cornerOnRight: cornerOnRight, actions: cardActions, model: model)
                 } else {
                     MemoryCardFront(
                         pictures: MemoryCardFront.Pictures(

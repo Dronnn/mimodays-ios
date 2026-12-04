@@ -302,6 +302,11 @@ struct TodayView: View {
                 Label { Text("Log a mood", bundle: .module) } icon: { Icon.glyphMood.image }
             }
             .accessibilityIdentifier("addMoment.mood")
+            // P2.3 §X1 VN01: a voice note as a moment of its own.
+            Button { router.open(.recordVoice) } label: {
+                Label { Text("Voice note", bundle: .module) } icon: { Icon.glyphMic.image }
+            }
+            .accessibilityIdentifier("addMoment.voice")
             Button { importsPhotos = true } label: {
                 Label { Text("Import from Photos", bundle: .module) } icon: { Icon.glyphPhotos.image }
             }
@@ -455,7 +460,7 @@ struct TodayView: View {
                         StripTile(
                             image: model.image(moment.thumbnailPath, TodayModel.tilePixels), style: style,
                             id: moment.id, isVideo: moment.mediaType == .video,
-                            paper: moment.mediaType == .text ? .some(moment.excerpt) : nil, paperMood: moment.paperMood
+                            paper: moment.mediaType == .text ? .some(moment.excerpt) : nil, paperFace: moment.paperFace
                         )
                     }
                     .buttonStyle(.plain)
@@ -481,7 +486,7 @@ struct TodayView: View {
                         .aspectRatio(1, contentMode: .fit)
                         .overlay {
                             if moment.mediaType == .text {
-                                PaperTileFace(excerpt: moment.excerpt.map { String($0.prefix(TextMoment.tileExcerptLimit)) }, mood: moment.paperMood)
+                                PaperTileFace(excerpt: moment.excerpt.map { String($0.prefix(TextMoment.tileExcerptLimit)) }, face: moment.paperFace)
                             } else if let image {
                                 Image(uiImage: image).filling()
                             }
@@ -513,7 +518,7 @@ struct TodayView: View {
                     // Fewer lines than the hero: the card is lower and its caption takes the bottom.
                     paper: day.cover.mediaType == .text
                         ? PaperHero(
-                            title: day.cover.paperMood == nil ? day.cover.title : nil, excerpt: day.cover.excerpt, mood: day.cover.paperMood,
+                            title: day.cover.paperFace == nil ? day.cover.title : nil, excerpt: day.cover.excerpt, face: day.cover.paperFace,
                             excerptLines: typeSize >= .xLarge ? 1 : 2
                         ) : nil,
                     caption: Text("Years ago and count: \(Text(yearsAgo(day.yearsAgo))) · \(Text("\(day.count) moments", bundle: .module))", bundle: .module)
@@ -633,7 +638,7 @@ struct TodayView: View {
     private func heroPicture(_ latest: MomentSummary) -> HeroMedia {
         // II06: the latest moment written in words is paper with them.
         if latest.mediaType == .text {
-            return .view(AnyView(PaperHero(title: latest.paperMood == nil ? latest.title : nil, excerpt: latest.excerpt, mood: latest.paperMood)))
+            return .view(AnyView(PaperHero(title: latest.paperFace == nil ? latest.title : nil, excerpt: latest.excerpt, face: latest.paperFace)))
         }
         guard latest.mediaType == .video, let image = model.image(latest.picturePath, TodayModel.heroPixels) else {
             return media(latest.picturePath, TodayModel.heroPixels)
@@ -681,7 +686,7 @@ struct TodayView: View {
 
     /// "Photo, Today, 2:37 PM, Yerevan, with selfie" (A07).
     private func describe(_ moment: MomentSummary, withSelfie: Bool) -> Text {
-        var text = MemoryTile.kind(moment.mediaType, mood: moment.paperMood)
+        var text = MemoryTile.kind(moment.mediaType, face: moment.paperFace)
         text = text + Text(verbatim: ", ") + model.timeText(moment.captured)
         if let excerpt = moment.excerpt { text = text + Text(verbatim: ", ") + Text(excerpt) }
         if let place = moment.place { text = text + Text(verbatim: ", ") + Text(place) }

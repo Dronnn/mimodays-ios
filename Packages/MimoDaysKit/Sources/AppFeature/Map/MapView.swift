@@ -634,7 +634,7 @@ struct RecentPlacesPanel: View {
             Color(hex: 0xC9B8AA)
                 .overlay {
                     if place.moments.first?.item.mediaType == .text {
-                        PaperTileFace(mood: place.moments.first?.item.paperMood)
+                        PaperTileFace(face: place.moments.first?.item.paperFace)
                     } else if let id = place.moments.first?.id, let image = model.images[id] {
                         Image(uiImage: image).filling()
                     }
@@ -1001,7 +1001,7 @@ struct PlacePreview: View {
         Color(hex: 0xC9B8AA)
             .overlay {
                 if moment.item.mediaType == .text {
-                    PaperTileFace(mood: moment.item.paperMood)
+                    PaperTileFace(face: moment.item.paperFace)
                 } else if let image = model.images[moment.id] {
                     Image(uiImage: image).filling()
                 }

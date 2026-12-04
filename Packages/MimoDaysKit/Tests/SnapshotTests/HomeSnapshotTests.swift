@@ -124,6 +124,21 @@ struct HomeSnapshotTests {
         assertScreenSnapshots(of: await home(.mosaic), variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .dark)])
     }
 
+    /// P2.3 §X1 VN05: a voice note alone among the pieces: paper, the play disc, the waveform and its few words.
+    @Test func mosaicWithAVoiceNote() async throws {
+        try await populate(8, video: true)
+        let url = try CaptureFiles.temporaryURL("m4a")
+        try SimulatedVoiceRecorder.writeTone(to: url, seconds: 2)
+        let saver = MomentSaver(context: container.mainContext, store: store, clock: clock, freeBytes: { nil })
+        let voice = try await saver.saveVoice(
+            TextMomentDraft(capturedAt: CaptureTime(instant: Self.date(2026, 11, 10, 9), timeZone: .gmt), caption: "First snow"),
+            voice: ReviewVoiceNote(url: url, duration: 2, recordedAt: Self.date(2026, 11, 10, 9))
+        )
+        voice.id = UUID(uuidString: "00000000-0000-4000-8000-000000000099")!
+        try container.mainContext.save()
+        assertScreenSnapshots(of: await home(.mosaic), variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .dark)])
+    }
+
     /// U14: the first few moments, and the note that it grows.
     @Test func mosaicFirstFew() async throws {
         try await populate(3, video: true)

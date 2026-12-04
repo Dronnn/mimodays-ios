@@ -109,9 +109,9 @@ struct ViewerMoment: Equatable, Identifiable {
     /// The collections it's in, by name (M05 chips).
     var collections: [CollectionLink]
 
-    /// P3c: a mood alone (written, no words): the card shows its face.
-    var paperMood: Mood? {
-        mediaType == .text && (note ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? mood : nil
+    /// P3c: a mood alone (written, no words): the card shows its face. P2.3: a voice note alone: its player.
+    var paperFace: PaperFace? {
+        PaperFace.of(mediaType: mediaType, note: note, mood: mood, hasVoice: voice != nil)
     }
 
     /// What deleting it names (M15).

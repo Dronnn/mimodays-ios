@@ -272,7 +272,7 @@ struct DayView: View {
         Color(hex: 0x9C8573)
             .overlay {
                 if moment.mediaType == .text {
-                    PaperTileFace(excerpt: moment.excerpt, mood: moment.paperMood, glyphSize: 20, isLarge: true)
+                    PaperTileFace(excerpt: moment.excerpt, face: moment.paperFace, glyphSize: 20, isLarge: true)
                 } else if let image = model.image(moment.picturePath) {
                     Image(uiImage: image).filling()
                 }
@@ -312,7 +312,7 @@ struct DayView: View {
 
     /// "Video, voice note".
     private func pictureLabel(_ moment: MomentSummary) -> Text {
-        let kind = MemoryTile.kind(moment.mediaType, mood: moment.paperMood)
+        let kind = MemoryTile.kind(moment.mediaType, face: moment.paperFace)
         return moment.hasVoiceNote ? kind + Text(verbatim: ", ") + Text("Description has voice note", bundle: .module) : kind
     }
 

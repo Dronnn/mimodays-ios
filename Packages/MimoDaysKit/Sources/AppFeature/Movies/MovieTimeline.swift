@@ -149,7 +149,7 @@ struct MovieTimeline: View {
             .overlay {
                 // A written moment: its paper, as on every other tile.
                 if clip.moment?.mediaType == .text {
-                    PaperTileFace(mood: clip.moment?.paperMood, glyphSize: 12)
+                    PaperTileFace(face: clip.moment?.paperFace, glyphSize: 12)
                 } else if let id, let image = model.tiles.images[id] {
                     Image(uiImage: image).filling()
                 }

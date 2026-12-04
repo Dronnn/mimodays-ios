@@ -166,7 +166,7 @@ final class SearchModel {
                 SearchEntry(
                     item: MemoryItem(
                         id: moment.id, localDay: moment.localDay, capturedAt: moment.capturedAt, timeZoneID: moment.timeZoneID,
-                        mediaType: moment.mediaType, origin: moment.origin, isFavorite: moment.isFavorite, paperMood: moment.paperMood
+                        mediaType: moment.mediaType, origin: moment.origin, isFavorite: moment.isFavorite, paperFace: moment.paperFace
                     ),
                     caption: moment.title, note: moment.note,
                     transcript: voices[moment.id].flatMap { $0.isEmpty ? nil : $0 },

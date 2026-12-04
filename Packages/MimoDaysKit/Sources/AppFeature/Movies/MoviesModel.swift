@@ -182,7 +182,8 @@ final class MoviesModel {
         let rule = Self.monthRule(month)
         let made = try library.context.fetch(FetchDescriptor<MovieProject>()).contains { $0.sourceRule == rule }
         guard !made else { return nil }
-        let candidates = try Self.candidates(in: library.context, from: month * 100 + 1, through: month * 100 + 31)
+        // A suggested movie is picked automatically: only what the pick may take counts.
+        let candidates = try Self.candidates(in: library.context, from: month * 100 + 1, through: month * 100 + 31).filter(\.isPicked)
         guard candidates.count >= MovieSelection.minimumMoments else { return nil }
         let quick = MovieSelection.pick(candidates, target: Self.quickSeconds, seed: 0)
         let seconds = MovieSelection.seconds(of: candidates.filter { quick.contains($0.id) })
@@ -203,7 +204,7 @@ final class MoviesModel {
         return (includingHidden ? moments : MemoryVisibility(context: context).visible(moments)).map { moment in
             MovieSelection.Candidate(
                 id: moment.id, capturedAt: moment.capturedAt, day: moment.localDay,
-                videoDuration: moment.movieVideoDuration
+                videoDuration: moment.movieVideoDuration, isPicked: !moment.isVoiceOnly
             )
         }
     }
@@ -220,7 +221,7 @@ final class MoviesModel {
             let main = moment.media.first { $0.role == .rearSource || $0.role == .frontSource }
             return OneSecondPerDay.Candidate(
                 id: moment.id, capturedAt: moment.capturedAt, day: moment.localDay, isSurprise: moment.origin == .randomPrompt,
-                isPlayable: moment.mediaType == .text ? !(moment.note ?? "").isEmpty || moment.isMoodOnly : main.map { store.fileExists($0.relativePath) } ?? false
+                isPlayable: moment.mediaType == .text ? !(moment.note ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || moment.isMoodOnly : main.map { store.fileExists($0.relativePath) } ?? false
             )
         })
     }

@@ -10,12 +10,15 @@ public enum MovieSelection {
         public var day: Int
         /// Seconds of video; nil for a photo.
         public var videoDuration: Double?
+        /// False for a moment offered to pick by hand but never taken by the automatic pick (a voice note alone, P2.3).
+        public var isPicked: Bool
 
-        public init(id: UUID, capturedAt: Date, day: Int, videoDuration: Double? = nil) {
+        public init(id: UUID, capturedAt: Date, day: Int, videoDuration: Double? = nil, isPicked: Bool = true) {
             self.id = id
             self.capturedAt = capturedAt
             self.day = day
             self.videoDuration = videoDuration
+            self.isPicked = isPicked
         }
     }
 
@@ -39,7 +42,7 @@ public enum MovieSelection {
     /// added until the next one would run past it. Each round takes one more moment from every day, the days in an
     /// order that keeps whatever is taken spread over the period.
     public static func pick(_ candidates: [Candidate], target: Double?, seed: UInt64) -> [UUID] {
-        let sorted = candidates.sorted { ($0.capturedAt, $0.id.uuidString) < ($1.capturedAt, $1.id.uuidString) }
+        let sorted = candidates.filter(\.isPicked).sorted { ($0.capturedAt, $0.id.uuidString) < ($1.capturedAt, $1.id.uuidString) }
         guard let target else { return sorted.map(\.id) }
         var generator = SeededRandomNumberGenerator(seed: seed)
         // Shuffled day by day in calendar order: a dictionary's own order changes from run to run.

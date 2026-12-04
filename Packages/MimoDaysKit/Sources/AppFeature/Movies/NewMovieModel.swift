@@ -203,7 +203,7 @@ final class NewMovieModel {
         items = moments.sorted { $0.capturedAt < $1.capturedAt }.map {
             MemoryItem(
                 id: $0.id, localDay: $0.localDay, capturedAt: $0.capturedAt, timeZoneID: $0.timeZoneID,
-                mediaType: $0.mediaType, origin: $0.origin, isFavorite: $0.isFavorite, paperMood: $0.paperMood
+                mediaType: $0.mediaType, origin: $0.origin, isFavorite: $0.isFavorite, paperFace: $0.paperFace
             )
         }
     }
@@ -237,7 +237,7 @@ final class NewMovieModel {
             items = moments.sorted { (order[$0.id] ?? 0) < (order[$1.id] ?? 0) }.map {
                 MemoryItem(
                     id: $0.id, localDay: $0.localDay, capturedAt: $0.capturedAt, timeZoneID: $0.timeZoneID,
-                    mediaType: $0.mediaType, origin: $0.origin, isFavorite: $0.isFavorite, paperMood: $0.paperMood
+                    mediaType: $0.mediaType, origin: $0.origin, isFavorite: $0.isFavorite, paperFace: $0.paperFace
                 )
             }
         } catch {
@@ -279,7 +279,7 @@ final class NewMovieModel {
             .map { moment in
                 MovieSelection.Candidate(
                     id: moment.id, capturedAt: moment.capturedAt, day: moment.localDay,
-                    videoDuration: moment.movieVideoDuration
+                    videoDuration: moment.movieVideoDuration, isPicked: !moment.isVoiceOnly
                 )
             }
     }
@@ -303,7 +303,7 @@ final class NewMovieModel {
     }
 
     /// Full plays every moment this long (F04: "every moment · 2:40").
-    var fullSeconds: Double { MovieSelection.seconds(of: candidates) }
+    var fullSeconds: Double { MovieSelection.seconds(of: candidates.filter(\.isPicked)) }
 
     // MARK: Step 3 (F05)
 

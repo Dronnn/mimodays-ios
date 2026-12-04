@@ -217,7 +217,7 @@ struct VoicePauseButton: View {
 
 /// `Review / Voice card` (C10): play, the waveform (coral as it plays), length, remove; the transcript under it.
 struct VoiceNoteCard: View {
-    let model: ReviewModel
+    let model: any VoiceNotePlaying
     let voice: ReviewVoiceNote
 
     var body: some View {

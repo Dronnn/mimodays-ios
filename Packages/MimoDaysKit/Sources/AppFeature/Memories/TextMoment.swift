@@ -51,20 +51,50 @@ enum TextMoment {
     }
 }
 
-extension Moment {
-    /// P3c §W7: a written moment with a mood and no words in the body; it shows its face where the words would be.
-    var isMoodOnly: Bool {
-        mediaType == .text && mood != nil && (note ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+/// What a written moment's paper shows instead of words: a mood alone (P3c §W7) or a voice note alone (P2.3 §X1).
+enum PaperFace: Hashable, Sendable {
+    case mood(Mood)
+    case voice
+
+    var mood: Mood? {
+        if case let .mood(mood) = self { mood } else { nil }
     }
 
-    /// What a written moment's paper says: the start of its words, or a mood alone's few words.
+    /// Words, mood and voice note as a written moment holds them.
+    static func of(mediaType: MediaType, note: String?, mood: Mood?, hasVoice: Bool) -> PaperFace? {
+        guard mediaType == .text, (note ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        if let mood { return .mood(mood) }
+        return hasVoice ? .voice : nil
+    }
+}
+
+extension Moment {
+    /// P3c §W7: a written moment with a mood and no words in the body; it shows its face where the words would be.
+    var isMoodOnly: Bool { paperFace?.mood != nil }
+
+    /// P2.3 §X1: a written moment that is only its voice note (no words, no mood).
+    var isVoiceOnly: Bool { paperFace == .voice }
+
+    /// A mood or a voice note alone, drawn in place of the words.
+    var paperFace: PaperFace? {
+        // The voice notes are read only for a written moment without words or a mood.
+        guard mediaType == .text else { return nil }
+        return PaperFace.of(mediaType: mediaType, note: note, mood: mood, hasVoice: mood == nil && !voiceNotes.isEmpty)
+    }
+
+    /// What a written moment's paper says: the start of its words, or the few words of a mood or a voice note alone
+    /// (a voice note's transcript when it has none).
     func paperExcerpt(limit: Int = TextMoment.excerptLimit) -> String? {
         guard mediaType == .text else { return nil }
-        return isMoodOnly ? title : TextMoment.excerpt(note ?? "", limit: limit)
+        switch paperFace {
+        case .mood: return title
+        case .voice: return title ?? voiceNotes.first?.transcript.map { TextMoment.excerpt($0, limit: limit) }
+        case nil: return TextMoment.excerpt(note ?? "", limit: limit)
+        }
     }
 
     /// A mood alone: its face on paper of its colour, where the words would be.
-    var paperMood: Mood? { isMoodOnly ? mood : nil }
+    var paperMood: Mood? { paperFace?.mood }
 }
 
 extension MomentSaver {

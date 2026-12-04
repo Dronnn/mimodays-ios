@@ -152,13 +152,13 @@ struct StripTile: View {
     /// P8.11: a written moment's words on paper instead of a picture.
     var paper: String??
     /// P3c: a mood alone shows its face.
-    var paperMood: Mood?
+    var paperFace: PaperFace?
 
     var body: some View {
         Color(hex: 0xC9B8AA)
             .overlay {
                 if let paper {
-                    PaperTileFace(excerpt: paper.map { String($0.prefix(TextMoment.tileExcerptLimit)) }, mood: paperMood)
+                    PaperTileFace(excerpt: paper.map { String($0.prefix(TextMoment.tileExcerptLimit)) }, face: paperFace)
                 } else if let image {
                     Image(uiImage: image).filling()
                 }

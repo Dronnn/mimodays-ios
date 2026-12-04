@@ -23,6 +23,15 @@ struct MovieSelectionTests {
         #expect(picked == all.sorted { $0.capturedAt < $1.capturedAt }.map(\.id))
     }
 
+    /// P2.3: a voice note alone is offered to pick by hand, never taken automatically, Full included.
+    @Test func aMomentLeftToTheHandIsNeverPicked() {
+        var all = candidates(days: 3, perDay: 2)
+        all[1].isPicked = false
+        #expect(!MovieSelection.pick(all, target: nil, seed: 1).contains(all[1].id))
+        #expect(!MovieSelection.pick(all, target: 60, seed: 1).contains(all[1].id))
+        #expect(MovieSelection.pick(all, target: nil, seed: 1).count == 5)
+    }
+
     @Test func theSameSeedPicksTheSameMoments() {
         let all = candidates(days: 21, perDay: 3)
         let first = MovieSelection.pick(all, target: 60, seed: 42)

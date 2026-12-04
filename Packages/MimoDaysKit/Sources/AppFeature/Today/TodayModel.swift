@@ -32,7 +32,7 @@ struct MomentSummary: Equatable, Identifiable {
     /// P8.11: a written moment's first words; a mood alone's few words (P3c).
     var excerpt: String?
     /// P3c: a mood alone shows its face.
-    var paperMood: Mood?
+    var paperFace: PaperFace?
 
     init(_ moment: Moment) {
         id = moment.id
@@ -56,7 +56,7 @@ struct MomentSummary: Equatable, Identifiable {
         duration = moment.mediaType == .video ? moment.media.compactMap(\.duration).max() : nil
         hasVoiceNote = !moment.voiceNotes.isEmpty
         excerpt = moment.paperExcerpt()
-        paperMood = moment.paperMood
+        paperFace = moment.paperFace
     }
 }
 

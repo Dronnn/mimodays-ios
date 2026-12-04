@@ -509,7 +509,19 @@ public struct RootView: View {
             }
         }
         .sheet(item: $router.writing, onDismiss: coverDismissed) { request in
-            if request.logsMood {
+            if request.recordsVoice {
+                // As a mood: nothing is kept on disk but the voice note's temporary file, gone on Cancel.
+                VoiceMomentView(model: WriteMomentModel(
+                    kind: .voice, now: CaptureTime(instant: .now, timeZone: .current), drafts: nil, places: camera.places, voice: camera.voice
+                )) { moment in
+                    if moment.voiceNotes.first?.transcript == nil {
+                        let id = moment.id, transcriber = camera.voice.transcriber, saver = momentSaver
+                        Task { await SavedTranscripts.fill(id, context: saver.context, store: saver.store, transcriber: transcriber) }
+                    }
+                    savedKind = .today
+                    showsSavedToast = true
+                }
+            } else if request.logsMood {
                 // A mood is one tap: nothing is kept on disk, and the words being written elsewhere stay untouched.
                 LogMoodView(model: WriteMomentModel(kind: .mood, now: CaptureTime(instant: .now, timeZone: .current), drafts: nil, places: camera.places)) { _ in
                     savedKind = .today

@@ -175,6 +175,36 @@ struct ViewerSnapshotTests {
         )
     }
 
+    /// P2.3 §X1 VN04: a voice note alone: the play disc and waveform, the few words, the transcript and the tag.
+    @Test func memoryCardVoice() async throws {
+        let url = try CaptureFiles.temporaryURL("m4a")
+        try SimulatedVoiceRecorder.writeTone(to: url, seconds: 12)
+        var draft = TextMomentDraft(
+            capturedAt: CaptureTime(instant: Date(timeIntervalSince1970: 1_795_257_420), timeZone: TimeZone(identifier: "Asia/Yerevan")!),
+            caption: "First snow"
+        )
+        draft.place = ReviewPlace(label: "Yerevan, Armenia", latitude: 40.18, longitude: 44.51, precision: .city, source: .gps)
+        draft.tags = ["lena"]
+        let saver = MomentSaver(context: container.mainContext, store: store, clock: clock, freeBytes: { nil })
+        let id = try await saver.saveVoice(draft, voice: ReviewVoiceNote(
+            url: url, duration: 12, recordedAt: Date(timeIntervalSince1970: 1_795_257_420),
+            transcript: "The first snow, Lena ran out in her slippers and wouldn't come back in"
+        )).id
+        let model = MomentViewerModel(pager: MomentPager(ids: [id], start: id), library: library)
+        await model.load(id)
+        let moment = try #require(model.moments[id])
+        let page = MemoryCardPage(model: model, moment: moment, isCurrent: false, screenWidth: 402, angle: 0, edit: {}, step: { _ in })
+            .frame(width: 359)
+            .padding(.top, 108)
+            .padding(.bottom, 84)
+            .frame(maxWidth: .infinity)
+            .background(ColorToken.canvas.color)
+        assertScreenSnapshots(of: page, variants: [
+            SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .dark), SnapshotVariant(.iPhone, .light, .accessibilityExtraLarge),
+            SnapshotVariant(.iPhone, .light, rightToLeft: true),
+        ])
+    }
+
     /// II05: the whole text on the back, no picture and no window; the longest text scrolls.
     @Test func memoryCardTextBack() async throws {
         assertScreenSnapshots(of: try await textPage(angle: 180), variants: [

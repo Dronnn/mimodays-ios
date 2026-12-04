@@ -161,7 +161,7 @@ final class RecentlyDeletedModel {
             DeletedItem(
                 item: MemoryItem(
                     id: $0.id, localDay: $0.localDay, capturedAt: $0.capturedAt, timeZoneID: $0.timeZoneID,
-                    mediaType: $0.mediaType, origin: $0.origin, isFavorite: $0.isFavorite, paperMood: $0.paperMood
+                    mediaType: $0.mediaType, origin: $0.origin, isFavorite: $0.isFavorite, paperFace: $0.paperFace
                 ),
                 deletedAt: $0.deletedAt ?? .now,
                 thumbnailPath: $0.media.first { $0.role == .thumbnail }?.relativePath
@@ -376,7 +376,7 @@ struct DeletedMomentView: View {
     @ViewBuilder
     private func face(_ item: MemoryItem) -> some View {
         if item.mediaType == .text {
-            PaperTileFace(mood: item.paperMood, glyphSize: 20, isLarge: true)
+            PaperTileFace(face: item.paperFace, glyphSize: 20, isLarge: true)
         } else if let image = model.images[id] {
             Image(uiImage: image).filling()
         }
@@ -392,7 +392,7 @@ struct DeletedMomentView: View {
                         .clipShape(ViewerPhotoBlob())
                         .overlay(alignment: .bottomLeading) { DaysLeftBadge(days: model.daysLeft(item)).padding(16) }
                         .accessibilityElement()
-                        .accessibilityLabel(MemoryTile.kind(item.item.mediaType, mood: item.item.paperMood))
+                        .accessibilityLabel(MemoryTile.kind(item.item.mediaType, face: item.item.paperFace))
                         .padding(.horizontal, 8)
                         .task { await model.load(item, pixels: MomentViewerModel.photoPixels) }
                     // `Card / Deleted info`: 370x64, the clock centred 14 pt in, lines 18 pt apart.

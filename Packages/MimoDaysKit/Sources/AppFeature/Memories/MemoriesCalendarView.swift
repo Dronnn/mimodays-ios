@@ -99,7 +99,7 @@ struct MemoriesCalendarView: View {
                 Color(hex: 0xC9B8AA)
                     .overlay {
                         if cover.mediaType == .text {
-                            PaperTileFace(mood: cover.paperMood, glyphSize: 12)
+                            PaperTileFace(face: cover.paperFace, glyphSize: 12)
                         } else if let image = model.images[cover.id] {
                             Image(uiImage: image).filling()
                         }

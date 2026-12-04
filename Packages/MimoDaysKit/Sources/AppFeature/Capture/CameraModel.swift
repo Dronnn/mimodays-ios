@@ -417,6 +417,14 @@ final class CameraModel {
         if mode == .photo { await refreshMicrophone() }
     }
 
+    /// VoiceOver's "Record video" on the shutter in photo mode: the held video, stopped with the Stop button.
+    func recordVideo() async {
+        guard canCapture else { return }
+        if startingByItself != nil { cancelStartByItself() }
+        await record(length: .long)
+        if mode == .photo { await refreshMicrophone() }
+    }
+
     func holdEnded() async {
         guard isHoldRecording, isRecording else { return }
         await stopRecording()

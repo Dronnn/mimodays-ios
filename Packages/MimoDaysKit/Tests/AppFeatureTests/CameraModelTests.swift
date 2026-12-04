@@ -441,6 +441,27 @@ struct CameraModelInterruptionTests {
         results.forEach { $0.discardFiles() }
     }
 
+    /// VoiceOver's "Record video" in photo mode: a video, stopped by the shutter's Stop.
+    @Test func voiceOverRecordsAVideoInPhotoModeStoppedByTheShutter() async throws {
+        let engine = SimulatedCaptureEngine()
+        var results: [CaptureResult] = []
+        var settings = CameraSettings()
+        settings.opensIn = .photo
+        let model = CameraModel(
+            engine: engine, store: InMemoryCameraSettingsStore(settings), isSurprise: false,
+            microphoneStatus: { .denied }, onCapture: { results.append($0) }
+        )
+        await model.start()
+        async let recording: Void = model.recordVideo()
+        while await !engine.isRecording { await Task.yield() }
+        #expect(model.isRecording && !model.isHoldRecording)
+        try await Task.sleep(for: .milliseconds(300))
+        await model.shutter()
+        await recording
+        guard case .video = try #require(results.first).media else { Issue.record("not a video"); return }
+        results.forEach { $0.discardFiles() }
+    }
+
     /// Let go before the recording began: nothing is kept and nothing failed.
     @Test func aHoldLetGoAtOnceKeepsNothing() async {
         let engine = SimulatedCaptureEngine()

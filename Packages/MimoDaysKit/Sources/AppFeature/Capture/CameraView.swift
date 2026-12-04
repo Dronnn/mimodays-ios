@@ -426,6 +426,10 @@ private struct ShutterButton: View {
     let tap: () -> Void
     @State private var press: Task<Void, Never>?
     @State private var held = false
+    /// The finger went off the shutter before the hold began: nothing is taken.
+    @State private var slidOff = false
+    /// Reset by SwiftUI also when the touch is cancelled, so a hold always ends.
+    @GestureState private var pressing = false
     @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
@@ -451,31 +455,52 @@ private struct ShutterButton: View {
         }
         .gesture(
             DragGesture(minimumDistance: 0)
-                .onChanged { _ in
-                    guard press == nil else { return }
-                    press = Task {
-                        try? await Task.sleep(for: CameraModel.holdDelay)
-                        guard !Task.isCancelled else { return }
-                        held = true
-                        await model.holdBegan()
-                    }
+                .updating($pressing) { _, pressing, _ in pressing = true }
+                .onChanged { value in
+                    // A finger that slides off before the hold began takes nothing (20 pt of slack past the ring, as
+                    // system buttons allow); once recording, it may wander.
+                    if !held, hypot(value.location.x - 42, value.location.y - 42) > 62 { slidOff = true; press?.cancel() }
                 }
                 .onEnded { _ in
-                    if held {
-                        Task { await model.holdEnded() }
-                    } else {
-                        press?.cancel()
-                        tap()
-                    }
-                    press = nil
-                    held = false
+                    if !held, !slidOff { press?.cancel(); tap() }
                 }
         )
+        .onChange(of: pressing) { _, isPressing in
+            if isPressing {
+                slidOff = false
+                press = Task {
+                    try? await Task.sleep(for: CameraModel.holdDelay)
+                    guard !Task.isCancelled, !slidOff else { return }
+                    held = true
+                    // Its own task: letting go cancels the timer, never the recording.
+                    Task { await model.holdBegan() }
+                }
+            } else {
+                // Let go, or the touch was cancelled: the timer stops, and a held recording stops with it.
+                press?.cancel()
+                press = nil
+                if held { Task { await model.holdEnded() } }
+                held = false
+            }
+        }
+        .onDisappear {
+            // Gone mid-touch: no hold starts later, and one under way stops.
+            press?.cancel()
+            press = nil
+            if held { Task { await model.holdEnded() } }
+            held = false
+        }
         .animation(.easeOut(duration: 0.15), value: model.isHoldRecording)
         .accessibilityElement()
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel(model.mode == .photo ? Text("Take photo", bundle: .module) : Text("Record video", bundle: .module))
         .accessibilityAction { tap() }
+        .accessibilityActions {
+            // The held video without holding: started here, stopped with the Stop button.
+            if model.mode == .photo {
+                Button { Task { await model.recordVideo() } } label: { Text("Record video", bundle: .module) }
+            }
+        }
         .accessibilityIdentifier("camera.shutter")
     }
 }

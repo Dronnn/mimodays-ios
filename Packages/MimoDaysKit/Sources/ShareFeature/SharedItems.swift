@@ -65,16 +65,36 @@ public enum SharedItems {
         return nil
     }
 
-    /// Notes hands over plain text that doesn't load as a string object (2026-12-04, on device): its bytes or its
-    /// attributed form are read instead.
+    /// Notes hands over plain text that doesn't load as a string object, as an item that is a string, its bytes or
+    /// an archive of them (2026-12-04, on device).
     private static func text(_ provider: NSItemProvider) async -> String? {
         if let text = await object(provider, NSString.self) { return text as String }
-        if let data = await data(provider, type: .plainText), let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .utf16) { return text }
-        if let text = await object(provider, NSAttributedString.self) { return text.string }
+        let item: Handed<NSSecureCoding> = await withCheckedContinuation { continuation in
+            provider.loadItem(forTypeIdentifier: UTType.plainText.identifier) { item, _ in continuation.resume(returning: Handed(value: item)) }
+        }
+        switch item.value {
+        case let text as String: return text
+        case let text as NSAttributedString: return text.string
+        case let data as Data: return text(from: data)
+        case let url as URL where url.isFileURL: return (try? Data(contentsOf: url)).flatMap(text(from:))
+        default: break
+        }
+        if let data = await data(provider, type: .plainText) { return text(from: data) }
         return nil
     }
 
-    private static func data(_ provider: NSItemProvider, type: UTType) async -> Data? {
+    /// UTF-8 text, or a property list or keyed archive holding a string (never bytes guessed as another encoding).
+    nonisolated static func text(from data: Data) -> String? {
+        guard data.starts(with: Data("bplist".utf8)) else { return String(data: data, encoding: .utf8) }
+        if let object = try? NSKeyedUnarchiver.unarchivedObject(ofClasses: [NSString.self, NSAttributedString.self], from: data) {
+            return (object as? String) ?? (object as? NSAttributedString)?.string
+        }
+        let plist = try? PropertyListSerialization.propertyList(from: data, format: nil)
+        return plist as? String
+    }
+
+    private static func data
+(_ provider: NSItemProvider, type: UTType) async -> Data? {
         await withCheckedContinuation { continuation in
             _ = provider.loadDataRepresentation(forTypeIdentifier: type.identifier) { data, _ in continuation.resume(returning: data) }
         }

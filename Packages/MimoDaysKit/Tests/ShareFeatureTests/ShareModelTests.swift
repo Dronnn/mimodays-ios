@@ -82,3 +82,19 @@ struct ShareModelTests {
         #expect(model.livePhotosAsStills == 0)
     }
 }
+
+/// Shared text arrives as bytes too: UTF-8, or a property list or keyed archive with the string (Notes, 2026-12-04).
+struct SharedTextTests {
+    @Test func bytesAreReadAsUTF8OrAnArchivedString() throws {
+        #expect(SharedItems.text(from: Data("Шин маркет".utf8)) == "Шин маркет")
+        let archive = try NSKeyedArchiver.archivedData(withRootObject: "домашка нем" as NSString, requiringSecureCoding: true)
+        #expect(SharedItems.text(from: archive) == "домашка нем")
+        let plist = try PropertyListSerialization.data(fromPropertyList: "стр 108-109", format: .binary, options: 0)
+        #expect(SharedItems.text(from: plist) == "стр 108-109")
+    }
+
+    /// Bytes that aren't UTF-8 are left out, never guessed as another encoding (the CJK garble of 2026-12-04).
+    @Test func otherBytesAreNotGuessed() {
+        #expect(SharedItems.text(from: Data([0xff, 0xfe, 0x41, 0xd8])) == nil)
+    }
+}

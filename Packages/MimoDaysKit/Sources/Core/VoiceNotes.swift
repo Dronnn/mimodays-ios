@@ -159,7 +159,16 @@ public struct OnDeviceTranscriber: VoiceTranscriber {
     }
 
     public func prepare() async {
-        guard #available(iOS 26, *), let model = await TranscriptionModel.make(for: locales()) else { return }
+        let locales = locales()
+        guard #available(iOS 26, *), let model = await TranscriptionModel.make(for: locales) else { return }
+        // Each language chosen reserves its model and iOS allows only a few: those no longer tried are let go.
+        let reserved = await AssetInventory.reservedLocales
+        if reserved.count >= AssetInventory.maximumReservedLocales {
+            let tried = Set(locales.map { $0.language.languageCode })
+            for locale in reserved where !tried.contains(locale.language.languageCode) {
+                await AssetInventory.release(reservedLocale: locale)
+            }
+        }
         _ = try? await AssetInventory.assetInstallationRequest(supporting: [model.module])?.downloadAndInstall()
     }
 

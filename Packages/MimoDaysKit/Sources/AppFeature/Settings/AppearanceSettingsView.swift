@@ -55,11 +55,14 @@ struct AppearanceSettingsView: View {
                             SettingsValueRow(title: Text("Language", bundle: .module), value: Text(verbatim: language))
                         }
                         .accessibilityIdentifier("appearanceSettings.language")
-                        DataSeparator()
-                        NavigationLink(value: SettingsRoute.transcriptLanguage) {
-                            SettingsValueRow(title: Text("Voice-note language", bundle: .module), value: voiceLanguage)
+                        // Voice notes are written down from iOS 26 on; before that there is nothing to choose.
+                        if #available(iOS 26, *) {
+                            DataSeparator()
+                            NavigationLink(value: SettingsRoute.transcriptLanguage) {
+                                SettingsValueRow(title: Text("Voice-note language", bundle: .module), value: voiceLanguage)
+                            }
+                            .accessibilityIdentifier("appearanceSettings.transcriptLanguage")
                         }
-                        .accessibilityIdentifier("appearanceSettings.transcriptLanguage")
                     }
                     .padding(.horizontal, 16)
                     .padding(.top, 26)

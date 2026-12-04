@@ -25,8 +25,13 @@ public final class TranscriptLanguage: @unchecked Sendable {
         }
         set {
             let code = newValue.flatMap(Self.known)
-            withMutation(keyPath: \.code) { state.withLock { $0 = code } }
-            defaults.set(code, forKey: Self.key)
+            // Stored under the lock, so two quick choices are kept in the order they were made.
+            withMutation(keyPath: \.code) {
+                state.withLockUnchecked { [defaults] in
+                    $0 = code
+                    defaults.set(code, forKey: Self.key)
+                }
+            }
         }
     }
 

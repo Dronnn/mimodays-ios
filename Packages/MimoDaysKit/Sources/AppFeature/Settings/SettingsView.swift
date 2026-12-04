@@ -20,6 +20,8 @@ enum SettingsRoute: Hashable {
     case deleteAll
     /// Appearance › Language.
     case language
+    /// Appearance › Voice-note language.
+    case transcriptLanguage
     /// Appearance › Fonts.
 }
 
@@ -91,6 +93,7 @@ private struct SettingsHost: View {
                     case let .dataUse(back): DataUseView(back: back.label).settingsPage()
                     case .deleteAll: DeleteAllScreen().settingsPage()
                     case .language: LanguageSettingsView().settingsPage()
+                    case .transcriptLanguage: TranscriptLanguageView().settingsPage()
                     }
                 }
                 .navigationDestination(for: DataRoute.self) { route in

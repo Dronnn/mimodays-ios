@@ -55,14 +55,29 @@ public enum SharedItems {
                 return .file(PickedFile(url: url, isVideo: false))
             }
         }
-        if provider.hasItemConformingToTypeIdentifier(UTType.plainText.identifier), let text = await object(provider, NSString.self) {
-            return .text(text as String)
+        if provider.hasItemConformingToTypeIdentifier(UTType.plainText.identifier), let text = await text(provider) {
+            return .text(text)
         }
         if provider.hasItemConformingToTypeIdentifier(UTType.url.identifier), let url = await object(provider, NSURL.self) as URL?, !url.isFileURL {
             return .text(url.absoluteString)
         }
         logger.info("A shared item of types \(provider.registeredTypeIdentifiers, privacy: .public) was left out")
         return nil
+    }
+
+    /// Notes hands over plain text that doesn't load as a string object (2026-12-04, on device): its bytes or its
+    /// attributed form are read instead.
+    private static func text(_ provider: NSItemProvider) async -> String? {
+        if let text = await object(provider, NSString.self) { return text as String }
+        if let data = await data(provider, type: .plainText), let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .utf16) { return text }
+        if let text = await object(provider, NSAttributedString.self) { return text.string }
+        return nil
+    }
+
+    private static func data(_ provider: NSItemProvider, type: UTType) async -> Data? {
+        await withCheckedContinuation { continuation in
+            _ = provider.loadDataRepresentation(forTypeIdentifier: type.identifier) { data, _ in continuation.resume(returning: data) }
+        }
     }
 
     /// The file Share hands over lives only inside the callback: it is copied there.

@@ -63,4 +63,22 @@ struct ShareModelTests {
         #expect(model.phase == .empty)
         #expect(!model.save())
     }
+    /// Photos' Share hands a third-party extension only a Live Photo's still (on device, 2026-12-04): no Live badge,
+    /// and the screen says how to keep the motion.
+    @Test func aLivePhotoWithoutItsMotionIsAPhotoAndSaysSo() async throws {
+        let model = ShareModel(providers: [], inbox: ShareInbox(directory: root.appending(path: "Inbox")))
+        await model.show([.file(PickedFile(url: try photo(), isVideo: false, isLivePhoto: true))], offered: 1)
+        #expect(model.previews.map(\.kind) == [.photo(isLivePhoto: false)])
+        #expect(model.livePhotosAsStills == 1)
+    }
+
+    @Test func aLivePhotoWithItsMotionKeepsItsBadge() async throws {
+        let model = ShareModel(providers: [], inbox: ShareInbox(directory: root.appending(path: "Inbox")))
+        let still = try photo()
+        let motion = root.appending(path: "motion.mov")
+        try Data().write(to: motion)
+        await model.show([.file(PickedFile(url: still, isVideo: false, motionURL: motion, isLivePhoto: true))], offered: 1)
+        #expect(model.previews.map(\.kind) == [.photo(isLivePhoto: true)])
+        #expect(model.livePhotosAsStills == 0)
+    }
 }

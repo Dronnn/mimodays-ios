@@ -46,6 +46,8 @@ public final class ShareModel {
     public internal(set) var thumbnails: [Int: UIImage] = [:]
     /// Items Share offered that couldn't be read.
     public internal(set) var leftOut = 0
+    /// Live Photos Photos handed over as stills: Share gives a third-party extension no motion (iOS 11 and later).
+    public internal(set) var livePhotosAsStills = 0
     public var keepsPlace = true
 
     private let providers: [NSItemProvider]
@@ -70,6 +72,7 @@ public final class ShareModel {
         var previews: [Preview] = []
         var words: [String] = []
         var unreadable = 0
+        var stills = 0
         for item in items {
             switch item {
             case let .text(text):
@@ -81,9 +84,10 @@ public final class ShareModel {
                     unreadable += 1
                     continue
                 }
+                if !file.isVideo, file.isLivePhoto, file.motionURL == nil { stills += 1 }
                 let id = previews.count
                 previews.append(Preview(
-                    id: id, kind: file.isVideo ? .video(duration: info.duration ?? 0) : .photo(isLivePhoto: file.isLivePhoto || file.motionURL != nil),
+                    id: id, kind: file.isVideo ? .video(duration: info.duration ?? 0) : .photo(isLivePhoto: file.motionURL != nil),
                     capturedAt: info.capturedAt ?? CaptureTime(instant: now(), timeZone: .current), isUndated: info.capturedAt == nil,
                     hasPlace: info.point != nil, file: file
                 ))
@@ -97,6 +101,7 @@ public final class ShareModel {
             ))
         }
         leftOut = max(0, offered - items.count) + unreadable
+        livePhotosAsStills = stills
         self.previews = previews.sorted { $0.capturedAt.instant < $1.capturedAt.instant }
         phase = previews.isEmpty ? .empty : .ready
     }

@@ -172,6 +172,15 @@ public struct ShareView: View {
                 }
                 .padding(.top, 20)
             }
+            if model.livePhotosAsStills > 0 {
+                Text("Live Photos come in from here as photos. To keep the motion, use Import from Photos in MimoDays.", bundle: .module, comment: "Share screen: Photos' Share hands over a Live Photo's still only")
+                    .textStyle(.meta)
+                    .foregroundStyle(ColorToken.textSecondary.color)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 2)
+                    .padding(.top, 14)
+                    .accessibilityIdentifier("share.liveAsStill")
+            }
             if model.leftOut > 0 {
                 Text("\(model.leftOut) couldn't be added", bundle: .module)
                     .textStyle(.meta)

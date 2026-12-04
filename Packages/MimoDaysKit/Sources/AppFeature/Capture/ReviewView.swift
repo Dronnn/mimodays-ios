@@ -82,7 +82,7 @@ struct ReviewView: View {
             NoteEditorView(model: model)
         }
         .sheet(item: $recording) { recording in
-            VoiceRecordingSheet(recording: recording) { model.addVoice(at: $0.url, recordedAt: $0.startedAt) }
+            VoiceRecordingSheet(recording: recording, canPause: true) { model.addVoice(at: $0.url, recordedAt: $0.startedAt) }
         }
         .sheet(isPresented: $choosesPlace) {
             PlaceSheet(model: model, showsCurrent: locationAllowed)

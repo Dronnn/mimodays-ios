@@ -255,8 +255,18 @@ struct ReviewSnapshotTests {
         ])
     }
 
-    /// C09 at 0:12 of 1:00, drawn as the sheet sits over review.
+    /// C09 at 0:12 of 1:00, drawn as the sheet sits over review; Pause left of Stop (P2.3 VN02).
     @Test func recordingAVoiceNote() {
+        assertScreenSnapshots(of: voiceSheet(paused: false), variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .dark)])
+    }
+
+    /// P2.3 VN02b: paused at 0:12, a coral dot to go on.
+    @Test func pausedVoiceNote() {
+        // One variant: the sheet ends the take when it goes away, so a second rendering would no longer be paused.
+        assertScreenSnapshots(of: voiceSheet(paused: true), variants: [SnapshotVariant(.iPhone, .light)])
+    }
+
+    private func voiceSheet(paused: Bool) -> some View {
         // 12 s in on the recorder's clock, so the sheet's own ticks agree.
         let start = Date(timeIntervalSince1970: 0)
         var now = start
@@ -266,15 +276,15 @@ struct ReviewSnapshotTests {
         now = start + 12
         recording.elapsed = 12
         recording.levels = (0 ..< 11).map { Float(0.35 + 0.3 * sin(Double($0) * 1.3)) + 0.25 }
-        let screen = ZStack(alignment: .bottom) {
+        if paused { recording.togglePause() }
+        return ZStack(alignment: .bottom) {
             Color.black.opacity(0.35).ignoresSafeArea()
-            VoiceRecordingSheet(recording: recording) { _ in }
+            VoiceRecordingSheet(recording: recording, canPause: true) { _ in }
                 .padding(.bottom, 8)
                 .frame(maxWidth: .infinity)
                 .background(ColorToken.surfaceSheet.color, in: UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28))
                 .ignoresSafeArea(edges: .bottom)
         }
-        assertScreenSnapshots(of: screen, variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .dark)])
     }
 
     @Test func video() async throws {

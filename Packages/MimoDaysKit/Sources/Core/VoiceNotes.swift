@@ -10,10 +10,20 @@ public protocol VoiceRecorder: AnyObject {
     var elapsed: TimeInterval { get }
     /// The input level right now, 0...1.
     var level: Float { get }
-    /// False once stopped: by `stop()`, at the limit, or by an interruption such as a call.
+    /// False once stopped: by `stop()`, at the limit, or by an interruption such as a call. Still true while paused.
     var isRecording: Bool { get }
+    /// P2.3: paused, the file open; `resume()` goes on in the same file.
+    var isPaused: Bool { get }
+    func pause()
+    func resume()
     /// Ends the recording and closes the file.
     func stop()
+}
+
+public extension VoiceRecorder {
+    var isPaused: Bool { false }
+    func pause() {}
+    func resume() {}
 }
 
 public enum VoiceRecorderError: Error {
@@ -24,6 +34,8 @@ public enum VoiceRecorderError: Error {
 public final class AVVoiceRecorder: VoiceRecorder {
     private var recorder: AVAudioRecorder?
     private var lastElapsed: TimeInterval = 0
+    private var limit: TimeInterval = 0
+    public private(set) var isPaused = false
 
     public init() {}
 
@@ -41,9 +53,13 @@ public final class AVVoiceRecorder: VoiceRecorder {
                 AVEncoderAudioQualityKey: AVAudioQuality.high.rawValue,
             ])
             recorder.isMeteringEnabled = true
-            guard recorder.record(forDuration: limit) else { throw VoiceRecorderError.couldNotStart }
+            // The limit is kept here, not by record(forDuration:): a pause mustn't count towards it. Checked when
+            // polled (VoiceRecording every 50 ms), so a take can run over by about one poll.
+            guard recorder.record() else { throw VoiceRecorderError.couldNotStart }
             self.recorder = recorder
+            self.limit = limit
             lastElapsed = 0
+            isPaused = false
         } catch {
             // Nothing recorded: the session goes back, so other audio resumes, and no partial file is left (rev-capture).
             try? session.setActive(false, options: .notifyOthersOnDeactivation)
@@ -53,7 +69,10 @@ public final class AVVoiceRecorder: VoiceRecorder {
     }
 
     public var elapsed: TimeInterval {
-        if let recorder, recorder.isRecording { lastElapsed = recorder.currentTime }
+        if let recorder, recorder.isRecording {
+            lastElapsed = min(limit, recorder.currentTime)
+            if recorder.currentTime >= limit { stop() }
+        }
         return lastElapsed
     }
 
@@ -64,11 +83,31 @@ public final class AVVoiceRecorder: VoiceRecorder {
         return max(0, min(1, (recorder.averagePower(forChannel: 0) + 50) / 50))
     }
 
-    public var isRecording: Bool { recorder?.isRecording ?? false }
+    /// An interruption (a call) stops the recorder underneath. Paused, it's still this recording: going on after an
+    /// interruption fails and ends it, keeping what was recorded.
+    public var isRecording: Bool {
+        guard let recorder else { return false }
+        return recorder.isRecording || isPaused
+    }
+
+    public func pause() {
+        // Reading the time may end a take that reached its limit.
+        _ = elapsed
+        guard let recorder, recorder.isRecording else { return }
+        recorder.pause()
+        isPaused = true
+    }
+
+    public func resume() {
+        guard let recorder, isPaused else { return }
+        isPaused = false
+        if !recorder.record() { stop() }
+    }
 
     public func stop() {
         guard let recorder else { return }
-        _ = elapsed
+        if recorder.isRecording { lastElapsed = min(limit, recorder.currentTime) }
+        isPaused = false
         recorder.stop()
         self.recorder = nil
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
@@ -83,6 +122,9 @@ public final class SimulatedVoiceRecorder: VoiceRecorder {
     private var url: URL?
     private var limit: TimeInterval = 0
     private var stoppedAt: TimeInterval?
+    /// Time spent paused before the current stretch, and when the pause now under way began.
+    private var pausedFor: TimeInterval = 0
+    private var pausedSince: Date?
 
     public init(now: @escaping () -> Date = Date.init) {
         self.now = now
@@ -93,25 +135,41 @@ public final class SimulatedVoiceRecorder: VoiceRecorder {
         self.limit = limit
         startedAt = now()
         stoppedAt = nil
+        pausedFor = 0
+        pausedSince = nil
     }
 
     public var elapsed: TimeInterval {
         if let stoppedAt { return stoppedAt }
         guard let startedAt else { return 0 }
+        let paused = pausedFor + (pausedSince.map { now().timeIntervalSince($0) } ?? 0)
         // A clock set back mid-recording reads as no time, never less (rev-capture).
-        return max(0, min(limit, now().timeIntervalSince(startedAt)))
+        return max(0, min(limit, now().timeIntervalSince(startedAt) - paused))
     }
 
     public var level: Float {
-        isRecording ? Float(0.45 + 0.35 * sin(elapsed * 7)) : 0
+        isRecording && !isPaused ? Float(0.45 + 0.35 * sin(elapsed * 7)) : 0
     }
 
     public var isRecording: Bool { startedAt != nil && stoppedAt == nil && elapsed < limit }
+    public var isPaused: Bool { pausedSince != nil }
+
+    public func pause() {
+        guard isRecording, pausedSince == nil else { return }
+        pausedSince = now()
+    }
+
+    public func resume() {
+        guard let pausedSince else { return }
+        pausedFor += now().timeIntervalSince(pausedSince)
+        self.pausedSince = nil
+    }
 
     public func stop() {
         guard let url, stoppedAt == nil else { return }
         let seconds = max(0.5, elapsed)
         stoppedAt = seconds
+        pausedSince = nil
         try? Self.writeTone(to: url, seconds: seconds)
     }
 

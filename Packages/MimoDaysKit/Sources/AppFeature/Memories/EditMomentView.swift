@@ -71,7 +71,7 @@ struct EditMomentView: View {
             Button(role: .destructive) { model.removeVoice() } label: { Text("Delete voice note", bundle: .module) }
         }
         .sheet(item: $recording) { recording in
-            VoiceRecordingSheet(recording: recording) { model.addVoice(at: $0.url, recordedAt: $0.startedAt) }
+            VoiceRecordingSheet(recording: recording, canPause: true) { model.addVoice(at: $0.url, recordedAt: $0.startedAt) }
         }
         .sheet(isPresented: $confirmsDelete, onDismiss: {
             // Closes once the sheet has gone, not while it is still on top.

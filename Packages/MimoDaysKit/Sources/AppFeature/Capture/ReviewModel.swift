@@ -399,7 +399,9 @@ final class ReviewModel {
 
     /// An upright still of a photo, or of a video at `seconds`.
     nonisolated static func still(_ url: URL, maxPixelSize: Int, at seconds: TimeInterval) async -> UIImage? {
-        if let image = await ImageDecoding.thumbnail(url, maxPixelSize: maxPixelSize) {
+        // Decoded now, on the decoding queue: a lazy image would be decoded wherever it is first drawn or encoded,
+        // e.g. on the main thread writing a thumbnail, where the simulator's software HEIC decoder hung (CI 2026-12-04).
+        if let image = await ImageDecoding.thumbnail(url, maxPixelSize: maxPixelSize, cacheImmediately: true) {
             return UIImage(cgImage: image)
         }
         let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))

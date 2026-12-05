@@ -84,7 +84,13 @@ struct BackupTests {
         word.rotation = -12
         library.context.insert(word)
         let confetti = MovieOverlay(project: project, kind: .confetti, start: 0)
+        confetti.momentID = moments[1].id
         library.context.insert(confetti)
+        // TX04: a sticker filmed with a moment.
+        moments[1].pieces = [MoviePlan.Overlay(
+            id: UUID(), kind: .sticker, text: "", sticker: .heart, font: .bold, color: .cream, backing: .outline, start: 0.4, duration: 2,
+            centerX: 0.6, centerY: 0.3, scale: 1.1, rotation: 20
+        )]
         let song = try library.store.store(Data(repeating: 3, count: 2_000), in: .originals, fileExtension: "m4a")
         let track = MovieAudioTrack(kind: .soundtrack, relativePath: song.relativePath, gain: 0.8)
         track.name = "Song"
@@ -204,6 +210,8 @@ struct BackupTests {
         #expect(project.orderedClips[2].cameraLayout == .sideBySide)
         #expect(project.textCards.map(\.text) == ["The end"])
         #expect(project.overlays.count == 2 && project.overlays.contains { $0.text == "Hooray" && $0.rotation == -12 && $0.backing == .plate })
+        #expect(project.overlays.contains { $0.kind == .confetti && $0.momentID != nil })
+        #expect(try newPhone.context.fetch(FetchDescriptor<Moment>()).flatMap(\.pieces).map(\.sticker) == [.heart])
         #expect(try newPhone.context.fetch(FetchDescriptor<Moment>()).filter { $0.captureFormat == .square }.count == 1)
         #expect(project.status == .rendered)
         #expect(newPhone.store.fileExists(try #require(project.render).relativePath))

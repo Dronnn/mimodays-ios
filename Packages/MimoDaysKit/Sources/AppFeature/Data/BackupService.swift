@@ -364,6 +364,7 @@ struct BackupService {
                 new.centerY = overlay.centerY
                 new.scale = overlay.scale
                 new.rotation = overlay.rotation
+                new.momentID = overlay.momentID
                 context.insert(new)
             }
             for track in record.audioTracks {

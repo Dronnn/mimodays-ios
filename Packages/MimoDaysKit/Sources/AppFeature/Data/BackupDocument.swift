@@ -79,6 +79,8 @@ struct BackupDocument: Codable, Equatable {
         var isInVault: Bool?
         var repeatOf: UUID?
         var mood: String?
+        /// N20/N26 (TX04): the pieces placed on the camera, as the moment keeps them; missing when none.
+        var pieces: Data?
 
         /// Every file the moment needs.
         var paths: [String] { media.map(\.path) + voiceNotes.map(\.path) }
@@ -229,6 +231,8 @@ struct BackupDocument: Codable, Equatable {
         var centerY: Double
         var scale: Double
         var rotation: Double
+        /// Placed on the camera: the moment whose clip it rides with.
+        var momentID: UUID?
     }
 
     struct AudioTrackRecord: Codable, Equatable {
@@ -281,6 +285,7 @@ extension BackupDocument.MomentRecord {
         isInVault = moment.isInVault ? true : nil
         repeatOf = moment.repeatOfMomentID
         mood = moment.moodRaw
+        pieces = moment.piecesData
         createdAt = moment.createdAt
         modifiedAt = moment.modifiedAt
         media = moment.media.sorted { $0.roleRaw < $1.roleRaw }.map {
@@ -318,6 +323,7 @@ extension BackupDocument.MomentRecord {
         moment.isLocked = isLocked ?? false
         moment.isInVault = isInVault ?? false
         moment.repeatOfMomentID = repeatOf
+        moment.piecesData = pieces
         moment.moodRaw = mood
         moment.modifiedAt = modifiedAt
         moment.media = media.map {
@@ -400,7 +406,7 @@ extension BackupDocument.MovieRecord {
             .init(
                 id: $0.id, kind: $0.kindRaw, text: $0.text, sticker: $0.stickerRaw, font: $0.fontRaw, color: $0.colorRaw,
                 backing: $0.backingRaw, start: $0.start, duration: $0.duration, centerX: $0.centerX, centerY: $0.centerY,
-                scale: $0.scale, rotation: $0.rotation
+                scale: $0.scale, rotation: $0.rotation, momentID: $0.momentID
             )
         }
         audioTracks = project.audioTracks.map {

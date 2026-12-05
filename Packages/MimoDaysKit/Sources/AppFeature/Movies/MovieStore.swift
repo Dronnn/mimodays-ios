@@ -42,6 +42,7 @@ struct MovieStore {
             let clip = MovieClip(project: project, moment: moment, position: position)
             clip.transition = defaults.transition
             context.insert(clip)
+            Self.adoptPieces(of: moment, into: project, in: context)
         }
         try save()
         return project
@@ -233,6 +234,28 @@ struct MovieStore {
     }
 }
 
+extension MovieStore {
+    /// TX04: the words, stickers and effects a moment was filmed with come into a movie with its clip, to be changed
+    /// there like any other; they ride with the clip wherever it goes. Once per moment: one already there stays as it is.
+    static func adoptPieces(of moment: Moment, into project: MovieProject, in context: ModelContext) {
+        guard !project.overlays.contains(where: { $0.momentID == moment.id }) else { return }
+        for piece in moment.pieces {
+            let overlay = MovieOverlay(project: project, kind: piece.kind, start: piece.start, duration: piece.duration)
+            overlay.momentID = moment.id
+            overlay.text = piece.text
+            overlay.sticker = piece.sticker
+            overlay.font = piece.font
+            overlay.color = piece.color
+            overlay.backing = piece.backing
+            overlay.centerX = piece.centerX
+            overlay.centerY = piece.centerY
+            overlay.scale = piece.scale
+            overlay.rotation = piece.rotation
+            context.insert(overlay)
+        }
+    }
+}
+
 extension MovieOverlay {
     /// The same piece in another project (Duplicate, Undo): every setting, a new identity.
     func copy(into project: MovieProject, id: UUID = UUID()) -> MovieOverlay {
@@ -246,6 +269,7 @@ extension MovieOverlay {
         new.centerY = centerY
         new.scale = scale
         new.rotation = rotation
+        new.momentID = momentID
         return new
     }
 }

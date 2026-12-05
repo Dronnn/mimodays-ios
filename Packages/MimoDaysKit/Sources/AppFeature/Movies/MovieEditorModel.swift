@@ -94,6 +94,7 @@ final class MovieEditorModel {
         var centerY: Double
         var scale: Double
         var rotation: Double
+        var momentID: UUID?
     }
 
     /// The whole project's edit decisions at one moment.
@@ -356,11 +357,17 @@ final class MovieEditorModel {
               let moment = try? library.context.fetch(FetchDescriptor<Moment>(predicate: #Predicate { $0.id == momentID })).first
         else { return }
         edit {
+            // The pieces filmed with the moment that goes leave with it (unless another clip of it stays); the new
+            // one's come in.
+            if let old = clip.moment?.id, !project.clips.contains(where: { $0 !== clip && $0.moment?.id == old }) {
+                for overlay in project.overlays where overlay.momentID == old { library.context.delete(overlay) }
+            }
             clip.moment = moment
             clip.trimStart = nil
             clip.trimEnd = nil
             clip.crop = nil
             clip.selfiePlacement = nil
+            MovieStore.adoptPieces(of: moment, into: project, in: library.context)
         }
     }
 
@@ -792,10 +799,15 @@ final class MovieEditorModel {
     /// The shortest a piece can be trimmed to.
     static let shortestOverlay = 0.5
 
-    /// In the order they start.
+    /// The pieces that play, in the order they start in the movie (a moment's own where its clip is).
     var overlays: [MovieOverlay] {
-        project.overlays.sorted { ($0.start, $0.id.uuidString) < ($1.start, $1.id.uuidString) }
+        project.overlays.compactMap { overlay in placed(overlay).map { (overlay, $0) } }
+            .sorted { ($0.1.start, $0.0.id.uuidString) < ($1.1.start, $1.0.id.uuidString) }
+            .map(\.0)
     }
+
+    /// A piece on the movie's time: a moment's own (TX04) where its clip plays. Nil when it doesn't play.
+    func placed(_ overlay: MovieOverlay) -> MoviePlan.Overlay? { plan.place(MoviePlan.Overlay(overlay)) }
 
     private(set) var selectedOverlayID: UUID?
     var selectedOverlay: MovieOverlay? { project.overlays.first { $0.id == selectedOverlayID } }
@@ -897,6 +909,8 @@ final class MovieEditorModel {
     /// While its bar moves or its ends are dragged: its seconds, inside the movie, at least half a second long.
     func timeOverlay(start: Double, duration length: Double) {
         guard let overlay = selectedOverlay else { return }
+        // Moved in time, a piece filmed on the camera keeps to the movie's time from then on.
+        overlay.momentID = nil
         let length = min(max(length, shortest), duration)
         overlay.start = min(max(start, 0), max(0, duration - length))
         overlay.duration = length
@@ -1124,7 +1138,7 @@ extension MovieEditorModel.OverlayState {
         self.init(
             id: overlay.id, kind: overlay.kind, text: overlay.text, sticker: overlay.sticker, font: overlay.font, color: overlay.color,
             backing: overlay.backing, start: overlay.start, duration: overlay.duration, centerX: overlay.centerX, centerY: overlay.centerY,
-            scale: overlay.scale, rotation: overlay.rotation
+            scale: overlay.scale, rotation: overlay.rotation, momentID: overlay.momentID
         )
     }
 
@@ -1140,5 +1154,6 @@ extension MovieEditorModel.OverlayState {
         overlay.centerY = centerY
         overlay.scale = scale
         overlay.rotation = rotation
+        overlay.momentID = momentID
     }
 }

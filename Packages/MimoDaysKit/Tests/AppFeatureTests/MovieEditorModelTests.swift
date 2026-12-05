@@ -167,6 +167,67 @@ struct MovieEditorModelTests {
         #expect(model.plan.overlays.count == 2)
     }
 
+    // MARK: TX04: pieces filmed on the camera
+
+    private func piece(_ kind: OverlayKind, start: Double, duration: Double) -> MoviePlan.Overlay {
+        MoviePlan.Overlay(
+            id: UUID(), kind: kind, text: kind == .text ? "Hi" : "", sticker: kind == .sticker ? .star : nil, font: .bold, color: .sun,
+            backing: .outline, start: start, duration: duration, centerX: 0.3, centerY: 0.6, scale: 1.2, rotation: 10
+        )
+    }
+
+    private func moment(_ id: UUID) throws -> Moment {
+        try #require(try context.fetch(FetchDescriptor<Moment>(predicate: #Predicate { $0.id == id })).first)
+    }
+
+    @Test func aMomentsPiecesComeIntoTheMovieAndRideWithItsClip() async throws {
+        let ids = try await save(4)
+        try moment(ids[2]).pieces = [piece(.sticker, start: 0, duration: 99)]
+        let model = try editor(ids)
+        let overlay = try #require(model.project.overlays.first)
+        #expect(overlay.momentID == ids[2] && overlay.sticker == .star && overlay.scale == 1.2)
+        let placed = try #require(model.plan.placedOverlays.first)
+        #expect(placed.start == model.starts[2] && abs(placed.end - (model.starts[2] + model.plan.clips[2].duration)) < 0.001)
+        model.move(from: 2, to: 0)
+        #expect(model.plan.placedOverlays.first?.start == 0)
+        #expect(model.overlays.map(\.id) == [overlay.id])
+    }
+
+    @Test func aMomentsPiecesComeOnceAndGoWhenItsClipIsReplaced() async throws {
+        let ids = try await save(4)
+        try moment(ids[1]).pieces = [piece(.text, start: 0, duration: 99), piece(.confetti, start: 0, duration: 99)]
+        try moment(ids[3]).pieces = [piece(.fireworks, start: 0, duration: 99)]
+        let project = try movies.create(
+            title: "Twice", source: MovieSourceRule(kind: .selection, momentIDs: ids), length: .full, aspectRatio: .portrait9x16, fit: .fill,
+            momentIDs: [ids[0], ids[1], ids[1]]
+        )
+        #expect(project.overlays.count == 2)
+        let model = MovieEditorModel(project: project, library: library, clock: clock)
+        model.select(1)
+        model.replace(with: ids[3])
+        // Another clip of the moment stays: its pieces stay; the new moment's come in.
+        #expect(Set(model.project.overlays.map(\.kind)) == [.text, .confetti, .fireworks])
+        model.select(2)
+        model.replace(with: ids[2])
+        #expect(model.project.overlays.map(\.kind) == [.fireworks])
+        model.undo()
+        #expect(model.project.overlays.count == 3)
+    }
+
+    @Test func movingAFilmedPieceInTimeKeepsItWhereItWasPut() async throws {
+        let ids = try await save(3)
+        try moment(ids[1]).pieces = [piece(.sticker, start: 0, duration: 99)]
+        let model = try editor(ids)
+        let overlay = try #require(model.project.overlays.first)
+        model.selectOverlay(overlay.id)
+        model.beginOverlayChange()
+        model.timeOverlay(start: 0.5, duration: 1)
+        model.endOverlayChange()
+        #expect(overlay.momentID == nil && overlay.start == 0.5)
+        model.undo()
+        #expect(model.project.overlays.first?.momentID == ids[1])
+    }
+
     @Test func theLastClipCantBeRemoved() async throws {
         let ids = try await save(1)
         let model = try editor(ids)

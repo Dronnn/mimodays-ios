@@ -401,8 +401,9 @@ struct MovieTimeline: View {
         let overlays = model.overlays
         // As drawn (at least 34 points wide), in the order they start: each in the first row where it overlaps nothing.
         let bars = overlays.map { overlay in
-            let start = x(at: overlay.start, widths)
-            return (start: start, width: max(x(at: overlay.start + overlay.duration, widths) - start, 34))
+            let time = model.placed(overlay) ?? MoviePlan.Overlay(overlay)
+            let start = x(at: time.start, widths)
+            return (start: start, width: max(x(at: time.end, widths) - start, 34), time: time)
         }
         let rows = Self.rows(bars.map { ($0.start, $0.start + $0.width) })
         let height = Self.laneHeight * (Self.lanes - 2)
@@ -495,7 +496,8 @@ struct MovieTimeline: View {
                     .updating($timing) { drag, from, _ in
                         if from == nil {
                             model.beginOverlayChange()
-                            from = Timing(id: overlay.id, start: overlay.start, length: overlay.duration)
+                            let time = model.placed(overlay) ?? MoviePlan.Overlay(overlay)
+                            from = Timing(id: overlay.id, start: time.start, length: time.duration)
                         }
                         guard let from else { return }
                         // From where that end was, by as far as the finger went: no jump on the first move.
@@ -523,7 +525,8 @@ struct MovieTimeline: View {
                 if from == nil {
                     model.selectOverlay(overlay.id)
                     model.beginOverlayChange()
-                    from = Timing(id: overlay.id, start: overlay.start, length: overlay.duration)
+                    let time = model.placed(overlay) ?? MoviePlan.Overlay(overlay)
+                            from = Timing(id: overlay.id, start: time.start, length: time.duration)
                 }
                 guard let from else { return }
                 model.timeOverlay(start: time(at: x(at: from.start, widths) + drag.translation.width, widths), duration: from.length)

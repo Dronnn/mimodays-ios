@@ -76,6 +76,8 @@ enum MovieComposer {
         var cursor = CMTime.zero
         // The title opens the first clip; a text card before it speaks for itself.
         let titled = plan.clips.firstIndex { !$0.isCard }
+        // N20/N26: every piece on the movie's time, a moment's own where its clip plays.
+        let placed = plan.placedOverlays
         for (index, clip) in plan.clips.enumerated() {
             // A newer edit cancels this build: stop before reading the rest of the timeline (rev-library).
             try Task.checkCancellation()
@@ -170,7 +172,7 @@ enum MovieComposer {
                 timeRange: range, clip: clip, index: index, video: video, canvas: renderSize, fit: plan.fit,
                 fadeIn: index > 0 && clip.transition == .fade, fadeOut: next?.transition == .fade, title: index == titled ? plan.title : nil,
                 card: cards[index], lead: clip.lead, backdrop: lead == nil ? nil : cards[index - 1], typefaces: typefaces,
-                overlays: plan.overlays.filter { $0.start < (range.start + range.duration).seconds && $0.end > range.start.seconds }
+                overlays: placed.filter { $0.start < (range.start + range.duration).seconds && $0.end > range.start.seconds }
             ))
             cursor = cursor + length
         }

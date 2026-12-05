@@ -94,7 +94,7 @@ struct OverlayHandle: View {
 
     var body: some View {
         let piece = MoviePlan.Overlay(overlay)
-        let shows = !model.isPlaying || piece.isShown(at: model.time)
+        let shows = !model.isPlaying || (model.placed(overlay)?.isShown(at: model.time) ?? false)
         PieceHandle(piece: piece, size: size, isShown: shows, isEditing: !model.isPlaying) { placement in
             // One Undo step for the whole gesture.
             model.beginOverlayChange()

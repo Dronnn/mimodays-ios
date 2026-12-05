@@ -63,6 +63,11 @@ struct MoviePlan: Sendable, Equatable {
             if case .card = media { true } else { false }
         }
 
+        /// Where in its moment's video the clip starts (a photo's or card's: 0).
+        var mediaStart: Double {
+            if case let .video(start, _, _) = media { start } else { 0 }
+        }
+
         /// U53: seconds of sound before the picture, never more than half the item.
         var lead: Double? {
             guard transition == .atmosphere else { return nil }
@@ -83,8 +88,9 @@ struct MoviePlan: Sendable, Equatable {
         var recordedOver: Set<UUID>?
     }
 
-    /// N20/N26: a word, a sticker, confetti or fireworks over the picture, at its own time in the movie.
-    struct Overlay: Sendable, Hashable, Identifiable {
+    /// N20/N26: a word, a sticker, confetti or fireworks over the picture, at its own time in the movie. Also a
+    /// moment's own (TX04), kept with it as JSON, its seconds counted from the moment's video start.
+    struct Overlay: Sendable, Hashable, Identifiable, Codable {
         var id: UUID
         var kind: OverlayKind
         var text: String
@@ -100,6 +106,8 @@ struct MoviePlan: Sendable, Equatable {
         var scale: Double
         /// Degrees, clockwise.
         var rotation: Double
+        /// Placed on the camera: the moment whose clip it rides with, `start` counted from that moment's video start.
+        var momentID: UUID?
 
         var end: Double { start + duration }
 
@@ -119,8 +127,43 @@ struct MoviePlan: Sendable, Equatable {
     var voiceNoteLevel: Double
     /// N29: every music piece and voice-over, in the order they start; all of them play, none replaces another.
     var music: [Music] = []
-    /// N20/N26, in the order they start: a later one is drawn over an earlier one.
+    /// N20/N26, in the order they start: a later one is drawn over an earlier one. A moment's (`momentID`) count from
+    /// its video's start: `placedOverlays` puts them on the movie's time.
     var overlays: [Overlay] = []
+
+    /// Every piece on the movie's time, in the order they start. A moment's own plays where its clip is, over the part
+    /// of it the clip shows; one whose clip isn't in the movie, or whose seconds were trimmed away, doesn't play.
+    var placedOverlays: [Overlay] {
+        let starts = momentStarts
+        return overlays.compactMap { Self.place($0, starts) }.sorted { ($0.start, $0.id.uuidString) < ($1.start, $1.id.uuidString) }
+    }
+
+    /// One piece on the movie's time; nil when it doesn't play.
+    func place(_ overlay: Overlay) -> Overlay? { Self.place(overlay, momentStarts) }
+
+    /// Where each moment's first clip starts in the movie.
+    private var momentStarts: [UUID: (start: Double, clip: Clip)] {
+        var starts: [UUID: (start: Double, clip: Clip)] = [:]
+        var cursor = 0.0
+        for clip in clips {
+            if !clip.isCard, starts[clip.momentID] == nil { starts[clip.momentID] = (cursor, clip) }
+            cursor += clip.duration
+        }
+        return starts
+    }
+
+    private static func place(_ overlay: Overlay, _ starts: [UUID: (start: Double, clip: Clip)]) -> Overlay? {
+        guard let momentID = overlay.momentID else { return overlay }
+        guard let (start, clip) = starts[momentID] else { return nil }
+        var placed = overlay
+        let from = max(overlay.start - clip.mediaStart, 0)
+        let to = min(overlay.end - clip.mediaStart, clip.duration)
+        guard to - from > 0.05 else { return nil }
+        placed.start = start + from
+        placed.duration = to - from
+        placed.momentID = nil
+        return placed
+    }
 
     var duration: Double { clips.reduce(0) { $0 + $1.duration } }
 
@@ -346,7 +389,16 @@ extension MoviePlan.Overlay {
         self.init(
             id: overlay.id, kind: overlay.kind, text: overlay.text, sticker: overlay.sticker, font: overlay.font, color: overlay.color,
             backing: overlay.backing, start: overlay.start, duration: overlay.duration, centerX: overlay.centerX, centerY: overlay.centerY,
-            scale: overlay.scale, rotation: overlay.rotation
+            scale: overlay.scale, rotation: overlay.rotation, momentID: overlay.momentID
         )
+    }
+}
+
+extension Moment {
+    /// TX04: the pieces placed on the camera, their seconds from the video's start (a photo's: from 0, as long as it
+    /// shows). Empty: none.
+    var pieces: [MoviePlan.Overlay] {
+        get { piecesData.flatMap { try? JSONDecoder().decode([MoviePlan.Overlay].self, from: $0) } ?? [] }
+        set { piecesData = newValue.isEmpty ? nil : try? JSONEncoder().encode(newValue) }
     }
 }

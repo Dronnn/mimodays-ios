@@ -4,7 +4,8 @@ import SwiftData
 // Enums are stored as raw strings (`…Raw`) so they work in #Predicate; typed accessors wrap them.
 // Media lives in files; models keep paths relative to the media store root, never blobs.
 // 1.0.9: V6 plus N20/N26's pieces over a movie's picture: MovieOverlay (a word, a sticker, confetti, fireworks) and
-// MovieProject.overlays. A lightweight stage moves a V6 store here.
+// MovieProject.overlays; the ones placed on the camera kept with their moment (Moment.piecesData) and riding with its
+// clip in a movie (MovieOverlay.momentID). A lightweight stage moves a V6 store here.
 
 public enum SchemaV7: VersionedSchema {
     public static let versionIdentifier = Schema.Version(7, 0, 0)
@@ -59,6 +60,9 @@ public enum SchemaV7: VersionedSchema {
         public var splitFromMomentID: UUID?
         /// N2: the selfie window the moment had while it held both cameras, back with them on Restore.
         public var splitLayout: PiPLayout?
+        /// N20/N26 (TX04): the words, stickers, confetti and fireworks placed on the camera, as JSON; their seconds count
+        /// from the start of the moment's video. Nil: none.
+        public var piecesData: Data?
 
         @Relationship(deleteRule: .cascade, inverse: \MomentMedia.moment) public var media: [MomentMedia] = []
         @Relationship(deleteRule: .cascade, inverse: \MomentVoiceNote.moment) public var voiceNotes: [MomentVoiceNote] = []
@@ -537,6 +541,9 @@ public enum SchemaV7: VersionedSchema {
         public var scale: Double = 1
         /// Degrees, clockwise.
         public var rotation: Double = 0
+        /// Placed on the camera: the moment whose clip it rides with; `start` counts from that moment's video start.
+        /// Nil: placed in the editor, `start` counts from the movie's start.
+        public var momentID: UUID?
         public var project: MovieProject?
 
         public init(id: UUID = UUID(), project: MovieProject, kind: OverlayKind, start: Double, duration: Double = 3) {

@@ -357,7 +357,8 @@ final class CameraModel {
     }
 
     func toggleSelfie() {
-        guard canToggleSelfie, !isRecording else { return }
+        // N30: switched off in the settings, the selfie camera stays off until it's switched on there.
+        guard canToggleSelfie, settings.usesSelfie, !isRecording else { return }
         showsSelfie.toggle()
     }
 

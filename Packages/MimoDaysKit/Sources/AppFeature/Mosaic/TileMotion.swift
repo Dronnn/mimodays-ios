@@ -304,7 +304,8 @@ struct TilePreview: View {
         ZStack {
             Color(hex: 0xC9B8AA)
             if let image = still ?? picture { Image(uiImage: image).filling() }
-            TileLoop(id: id, still: still, library: library)
+            // The Mosaic's tiles draw their window themselves: the composed picture lays it over the stream here.
+            TileLoop(id: id, still: still ?? picture, library: library)
         }
         .frame(width: width, height: width / aspect)
         .clipShape(MemoryCardOutline())

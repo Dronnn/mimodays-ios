@@ -157,7 +157,8 @@ struct PlayerLayerView: UIViewRepresentable {
         func fadeInWhenReady() {
             guard !playerLayer.isReadyForDisplay else { return }
             playerLayer.opacity = 0
-            readiness = playerLayer.observe(\.isReadyForDisplay, options: [.new]) { [weak self] layer, _ in
+            // `.initial` too: ready between the check and the observer still fades in.
+            readiness = playerLayer.observe(\.isReadyForDisplay, options: [.initial, .new]) { [weak self] layer, _ in
                 guard layer.isReadyForDisplay else { return }
                 DispatchQueue.main.async {
                     guard let self, self.playerLayer.opacity == 0 else { return }

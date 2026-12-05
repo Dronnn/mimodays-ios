@@ -233,8 +233,8 @@ struct CameraView: View {
                     icon: .glyphPiP, label: Text("Selfie window", bundle: .module), id: "camera.selfie",
                     isOn: model.selfiePosition != nil
                 ) { model.toggleSelfie() }
-                    .disabled(!model.canToggleSelfie)
-                    .opacity(model.canToggleSelfie ? 1 : 0.4)
+                    .disabled(!model.canToggleSelfie || !model.settings.usesSelfie)
+                    .opacity(model.canToggleSelfie && model.settings.usesSelfie ? 1 : 0.4)
             }
         }
         .turned(chrome.button(.middle), turn, direction: direction)
@@ -777,6 +777,8 @@ struct CameraPreview: UIViewRepresentable {
             started = NotificationCenter.default.addObserver(forName: AVCaptureSession.didStartRunningNotification, object: session, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.fadeIn(after: 0.12) }
             }
+            // Started between the check and the observer: it would never say so.
+            if session.isRunning { fadeIn(after: 0.12) }
             // Started meanwhile, or never says so: the picture shows anyway.
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.fadeIn(after: 0) }
         }

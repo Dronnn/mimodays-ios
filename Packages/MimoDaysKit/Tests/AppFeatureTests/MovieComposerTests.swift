@@ -709,5 +709,10 @@ struct MovieVoiceAnchorTests {
         // A voice starts and stops at its level; one starting under the second clip takes that clip's.
         let voice = MovieComposer.trackLevels(clips, gain: 1, fades: false, over: CMTimeRange(start: t(5), duration: t(7)))
         #expect(voice.map(\.volume) == [0.2, 1])
+        // The last clip starts inside the fade-out after a muted one: it's heard, then fades from its own level.
+        let late = [MovieComposer.Level(at: t(0), volume: 0), MovieComposer.Level(at: t(11), volume: 1)]
+        let end = MovieComposer.trackLevels(late, gain: 1, fades: true, over: CMTimeRange(start: .zero, duration: t(12)))
+        #expect(end.map(\.volume) == [0, 0, 1, 0])
+        #expect(end.map(\.at.seconds) == [0, 0, 11, 11.15])
     }
 }

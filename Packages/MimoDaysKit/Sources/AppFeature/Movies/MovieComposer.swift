@@ -229,10 +229,16 @@ enum MovieComposer {
         let first = clips.last { $0.at <= ramp.start }?.volume ?? clips.first?.volume ?? 1
         var levels = fades ? [Level(at: ramp.start, volume: 0)] : []
         levels.append(Level(at: ramp.start, volume: gain * first, glide: fade.seconds))
-        for clip in clips where clip.at > ramp.start && clip.at < fadeOut {
+        // A clip starting inside the fade-out is heard at its own level first: the fade starts a glide after it, from
+        // there (a muted clip before it no longer silences it).
+        var fadeStart = fadeOut
+        if fades, let last = clips.map(\.at).filter({ $0 > ramp.start && $0 < ramp.end }).max(), last >= fadeOut {
+            fadeStart = CMTimeMinimum(last + time(volumeGlide), ramp.end)
+        }
+        for clip in clips where clip.at > ramp.start && clip.at < (fades ? fadeStart : ramp.end) {
             levels.append(Level(at: clip.at, volume: gain * clip.volume, glide: clip.glide))
         }
-        if fades { levels.append(Level(at: fadeOut, volume: 0, glide: fade.seconds)) }
+        if fades { levels.append(Level(at: fadeStart, volume: 0, glide: (ramp.end - fadeStart).seconds)) }
         return levels
     }
 

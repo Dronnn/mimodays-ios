@@ -108,6 +108,8 @@ struct MovieStore {
             new.transition = clip.transition
             new.clipAudio = clip.clipAudio
             new.clipVolume = clip.clipVolume
+            new.voiceNoteVolume = clip.voiceNoteVolume
+            new.trackVolume = clip.trackVolume
             new.includesVoiceNote = clip.includesVoiceNote
             new.cameraLayout = clip.cameraLayout
             new.pipFrame = clip.pipFrame

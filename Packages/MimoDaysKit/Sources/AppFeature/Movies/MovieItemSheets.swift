@@ -133,20 +133,7 @@ struct ClipSheet: View {
                 .tint(ColorToken.actionCoral.color)
                 .accessibilityIdentifier("clip.sound")
             if clip?.clipAudio != .muted {
-                HStack {
-                    rowTitle(Text("Volume", bundle: .module))
-                    Spacer()
-                    Text(clip?.clipVolume ?? 1, format: .percent.precision(.fractionLength(0)))
-                        .textStyle(TextStyle(.body, size: 14, weight: 600, relativeTo: .footnote))
-                        .foregroundStyle(ColorToken.textSecondary.color)
-                }
-                .padding(.top, 10)
-                LevelSlider(value: Binding(get: { clip?.clipVolume ?? 1 }, set: model.setClipVolume)) { changing in
-                    if changing { model.beginLevelChange() } else { model.endLevelChange() }
-                }
-                .padding(.top, 8)
-                .accessibilityLabel(Text("Volume", bundle: .module))
-                .accessibilityIdentifier("clip.volume")
+                level(Text("Volume", bundle: .module), clip?.clipVolume ?? 1, set: model.setClipVolume, id: "clip.volume")
             }
         }
         if let note = model.selectedVoiceNote {
@@ -158,6 +145,37 @@ struct ClipSheet: View {
             .accessibilityIdentifier("clip.voice")
             footnote(Text("Plays over this clip · \(MovieEditorView.clock(note.duration)) · clip sound dips while it plays", bundle: .module))
                 .padding(.top, 4)
+            // N29: each clip's own level of its voice comment.
+            if clip?.includesVoiceNote == true {
+                level(Text("Volume", bundle: .module), clip?.voiceNoteVolume ?? 1, set: model.setClipVoiceVolume, id: "clip.voiceVolume")
+            }
+        }
+        // N29: the music or voice-over under this clip, louder or quieter than under the others; it glides between.
+        if let track = model.track {
+            level(
+                track.kind == .soundtrack ? Text("Music", bundle: .module) : Text("Your voice", bundle: .module),
+                clip?.trackVolume ?? 1, set: model.setClipTrackVolume, id: "clip.trackVolume"
+            )
+            .padding(.top, 4)
+        }
+    }
+
+    private func level(_ title: Text, _ value: Double, set: @escaping (Double) -> Void, id: String) -> some View {
+        VStack(spacing: 0) {
+            HStack {
+                rowTitle(title)
+                Spacer()
+                Text(value, format: .percent.precision(.fractionLength(0)))
+                    .textStyle(TextStyle(.body, size: 14, weight: 600, relativeTo: .footnote))
+                    .foregroundStyle(ColorToken.textSecondary.color)
+            }
+            .padding(.top, 10)
+            LevelSlider(value: Binding(get: { value }, set: set)) { changing in
+                if changing { model.beginLevelChange() } else { model.endLevelChange() }
+            }
+            .padding(.top, 8)
+            .accessibilityLabel(title)
+            .accessibilityIdentifier(id)
         }
     }
 }

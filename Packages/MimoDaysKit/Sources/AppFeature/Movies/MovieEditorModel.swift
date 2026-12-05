@@ -61,6 +61,8 @@ final class MovieEditorModel {
         var cameraLayout: ClipCameraLayout?
         var pipFrame: PiPLayout?
         var atmosphere: MovieAtmosphere?
+        var voiceNoteVolume: Double
+        var trackVolume: Double
     }
 
     /// One text card, as Undo puts it back.
@@ -402,6 +404,9 @@ final class MovieEditorModel {
 
     /// While the slider moves; `beginLevelChange` and `endLevelChange` make it one Undo step.
     func setClipVolume(_ volume: Double) { selectedClip?.clipVolume = min(max(volume, 0), 1) }
+    /// N29: the selected clip's voice comment, and the music or voice-over under it.
+    func setClipVoiceVolume(_ volume: Double) { selectedClip?.voiceNoteVolume = min(max(volume, 0), 1) }
+    func setClipTrackVolume(_ volume: Double) { selectedClip?.trackVolume = min(max(volume, 0), 1) }
 
     func setIncludesVoiceNote(_ on: Bool) {
         guard let clip = selectedClip, clip.includesVoiceNote != on else { return }
@@ -739,7 +744,8 @@ final class MovieEditorModel {
                         momentID: $0.id, position: clip.position, trimStart: clip.trimStart, trimEnd: clip.trimEnd, crop: clip.crop,
                         selfiePlacement: clip.selfiePlacement, transition: clip.transition, clipAudio: clip.clipAudio,
                         clipVolume: clip.clipVolume, includesVoiceNote: clip.includesVoiceNote, cameraLayout: clip.cameraLayout,
-                        pipFrame: clip.pipFrame, atmosphere: clip.atmosphere
+                        pipFrame: clip.pipFrame, atmosphere: clip.atmosphere, voiceNoteVolume: clip.voiceNoteVolume,
+                        trackVolume: clip.trackVolume
                     )
                 }
             },
@@ -777,6 +783,8 @@ final class MovieEditorModel {
                 clip.transition = state.transition
                 clip.clipAudio = state.clipAudio
                 clip.clipVolume = state.clipVolume
+                clip.voiceNoteVolume = state.voiceNoteVolume
+                clip.trackVolume = state.trackVolume
                 clip.includesVoiceNote = state.includesVoiceNote
                 clip.cameraLayout = state.cameraLayout
                 clip.pipFrame = state.pipFrame

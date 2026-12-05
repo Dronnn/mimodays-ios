@@ -692,4 +692,22 @@ struct MovieVoiceAnchorTests {
     @Test func musicAndOlderVoicesStayPut() {
         #expect(plan(voiceAt: 6, recordedOver: nil).leavingOut([a, b]).music?.start == 6)
     }
+
+    /// N29: music loud under the first clip, quiet under the second, loud again under the third: it fades in from
+    /// silence, glides between the clips' levels and fades out.
+    @Test func musicFollowsEachClipsLevel() {
+        let t = { (s: Double) in CMTime(seconds: s, preferredTimescale: 600) }
+        let clips = [
+            MovieComposer.Level(at: t(0), volume: 1, glide: MovieComposer.trackGlide),
+            MovieComposer.Level(at: t(4), volume: 0.2, glide: MovieComposer.trackGlide),
+            MovieComposer.Level(at: t(8), volume: 1, glide: MovieComposer.trackGlide),
+        ]
+        let levels = MovieComposer.trackLevels(clips, gain: 0.5, fades: true, over: CMTimeRange(start: .zero, duration: t(12)))
+        #expect(levels.map(\.at.seconds) == [0, 0, 4, 8, 10.5])
+        #expect(levels.map(\.volume) == [0, 0.5, 0.1, 0.5, 0])
+        #expect(levels[2].glide == MovieComposer.trackGlide && levels[4].glide == MovieComposer.musicFadeSeconds)
+        // A voice starts and stops at its level; one starting under the second clip takes that clip's.
+        let voice = MovieComposer.trackLevels(clips, gain: 1, fades: false, over: CMTimeRange(start: t(5), duration: t(7)))
+        #expect(voice.map(\.volume) == [0.2, 1])
+    }
 }

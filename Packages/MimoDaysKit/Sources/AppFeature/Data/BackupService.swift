@@ -331,6 +331,8 @@ struct BackupService {
                 new.transitionRaw = clip.transition
                 new.clipAudioRaw = clip.clipAudio
                 new.clipVolume = clip.clipVolume
+                new.voiceNoteVolume = clip.voiceNoteVolume ?? 1
+                new.trackVolume = clip.trackVolume ?? 1
                 new.includesVoiceNote = clip.includesVoiceNote
                 new.cameraLayoutRaw = clip.cameraLayout
                 new.pipFrame = clip.pipFrame

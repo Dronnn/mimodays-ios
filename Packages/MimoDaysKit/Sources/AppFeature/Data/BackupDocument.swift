@@ -194,6 +194,9 @@ struct BackupDocument: Codable, Equatable {
         var cameraLayout: String?
         var pipFrame: PiPLayout?
         var atmosphere: MovieAtmosphere?
+        /// N29; nil in backups from before 1.0.9.
+        var voiceNoteVolume: Double?
+        var trackVolume: Double?
     }
 
     struct TextCardRecord: Codable, Equatable {
@@ -360,7 +363,8 @@ extension BackupDocument.MovieRecord {
                 momentID: moment.id, position: clip.position, trimStart: clip.trimStart, trimEnd: clip.trimEnd, crop: clip.crop,
                 selfiePlacement: clip.selfiePlacementRaw, transition: clip.transitionRaw, clipAudio: clip.clipAudioRaw,
                 clipVolume: clip.clipVolume, includesVoiceNote: clip.includesVoiceNote, cameraLayout: clip.cameraLayoutRaw,
-                pipFrame: clip.pipFrame, atmosphere: clip.atmosphere
+                pipFrame: clip.pipFrame, atmosphere: clip.atmosphere, voiceNoteVolume: clip.voiceNoteVolume,
+                trackVolume: clip.trackVolume
             )
         }
         textCards = project.textCards.sorted { $0.position < $1.position }.map {

@@ -44,6 +44,8 @@ enum MovieComposer {
     static let voiceDip = 0.3
     /// Volume changes glide this long, so they don't click.
     static let volumeGlide = 0.15
+    /// N29: music or a voice-over changing level from one clip to the next, slow enough to hear as a fade.
+    static let trackGlide = 0.8
     private static let timescale: CMTimeScale = 600
 
     static func compose(_ plan: MoviePlan, renderSize: CGSize) async throws -> Composed {
@@ -65,7 +67,10 @@ enum MovieComposer {
 
         var instructions: [MovieClipInstruction] = []
         /// The clips' sound level over time: (when, volume), in order.
-        var soundLevels: [(CMTime, Double)] = []
+        var soundLevels: [Level] = []
+        // N29: the voice comments' and the track's levels clip by clip.
+        var voiceLevels: [Level] = []
+        var trackLevels: [Level] = []
         var cards: [Int: CardRaster] = [:]
         let pool = CardRaster.Pool()
         var cursor = CMTime.zero
@@ -140,13 +145,15 @@ enum MovieComposer {
                 let edges = Set([cursor, audibleFrom, voiceRange?.start, voiceRange?.end].compactMap(\.self).filter { $0 < cursor + length })
                 for edge in edges.sorted() {
                     let volume = edge < audibleFrom ? 0 : voiceRange.map { $0.containsTime(edge) } == true ? level * voiceDip : level
-                    soundLevels.append((edge, volume))
+                    soundLevels.append(Level(at: edge, volume: volume))
                 }
                 video = .init(
                     mainTrackID: mainTrack.trackID, selfieTrackID: selfieTrackID,
                     mainOrientation: .init(try await source.load(.preferredTransform)), selfieOrientation: selfieOrientation
                 )
             }
+            trackLevels.append(Level(at: cursor, volume: clip.trackVolume, glide: trackGlide))
+            if clip.voiceURL != nil { voiceLevels.append(Level(at: voiceAt, volume: plan.voiceNoteLevel * clip.voiceVolume, glide: 0)) }
             let voiceAsset = clip.voiceURL.map { AVURLAsset(url: $0) }
             if let voiceAsset, let voice = (try? await voiceAsset.loadTracks(withMediaType: .audio))?.first,
                let available = try? await voice.load(.timeRange) {
@@ -194,35 +201,52 @@ enum MovieComposer {
             let parameters = AVMutableAudioMixInputParameters(track: track)
             switch track.trackID {
             case soundTrack.trackID: glide(parameters, through: soundLevels)
-            case voiceTrack.trackID: parameters.setVolume(Float(plan.voiceNoteLevel), at: .zero)
+            case voiceTrack.trackID: glide(parameters, through: voiceLevels)
             default:
                 guard let ramp = musicRamp, let music = plan.music else { break }
-                let gain = music.gain
-                guard music.fades else {
-                    parameters.setVolume(Float(gain), at: .zero)
-                    break
-                }
-                let fade = CMTimeMinimum(time(musicFadeSeconds), CMTimeMultiplyByFloat64(ramp.duration, multiplier: 0.5))
-                parameters.setVolumeRamp(fromStartVolume: 0, toEndVolume: Float(gain), timeRange: CMTimeRange(start: ramp.start, duration: fade))
-                parameters.setVolumeRamp(fromStartVolume: Float(gain), toEndVolume: 0, timeRange: CMTimeRange(start: ramp.end - fade, duration: fade))
+                glide(parameters, through: Self.trackLevels(trackLevels, gain: music.gain, fades: music.fades, over: ramp))
             }
             return parameters
         }
         return Composed(asset: composition, videoComposition: videoComposition, audioMix: audioMix)
     }
 
-    /// Volume steps as short glides; one closer than a glide to the next is set at once.
-    private static func glide(_ parameters: AVMutableAudioMixInputParameters, through levels: [(CMTime, Double)]) {
+    /// A volume from a time on, reached in `glide` seconds.
+    struct Level {
+        var at: CMTime
+        var volume: Double
+        var glide = volumeGlide
+    }
+
+    /// N29: the track at its gain times each clip's level, gliding from clip to clip; music fades in from silence and
+    /// out to it, a voice starts and stops at its level.
+    static func trackLevels(_ clips: [Level], gain: Double, fades: Bool, over ramp: CMTimeRange) -> [Level] {
+        let fade = fades ? CMTimeMinimum(time(musicFadeSeconds), CMTimeMultiplyByFloat64(ramp.duration, multiplier: 0.5)) : .zero
+        let fadeOut = ramp.end - fade
+        // The clip playing when the track starts sets its first level.
+        let first = clips.last { $0.at <= ramp.start }?.volume ?? clips.first?.volume ?? 1
+        var levels = fades ? [Level(at: ramp.start, volume: 0)] : []
+        levels.append(Level(at: ramp.start, volume: gain * first, glide: fade.seconds))
+        for clip in clips where clip.at > ramp.start && clip.at < fadeOut {
+            levels.append(Level(at: clip.at, volume: gain * clip.volume, glide: clip.glide))
+        }
+        if fades { levels.append(Level(at: fadeOut, volume: 0, glide: fade.seconds)) }
+        return levels
+    }
+
+    /// Volume steps as glides; one closer than its glide to the next gets there by then.
+    private static func glide(_ parameters: AVMutableAudioMixInputParameters, through levels: [Level]) {
         var volume: Double?
-        for (index, (at, level)) in levels.enumerated() {
+        for (index, step) in levels.enumerated() {
+            let (at, level) = (step.at, step.volume)
             defer { volume = level }
             guard let from = volume else {
                 parameters.setVolume(Float(level), at: at)
                 continue
             }
             guard from != level else { continue }
-            let next = levels.indices.contains(index + 1) ? levels[index + 1].0 : .positiveInfinity
-            let length = CMTimeMinimum(time(volumeGlide), next - at)
+            let next = levels.indices.contains(index + 1) ? levels[index + 1].at : .positiveInfinity
+            let length = CMTimeMinimum(time(step.glide), next - at)
             if length > .zero {
                 parameters.setVolumeRamp(fromStartVolume: Float(from), toEndVolume: Float(level), timeRange: CMTimeRange(start: at, duration: length))
             } else {

@@ -52,6 +52,10 @@ struct MoviePlan: Sendable, Equatable {
         var soundOn: Bool
         /// U52: this clip's own sound, 0...1, on top of the movie's level.
         var volume: Double = 1
+        /// N29: this clip's voice comment and the movie's music or voice-over under it, 0...1, on top of the movie's
+        /// levels; a change from one clip to the next glides.
+        var voiceVolume: Double = 1
+        var trackVolume: Double = 1
         /// The main picture's upright size in pixels: where the window goes on the stage (U52).
         var pictureSize: CGSize?
 
@@ -195,6 +199,7 @@ struct MoviePlan: Sendable, Equatable {
             transition: clip.transition,
             atmosphere: clip.atmosphere, caption: caption,
             voiceURL: voice, soundOn: clip.clipAudio != .muted, volume: clip.clipVolume,
+            voiceVolume: clip.voiceNoteVolume, trackVolume: clip.trackVolume,
             pictureSize: moment.media.first { $0.relativePath == mainPath }.map { media in
                 // Photos keep their EXIF turn: 5-8 lie on their side.
                 (5...8).contains(media.orientation) && moment.mediaType == .photo && motion == nil

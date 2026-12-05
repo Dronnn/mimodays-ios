@@ -395,6 +395,9 @@ public enum SchemaV4: VersionedSchema {
         public var transitionRaw: String = MovieTransition.cut.rawValue
         public var clipAudioRaw: String
         public var clipVolume: Double
+        /// N29: this clip's voice comment and the movie's music or voice-over under it, 0...1.
+        public var voiceNoteVolume: Double = 1
+        public var trackVolume: Double = 1
         /// F09: the moment's voice note plays over its clip; off for a new clip (see `init`).
         public var includesVoiceNote: Bool = true
         /// U52; nil uses the layout saved with the moment.

@@ -68,6 +68,29 @@ struct MomentLocksTests {
         #expect(MemoryVisibility(context: context).visible([locked, open]).map(\.id) == [open.id])
     }
 
+    /// N31: a locked collection covers its moments everywhere, the ones added later too, until it's unlocked; a
+    /// moment locked on its own stays locked.
+    @Test func aLockedCollectionCoversItsMoments() throws {
+        let first = insert()
+        let ownLock = insert(Self.lateInNewYork.addingTimeInterval(-60))
+        ownLock.isLocked = true
+        let collection = MomentCollection(title: "Italy", sortOrder: 0)
+        context.insert(collection)
+        context.insert(CollectionMembership(collection: collection, moment: first, position: 0))
+        context.insert(CollectionMembership(collection: collection, moment: ownLock, position: 1))
+        try MomentLocks.setCollectionLocked(true, collection, in: context)
+        let later = insert(Self.lateInNewYork.addingTimeInterval(-120))
+        context.insert(CollectionMembership(collection: collection, moment: later, position: 2))
+        try context.save()
+        let locks = MomentLocks(context: context)
+        #expect(locks.isLocked(first) && locks.isLocked(later) && locks.isLockedWithItsCollection(first))
+        #expect(!first.isLocked, "its own lock untouched")
+        #expect(MemoryVisibility(context: context).visible([first, later]).isEmpty)
+        try MomentLocks.setCollectionLocked(false, collection, in: context)
+        let open = MomentLocks(context: context)
+        #expect(!open.isLocked(first) && !open.isLocked(later) && open.isLocked(ownLock))
+    }
+
     /// PL01c Turn pattern off: every lock goes, and the vault's moments come back.
     @Test func turningThePatternOffOpensEverything() throws {
         let locked = insert()
@@ -75,8 +98,15 @@ struct MomentLocksTests {
         try MomentLocks.setLocked(true, locked, in: context)
         vaulted.isInVault = true
         try MomentLocks.setDayLocked(true, 2026_11_10, in: context)
+        let collection = MomentCollection(title: "Italy", sortOrder: 0)
+        collection.isLocked = true
+        let vaultedCollection = MomentCollection(title: "Rome", sortOrder: 1)
+        vaultedCollection.isInVault = true
+        context.insert(collection)
+        context.insert(vaultedCollection)
         try MomentLocks.openEverything(in: context)
         #expect(!locked.isLocked && !vaulted.isInVault)
+        #expect(!collection.isLocked && !vaultedCollection.isInVault)
         #expect(try context.fetchCount(FetchDescriptor<LockedDay>()) == 0)
     }
 }
@@ -127,6 +157,28 @@ struct VaultTests {
         let store = try MediaStore(root: FileManager.default.temporaryDirectory.appending(path: "Vault-\(UUID().uuidString)"))
         try MomentVault.deleteForever([moment.id], in: context, store: store)
         #expect(try context.fetchCount(FetchDescriptor<Moment>()) == 0)
+    }
+
+    /// N31: a collection goes in with all its moments and leaves Collections; out, all of it comes back.
+    @Test func aCollectionMovesInAndOutWhole() throws {
+        let inside = insert()
+        let stays = insert(Self.lateInNewYork.addingTimeInterval(-60))
+        let collection = MomentCollection(title: "Italy", sortOrder: 0)
+        context.insert(collection)
+        context.insert(CollectionMembership(collection: collection, moment: inside, position: 0))
+        try context.save()
+        try MomentVault.move(collection, intoVault: true, in: context)
+        #expect(collection.isInVault && inside.isInVault && !stays.isInVault)
+        #expect(try model(vault: false).allIDs == [stays.id])
+        let collections = CollectionsModel(library: MediaLibrary(
+            context: context, store: try MediaStore(root: FileManager.default.temporaryDirectory.appending(path: "Vault-\(UUID().uuidString)")),
+            thumbnails: ThumbnailPipeline()
+        ))
+        collections.refresh()
+        #expect(collections.collections.isEmpty)
+        try MomentVault.move(collection, intoVault: false, in: context)
+        collections.refresh()
+        #expect(!inside.isInVault && collections.collections.map(\.id) == [collection.id])
     }
 
     /// PL09: a day's moments all go.

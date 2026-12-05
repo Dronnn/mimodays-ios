@@ -130,8 +130,9 @@ private struct TileMenuItems: View {
                 }
             }
             if pattern?.isSet == true {
-                // Locked with its day: unlocking it is the day's choice.
-                if !MomentLocks(context: library.context).isLockedWithItsDay(moment) {
+                // Locked with its day or its collection: unlocking it is the day's or the collection's choice.
+                let locks = MomentLocks(context: library.context)
+                if !locks.isLockedWithItsDay(moment), !locks.isLockedWithItsCollection(moment) {
                     Button { change { try MomentLocks.setLocked(!moment.isLocked, moment, in: library.context) } } label: {
                         Label {
                             moment.isLocked ? Text("Unlock this moment", bundle: .module) : Text("Lock this moment", bundle: .module)

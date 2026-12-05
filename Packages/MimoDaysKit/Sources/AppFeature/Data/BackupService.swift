@@ -284,6 +284,8 @@ struct BackupService {
             let collection = collections[record.id] ?? {
                 let new = MomentCollection(id: record.id, title: record.title, sortOrder: record.sortOrder, createdAt: record.createdAt)
                 new.coverMomentID = record.coverMomentID
+                new.isLocked = record.isLocked ?? false
+                new.isInVault = record.isInVault ?? false
                 context.insert(new)
                 return new
             }()

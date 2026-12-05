@@ -23,7 +23,7 @@ struct BackupDocument: Codable, Equatable {
     var formatVersion = Self.currentVersion
     var archiveID = UUID()
     var createdAt: Date
-    var schemaVersion = SchemaV5.versionIdentifier.description
+    var schemaVersion = SchemaV6.versionIdentifier.description
     /// Store-relative path -> checksum and size.
     var files: [String: FileEntry] = [:]
     var moments: [MomentRecord] = []
@@ -146,6 +146,9 @@ struct BackupDocument: Codable, Equatable {
         var sortOrder: Int
         var createdAt: Date
         var members: [MemberRecord]
+        /// N31; absent in backups from before 1.0.9.
+        var isLocked: Bool?
+        var isInVault: Bool?
     }
 
     struct MemberRecord: Codable, Equatable {
@@ -334,6 +337,8 @@ extension BackupDocument.CollectionRecord {
             return .init(momentID: moment.id, position: membership.position, addedAt: membership.addedAt)
         }
         .sorted { $0.position < $1.position }
+        isLocked = collection.isLocked
+        isInVault = collection.isInVault
     }
 }
 

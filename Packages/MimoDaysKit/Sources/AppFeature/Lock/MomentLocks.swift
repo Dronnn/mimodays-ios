@@ -3,29 +3,43 @@ import Persistence
 import SwiftData
 
 /// N27: which moments are under the pattern. A moment is locked on its own (`Moment.isLocked`) or with its day
-/// (`LockedDay`, which also covers moments added to that day later). Locked moments show everywhere as a cover;
+/// (`LockedDay`, which also covers moments added to that day later) or with its collection (N31, which also covers
+/// moments added to it later). Locked moments show everywhere as a cover, a locked collection's not even on the map;
 /// the vault's moments show nowhere but the vault.
 struct MomentLocks {
     /// Days locked as a whole (`Moment.localDay` keys).
     let lockedDays: Set<Int>
+    /// Moments in a locked collection (N31).
+    let inLockedCollections: Set<UUID>
     /// The locked days couldn't be read: every day counts as locked rather than any showing open.
     private var allDaysLocked = false
 
-    init(lockedDays: Set<Int> = []) {
+    init(lockedDays: Set<Int> = [], inLockedCollections: Set<UUID> = []) {
         self.lockedDays = lockedDays
+        self.inLockedCollections = inLockedCollections
     }
 
     init(context: ModelContext) {
         do {
-            lockedDays = Set(try context.fetch(FetchDescriptor<LockedDay>()).map(\.localDay))
+            let days = try context.fetch(FetchDescriptor<LockedDay>()).map(\.localDay)
+            let collections = try context.fetch(FetchDescriptor<MomentCollection>(predicate: #Predicate { $0.isLocked }))
+            lockedDays = Set(days)
+            inLockedCollections = Set(collections.flatMap { $0.memberships.compactMap { $0.moment?.id } })
         } catch {
             lockedDays = []
+            inLockedCollections = []
             allDaysLocked = true
         }
     }
 
     func isLocked(_ moment: Moment) -> Bool {
-        moment.isLocked || isDayLocked(moment.localDay)
+        moment.isLocked || isDayLocked(moment.localDay) || isLockedWithItsCollection(moment)
+    }
+
+    /// Locked by a collection it's in: unlocking it is the collection's choice, and the map leaves it out while the
+    /// locks are closed (Andrew, 2026-12-05: "на карте должно быть пусто").
+    func isLockedWithItsCollection(_ moment: Moment) -> Bool {
+        allDaysLocked || inLockedCollections.contains(moment.id)
     }
 
     /// Locked by its day rather than on its own: unlocking it is the day's choice.
@@ -56,13 +70,24 @@ struct MomentLocks {
         try save(context)
     }
 
-    /// N27 PL01c Turn pattern off: every lock goes and the vault's moments come back to Memories.
+    /// N31: locks or unlocks a whole collection; unlocking it leaves moments locked on their own or by their day.
+    static func setCollectionLocked(_ locked: Bool, _ collection: MomentCollection, in context: ModelContext) throws {
+        collection.isLocked = locked
+        try save(context)
+    }
+
+    /// N27 PL01c Turn pattern off: every lock goes and the vault's moments and collections come back to Memories.
     static func openEverything(in context: ModelContext) throws {
         let moments = try context.fetch(FetchDescriptor<Moment>(predicate: #Predicate { $0.isLocked || $0.isInVault }))
         let days = try context.fetch(FetchDescriptor<LockedDay>())
+        let collections = try context.fetch(FetchDescriptor<MomentCollection>(predicate: #Predicate { $0.isLocked || $0.isInVault }))
         for moment in moments {
             moment.isLocked = false
             moment.isInVault = false
+        }
+        for collection in collections {
+            collection.isLocked = false
+            collection.isInVault = false
         }
         days.forEach(context.delete)
         try save(context)

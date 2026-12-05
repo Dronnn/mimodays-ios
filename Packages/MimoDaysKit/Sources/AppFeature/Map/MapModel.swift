@@ -85,6 +85,8 @@ final class MapModel {
     var locksOpen = false {
         didSet {
             guard locksOpen != oldValue else { return }
+            // A locked collection's moments come onto the map with the pattern and leave it without (N31).
+            refresh()
             if locksOpen {
                 for id in locked { Task { await load(id, again: true) } }
             } else {
@@ -147,6 +149,7 @@ final class MapModel {
             let locks = MomentLocks(context: library.context)
             moments = try library.context.fetch(descriptor).compactMap { location -> MapMoment? in
                 guard let moment = location.moment, moment.deletedAt == nil && !moment.isInVault,
+                      locksOpen || !locks.isLockedWithItsCollection(moment),
                       let latitude = location.latitude, let longitude = location.longitude else { return nil }
                 return MapMoment(
                     item: MemoryItem(moment, locks: locks),

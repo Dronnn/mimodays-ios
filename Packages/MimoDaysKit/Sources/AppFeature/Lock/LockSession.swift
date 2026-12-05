@@ -42,6 +42,8 @@ struct LockedCover: View {
 /// The right pattern (or Face ID, where Privacy allows it) opens every locked moment until MimoDays goes to the
 /// background.
 struct LockedMomentPage: View {
+    /// N31: a locked collection says its own name.
+    var title = Text("Locked moment", bundle: .module, comment: "N27 PL08: title over the pad on a locked moment")
     @Environment(AppLock.self) private var appLock: AppLock?
     @Environment(PrivacyPreferences.self) private var preferences: PrivacyPreferences?
 
@@ -58,7 +60,7 @@ struct LockedMomentPage: View {
                         .padding(.bottom, 22)
                     PatternCheckView(
                         lock: pattern,
-                        title: Text("Locked moment", bundle: .module, comment: "N27 PL08: title over the pad on a locked moment"),
+                        title: title,
                         prompt: Text("Draw your pattern to open it.", bundle: .module, comment: "N27 PL08"),
                         faceID: preferences?.value.lockedOpenWithFaceID == true ? { faceID(appLock) } : nil,
                         faceIDName: appLock.biometry.title,

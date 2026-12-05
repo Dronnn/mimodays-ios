@@ -101,7 +101,7 @@ struct ViewerMoment: Equatable, Identifiable {
     var isHiddenWithDay = false
     /// N27: in the vault.
     var isInVault = false
-    /// N27: locked on its own, and locked because its whole day is.
+    /// N27: locked on its own, and locked because its whole day is (or, N31, a collection it's in).
     var isLocked = false
     var isLockedWithDay = false
     var mainPath: String?
@@ -240,7 +240,9 @@ final class MomentViewerModel {
         }
         var viewed = ViewerMoment(moment)
         viewed.isHiddenWithDay = MemoryVisibility(context: library.context).isDayHidden(moment.localDay)
-        viewed.isLockedWithDay = MomentLocks(context: library.context).isDayLocked(moment.localDay)
+        // A locked collection it's in covers it the same way (N31).
+        let locks = MomentLocks(context: library.context)
+        viewed.isLockedWithDay = locks.isDayLocked(moment.localDay) || locks.isLockedWithItsCollection(moment)
         viewed.thenNowRepeats = ThenNow.comparison(for: moment, in: library.context)?.repeats.count ?? 0
         moments[id] = viewed
         // rev-library: decoded pictures stay for the pages around the one on screen only; a page further away

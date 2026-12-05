@@ -69,6 +69,37 @@ struct StoreMigrationTests {
         #expect(try Self.one(context, Moment.self).splitFromMomentID != nil)
     }
 
+    /// N31: a store from before the collection lock opens, its collections open and out of the vault, members kept.
+    @Test func aVersionFiveStoreMovesToSix() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appending(path: "MimoDays.store")
+        do {
+            let schema = Schema(versionedSchema: SchemaV5.self)
+            let container = try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, url: url))
+            let context = ModelContext(container)
+            let moment = SchemaV5.Moment(
+                capturedAt: StoreFixture.date(0), timeZoneID: "Asia/Yerevan", localDay: 2026_12_05, origin: .manual, mediaType: .photo
+            )
+            let collection = SchemaV5.MomentCollection(title: "Italy", sortOrder: 0)
+            context.insert(moment)
+            context.insert(collection)
+            context.insert(SchemaV5.CollectionMembership(collection: collection, moment: moment, position: 0))
+            let project = SchemaV5.MovieProject(title: "December", sourceRule: MovieSourceRule(kind: .selection), aspectRatio: .portrait9x16, length: .short)
+            context.insert(project)
+            let clip = SchemaV5.MovieClip(project: project, moment: moment, position: 0)
+            clip.trackVolume = 0.3
+            context.insert(clip)
+            try context.save()
+        }
+        let context = ModelContext(try MimoDaysStore.makeContainer(url: url))
+        let collection = try Self.one(context, MomentCollection.self)
+        #expect(collection.title == "Italy" && !collection.isLocked && !collection.isInVault)
+        #expect(collection.orderedMoments.count == 1)
+        #expect(try Self.one(context, MovieClip.self).trackVolume == 0.3)
+    }
+
     /// Writes the fixtures; run once per new schema version with TEST_RUNNER_WRITE_STORE_FIXTURES=<folder>, then
     /// fold each store's journal into it (sqlite3 MimoDays.store "PRAGMA wal_checkpoint(TRUNCATE)") and never again.
     @Test(.enabled(if: ProcessInfo.processInfo.environment["WRITE_STORE_FIXTURES"] != nil))

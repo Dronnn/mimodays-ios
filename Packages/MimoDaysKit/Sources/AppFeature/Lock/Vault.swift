@@ -22,6 +22,20 @@ enum MomentVault {
         }
     }
 
+    /// N31: a whole collection moves in with every moment in it, or out with them; saved at once.
+    static func move(_ collection: MomentCollection, intoVault: Bool, in context: ModelContext) throws {
+        collection.isInVault = intoVault
+        for moment in collection.memberships.compactMap(\.moment) where moment.deletedAt == nil {
+            moment.isInVault = intoVault
+        }
+        do {
+            try context.save()
+        } catch {
+            context.rollback()
+            throw error
+        }
+    }
+
     /// PL13 Delete: gone for good at once; Recently deleted would show them outside the vault.
     static func deleteForever(_ ids: Set<UUID>, in context: ModelContext, store: MediaStore) throws {
         let deletion = DeletionStore(context: context, store: store)
@@ -159,6 +173,8 @@ struct VaultScreen: View {
 
     @State private var selection: Set<UUID>?
     @State private var confirmsDelete = false
+    /// N31: collections moved here whole, each to move out whole.
+    @State private var collections: [MomentCollection] = []
     @Environment(\.mediaLibrary) private var library
 
     static let idleLimit: TimeInterval = 60
@@ -169,11 +185,12 @@ struct VaultScreen: View {
                 topBar
                 GeometryReader { proxy in
                     ScrollView {
-                        if model.allIDs.isEmpty {
+                        if model.allIDs.isEmpty && collections.isEmpty {
                             empty
                         } else {
                             VStack(alignment: .leading, spacing: 0) {
                                 header
+                                if selection == nil { vaultCollections }
                                 LazyVStack(spacing: 0) {
                                     MosaicMonths(model: model, width: proxy.size.width, selection: $selection)
                                 }
@@ -195,9 +212,13 @@ struct VaultScreen: View {
             .memoriesDestinations(thisYear: thisYear)
         }
         // Moved out or edited from a card opened here.
-        .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { _ in model.refresh() }
+        .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { _ in
+            model.refresh()
+            fetchCollections()
+        }
         .task {
             model.refresh()
+            fetchCollections()
             VaultWindow.lastTouch = Date()
             // Untouched for a minute: closed.
             while !Task.isCancelled {
@@ -287,6 +308,47 @@ struct VaultScreen: View {
         }
         .padding(.horizontal, 26)
         .padding(.top, 8)
+    }
+
+    /// N31: each collection in the vault, with Move out of the vault, which brings it and its moments back.
+    private var vaultCollections: some View {
+        VStack(spacing: 8) {
+            ForEach(collections) { collection in
+                HStack(spacing: 10) {
+                    Icon.glyphCollection.image.resizable().frame(width: 22, height: 22).accessibilityHidden(true)
+                    Text(collection.title)
+                        .textStyle(.rowTitle)
+                        .lineLimit(1)
+                    Spacer(minLength: 8)
+                    Button {
+                        guard let library else { return }
+                        try? MomentVault.move(collection, intoVault: false, in: library.context)
+                        model.refresh()
+                        fetchCollections()
+                    } label: {
+                        Text("Move out of the vault", bundle: .module)
+                            .textStyle(TextStyle(.body, size: 14, weight: 700, relativeTo: .footnote))
+                            .foregroundStyle(ColorToken.textLink.color)
+                            .frame(minHeight: Size.minimumTapTarget)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("vault.collection.moveOut")
+                }
+                .foregroundStyle(ColorToken.textPrimary.color)
+                .padding(.horizontal, 16)
+                .background(ColorToken.surfaceCard.color, in: HandCutCard())
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, collections.isEmpty ? 0 : 14)
+    }
+
+    private func fetchCollections() {
+        guard let library else { return }
+        collections = (try? library.context.fetch(FetchDescriptor<MomentCollection>(
+            predicate: #Predicate { $0.isInVault }, sortBy: [SortDescriptor(\.sortOrder)]
+        ))) ?? []
     }
 
     /// PL12.

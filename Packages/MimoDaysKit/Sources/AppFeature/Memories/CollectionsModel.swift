@@ -113,6 +113,8 @@ struct CollectionSummary: Equatable, Identifiable {
     var count: Int
     /// The cover's thumbnail: the chosen cover, else the newest moment.
     var coverPath: String?
+    /// N31: closed by the pattern; its card is covered until the locks are open.
+    var isLocked = false
 }
 
 /// M11: every collection, newest first, with its cover and count.
@@ -137,7 +139,10 @@ final class CollectionsModel {
 
     func refresh() {
         do {
-            collections = try library.context.fetch(FetchDescriptor<MomentCollection>(sortBy: [SortDescriptor(\.sortOrder)])).map(Self.summary)
+            // N31: a collection in the vault shows nowhere but the vault.
+            collections = try library.context.fetch(FetchDescriptor<MomentCollection>(
+                predicate: #Predicate { !$0.isInVault }, sortBy: [SortDescriptor(\.sortOrder)]
+            )).map(Self.summary)
             deletedCount = try library.context.fetchCount(FetchDescriptor<Moment>(predicate: #Predicate { $0.deletedAt != nil && !$0.isInVault }))
             let paths = Set(collections.compactMap(\.coverPath))
             covers = covers.filter { paths.contains($0.key) }
@@ -156,7 +161,8 @@ final class CollectionsModel {
         return CollectionSummary(
             id: collection.id, title: collection.title, count: alive.count,
             // The picture alone, as designed: a composed thumbnail's window would be cut by the wide crop.
-            coverPath: cover.flatMap { MomentSummary($0).mainPath ?? $0.media.first { $0.role == .thumbnail }?.relativePath }
+            coverPath: cover.flatMap { MomentSummary($0).mainPath ?? $0.media.first { $0.role == .thumbnail }?.relativePath },
+            isLocked: collection.isLocked
         )
     }
 
@@ -188,8 +194,10 @@ final class CollectionModel {
     /// By thumbnail file, so a moment whose picture was edited shows the new one.
     private var images: [String: UIImage] = [:]
     private(set) var cover: UIImage?
-    /// False once the collection is gone (deleted here or elsewhere).
+    /// False once the collection is gone (deleted here or elsewhere, or moved to the vault).
     private(set) var exists = true
+    /// N31: closed by the pattern; it opens with the locks.
+    private(set) var isLocked = false
 
     let library: MediaLibrary
     private var coverPath: String?
@@ -211,11 +219,12 @@ final class CollectionModel {
     }
 
     func refresh() {
-        guard let collection = try? store.collection(id) else {
+        guard let collection = try? store.collection(id), !collection.isInVault else {
             exists = false
             return
         }
         title = collection.title
+        isLocked = collection.isLocked
         // Once each, even if the store holds two rows for one moment (an older restore could).
         var seen = Set<UUID>()
         let moments = collection.memberships.compactMap(\.moment).filter { $0.deletedAt == nil && !$0.isInVault && seen.insert($0.id).inserted }
@@ -266,6 +275,24 @@ final class CollectionModel {
 
     func remove(_ momentID: UUID) {
         perform { try store.remove([momentID], from: id) }
+    }
+
+    /// N31 CL02: Lock this collection / Unlock this collection.
+    func setLocked(_ locked: Bool) {
+        perform {
+            guard let collection = try store.collection(id) else { return }
+            try MomentLocks.setCollectionLocked(locked, collection, in: library.context)
+        }
+        refresh()
+    }
+
+    /// N31 CL02: the collection and every moment in it go to the vault.
+    func moveToVault() {
+        perform {
+            guard let collection = try store.collection(id) else { return }
+            try MomentVault.move(collection, intoVault: true, in: library.context)
+        }
+        refresh()
     }
 
     func add(_ momentIDs: [UUID]) {

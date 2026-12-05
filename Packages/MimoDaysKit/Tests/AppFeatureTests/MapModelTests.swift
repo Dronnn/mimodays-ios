@@ -61,6 +61,24 @@ struct MapModelTests {
         #expect(model.hasLocatedMoments && model.isLoaded)
     }
 
+    /// N31: a locked collection's moments leave the map while the locks are closed (Andrew: "на карте должно быть
+    /// пусто"), and come back with the pattern.
+    @Test func aLockedCollectionsMomentsAreOffTheMap() async throws {
+        let inside = try insert(Self.date(2026, 11, 1), at: (40.18, 44.51), place: "Yerevan")
+        let outside = try insert(Self.date(2026, 11, 2), at: (40.18, 44.51), place: "Yerevan")
+        let collection = MomentCollection(title: "Italy", sortOrder: 0)
+        context.insert(collection)
+        let moment = try #require(try context.fetch(FetchDescriptor<Moment>(predicate: #Predicate { $0.id == inside })).first)
+        context.insert(CollectionMembership(collection: collection, moment: moment, position: 0))
+        try MomentLocks.setCollectionLocked(true, collection, in: context)
+        let model = model()
+        #expect(model.moments.map(\.id) == [outside])
+        model.locksOpen = true
+        #expect(Set(model.moments.map(\.id)) == [inside, outside])
+        // The pictures opening the locks started reading finish before the store goes with the test.
+        for _ in 0..<20 { await Task.yield() }
+    }
+
     @Test func placesGroupByNameElseByNearbyCellMostMomentsFirst() throws {
         let old = try insert(Self.date(2024, 3, 1), at: (40.180, 44.510), place: "Yerevan")
         let new = try insert(Self.date(2026, 11, 1), at: (40.200, 44.530), place: "yerevan")

@@ -81,12 +81,12 @@ enum CalendarScale: Hashable {
 final class MemoriesModel {
     private(set) var rows: [MemoryRow] = []
     private(set) var isLoaded = false
-    private(set) var details: [UUID: TileDetail] = [:]
-    private(set) var images: [UUID: UIImage] = [:]
+    @ObservationIgnored let details = TileCache<TileDetail>(isSame: ==)
+    @ObservationIgnored let images = TileCache<UIImage> { $0 === $1 }
     /// U13: a Mosaic piece shows the main picture with the selfie in its own small window, so `images` holds the
     /// main picture and this the selfie (only where the moment shows a window).
     let separatesWindow: Bool
-    private(set) var selfies: [UUID: UIImage] = [:]
+    @ObservationIgnored let selfies = TileCache<UIImage> { $0 === $1 }
     /// The day row at the top. Kept while the app runs, so leaving and coming back finds the same place.
     var scrolledRow: Int?
     /// Moments by local day (yyyymmdd), newest first, for the calendar.
@@ -303,7 +303,7 @@ final class MemoriesModel {
         // a tile already on screen would keep its badges off, as its load ran once.
         let shown = Array(details.keys)
         let fresh = (try? context.fetch(FetchDescriptor<Moment>(predicate: #Predicate { shown.contains($0.id) }))) ?? []
-        details = Dictionary(uniqueKeysWithValues: fresh.map { ($0.id, Self.detail(of: $0)) })
+        details.replaceAll(with: Dictionary(uniqueKeysWithValues: fresh.map { ($0.id, Self.detail(of: $0)) }))
         isLoaded = true
         reloading = Task { await reloadChangedImages() }
     }

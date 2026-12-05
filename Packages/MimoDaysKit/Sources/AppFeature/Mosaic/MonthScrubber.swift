@@ -2,13 +2,22 @@ import Core
 import DesignSystem
 import SwiftUI
 
-/// N28: a thin line along the Mosaic's trailing edge. Drawn along, it jumps month by month through the whole
-/// archive, the month and year beside the finger and each year marked on the line; VoiceOver steps a month at a time.
+/// How far down the list is scrolled, 0 at the top and 1 at the very bottom. Its own object, so a scroll redraws the
+/// line alone and not the list.
+@MainActor @Observable
+final class ScrollProgress {
+    var value: CGFloat = 0
+}
+
+/// N28: a thin line along the Mosaic's trailing edge. Its knob follows the scroll smoothly, to the very bottom; drawn
+/// along, it jumps month by month through the whole archive, the month and year beside the finger and each year
+/// marked on the line; VoiceOver steps a month at a time.
 struct MonthScrubber: View {
     /// yyyymm in the order shown.
     let months: [Int]
-    /// The month at the top of the screen.
-    let current: Int?
+    let progress: ScrollProgress
+    /// The month at the top of the screen; read here, so a new month redraws the line and not the list.
+    let current: () -> Int?
     let jump: (Int) -> Void
     @State private var dragged: Int?
 
@@ -21,7 +30,7 @@ struct MonthScrubber: View {
     private var shownIndex: Int {
         // A refresh can take months away under the finger.
         if let dragged { return min(dragged, max(0, months.count - 1)) }
-        guard let current else { return 0 }
+        guard let current = current() else { return 0 }
         return months.firstIndex(of: current) ?? 0
     }
 
@@ -38,7 +47,7 @@ struct MonthScrubber: View {
                     .fill(ColorToken.actionCoral.color)
                     .frame(width: dragged == nil ? 5 : 7, height: Self.thumbHeight)
                     .padding(.trailing, 3)
-                    .offset(y: y(of: shownIndex, track: track))
+                    .offset(y: dragged == nil ? track * min(max(progress.value, 0), 1) : y(of: shownIndex, track: track))
                 if dragged != nil, let month = months[safe: shownIndex] {
                     years(track: track)
                     bubble(month)

@@ -28,9 +28,14 @@ struct MosaicMonths: View {
 
     var body: some View {
         ForEach(Array(months.enumerated()), id: \.element.id) { index, month in
-            chapter(month, doodle: Self.doodles[index % Self.doodles.count])
-                .padding(.top, index == 0 ? 22 : 19)
-                .id(month.id)
+            // Each month and each piece is its own view, so a picture coming in or a piece starting to play redraws
+            // that piece alone, and a month's layout is worked out only when its moments change (B4).
+            MosaicChapter(
+                model: model, month: month, doodle: Self.doodles[index % Self.doodles.count], width: width, labelHeight: labelHeight,
+                selection: $selection, isLive: isLive, zoom: zoom, direction: direction
+            )
+            .padding(.top, index == 0 ? 22 : 19)
+            .id(month.id)
         }
     }
 
@@ -100,8 +105,25 @@ struct MosaicMonths: View {
         let alignment: Alignment
         let offset: CGSize
     }
+}
 
-    private func chapter(_ month: Month, doodle: Doodle) -> some View {
+/// N28: one month of the Mosaic: its name, its blocks' days and its pieces.
+private struct MosaicChapter: View {
+    let model: MemoriesModel
+    let month: MosaicMonths.Month
+    let doodle: MosaicMonths.Doodle
+    let width: CGFloat
+    let labelHeight: CGFloat
+    @Binding var selection: Set<UUID>?
+    let isLive: Bool
+    let zoom: Namespace.ID?
+    let direction: LayoutDirection
+
+    var body: some View {
+        chapter(month, doodle: doodle)
+    }
+
+    private func chapter(_ month: MosaicMonths.Month, doodle: MosaicMonths.Doodle) -> some View {
         let layout = MosaicLayout.chapter(
             month.items.map { MosaicLayout.Moment(id: $0.id, prefersLarge: $0.isFavorite || $0.mediaType == .video, day: $0.localDay) },
             width: width, labelHeight: labelHeight
@@ -109,7 +131,7 @@ struct MosaicMonths: View {
         let items = Dictionary(uniqueKeysWithValues: month.items.map { ($0.id, $0) })
         return VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
-                Text(Self.monthName(month.id, now: model.now))
+                Text(MosaicMonths.monthName(month.id, now: model.now))
                     .textStyle(.mosaicChapter)
                     .foregroundStyle(ColorToken.textPrimary.color)
                     .accessibilityAddTraits(.isHeader)
@@ -133,7 +155,7 @@ struct MosaicMonths: View {
             ZStack(alignment: .topLeading) {
                 // The layout counts from the left edge; a mosaic reads the same either way, its labels in their language.
                 ForEach(layout.blocks, id: \.ids) { slot in
-                    Text(Self.days(slot.ids.compactMap { items[$0]?.localDay }))
+                    Text(MosaicMonths.days(slot.ids.compactMap { items[$0]?.localDay }))
                         .textStyle(.labelCaps)
                         .foregroundStyle(ColorToken.textSecondary.color)
                         .lineLimit(1)
@@ -146,7 +168,7 @@ struct MosaicMonths: View {
                 }
                 ForEach(layout.tiles, id: \.id) { tile in
                     if let item = items[tile.id] {
-                        piece(item, tile)
+                        MosaicTile(model: model, item: item, tile: tile, selection: $selection, isLive: isLive, zoom: zoom)
                     }
                 }
             }
@@ -156,15 +178,26 @@ struct MosaicMonths: View {
         }
     }
 
-    private func piece(_ item: MemoryItem, _ tile: MosaicLayout.Tile) -> some View {
+}
+
+/// One piece of the Mosaic: it reads its own details and pictures, so only it redraws when they come.
+private struct MosaicTile: View {
+    let model: MemoriesModel
+    let item: MemoryItem
+    let tile: MosaicLayout.Tile
+    @Binding var selection: Set<UUID>?
+    let isLive: Bool
+    let zoom: Namespace.ID?
+
+    var body: some View {
         Group {
             if selection != nil {
                 SelectableTile(selection: $selection, id: item.id, shape: AnyShape(MemoryCardOutline())) {
-                    pieceFace(item, tile, isLive: false)
+                    face(isLive: false)
                 }
             } else {
                 MomentTileLink(MemoriesRoute.moment(MomentPager(ids: model.allIDs, start: item.id, origin: model.showsVault ? .vault : .mosaic))) {
-                    pieceFace(item, tile, isLive: isLive)
+                    face(isLive: isLive)
                         .modifier(ZoomSource(id: item.id, namespace: zoom))
                 }
                 .buttonStyle(.plain)
@@ -176,7 +209,7 @@ struct MosaicMonths: View {
         .accessibilityIdentifier("mosaic.piece")
     }
 
-    private func pieceFace(_ item: MemoryItem, _ tile: MosaicLayout.Tile, isLive: Bool) -> some View {
+    private func face(isLive: Bool) -> some View {
         MosaicPiece(
             item: item, detail: model.details[item.id], image: model.images[item.id], selfie: model.selfies[item.id], isLive: isLive
         )

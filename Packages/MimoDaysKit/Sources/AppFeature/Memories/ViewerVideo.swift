@@ -62,8 +62,12 @@ final class ViewerVideoPlayer {
         if let selfieItem { await Self.ready(selfieItem) }
         // The file's own length: a moment saved before 1.0.7 with its streams swapped kept the other stream's.
         if item.status == .readyToPlay, item.duration.seconds.isFinite, item.duration.seconds > 0 { duration = item.duration.seconds }
-        timeObserver = main.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 20), queue: .main) { [weak self] time in
-            MainActor.assumeIsolated { self?.time = time.seconds }
+        // A tile's silent loop shows no time: twenty calls a second for each of a dozen tiles would land on the main
+        // thread while scrolling (B4).
+        if !isSilent {
+            timeObserver = main.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 20), queue: .main) { [weak self] time in
+                MainActor.assumeIsolated { self?.time = time.seconds }
+            }
         }
         endObserver = NotificationCenter.default.addObserver(forName: AVPlayerItem.didPlayToEndTimeNotification, object: item, queue: .main) { [weak self] _ in
             // Round and round for as long as the card is on screen (U35).

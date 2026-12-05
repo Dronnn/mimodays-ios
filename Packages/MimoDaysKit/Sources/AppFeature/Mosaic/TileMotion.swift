@@ -113,20 +113,48 @@ struct MotionSettings: Codable, Equatable, Sendable {
 
 /// One screen's moving tiles: whether they play on their own, and which do - the first videos on screen, as many as
 /// Settings › Appearance › Motion says.
+///
+/// Each tile watches its own slot only: a tile coming on screen or leaving while scrolling redraws the tiles that start
+/// or stop playing, not every tile on screen (B4: with all videos on, that redraw made Memories stutter).
 @MainActor
-@Observable
 final class TileMotion {
+    /// Whether one moment's tiles play.
+    @MainActor @Observable
+    final class Slot {
+        fileprivate(set) var plays: Bool
+
+        fileprivate init(plays: Bool) {
+            self.plays = plays
+        }
+    }
+
     /// How many play at once.
-    var limit = 4
+    var limit = 4 {
+        didSet { if limit != oldValue { update() } }
+    }
+
     /// The screen's setting, and neither Reduce Motion nor Low Power Mode, and the screen in front.
-    var isOn = false
+    var isOn = false {
+        didSet { if isOn != oldValue { update() } }
+    }
+
     private var onScreen: [UUID] = []
     /// How many tiles show each moment: Today's hero and its tile in the month can both be on screen, and one leaving
     /// doesn't take the other's place.
     private var tiles: [UUID: Int] = [:]
+    private var slots: [UUID: Slot] = [:]
+    private var playing: Set<UUID> = []
+
+    /// The moment's slot; a tile keeps the same one for as long as the screen lasts.
+    func slot(_ id: UUID) -> Slot {
+        if let slot = slots[id] { return slot }
+        let slot = Slot(plays: playing.contains(id))
+        slots[id] = slot
+        return slot
+    }
 
     func plays(_ id: UUID) -> Bool {
-        isOn && onScreen.prefix(limit).contains(id)
+        slot(id).plays
     }
 
     func setOnScreen(_ id: UUID, _ isOnScreen: Bool) {
@@ -137,6 +165,16 @@ final class TileMotion {
         } else {
             onScreen.removeAll { $0 == id }
         }
+        update()
+    }
+
+    /// Only the slots that start or stop playing change.
+    private func update() {
+        let now: Set<UUID> = isOn ? Set(onScreen.prefix(limit)) : []
+        for id in playing.symmetricDifference(now) {
+            slots[id]?.plays = now.contains(id)
+        }
+        playing = now
     }
 }
 
@@ -249,7 +287,7 @@ private struct TileMotionTile: ViewModifier {
         if let motion, isVideo, let library {
             content
                 .overlay {
-                    if plays, isOnScreen, motion.plays(id) { TileLoop(id: id, still: still, library: library) }
+                    if plays, isOnScreen, motion.slot(id).plays { TileLoop(id: id, still: still, library: library) }
                 }
                 .onScrollVisibilityChange(threshold: 0.3) { visible in
                     register(visible ? id : nil, motion)

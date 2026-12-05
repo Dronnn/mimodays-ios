@@ -28,14 +28,21 @@ struct MosaicMonths: View {
 
     var body: some View {
         ForEach(Array(months.enumerated()), id: \.element.id) { index, month in
-            // Each month and each piece is its own view, so a picture coming in or a piece starting to play redraws
-            // that piece alone, and a month's layout is worked out only when its moments change (B4).
-            MosaicChapter(
-                model: model, month: month, doodle: Self.doodles[index % Self.doodles.count], width: width, labelHeight: labelHeight,
-                selection: $selection, isLive: isLive, zoom: zoom, direction: direction
-            )
-            .padding(.top, index == 0 ? 22 : 19)
-            .id(month.id)
+            // The month's name, then each block of days as a row of the lazy list: pieces are made as they come near
+            // the screen, not a whole month at once; each piece redraws on its own; a month's layout is worked out
+            // once (B4).
+            MosaicChapterHeader(name: Self.monthName(month.id, now: model.now), doodle: Self.doodles[index % Self.doodles.count])
+                .padding(.top, index == 0 ? 22 : 19)
+                .padding(.bottom, 2)
+                .id(month.id)
+            let items = Dictionary(uniqueKeysWithValues: month.items.map { ($0.id, $0) })
+            ForEach(Self.blockRows(month, width: width, labelHeight: labelHeight), id: \.index) { row in
+                MosaicBlockRow(
+                    model: model, row: row, items: items, width: width, selection: $selection, isLive: isLive, zoom: zoom, direction: direction
+                )
+                // yyyymm and the block: the month at the top reads back as yyyymm (MemoriesView's index).
+                .id(month.id * 100 + row.index)
+            }
         }
     }
 
@@ -92,6 +99,55 @@ struct MosaicMonths: View {
         return String(text.characters)
     }
 
+    /// A block of days as one row of the list: its label and pieces moved up so the row starts at its label.
+    struct BlockRow {
+        let index: Int
+        let label: CGRect?
+        let tiles: [MosaicLayout.Tile]
+        let height: CGFloat
+    }
+
+    private struct LayoutKey: Hashable {
+        let moments: [MosaicLayout.Moment]
+        let width: CGFloat
+        let labelHeight: CGFloat
+    }
+
+    /// Months' rows already worked out: a month is laid out again only when its moments or the width change.
+    @MainActor private static var rowCache: [LayoutKey: [BlockRow]] = [:]
+
+    @MainActor
+    static func blockRows(_ month: Month, width: CGFloat, labelHeight: CGFloat) -> [BlockRow] {
+        let key = LayoutKey(
+            moments: month.items.map { MosaicLayout.Moment(id: $0.id, prefersLarge: $0.isFavorite || $0.mediaType == .video, day: $0.localDay) },
+            width: width, labelHeight: labelHeight
+        )
+        if let rows = rowCache[key] { return rows }
+        let rows = blockRows(MosaicLayout.chapter(key.moments, width: width, labelHeight: labelHeight), lanes: MosaicLayout.lanes(width: width))
+        if rowCache.count > 600 { rowCache.removeAll() }
+        rowCache[key] = rows
+        return rows
+    }
+
+    /// Each labelled block of days from its label down to the next label, with the unlabelled blocks under it; the
+    /// last one to the month's end. Lanes side by side (iPad) interleave, so there the month stays one row.
+    static func blockRows(_ layout: MosaicLayout.Chapter, lanes: Int) -> [BlockRow] {
+        let labels = layout.blocks.map(\.label).filter { $0.height > 0 }.sorted { $0.minY < $1.minY }
+        guard lanes == 1, !labels.isEmpty else {
+            return [BlockRow(index: 0, label: labels.first, tiles: layout.tiles, height: layout.height)]
+        }
+        var rows: [BlockRow] = []
+        for (index, label) in labels.enumerated() {
+            let top = index == 0 ? 0 : label.minY
+            let bottom = index + 1 < labels.count ? labels[index + 1].minY : layout.height
+            let tiles = layout.tiles.filter { $0.frame.minY >= top && ($0.frame.minY < bottom || index + 1 == labels.count) }.map {
+                MosaicLayout.Tile(id: $0.id, frame: $0.frame.offsetBy(dx: 0, dy: -top), tilt: $0.tilt)
+            }
+            rows.append(BlockRow(index: index, label: label.offsetBy(dx: 0, dy: -top), tiles: tiles, height: bottom - top))
+        }
+        return rows
+    }
+
     /// U13: a hand-drawn mark by each month, in turn: the apricot star near the trailing edge, then the ticks just
     /// after the name.
     private static let doodles: [Doodle] = [
@@ -107,77 +163,72 @@ struct MosaicMonths: View {
     }
 }
 
-/// N28: one month of the Mosaic: its name, its blocks' days and its pieces.
-private struct MosaicChapter: View {
-    let model: MemoriesModel
-    let month: MosaicMonths.Month
+/// N28: a month's name with its brush underline and doodle.
+private struct MosaicChapterHeader: View {
+    let name: String
     let doodle: MosaicMonths.Doodle
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(name)
+                .textStyle(.mosaicChapter)
+                .foregroundStyle(ColorToken.textPrimary.color)
+                .accessibilityAddTraits(.isHeader)
+            Icon.markBrush.image
+                .resizable()
+                .frame(width: 196.3, height: 12.9)
+                .foregroundStyle(ColorToken.actionCoral.color)
+                .padding(.leading, -2)
+                .accessibilityHidden(true)
+        }
+        .padding(.horizontal, 26)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(alignment: doodle.alignment) {
+            doodle.icon.image
+                .resizable()
+                .frame(width: doodle.size.width, height: doodle.size.height)
+                .foregroundStyle(ColorToken.accentApricot.color)
+                .offset(doodle.offset)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+/// N28: one block of a month's days, its label over its pieces, in the block's own space.
+private struct MosaicBlockRow: View {
+    let model: MemoriesModel
+    let row: MosaicMonths.BlockRow
+    let items: [UUID: MemoryItem]
     let width: CGFloat
-    let labelHeight: CGFloat
     @Binding var selection: Set<UUID>?
     let isLive: Bool
     let zoom: Namespace.ID?
     let direction: LayoutDirection
 
     var body: some View {
-        chapter(month, doodle: doodle)
-    }
-
-    private func chapter(_ month: MosaicMonths.Month, doodle: MosaicMonths.Doodle) -> some View {
-        let layout = MosaicLayout.chapter(
-            month.items.map { MosaicLayout.Moment(id: $0.id, prefersLarge: $0.isFavorite || $0.mediaType == .video, day: $0.localDay) },
-            width: width, labelHeight: labelHeight
-        )
-        let items = Dictionary(uniqueKeysWithValues: month.items.map { ($0.id, $0) })
-        return VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(MosaicMonths.monthName(month.id, now: model.now))
-                    .textStyle(.mosaicChapter)
-                    .foregroundStyle(ColorToken.textPrimary.color)
+        ZStack(alignment: .topLeading) {
+            // The layout counts from the left edge; a mosaic reads the same either way, its labels in their language.
+            if let label = row.label {
+                Text(MosaicMonths.days(row.tiles.compactMap { items[$0.id]?.localDay }))
+                    .textStyle(.labelCaps)
+                    .foregroundStyle(ColorToken.textSecondary.color)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .padding(.horizontal, 6)
+                    .frame(width: label.width, height: label.height, alignment: .bottomLeading)
+                    .environment(\.layoutDirection, direction)
+                    .offset(x: label.minX, y: label.minY)
                     .accessibilityAddTraits(.isHeader)
-                Icon.markBrush.image
-                    .resizable()
-                    .frame(width: 196.3, height: 12.9)
-                    .foregroundStyle(ColorToken.actionCoral.color)
-                    .padding(.leading, -2)
-                    .accessibilityHidden(true)
             }
-            .padding(.horizontal, 26)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .overlay(alignment: doodle.alignment) {
-                doodle.icon.image
-                    .resizable()
-                    .frame(width: doodle.size.width, height: doodle.size.height)
-                    .foregroundStyle(ColorToken.accentApricot.color)
-                    .offset(doodle.offset)
-                    .accessibilityHidden(true)
-            }
-            ZStack(alignment: .topLeading) {
-                // The layout counts from the left edge; a mosaic reads the same either way, its labels in their language.
-                ForEach(layout.blocks, id: \.ids) { slot in
-                    Text(MosaicMonths.days(slot.ids.compactMap { items[$0]?.localDay }))
-                        .textStyle(.labelCaps)
-                        .foregroundStyle(ColorToken.textSecondary.color)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                        .padding(.horizontal, 6)
-                        .frame(width: slot.label.width, height: slot.label.height, alignment: .bottomLeading)
-                        .environment(\.layoutDirection, direction)
-                        .offset(x: slot.label.minX, y: slot.label.minY)
-                        .accessibilityAddTraits(.isHeader)
-                }
-                ForEach(layout.tiles, id: \.id) { tile in
-                    if let item = items[tile.id] {
-                        MosaicTile(model: model, item: item, tile: tile, selection: $selection, isLive: isLive, zoom: zoom)
-                    }
+            ForEach(row.tiles, id: \.id) { tile in
+                if let item = items[tile.id] {
+                    MosaicTile(model: model, item: item, tile: tile, selection: $selection, isLive: isLive, zoom: zoom)
                 }
             }
-            .frame(width: width, height: layout.height, alignment: .topLeading)
-            .environment(\.layoutDirection, .leftToRight)
-            .padding(.top, 2)
         }
+        .frame(width: width, height: row.height, alignment: .topLeading)
+        .environment(\.layoutDirection, .leftToRight)
     }
-
 }
 
 /// One piece of the Mosaic: it reads its own details and pictures, so only it redraws when they come.
@@ -312,9 +363,7 @@ struct MosaicPiece: View {
             .onScrollVisibilityChange(threshold: 0.3) { visible in
                 isOnScreen = visible
             }
-            .onChange(of: moves && item.mediaType == .photo, initial: true) { _, on in
-                withAnimation(on ? .easeInOut(duration: 12).repeatForever(autoreverses: true) : .easeOut(duration: 0.6)) { drifts = on }
-            }
+            .onChange(of: moves && item.mediaType == .photo, initial: true) { _, on in drifts = on }
             .accessibilityElement()
             .accessibilityLabel(label)
             .accessibilityAddTraits(.isButton)
@@ -325,11 +374,17 @@ struct MosaicPiece: View {
         ZStack {
             // Takes touches, which the filled picture doesn't: holding a video plays it.
             Color.clear.contentShape(Rectangle())
-            if let image { Image(uiImage: image).filling() }
+            if let image {
+                if isLive, item.mediaType == .photo {
+                    DriftingPicture(image: image, drifts: drifts, anchor: driftAnchor)
+                } else {
+                    Image(uiImage: image).filling()
+                }
+            }
         }
         // H.9: the main stream plays; the selfie is drawn over the piece, a still.
         .tileMotion(item.id, isVideo: item.mediaType == .video, still: nil, holds: false)
-        .scaleEffect(drifts ? 1.14 : isLive ? 1.06 : 1, anchor: driftAnchor)
+        .scaleEffect(isLive ? 1.06 : 1, anchor: driftAnchor)
         .modifier(MosaicParallax(isOn: isLive))
     }
 
@@ -366,3 +421,65 @@ private struct ZoomSource: ViewModifier {
     }
 }
 
+
+/// U16's drift (Ken Burns), run by Core Animation: twelve seconds in towards the photo's corner and back, without the
+/// main thread. As a SwiftUI animation every drifting photo was worked out again on every frame (B4).
+private struct DriftingPicture: UIViewRepresentable {
+    let image: UIImage
+    let drifts: Bool
+    let anchor: UnitPoint
+
+    final class Picture: UIView {
+        let imageView = UIImageView()
+        var anchor = CGPoint(x: 0.5, y: 0.5) {
+            didSet { setNeedsLayout() }
+        }
+
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            isUserInteractionEnabled = false
+            imageView.contentMode = .scaleAspectFill
+            imageView.clipsToBounds = true
+            addSubview(imageView)
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) { nil }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            imageView.layer.anchorPoint = anchor
+            imageView.bounds = CGRect(origin: .zero, size: bounds.size)
+            imageView.center = CGPoint(x: bounds.width * anchor.x, y: bounds.height * anchor.y)
+        }
+
+        func drift(_ on: Bool) {
+            let key = "drift"
+            if on, imageView.layer.animation(forKey: key) == nil {
+                // From the still's own 1.06 to 1.14, as the drift always went.
+                let animation = CABasicAnimation(keyPath: "transform.scale")
+                animation.fromValue = 1
+                animation.toValue = 1.14 / 1.06
+                animation.duration = 12
+                animation.autoreverses = true
+                animation.repeatCount = .infinity
+                animation.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+                animation.isRemovedOnCompletion = false
+                imageView.layer.add(animation, forKey: key)
+            } else if !on {
+                imageView.layer.removeAnimation(forKey: key)
+            }
+        }
+    }
+
+    func makeUIView(context: Context) -> Picture {
+        Picture()
+    }
+
+    func updateUIView(_ picture: Picture, context: Context) {
+        if picture.imageView.image !== image { picture.imageView.image = image }
+        let point = CGPoint(x: anchor.x, y: anchor.y)
+        if picture.anchor != point { picture.anchor = point }
+        picture.drift(drifts)
+    }
+}

@@ -13,6 +13,8 @@ struct MemoriesView: View {
     @State private var width: CGFloat = 0
     /// U16: the Mosaic moves only while it's on screen.
     @State private var isShown = false
+    /// The moments changed while another tab was in front.
+    @State private var isStale = true
     @Environment(\.tileMotion) private var motion
     @Environment(AppRouter.self) private var router
     @Environment(\.scenePhase) private var scenePhase
@@ -129,20 +131,23 @@ struct MemoriesView: View {
             case .favorites: FavoritesView(model: model)
             }
         }
-        .task { refresh() }
+        // Coming back to the tab reads the moments again only if something changed meanwhile: reading them all while
+        // the tab bar's glass slides over froze it (B4).
+        .task { if isStale { refresh() } }
         .onAppear { isShown = true }
         .onDisappear { isShown = false }
         .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { _ in
-            refresh()
+            if isShown { refresh() } else { isStale = true }
             if isSearching { search.refresh() }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { refresh() }
+            if phase == .active { if isShown { refresh() } else { isStale = true } }
         }
     }
 
     /// The Mosaic follows Memories' order (S09).
     private func refresh() {
+        isStale = false
         model.refresh()
         mosaic.newestFirst = model.newestFirst
         mosaic.refresh()

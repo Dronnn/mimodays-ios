@@ -9,7 +9,7 @@ import Foundation
 /// 2026-11-15): two on iPad portrait, three in landscape, each block going to the lane that ends highest.
 enum MosaicLayout {
     /// What the layout needs of a moment.
-    struct Moment: Equatable {
+    struct Moment: Hashable {
         let id: UUID
         /// A favorite or a video: it takes the block's larger piece.
         let prefersLarge: Bool

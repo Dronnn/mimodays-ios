@@ -89,7 +89,7 @@ final class MapUITests: XCTestCase {
     }
 
     /// Flow 08 (doc 02): a place's moments make a movie. The wizard opens on Movies with the place chosen;
-    /// the seed's Yerevan has one moment, so Next explains that a movie needs five (F16).
+    /// the seed's Yerevan has one moment, which is enough for a movie made by hand (N33): Next goes on to its length.
     @MainActor
     func testAPlaceMakesAMovie() {
         launchOnMap()
@@ -105,8 +105,8 @@ final class MapUITests: XCTestCase {
         XCTAssertTrue(app.buttons["newMovie.source.place"].label.contains("Yerevan"), app.buttons["newMovie.source.place"].label)
         attachScreenshot("F02 from a place")
         next.tap()
-        XCTAssertTrue(app.buttons["newMovie.moreDates"].waitForExistence(timeout: 5))
-        attachScreenshot("F16")
+        XCTAssertTrue(app.buttons["newMovie.length.full"].waitForExistence(timeout: 5))
+        attachScreenshot("F03 from a place")
     }
 
     /// 10.6: every place as a list, the way through the map without seeing it - a place, then one of its moments.

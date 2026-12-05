@@ -41,7 +41,7 @@ final class AccessibilityUITests: XCTestCase {
                 try app.performAccessibilityAudit(for: XCUIAccessibilityAuditType.all.subtracting(.contrast)) { issue in
                     if self.isKnownFalsePositive(issue) { return true }
                     let element = issue.element.map { "\($0.elementType) '\($0.identifier)' '\($0.label)' \($0.frame)" } ?? "-"
-                    self.issues.append("\(screen): \(issue.compactDescription) - \(element)")
+                    self.issues.append("\(screen): \(issue.compactDescription) [\(issue.auditType.rawValue)] \(issue.detailedDescription) - \(element)")
                     return true
                 }
                 return
@@ -84,6 +84,11 @@ final class AccessibilityUITests: XCTestCase {
         try audit("camera")
         app.buttons["camera.more"].tap()
         XCTAssertTrue(app.buttons["cameraSettings.done"].waitForExistence(timeout: 5))
+        // Opened halfway, the sheet's last row is cut by its edge, which the audit reads as text with no element:
+        // audited open full height.
+        let done = app.buttons["cameraSettings.done"]
+        let header = done.coordinate(withNormalizedOffset: CGVector(dx: -2, dy: 0.5))
+        header.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)))
         try audit("camera ••• sheet")
         app.buttons["cameraSettings.done"].tap()
         app.buttons["camera.mode.photo"].tap()

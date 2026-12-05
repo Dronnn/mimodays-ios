@@ -91,7 +91,8 @@ struct MoviePlan: Sendable, Equatable {
     /// F09's levels, 0...1.
     var clipSoundLevel: Double
     var voiceNoteLevel: Double
-    var music: Music?
+    /// N29: every music piece and voice-over, in the order they start; all of them play, none replaces another.
+    var music: [Music] = []
 
     var duration: Double { clips.reduce(0) { $0 + $1.duration } }
 
@@ -106,7 +107,7 @@ struct MoviePlan: Sendable, Equatable {
         title = project.showsTitle ? project.title : nil
         clipSoundLevel = project.clipSoundLevel
         voiceNoteLevel = project.voiceNoteLevel
-        music = project.audioTracks.first.flatMap { track in
+        music = Self.ordered(project.audioTracks).compactMap { track in
             (try? store.url(for: track.relativePath)).map {
                 Music(
                     url: $0, gain: track.gain, fades: track.kind == .soundtrack, start: max(track.startOffset, 0),
@@ -129,7 +130,7 @@ struct MoviePlan: Sendable, Equatable {
 
     init(
         clips: [Clip], aspectRatio: MovieAspectRatio, fit: MovieFit, title: String? = nil, clipSoundLevel: Double = 0.7,
-        voiceNoteLevel: Double = 1, music: Music? = nil
+        voiceNoteLevel: Double = 1, music: [Music] = []
     ) {
         self.clips = clips
         self.aspectRatio = aspectRatio
@@ -263,18 +264,27 @@ extension MoviePlan {
     func leavingOut(_ unreadable: Set<UUID>) -> MoviePlan {
         var plan = self
         plan.clips.removeAll { !$0.isCard && unreadable.contains($0.momentID) }
-        guard var music, let recordedOver = music.recordedOver else { return plan }
-        var at = 0.0
-        var shift = 0.0
-        for clip in clips where at < music.start {
-            let broken = !clip.isCard && unreadable.contains(clip.momentID)
-            if broken, !recordedOver.contains(clip.momentID) { continue }
-            if broken { shift += min(clip.duration, music.start - at) }
-            at += clip.duration
+        plan.music = music.map { piece in
+            guard let recordedOver = piece.recordedOver else { return piece }
+            var piece = piece
+            var at = 0.0
+            var shift = 0.0
+            for clip in clips where at < piece.start {
+                let broken = !clip.isCard && unreadable.contains(clip.momentID)
+                if broken, !recordedOver.contains(clip.momentID) { continue }
+                if broken { shift += min(clip.duration, piece.start - at) }
+                at += clip.duration
+            }
+            piece.start -= shift
+            return piece
         }
-        music.start -= shift
-        plan.music = music
         return plan
+    }
+
+    /// The movie's music pieces and voice-overs as they start, the same order every time.
+    @MainActor
+    static func ordered(_ tracks: [MovieAudioTrack]) -> [MovieAudioTrack] {
+        tracks.sorted { ($0.startOffset, $0.id.uuidString) < ($1.startOffset, $1.id.uuidString) }
     }
 
     /// The moments whose picture can't be read: the editor leaves them out too, so its preview is the export

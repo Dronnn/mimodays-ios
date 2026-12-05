@@ -11,8 +11,11 @@ struct MovieTimeline: View {
     let model: MovieEditorModel
     /// A transition dot: the item it leads into.
     let transition: (Int) -> Void
-    /// The voice over the movie's length, once read: its band runs from where it starts for as long as it lasts.
-    @State private var voiceLength: Double?
+    /// Each music piece's and voice-over's length, once read, by file: its band runs from where it starts for as
+    /// long as it lasts.
+    @State private var lengths: [String: Double] = [:]
+    /// A piece being dragged along its lane: where it started and the start it has now.
+    @State private var dragging: (id: UUID, from: Double)?
     @State private var isScrubbing = false
 
     /// Points per second of movie, and the narrowest an item gets.
@@ -21,6 +24,8 @@ struct MovieTimeline: View {
     static let spacing: CGFloat = 4
     static let laneHeight: CGFloat = 48
     static let gutter: CGFloat = 44
+    /// Picture, the clips' own sound, voice comments, voice-overs, music (N29).
+    static let lanes: CGFloat = 5
     private static let lanesSpace = "movieLanes"
 
     var body: some View {
@@ -29,8 +34,9 @@ struct MovieTimeline: View {
             VStack(spacing: 0) {
                 laneIcon(.glyphPhotos, Text("Picture", bundle: .module))
                 laneIcon(.glyphSpeaker, Text("Original sound", bundle: .module))
-                laneIcon(.glyphMic, Text("Voice comments", bundle: .module))
-                laneIcon(.glyphMusic, model.track?.kind == .voiceover ? Text("Your voice", bundle: .module) : Text("Music", bundle: .module))
+                laneIcon(.glyphNote, Text("Voice comments", bundle: .module))
+                laneIcon(.glyphMic, Text("Your voice", bundle: .module))
+                laneIcon(.glyphMusic, Text("Music", bundle: .module))
             }
             .frame(width: Self.gutter)
             ScrollViewReader { reader in
@@ -39,7 +45,8 @@ struct MovieTimeline: View {
                         pictureLane(widths)
                         soundLane(widths)
                         voiceLane(widths)
-                        musicLane(widths)
+                        pieceLane(.voiceover, widths)
+                        pieceLane(.soundtrack, widths)
                     }
                     .overlay(alignment: .topLeading) { playhead(widths) }
                     .coordinateSpace(.named(Self.lanesSpace))
@@ -51,8 +58,12 @@ struct MovieTimeline: View {
                 }
             }
         }
-        .frame(height: Self.laneHeight * 4)
-        .task(id: model.track?.relativePath) { voiceLength = await model.voiceLength() }
+        .frame(height: Self.laneHeight * Self.lanes)
+        .task(id: model.tracks.map(\.relativePath)) {
+            for track in model.tracks where lengths[track.relativePath] == nil {
+                lengths[track.relativePath] = await model.length(of: track)
+            }
+        }
         // Time runs left to right in every language, as on the preview's scrubber: the playhead's offset, the lanes
         // and a touch agree (rev-library).
         .environment(\.layoutDirection, .leftToRight)
@@ -267,37 +278,67 @@ struct MovieTimeline: View {
         }
     }
 
-    // MARK: Music
+    // MARK: Voice-overs and music
 
-    /// The song under the whole movie, or the voice where it was recorded: its name and level on a sage band, with a
-    /// song's fade in and out drawn.
-    private func musicLane(_ widths: [CGFloat]) -> some View {
+    /// N29: every voice-over, or every music piece, on a sage band from where it plays for as long as it lasts, with
+    /// its name and level, a song's fade in and out drawn. Pieces may overlap: each plays. Tap one to pick it (the
+    /// Audio panel's level and Remove act on it); hold it a moment, then drag, to move it in time.
+    private func pieceLane(_ kind: AudioTrackKind, _ widths: [CGFloat]) -> some View {
         let total = widths.reduce(0, +) + Self.spacing * CGFloat(max(widths.count - 1, 0))
-        // Where the movie plays it: a clip that broke since it was recorded moves it with its pictures.
-        let voice = model.track?.kind == .voiceover ? model.plan.music?.start : nil
-        let start = voice.map { x(at: $0, widths) } ?? 0
-        let end = voice.flatMap { offset in voiceLength.map { x(at: offset + $0, widths) } } ?? total
+        let pieces = model.tracks.filter { $0.kind == kind }
         return lane {
-            if let music = model.track {
-                RibbonBlob()
-                    .fill(ColorToken.accentSage.color.opacity(0.55))
-                    // The voice doesn't fade.
-                    .overlay { if music.kind == .soundtrack { MusicEnvelope().stroke(Color(hex: 0x4F6B4A), lineWidth: 1.5) } }
-                    .overlay(alignment: .leading) {
-                        Text(verbatim: "\(music.title) · \(music.gain.formatted(.percent.precision(.fractionLength(0)).locale(locale)))")
-                            .textStyle(TextStyle(.body, size: 11, weight: 700, relativeTo: .caption2, maximumScale: 1))
-                            .foregroundStyle(Color(hex: 0x3B4E37))
-                            .lineLimit(1)
-                            .padding(.leading, 40)
-                    }
-                    .frame(width: max(end - start, 34), height: 34)
-                    .padding(.leading, start)
-                    .frame(width: total, alignment: .leading)
-                    .accessibilityHidden(true)
-            } else {
-                Color.clear.frame(width: total)
+            ZStack(alignment: .leading) {
+                Color.clear.frame(width: total, height: 34)
+                ForEach(pieces, id: \.id) { piece in
+                    let start = x(at: model.plannedStart(of: piece), widths)
+                    let end = lengths[piece.relativePath].map { x(at: model.plannedStart(of: piece) + $0, widths) } ?? total
+                    let selected = model.track?.id == piece.id
+                    RibbonBlob()
+                        .fill(ColorToken.accentSage.color.opacity(selected ? 0.85 : 0.55))
+                        .overlay { if kind == .soundtrack { MusicEnvelope().stroke(Color(hex: 0x4F6B4A), lineWidth: 1.5) } }
+                        .overlay { if selected { RibbonBlob().stroke(ColorToken.actionCoral.color, lineWidth: 2) } }
+                        .overlay(alignment: .leading) {
+                            Text(verbatim: "\(piece.title) · \(piece.gain.formatted(.percent.precision(.fractionLength(0)).locale(locale)))")
+                                .textStyle(TextStyle(.body, size: 11, weight: 700, relativeTo: .caption2, maximumScale: 1))
+                                .foregroundStyle(Color(hex: 0x3B4E37))
+                                .lineLimit(1)
+                                .padding(.leading, 12)
+                        }
+                        .frame(width: max(min(end, total) - start, 34), height: 34)
+                        .scaleEffect(dragging?.id == piece.id ? 1.04 : 1)
+                        .contentShape(Rectangle())
+                        .onTapGesture { model.selectTrack(piece.id) }
+                        .gesture(move(piece, widths))
+                        .offset(x: start)
+                        .accessibilityElement()
+                        .accessibilityLabel(Text(verbatim: piece.title))
+                        .accessibilityAddTraits(.isButton)
+                        .accessibilityAction { model.selectTrack(piece.id) }
+                }
             }
+            .frame(width: total, alignment: .leading)
         }
+    }
+
+    /// Held, then dragged: the piece follows the finger in time; one Undo step for the whole move.
+    private func move(_ piece: MovieAudioTrack, _ widths: [CGFloat]) -> some Gesture {
+        LongPressGesture(minimumDuration: 0.3)
+            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.lanesSpace)))
+            .onChanged { value in
+                guard case let .second(true, drag) = value, let drag else { return }
+                if dragging?.id != piece.id {
+                    model.beginLevelChange()
+                    model.selectTrack(piece.id)
+                    dragging = (piece.id, piece.startOffset)
+                }
+                guard let from = dragging?.from else { return }
+                model.moveTrack(piece.id, to: time(at: x(at: from, widths) + drag.translation.width, widths))
+            }
+            .onEnded { _ in
+                guard dragging != nil else { return }
+                dragging = nil
+                model.endLevelChange()
+            }
     }
 
     /// Where `seconds` into the movie is across the lanes.
@@ -319,8 +360,8 @@ struct MovieTimeline: View {
         }
         return ZStack(alignment: .top) {
             // A wide grip: the line itself is too thin to catch.
-            Color.clear.frame(width: 36, height: Self.laneHeight * 4).contentShape(Rectangle())
-            Capsule().fill(ColorToken.actionCoral.color).frame(width: 2, height: Self.laneHeight * 4)
+            Color.clear.frame(width: 36, height: Self.laneHeight * Self.lanes).contentShape(Rectangle())
+            Capsule().fill(ColorToken.actionCoral.color).frame(width: 2, height: Self.laneHeight * Self.lanes)
             Circle().fill(ColorToken.actionCoral.color).frame(width: isScrubbing ? 16 : 11, height: isScrubbing ? 16 : 11)
                 .offset(y: isScrubbing ? -7 : -5)
         }

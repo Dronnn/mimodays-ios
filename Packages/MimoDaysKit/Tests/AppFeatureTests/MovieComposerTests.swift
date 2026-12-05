@@ -360,7 +360,7 @@ struct MovieComposerTests {
         let voice = try store.store(copyOf: Fixture.voiceNote.url, in: .originals, fileExtension: "m4a")
         project.audioTracks.append(MovieAudioTrack(kind: .voiceover, relativePath: voice.relativePath, gain: 0.6))
         let plan = MoviePlan(project, store: store)
-        #expect(plan.music == MoviePlan.Music(url: try store.url(for: voice.relativePath), gain: 0.6, fades: false))
+        #expect(plan.music == [MoviePlan.Music(url: try store.url(for: voice.relativePath), gain: 0.6, fades: false)])
         let composed = try await MovieComposer.compose(plan, renderSize: portrait)
         let track = try #require(composed.asset.tracks(withMediaType: .audio).first)
         #expect(composed.asset.tracks(withMediaType: .audio).count == 1, "photos only: the voice is the sound")
@@ -375,6 +375,25 @@ struct MovieComposerTests {
         }
     }
 
+    /// N29: two music pieces and a voice play at once, each on its own track from where it starts, none replacing another.
+    @Test func everyPieceOfMusicAndVoicePlaysFromItsOwnStart() async throws {
+        let ids = try await save(2)
+        let project = try project(ids)
+        let voice = try store.store(copyOf: Fixture.voiceNote.url, in: .originals, fileExtension: "m4a")
+        let song = try store.store(copyOf: Fixture.voiceNote.url, in: .originals, fileExtension: "m4a")
+        project.audioTracks.append(MovieAudioTrack(kind: .soundtrack, relativePath: song.relativePath, startOffset: 1, gain: 0.5))
+        project.audioTracks.append(MovieAudioTrack(kind: .voiceover, relativePath: voice.relativePath, startOffset: 0.5, gain: 0.6))
+        project.audioTracks.append(MovieAudioTrack(kind: .soundtrack, relativePath: song.relativePath, startOffset: 0, gain: 0.4))
+        let plan = MoviePlan(project, store: store)
+        #expect(plan.music.map(\.start) == [0, 0.5, 1], "in the order they start")
+        let composed = try await MovieComposer.compose(plan, renderSize: portrait)
+        let tracks = composed.asset.tracks(withMediaType: .audio)
+        #expect(tracks.count == 3, "photos only: one track per piece")
+        let starts = tracks.compactMap { $0.segments.first { !$0.isEmpty }?.timeMapping.target.start.seconds }.sorted()
+        #expect(starts.count == 3 && abs(starts[0]) < 0.01 && abs(starts[1] - 0.5) < 0.01 && abs(starts[2] - 1) < 0.01)
+        #expect(composed.audioMix.inputParameters.count == 3)
+    }
+
     /// F09: a voice whose microphone started part way into the movie plays from there, and stops with the movie.
     @Test func theVoicePlaysFromWhereItWasRecorded() async throws {
         let ids = try await save(2)
@@ -382,7 +401,7 @@ struct MovieComposerTests {
         let voice = try store.store(copyOf: Fixture.voiceNote.url, in: .originals, fileExtension: "m4a")
         project.audioTracks.append(MovieAudioTrack(kind: .voiceover, relativePath: voice.relativePath, startOffset: 0.5))
         let plan = MoviePlan(project, store: store)
-        #expect(plan.music?.start == 0.5)
+        #expect(plan.music.first?.start == 0.5)
         let composed = try await MovieComposer.compose(plan, renderSize: portrait)
         let track = try #require(composed.asset.tracks(withMediaType: .audio).first)
         let segment = try #require(track.segments.first { !$0.isEmpty })
@@ -670,27 +689,27 @@ struct MovieVoiceAnchorTests {
     private func plan(voiceAt start: Double, recordedOver: Set<UUID>?) -> MoviePlan {
         MoviePlan(
             clips: [clip(a, 2), clip(b, 3), clip(c, 4)], aspectRatio: .portrait9x16, fit: .fill,
-            music: .init(url: URL(filePath: "/dev/null"), gain: 1, fades: false, start: start, recordedOver: recordedOver)
+            music: [.init(url: URL(filePath: "/dev/null"), gain: 1, fades: false, start: start, recordedOver: recordedOver)]
         )
     }
 
     @Test func aClipThatBrokeBeforeTheVoiceTakesItsTimeWithIt() {
         let left = plan(voiceAt: 6, recordedOver: [a, b, c]).leavingOut([b])
         #expect(left.clips.map(\.momentID) == [a, c])
-        #expect(left.music?.start == 3)
+        #expect(left.music.first?.start == 3)
     }
 
     @Test func aVoiceThatStartedInTheBrokenClipStartsWhereItWas() {
-        #expect(plan(voiceAt: 3.5, recordedOver: [a, b, c]).leavingOut([b]).music?.start == 2)
+        #expect(plan(voiceAt: 3.5, recordedOver: [a, b, c]).leavingOut([b]).music.first?.start == 2)
     }
 
     @Test func aClipBrokenAlreadyWhenTheVoiceWasRecordedOrAfterItMovesNothing() {
-        #expect(plan(voiceAt: 6, recordedOver: [a, c]).leavingOut([b]).music?.start == 6)
-        #expect(plan(voiceAt: 3, recordedOver: [a, b, c]).leavingOut([c]).music?.start == 3)
+        #expect(plan(voiceAt: 6, recordedOver: [a, c]).leavingOut([b]).music.first?.start == 6)
+        #expect(plan(voiceAt: 3, recordedOver: [a, b, c]).leavingOut([c]).music.first?.start == 3)
     }
 
     @Test func musicAndOlderVoicesStayPut() {
-        #expect(plan(voiceAt: 6, recordedOver: nil).leavingOut([a, b]).music?.start == 6)
+        #expect(plan(voiceAt: 6, recordedOver: nil).leavingOut([a, b]).music.first?.start == 6)
     }
 
     /// N29: music loud under the first clip, quiet under the second, loud again under the third: it fades in from

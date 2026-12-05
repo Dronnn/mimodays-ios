@@ -96,23 +96,18 @@ struct MovieEditorView: View {
             if case let .success(url) = result { model.setMusic(from: url) }
         }
         .confirmationDialog(Text("Music", bundle: .module), isPresented: $musicOptions, titleVisibility: .hidden) {
+            // N29: music and voices join the ones there; Remove takes the piece picked on its lane.
+            Button { choosingMusic = true } label: {
+                Text("Choose music", bundle: .module, comment: "Movie editor (F09): menu action that picks a music file for the movie")
+            }
+            Button(action: recordVoice) {
+                Text("Record voice", bundle: .module, comment: "Movie editor (F09): menu action that records the person's voice over the whole movie")
+            }
             switch model.track?.kind {
-            case nil:
-                Button { choosingMusic = true } label: {
-                    Text("Choose music", bundle: .module, comment: "Movie editor (F09): menu action that picks a music file for the movie")
-                }
-                Button(action: recordVoice) {
-                    Text("Record voice", bundle: .module, comment: "Movie editor (F09): menu action that records the person's voice over the whole movie")
-                }
+            case nil: EmptyView()
             case .soundtrack:
-                Button { choosingMusic = true } label: { Text("Choose another file", bundle: .module) }
-                Button(action: recordVoice) { Text("Record voice", bundle: .module) }
                 Button(role: .destructive, action: model.removeTrack) { Text("Remove music", bundle: .module) }
             case .voiceover:
-                Button(action: recordVoice) {
-                    Text("Movie voice: record again", bundle: .module, comment: "Movie editor (F09): menu action that records the voice over the movie again, replacing the old one. English: Record again")
-                }
-                Button { choosingMusic = true } label: { Text("Choose music", bundle: .module) }
                 Button(role: .destructive, action: model.removeTrack) {
                     Text("Remove your voice", bundle: .module, comment: "Movie editor (F09): menu action that takes the recorded voice out of the movie")
                 }

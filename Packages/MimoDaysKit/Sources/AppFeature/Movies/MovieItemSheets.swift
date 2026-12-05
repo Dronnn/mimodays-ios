@@ -150,10 +150,12 @@ struct ClipSheet: View {
                 level(Text("Volume", bundle: .module), clip?.voiceNoteVolume ?? 1, set: model.setClipVoiceVolume, id: "clip.voiceVolume")
             }
         }
-        // N29: the music or voice-over under this clip, louder or quieter than under the others; it glides between.
-        if let track = model.track {
+        // N29: the music and voice-overs under this clip, louder or quieter than under the others; they glide between.
+        let kinds = Set(model.tracks.map(\.kind))
+        if !kinds.isEmpty {
             level(
-                track.kind == .soundtrack ? Text("Music", bundle: .module) : Text("Your voice", bundle: .module),
+                kinds == [.soundtrack] ? Text("Music", bundle: .module)
+                    : kinds == [.voiceover] ? Text("Your voice", bundle: .module) : Text("Music or voice", bundle: .module),
                 clip?.trackVolume ?? 1, set: model.setClipTrackVolume, id: "clip.trackVolume"
             )
             .padding(.top, 4)

@@ -173,17 +173,20 @@ enum MovieComposer {
             ))
             cursor = cursor + length
         }
-        // F09's music or voice: from where it starts (music at once), as long as the movie or the file, music fading in
-        // and out.
-        let musicAsset = plan.music.map { AVURLAsset(url: $0.url) }
-        var musicRamp: CMTimeRange?
-        if let musicAsset, let song = (try? await musicAsset.loadTracks(withMediaType: .audio))?.first,
-           let available = try? await song.load(.timeRange),
-           let musicTrack = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) {
-            let start = CMTimeMinimum(time(plan.music?.start ?? 0), cursor)
+        // F09's music and voices (N29: every piece, each on a track of its own): from where it starts, as long as the
+        // movie or the file, music fading in and out.
+        var musicRamps: [CMPersistentTrackID: (ramp: CMTimeRange, music: MoviePlan.Music)] = [:]
+        // Each file's asset lives as long as the composition is made from it.
+        let musicAssets = plan.music.map { AVURLAsset(url: $0.url) }
+        for (music, asset) in zip(plan.music, musicAssets) {
+            guard let song = (try? await asset.loadTracks(withMediaType: .audio))?.first,
+                  let available = try? await song.load(.timeRange),
+                  let musicTrack = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)
+            else { continue }
+            let start = CMTimeMinimum(time(music.start), cursor)
             let played = CMTimeRange(start: available.start, duration: CMTimeMinimum(available.duration, cursor - start))
             if played.duration > .zero, (try? musicTrack.insertTimeRange(played, of: song, at: start)) != nil {
-                musicRamp = CMTimeRange(start: start, duration: played.duration)
+                musicRamps[musicTrack.trackID] = (CMTimeRange(start: start, duration: played.duration), music)
             }
             if musicTrack.segments.allSatisfy(\.isEmpty) { composition.removeTrack(musicTrack) }
         }
@@ -205,7 +208,7 @@ enum MovieComposer {
             case soundTrack.trackID: glide(parameters, through: soundLevels)
             case voiceTrack.trackID: glide(parameters, through: voiceLevels)
             default:
-                guard let ramp = musicRamp, let music = plan.music else { break }
+                guard let (ramp, music) = musicRamps[track.trackID] else { break }
                 glide(parameters, through: Self.trackLevels(trackLevels, gain: music.gain, fades: music.fades, over: ramp))
             }
             return parameters

@@ -264,14 +264,15 @@ struct MovieEditorModelTests {
         return url
     }
 
-    @Test func aRecordedVoiceBecomesTheMoviesTrackInPlaceOfMusic() async throws {
+    /// N29: a recorded voice joins the music; both play, the voice is the piece picked.
+    @Test func aRecordedVoiceJoinsTheMusic() async throws {
         let ids = try await save(2)
         let model = try editor(ids)
         model.setMusic(from: try song())
         let music = try #require(model.track).relativePath
         let recorded = try recordedVoice()
         model.addVoiceover(at: recorded)
-        #expect(model.project.audioTracks.count == 1, "one track under the movie")
+        #expect(model.project.audioTracks.count == 2, "the music stays")
         let track = try #require(model.track)
         #expect(track.kind == .voiceover && track.startOffset == 0 && track.name == nil)
         #expect(track.gain == MovieEditorModel.voiceoverGain)
@@ -279,20 +280,43 @@ struct MovieEditorModelTests {
         #expect(store.fileExists(track.relativePath) && !FileManager.default.fileExists(atPath: recorded.path()), "moved in")
         // The movie plays it, as it is: no fades over the first and last words.
         // It keeps the moments it was recorded over, so a clip that breaks later moves it with its pictures.
-        #expect(Set(model.project.audioTracks.first?.recordedOver ?? []) == Set(ids))
-        #expect(model.plan.music == MoviePlan.Music(
+        #expect(Set(track.recordedOver ?? []) == Set(ids))
+        #expect(model.plan.music.contains(MoviePlan.Music(
             url: try store.url(for: track.relativePath), gain: MovieEditorModel.voiceoverGain, fades: false, recordedOver: Set(ids)
-        ))
-        // Its level is the person's to set, one Undo step for the drag.
+        )))
+        #expect(model.plan.music.contains { $0.url == (try? store.url(for: music)) && $0.fades })
+        // Its level is the person's to set, one Undo step for the drag; the music's stays.
         model.beginLevelChange()
         model.setTrackLevel(0.3)
         model.endLevelChange()
-        #expect(model.track?.gain == 0.3 && model.plan.music?.gain == 0.3)
+        #expect(model.track?.gain == 0.3 && model.plan.music.map(\.gain).sorted() == [0.3, MovieEditorModel.musicGain])
         model.undo()
         #expect(model.track?.gain == MovieEditorModel.voiceoverGain)
-        // Undo brings the music back; its file stayed for that.
+        // Undo takes the voice out; the music, its file kept, is what's left.
         model.undo()
+        #expect(model.project.audioTracks.count == 1)
         #expect(model.track?.kind == .soundtrack && model.track?.relativePath == music && store.fileExists(music))
+    }
+
+    /// N29: a piece dragged along its lane plays from there; the whole drag is one Undo step; it can't leave the movie.
+    @Test func aPieceMovesInTimeAsOneStep() async throws {
+        let ids = try await save(2)
+        let model = try editor(ids)
+        await model.settled()
+        model.setMusic(from: try song())
+        let piece = try #require(model.track)
+        model.beginLevelChange()
+        model.moveTrack(piece.id, to: 0.5)
+        model.moveTrack(piece.id, to: 1)
+        model.endLevelChange()
+        await model.settled()
+        #expect(piece.startOffset == 1 && model.plan.music.first?.start == 1 && model.plannedStart(of: piece) == 1)
+        model.moveTrack(piece.id, to: -3)
+        #expect(piece.startOffset == 0)
+        model.moveTrack(piece.id, to: 1_000)
+        #expect(piece.startOffset == model.duration - MovieEditorModel.shortestVoiceover)
+        model.undo()
+        #expect(model.track?.startOffset == 0)
     }
 
     /// P5.3: no room for a take: none starts, and the editor says why.
@@ -318,28 +342,29 @@ struct MovieEditorModelTests {
         let model = try editor(ids)
         await model.settled()
         model.setMusic(from: try song())
-        #expect(await model.voiceLength() == nil)
         model.addVoiceover(at: try recordedVoice(seconds: 1.5), startingAt: 1)
-        let length = try #require(await model.voiceLength())
+        let voice = try #require(model.track)
+        let length = try #require(await model.length(of: voice))
         #expect(abs(length - 1.5) < 0.1)
-        #expect(model.track?.startOffset == 1)
+        #expect(voice.startOffset == 1)
         let first = try #require(model.plan.clips.first).duration
         let start = try #require(model.position(at: 1))
         #expect(start.index == 0 && abs(start.fraction - 1 / first) < 0.001)
     }
 
-    @Test func recordingAgainReplacesTheVoiceAndTheOldFileGoesOnceNothingUsesIt() async throws {
+    @Test func recordingAgainAddsAVoiceAndTheFilesGoOnceNothingUsesThem() async throws {
         let ids = try await save(2)
         let model = try editor(ids)
         model.addVoiceover(at: try recordedVoice())
         let first = try #require(model.track).relativePath
         model.addVoiceover(at: try recordedVoice(seconds: 1))
         let second = try #require(model.track).relativePath
-        #expect(first != second && model.project.audioTracks.count == 1)
-        // Undo can still bring the first one back while the editor is open.
-        #expect(store.fileExists(first))
+        #expect(first != second && model.project.audioTracks.count == 2)
+        // Remove takes the picked one, then the other; Undo could still bring them back while the editor is open.
         model.removeTrack()
-        #expect(model.track == nil && model.plan.music == nil)
+        #expect(model.track?.relativePath == first && store.fileExists(second))
+        model.removeTrack()
+        #expect(model.track == nil && model.plan.music.isEmpty)
         model.close()
         OrphanFiles.remove(context: context, store: store)
         #expect(!store.fileExists(first) && !store.fileExists(second))
@@ -380,7 +405,7 @@ struct MovieEditorModelTests {
         let track = try #require(model.track)
         #expect(track.kind == .voiceover && store.fileExists(track.relativePath))
         #expect(abs(track.startOffset - (model.duration - take.limit)) < 0.001)
-        #expect(model.plan.music?.start == track.startOffset)
+        #expect(model.plan.music.first?.start == track.startOffset)
         // The sheet going away later finishes nothing more, and the take can't start again.
         model.finishVoiceover(take)
         #expect(await model.startVoiceover(take) == false)
@@ -501,7 +526,7 @@ struct MovieEditorModelTests {
         let ids = try await save(2)
         let model = try editor(ids)
         model.addVoiceover(at: try recordedVoice(), startingAt: 0.25)
-        #expect(model.track?.startOffset == 0.25 && model.plan.music?.start == 0.25)
+        #expect(model.track?.startOffset == 0.25 && model.plan.music.first?.start == 0.25)
         model.removeTrack()
         model.undo()
         #expect(model.track?.startOffset == 0.25, "Undo puts it back where it was")

@@ -87,13 +87,14 @@ final class MovieEditorModel {
         var showsTitle: Bool
         var clipSoundLevel: Double
         var voiceNoteLevel: Double
-        var track: Track?
+        var tracks: [Track]
         var clips: [ClipState]
         var cards: [CardState]
     }
 
-    /// The movie's one track: the person's music or their voice (F09).
+    /// A music piece or a voice-over (F09, N29: as many as the person likes).
     struct Track: Equatable {
+        var id = UUID()
         var kind: AudioTrackKind
         var relativePath: String
         var name: String?
@@ -189,8 +190,9 @@ final class MovieEditorModel {
     }
 
     /// How long the voice over the movie runs, from its file; nil for a song, which spans the whole movie (P5.3).
-    func voiceLength() async -> Double? {
-        guard let track, track.kind == .voiceover, let url = try? library.store.url(for: track.relativePath),
+    /// How long a piece's file plays, once read.
+    func length(of track: MovieAudioTrack) async -> Double? {
+        guard let url = try? library.store.url(for: track.relativePath),
               let seconds = try? await AVURLAsset(url: url).load(.duration).seconds, seconds.isFinite else { return nil }
         return seconds
     }
@@ -524,8 +526,26 @@ final class MovieEditorModel {
     /// Clips with a voice note of their own ("6 of 24 clips").
     var voiceNoteCount: Int { plan.clips.filter { !$0.isCard && $0.voiceURL != nil }.count }
 
-    /// The movie's one track under everything: the person's music or their voice.
-    var track: MovieAudioTrack? { project.audioTracks.first }
+    /// Every music piece and voice-over, in the order they start (N29).
+    var tracks: [MovieAudioTrack] { MoviePlan.ordered(project.audioTracks) }
+    /// The piece the sheet and the level act on: the one tapped or the one just added, else the last to start.
+    private(set) var selectedTrackID: UUID?
+    var track: MovieAudioTrack? { project.audioTracks.first { $0.id == selectedTrackID } ?? tracks.last }
+
+    /// Where the movie plays a piece: a voice keeps to its pictures when a clip it was recorded over broke since.
+    func plannedStart(of track: MovieAudioTrack) -> Double {
+        let ordered = tracks
+        guard plan.music.count == ordered.count, let index = ordered.firstIndex(where: { $0.id == track.id }) else { return track.startOffset }
+        return plan.music[index].start
+    }
+
+    func selectTrack(_ id: UUID?) { selectedTrackID = id }
+
+    /// A piece dragged along its lane plays from there; between `beginLevelChange` and `endLevelChange`, one Undo step.
+    func moveTrack(_ id: UUID, to start: Double) {
+        guard let track = project.audioTracks.first(where: { $0.id == id }) else { return }
+        track.startOffset = min(max(start, 0), max(duration - Self.shortestVoiceover, 0))
+    }
 
     /// A slider started moving: one Undo step for the whole drag.
     func beginLevelChange() { pushUndo() }
@@ -537,8 +557,8 @@ final class MovieEditorModel {
 
     func endLevelChange() { saved() }
 
-    /// The person's own file (from Files) plays under the movie; it's copied in, so the original can go. A file
-    /// that isn't readable audio is left out and the track stays as it was.
+    /// The person's own file (from Files) plays from the playhead, with the other pieces; it's copied in, so the
+    /// original can go. A file that isn't readable audio is left out and the pieces stay as they were.
     func setMusic(from url: URL) {
         let accessing = url.startAccessingSecurityScopedResource()
         defer { if accessing { url.stopAccessingSecurityScopedResource() } }
@@ -549,27 +569,33 @@ final class MovieEditorModel {
         do {
             let file = try library.store.store(copyOf: url, in: .originals, fileExtension: url.pathExtension.isEmpty ? nil : url.pathExtension)
             audioFiles.insert(file.relativePath)
-            edit { put(Track(kind: .soundtrack, relativePath: file.relativePath, name: url.deletingPathExtension().lastPathComponent, gain: Self.musicGain)) }
+            let start = min(max(time, 0), max(duration - Self.shortestVoiceover, 0))
+            edit {
+                insert(Track(
+                    kind: .soundtrack, relativePath: file.relativePath, name: url.deletingPathExtension().lastPathComponent,
+                    gain: Self.musicGain, startOffset: start
+                ))
+            }
         } catch {
             logger.error("Adding music failed: \(error.localizedDescription, privacy: .public)")
         }
     }
 
-    /// The file stays until the editor closes, so Undo can bring it back.
+    /// The selected piece goes; its file stays until the editor closes, so Undo can bring it back.
     func removeTrack() {
-        guard track != nil else { return }
-        edit { put(nil) }
+        guard let track else { return }
+        // The selection stays on it: Undo brings it back selected.
+        edit { library.context.delete(track) }
     }
 
-    /// The movie's track becomes `new`, or goes; the old one's file is left for `close`.
-    private func put(_ new: Track?) {
-        for track in project.audioTracks { library.context.delete(track) }
-        guard let new else { return }
-        let track = MovieAudioTrack(kind: new.kind, relativePath: new.relativePath, startOffset: new.startOffset, gain: new.gain)
+    /// One more piece, selected; the others stay.
+    private func insert(_ new: Track) {
+        let track = MovieAudioTrack(id: new.id, kind: new.kind, relativePath: new.relativePath, startOffset: new.startOffset, gain: new.gain)
         track.name = new.name
         track.recordedOver = new.recordedOver
         track.project = project
         library.context.insert(track)
+        selectedTrackID = new.id
     }
 
     // MARK: Voice over the movie (F09)
@@ -692,9 +718,9 @@ final class MovieEditorModel {
         self.playbackSession = nil
     }
 
-    /// A recording replaces the music or an earlier voice; it's moved in, to play from `start` seconds into the movie.
-    /// Too short (for a movie that short, shorter than what's left of it) or unreadable, it's dropped and the track
-    /// stays as it was.
+    /// A recording joins the music and earlier voices (N29); it's moved in, to play from `start` seconds into the
+    /// movie. Too short (for a movie that short, shorter than what's left of it) or unreadable, it's dropped and the
+    /// pieces stay as they were.
     func addVoiceover(at url: URL, startingAt start: Double = 0) {
         guard let seconds = Self.seconds(of: url), seconds >= min(Self.shortestVoiceover, duration - start) else {
             try? FileManager.default.removeItem(at: url)
@@ -705,7 +731,7 @@ final class MovieEditorModel {
             audioFiles.insert(file.relativePath)
             let shown = plan.clips.filter { !$0.isCard }.map(\.momentID)
             edit {
-                put(Track(
+                insert(Track(
                     kind: .voiceover, relativePath: file.relativePath, name: nil, gain: Self.voiceoverGain, startOffset: start,
                     recordedOver: Array(Set(shown))
                 ))
@@ -742,7 +768,7 @@ final class MovieEditorModel {
         Snapshot(
             title: project.title, aspectRatio: project.aspectRatio, fit: project.fit, showsDates: project.showsDates,
             showsPlaces: project.showsPlaces, showsTitle: project.showsTitle, clipSoundLevel: project.clipSoundLevel,
-            voiceNoteLevel: project.voiceNoteLevel, track: track.map(Track.init),
+            voiceNoteLevel: project.voiceNoteLevel, tracks: tracks.map(Track.init),
             clips: project.orderedClips.compactMap { clip in
                 clip.moment.map {
                     ClipState(
@@ -772,7 +798,12 @@ final class MovieEditorModel {
         project.showsTitle = snapshot.showsTitle
         project.clipSoundLevel = snapshot.clipSoundLevel
         project.voiceNoteLevel = snapshot.voiceNoteLevel
-        if track.map(Track.init) != snapshot.track { put(snapshot.track) }
+        if tracks.map(Track.init) != snapshot.tracks {
+            let selected = selectedTrackID
+            for track in project.audioTracks { library.context.delete(track) }
+            snapshot.tracks.forEach(insert)
+            selectedTrackID = selected
+        }
         if self.snapshot.clips != snapshot.clips {
             for clip in project.clips { library.context.delete(clip) }
             let ids = snapshot.clips.map(\.momentID)
@@ -905,15 +936,15 @@ final class MovieEditorModel {
         rebuild?.cancel()
         if let timeObserver { player.removeTimeObserver(timeObserver) }
         timeObserver = nil
-        store.removeUnusedAudio(audioFiles.subtracting(undoStack.compactMap(\.track?.relativePath)))
+        store.removeUnusedAudio(audioFiles.subtracting(undoStack.flatMap { $0.tracks.map(\.relativePath) }))
     }
 }
 
 private extension MovieEditorModel.Track {
     init(_ track: MovieAudioTrack) {
         self.init(
-            kind: track.kind, relativePath: track.relativePath, name: track.name, gain: track.gain, startOffset: track.startOffset,
-            recordedOver: track.recordedOver
+            id: track.id, kind: track.kind, relativePath: track.relativePath, name: track.name, gain: track.gain,
+            startOffset: track.startOffset, recordedOver: track.recordedOver
         )
     }
 }

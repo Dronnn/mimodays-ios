@@ -266,7 +266,7 @@ struct CameraSnapshotTests {
 private struct CameraSettingsSheetPreview: View {
     var reducedWidth: Int32?
     @State private var settings = CameraSettings()
-    var body: some View { CameraSettingsSheet(settings: $settings, lenses: [.ultraWide, .wide, .telephoto], reducedWidth: reducedWidth) }
+    var body: some View { CameraSettingsSheet(settings: $settings, lenses: [.ultraWide, .wide, .telephoto], reducedWidth: reducedWidth, hasSelfie: true) }
 }
 
 private struct SelfieWindowSheetPreview: View {

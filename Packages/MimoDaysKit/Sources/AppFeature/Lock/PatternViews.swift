@@ -126,6 +126,7 @@ struct PatternSetupView: View {
                 .frame(maxWidth: .infinity)
             }
             .scrollBounceBehavior(.basedOnSize)
+            .accessibilityIdentifier("patternSetup.step.\(String(describing: step))")
             if step == .ready {
                 Button {
                     if let first { done(Pattern(grid: grid, dots: first)) }
@@ -138,7 +139,6 @@ struct PatternSetupView: View {
                 .padding(.bottom, 16)
             }
         }
-        .accessibilityIdentifier("patternSetup.step.\(String(describing: step))")
     }
 
     private var heading: Text {

@@ -55,7 +55,8 @@ final class AccessibilityUITests: XCTestCase {
     /// (2026-11-16): letter-spaced capitals (`labelCaps`) and text fields reported as clipped though shown whole; the
     /// keyboard's own suggestion bar; the system toolbar's Done, which iOS caps; the lens segment "Ultra wide",
     /// shown whole on one line. Review's chips since the second row (Tags, Mood): "Voice note" and the Mood chip's
-    /// emoji are reported clipped though drawn whole (screenshots of the failing audit, 2026-11-22).
+    /// emoji are reported clipped though drawn whole (screenshots of the failing audit, 2026-11-22). The camera ••• sheet's
+    /// "Selfie camera" switch, drawn whole at the default size and at AX3 (settingsSheet snapshots, 2026-12-05).
     @MainActor
     private func isKnownFalsePositive(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
         guard let element = issue.element else { return false }
@@ -64,7 +65,7 @@ final class AccessibilityUITests: XCTestCase {
             let label = element.label
             let isSpacedCaps = label == label.uppercased() && label.contains { $0.isLetter }
             let isEmoji = !label.isEmpty && label.unicodeScalars.allSatisfy { $0.properties.isEmojiPresentation || $0.value == 0xFE0F }
-            return isSpacedCaps || isEmoji || element.elementType == .textField || ["Ultra wide", "Voice note"].contains(label)
+            return isSpacedCaps || isEmoji || element.elementType == .textField || ["Ultra wide", "Voice note", "Selfie camera"].contains(label)
         case .sufficientElementDescription:
             let keyboard = app.keyboards.firstMatch
             return element.label.isEmpty && keyboard.exists && element.frame.minY >= keyboard.frame.minY - 50

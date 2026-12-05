@@ -1,3 +1,4 @@
+import CoreGraphics
 @testable import AppFeature
 @testable import Core
 import Foundation
@@ -86,6 +87,23 @@ struct MomentSaverTests {
         let moment = try await saver().save(MomentDraft(capture: capture, caption: "", window: nil, promptID: nil))
         #expect(moment.pieces == [word])
         #expect(Set(moment.media.map(\.role)) == [.rearSource, .composedPreview, .thumbnail])
+    }
+
+    /// TX04: a video's thumbnail shows the stickers on its first frame, not the ones that come later.
+    @Test func aVideosThumbnailShowsItsFirstFramesStickers() throws {
+        let black = try #require(CGContext(
+            data: nil, width: 90, height: 160, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        )?.makeImage())
+        func sun(from start: Double) -> MoviePlan.Overlay {
+            MoviePlan.Overlay(
+                id: UUID(), kind: .sticker, text: "", sticker: .sun, font: .bold, color: .sun, backing: .outline, start: start, duration: 5,
+                centerX: 0.5, centerY: 0.5, scale: 1, rotation: 0
+            )
+        }
+        #expect(MomentSaver.withPieces(black, [sun(from: 2)], format: .portrait) === black)
+        let drawn = MomentSaver.withPieces(black, [sun(from: 0)], format: .portrait)
+        #expect(drawn !== black && drawn.width == 90 && drawn.height == 160)
     }
 
     /// H.8: halves keep the composed halves as the picture tiles show, and a window for the card's switch.

@@ -216,7 +216,8 @@ struct MomentSaver {
         var image: CGImage?
         if case let .video(video) = capture.media {
             image = await Self.videoThumbnail(
-                mainURL: video.mainURL, selfieURL: video.selfieURL, selfieOffset: video.selfieOffset, window: window, halves: halves
+                mainURL: video.mainURL, selfieURL: video.selfieURL, selfieOffset: video.selfieOffset, window: window, halves: halves,
+                pieces: capture.pieces ?? [], format: capture.format
             )
         } else {
             image = await ReviewModel.still(composedPhoto ?? capture.mainURL, maxPixelSize: size, at: 0)?.cgImage
@@ -230,14 +231,41 @@ struct MomentSaver {
     /// A video's first frames composed with its selfie window, as grids show it; also when the player moves
     /// the window.
     static func videoThumbnail(
-        mainURL: URL, selfieURL: URL?, selfieOffset: TimeInterval, window: SelfieWindowFrame?, halves: CaptureFormat? = nil
+        mainURL: URL, selfieURL: URL?, selfieOffset: TimeInterval, window: SelfieWindowFrame?, halves: CaptureFormat? = nil,
+        pieces: [MoviePlan.Overlay] = [], format: CaptureFormat = .portrait
     ) async -> CGImage? {
         let size = thumbnailSize
         guard let main = await ReviewModel.still(mainURL, maxPixelSize: size, at: 0)?.cgImage else { return nil }
         guard let selfieURL, window != nil || halves != nil,
-              let selfie = await ReviewModel.still(selfieURL, maxPixelSize: size, at: max(0, -selfieOffset))?.cgImage else { return main }
-        if let halves { return PhotoComposer.compose(main: main, selfie: selfie, halves: halves) }
-        return window.map { PhotoComposer.compose(main: main, selfie: selfie, window: $0) } ?? main
+              let selfie = await ReviewModel.still(selfieURL, maxPixelSize: size, at: max(0, -selfieOffset))?.cgImage else {
+            return withPieces(main, pieces, format: format)
+        }
+        if let halves { return withPieces(PhotoComposer.compose(main: main, selfie: selfie, halves: halves), pieces, format: format) }
+        return withPieces(window.map { PhotoComposer.compose(main: main, selfie: selfie, window: $0) } ?? main, pieces, format: format)
+    }
+
+    /// TX04: the words and stickers on a video's first frame, on the format's part of the picture.
+    static func withPieces(_ image: CGImage, _ pieces: [MoviePlan.Overlay], format: CaptureFormat) -> CGImage {
+        let first = pieces.filter { !$0.kind.fillsTheFrame && $0.start < 0.05 }
+        guard !first.isEmpty else { return image }
+        let size = CGSize(width: image.width, height: image.height)
+        let crop = MomentComposition.formatCrop(size, format)
+        let unit = min(crop.width, crop.height) / 402
+        let rendererFormat = UIGraphicsImageRendererFormat()
+        rendererFormat.scale = 1
+        let drawn = UIGraphicsImageRenderer(size: size, format: rendererFormat).image { context in
+            UIImage(cgImage: image).draw(in: CGRect(origin: .zero, size: size))
+            for piece in first {
+                guard let art = OverlayArt.image(piece, unit: unit) else { continue }
+                let cg = context.cgContext
+                cg.saveGState()
+                cg.translateBy(x: crop.minX + piece.centerX * crop.width, y: crop.minY + piece.centerY * crop.height)
+                cg.rotate(by: piece.rotation * .pi / 180)
+                UIImage(cgImage: art).draw(in: CGRect(x: -CGFloat(art.width) / 2, y: -CGFloat(art.height) / 2, width: CGFloat(art.width), height: CGFloat(art.height)))
+                cg.restoreGState()
+            }
+        }
+        return drawn.cgImage ?? image
     }
 
     struct Info {

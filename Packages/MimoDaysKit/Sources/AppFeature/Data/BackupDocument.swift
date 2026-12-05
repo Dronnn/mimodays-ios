@@ -23,7 +23,7 @@ struct BackupDocument: Codable, Equatable {
     var formatVersion = Self.currentVersion
     var archiveID = UUID()
     var createdAt: Date
-    var schemaVersion = SchemaV6.versionIdentifier.description
+    var schemaVersion = SchemaV7.versionIdentifier.description
     /// Store-relative path -> checksum and size.
     var files: [String: FileEntry] = [:]
     var moments: [MomentRecord] = []
@@ -181,6 +181,8 @@ struct BackupDocument: Codable, Equatable {
         var audioTracks: [AudioTrackRecord]
         /// Missing in archives from before text cards.
         var textCards: [TextCardRecord]?
+        /// N20/N26; missing in archives from before 1.0.9.
+        var overlays: [OverlayRecord]?
     }
 
     struct ClipRecord: Codable, Equatable {
@@ -211,6 +213,22 @@ struct BackupDocument: Codable, Equatable {
         var transition: String
         var atmosphere: MovieAtmosphere?
         var voiceNoteID: UUID?
+    }
+
+    struct OverlayRecord: Codable, Equatable {
+        var id: UUID
+        var kind: String
+        var text: String
+        var sticker: String?
+        var font: String
+        var color: String
+        var backing: String
+        var start: Double
+        var duration: Double
+        var centerX: Double
+        var centerY: Double
+        var scale: Double
+        var rotation: Double
     }
 
     struct AudioTrackRecord: Codable, Equatable {
@@ -376,6 +394,13 @@ extension BackupDocument.MovieRecord {
             .init(
                 id: $0.id, position: $0.position, text: $0.text, look: $0.lookRaw, duration: $0.duration, transition: $0.transitionRaw,
                 atmosphere: $0.atmosphere, voiceNoteID: $0.voiceNoteID
+            )
+        }
+        overlays = project.overlays.sorted { ($0.start, $0.id.uuidString) < ($1.start, $1.id.uuidString) }.map {
+            .init(
+                id: $0.id, kind: $0.kindRaw, text: $0.text, sticker: $0.stickerRaw, font: $0.fontRaw, color: $0.colorRaw,
+                backing: $0.backingRaw, start: $0.start, duration: $0.duration, centerX: $0.centerX, centerY: $0.centerY,
+                scale: $0.scale, rotation: $0.rotation
             )
         }
         audioTracks = project.audioTracks.map {

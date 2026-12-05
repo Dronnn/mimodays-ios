@@ -106,6 +106,10 @@ struct MovieStoreTests {
         card.transition = .fade
         card.voiceNoteID = UUID()
         project.textCards.append(card)
+        let sticker = MovieOverlay(project: project, kind: .sticker, start: 2)
+        sticker.sticker = .balloon
+        sticker.rotation = 20
+        project.overlays.append(sticker)
         try movies.attach(try render("movie"), to: project)
 
         let copy = try movies.duplicate(project)
@@ -123,6 +127,9 @@ struct MovieStoreTests {
         #expect(copy.textCards.count == 1 && copiedCard.id != card.id)
         #expect(copiedCard.text == "The end" && copiedCard.look == .overClip && copiedCard.duration == 2 && copiedCard.position == 2)
         #expect(copiedCard.transition == .fade && copiedCard.voiceNoteID == card.voiceNoteID)
+        let copiedSticker = try #require(copy.overlays.first)
+        #expect(copy.overlays.count == 1 && copiedSticker.id != sticker.id)
+        #expect(copiedSticker.sticker == .balloon && copiedSticker.rotation == 20 && copiedSticker.start == 2)
         #expect(copy.orderedClips.compactMap(\.moment?.id) == project.orderedClips.compactMap(\.moment?.id))
     }
 

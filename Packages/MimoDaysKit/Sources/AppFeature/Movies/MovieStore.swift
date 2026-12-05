@@ -123,6 +123,9 @@ struct MovieStore {
             new.voiceNoteID = card.voiceNoteID
             context.insert(new)
         }
+        for overlay in project.overlays {
+            context.insert(overlay.copy(into: copy))
+        }
         for track in project.audioTracks {
             // The person's audio file is shared: both projects point at it until the last one goes.
             let new = MovieAudioTrack(kind: track.kind, relativePath: track.relativePath, startOffset: track.startOffset, gain: track.gain)
@@ -227,5 +230,22 @@ struct MovieStore {
         } catch {
             logger.error("Removing a movie file failed: \(error.localizedDescription, privacy: .public)")
         }
+    }
+}
+
+extension MovieOverlay {
+    /// The same piece in another project (Duplicate, Undo): every setting, a new identity.
+    func copy(into project: MovieProject, id: UUID = UUID()) -> MovieOverlay {
+        let new = MovieOverlay(id: id, project: project, kind: kind, start: start, duration: duration)
+        new.text = text
+        new.stickerRaw = stickerRaw
+        new.fontRaw = fontRaw
+        new.colorRaw = colorRaw
+        new.backingRaw = backingRaw
+        new.centerX = centerX
+        new.centerY = centerY
+        new.scale = scale
+        new.rotation = rotation
+        return new
     }
 }

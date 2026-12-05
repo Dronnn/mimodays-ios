@@ -351,6 +351,21 @@ struct BackupService {
                 new.voiceNoteID = card.voiceNoteID
                 context.insert(new)
             }
+            for overlay in record.overlays ?? [] {
+                let new = MovieOverlay(
+                    id: overlay.id, project: project, kind: OverlayKind(rawValue: overlay.kind) ?? .text, start: overlay.start, duration: overlay.duration
+                )
+                new.text = overlay.text
+                new.stickerRaw = overlay.sticker
+                new.fontRaw = overlay.font
+                new.colorRaw = overlay.color
+                new.backingRaw = overlay.backing
+                new.centerX = overlay.centerX
+                new.centerY = overlay.centerY
+                new.scale = overlay.scale
+                new.rotation = overlay.rotation
+                context.insert(new)
+            }
             for track in record.audioTracks {
                 guard !check.damaged.contains(track.path), move(track.path), let path = paths[track.path] else { continue }
                 let new = MovieAudioTrack(id: track.id, kind: AudioTrackKind(rawValue: track.kind) ?? .soundtrack, relativePath: path, startOffset: track.startOffset, gain: track.gain)

@@ -3,27 +3,28 @@ import Foundation
 import SwiftData
 
 // Current model names: the newest schema. A shipped version is never edited; a new one copies it and adds a stage.
-public typealias Moment = SchemaV6.Moment
-public typealias MomentMedia = SchemaV6.MomentMedia
-public typealias MomentVoiceNote = SchemaV6.MomentVoiceNote
-public typealias MomentLocation = SchemaV6.MomentLocation
-public typealias SurpriseSchedule = SchemaV6.SurpriseSchedule
-public typealias SurprisePrompt = SchemaV6.SurprisePrompt
-public typealias MomentCollection = SchemaV6.MomentCollection
-public typealias CollectionMembership = SchemaV6.CollectionMembership
-public typealias MovieProject = SchemaV6.MovieProject
-public typealias MovieClip = SchemaV6.MovieClip
-public typealias MovieTextCard = SchemaV6.MovieTextCard
-public typealias MovieAudioTrack = SchemaV6.MovieAudioTrack
-public typealias ExportJob = SchemaV6.ExportJob
-public typealias BackupManifest = SchemaV6.BackupManifest
-public typealias AppPreferences = SchemaV6.AppPreferences
-public typealias HiddenDay = SchemaV6.HiddenDay
-public typealias LockedDay = SchemaV6.LockedDay
+public typealias Moment = SchemaV7.Moment
+public typealias MomentMedia = SchemaV7.MomentMedia
+public typealias MomentVoiceNote = SchemaV7.MomentVoiceNote
+public typealias MomentLocation = SchemaV7.MomentLocation
+public typealias SurpriseSchedule = SchemaV7.SurpriseSchedule
+public typealias SurprisePrompt = SchemaV7.SurprisePrompt
+public typealias MomentCollection = SchemaV7.MomentCollection
+public typealias CollectionMembership = SchemaV7.CollectionMembership
+public typealias MovieProject = SchemaV7.MovieProject
+public typealias MovieClip = SchemaV7.MovieClip
+public typealias MovieTextCard = SchemaV7.MovieTextCard
+public typealias MovieAudioTrack = SchemaV7.MovieAudioTrack
+public typealias MovieOverlay = SchemaV7.MovieOverlay
+public typealias ExportJob = SchemaV7.ExportJob
+public typealias BackupManifest = SchemaV7.BackupManifest
+public typealias AppPreferences = SchemaV7.AppPreferences
+public typealias HiddenDay = SchemaV7.HiddenDay
+public typealias LockedDay = SchemaV7.LockedDay
 
 /// Every schema version in order. Each new version adds a migration stage; versions are never edited once shipped.
 public enum MimoDaysMigrationPlan: SchemaMigrationPlan {
-    public static var schemas: [any VersionedSchema.Type] { [SchemaV1.self, SchemaV2.self, SchemaV3.self, SchemaV4.self, SchemaV5.self, SchemaV6.self] }
+    public static var schemas: [any VersionedSchema.Type] { [SchemaV1.self, SchemaV2.self, SchemaV3.self, SchemaV4.self, SchemaV5.self, SchemaV6.self, SchemaV7.self] }
     /// 1.0.5 → 1.0.7: new optional fields and `HiddenDay`; nothing to convert.
     public static var stages: [MigrationStage] { [
         .lightweight(fromVersion: SchemaV1.self, toVersion: SchemaV2.self),
@@ -31,11 +32,12 @@ public enum MimoDaysMigrationPlan: SchemaMigrationPlan {
         .lightweight(fromVersion: SchemaV3.self, toVersion: SchemaV4.self),
         .lightweight(fromVersion: SchemaV4.self, toVersion: SchemaV5.self),
         .lightweight(fromVersion: SchemaV5.self, toVersion: SchemaV6.self),
+        .lightweight(fromVersion: SchemaV6.self, toVersion: SchemaV7.self),
     ] }
 }
 
 public enum MimoDaysStore {
-    public static var schema: Schema { Schema(versionedSchema: SchemaV6.self) }
+    public static var schema: Schema { Schema(versionedSchema: SchemaV7.self) }
 
     /// The app's container. `url` nil uses the default store location; tests pass `inMemory: true`.
     public static func makeContainer(inMemory: Bool = false, url: URL? = nil) throws -> ModelContainer {

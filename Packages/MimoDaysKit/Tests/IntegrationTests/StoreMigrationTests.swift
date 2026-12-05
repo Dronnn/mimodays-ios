@@ -100,6 +100,40 @@ struct StoreMigrationTests {
         #expect(try Self.one(context, MovieClip.self).trackVolume == 0.3)
     }
 
+    /// N20: a store from before the pieces over the picture opens with its movie whole and no pieces on it.
+    @Test func aVersionSixStoreMovesToSeven() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appending(path: "MimoDays.store")
+        do {
+            let schema = Schema(versionedSchema: SchemaV6.self)
+            let container = try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, url: url))
+            let context = ModelContext(container)
+            let moment = SchemaV6.Moment(
+                capturedAt: StoreFixture.date(0), timeZoneID: "Asia/Yerevan", localDay: 2026_12_05, origin: .manual, mediaType: .photo
+            )
+            context.insert(moment)
+            let collection = SchemaV6.MomentCollection(title: "Italy", sortOrder: 0)
+            collection.isLocked = true
+            context.insert(collection)
+            let project = SchemaV6.MovieProject(title: "December", sourceRule: MovieSourceRule(kind: .selection), aspectRatio: .portrait9x16, length: .short)
+            context.insert(project)
+            context.insert(SchemaV6.MovieClip(project: project, moment: moment, position: 0))
+            context.insert(SchemaV6.MovieTextCard(project: project, position: 1, text: "Hooray"))
+            try context.save()
+        }
+        let context = ModelContext(try MimoDaysStore.makeContainer(url: url))
+        let project = try Self.one(context, MovieProject.self)
+        #expect(project.clips.count == 1 && project.textCards.first?.text == "Hooray" && project.overlays.isEmpty)
+        #expect(try Self.one(context, MomentCollection.self).isLocked)
+        let overlay = MovieOverlay(project: project, kind: .text, start: 1)
+        overlay.text = "Ура"
+        context.insert(overlay)
+        try context.save()
+        #expect(try Self.one(context, MovieOverlay.self).project?.id == project.id)
+    }
+
     /// Writes the fixtures; run once per new schema version with TEST_RUNNER_WRITE_STORE_FIXTURES=<folder>, then
     /// fold each store's journal into it (sqlite3 MimoDays.store "PRAGMA wal_checkpoint(TRUNCATE)") and never again.
     @Test(.enabled(if: ProcessInfo.processInfo.environment["WRITE_STORE_FIXTURES"] != nil))

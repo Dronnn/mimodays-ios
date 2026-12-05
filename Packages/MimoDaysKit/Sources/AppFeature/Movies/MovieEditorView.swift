@@ -305,7 +305,13 @@ struct MovieEditorView: View {
                     .accessibilityAddTraits(.isButton)
                     .accessibilityAction { previewing = true }
                     .accessibilityIdentifier("editor.stage")
-                    .overlay { if sheet == .clip { windowHandle(size) } }
+                    // N35 (Andrew, 2026-12-05): the window moves by hand right on the picture, as on the camera, while
+                    // the movie stands still on Clips; its dashed outline shows in the clip's sheet and while it moves.
+                    .overlay {
+                        if sheet == .clip || (sheet == nil && model.tool == .clips && !model.isPlaying) {
+                            windowHandle(size, outlined: sheet == .clip)
+                        }
+                    }
                     .overlay(alignment: .bottom) { if let lead = model.leadProgress { leadBadge(lead) } }
                 if model.failed {
                     Text("This movie can't play right now.", bundle: .module)
@@ -346,14 +352,17 @@ struct MovieEditorView: View {
 
     /// U52: the clip's window as the movie draws it, dashed in coral; drag to move it, pinch to resize.
     @ViewBuilder
-    private func windowHandle(_ stage: CGSize) -> some View {
+    private func windowHandle(_ stage: CGSize, outlined: Bool) -> some View {
         if let plan = model.selectedPlan, plan.selfieURL != nil, [nil, .window, .swapped].contains(plan.layout) {
             let canvas = model.project.aspectRatio.renderSize(MovieEditorModel.previewResolution)
             let scale = stage.width / canvas.width
             let picture = MovieComposer.pictureRect(source: plan.pictureSize ?? canvas, canvas: canvas, fit: model.project.fit)
             if let rect = movingWindow ?? MovieComposer.windowRect(window: plan.window, placement: plan.placement, picture: picture, canvas: canvas) {
                 SelfieWindowShape()
-                    .stroke(ColorToken.actionCoral.color, style: StrokeStyle(lineWidth: 2, dash: [7, 5]))
+                    .stroke(
+                        ColorToken.actionCoral.color.opacity(outlined || movingWindow != nil ? 1 : 0),
+                        style: StrokeStyle(lineWidth: 2, dash: [7, 5])
+                    )
                     .frame(width: rect.width * scale, height: rect.height * scale)
                     .rotationEffect(.degrees(-5.4))
                     .contentShape(Rectangle())

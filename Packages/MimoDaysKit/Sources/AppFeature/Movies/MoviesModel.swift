@@ -170,7 +170,7 @@ final class MoviesModel {
         }
         guard !made else { return nil }
         let days = try Self.oneSecondDays(in: library.context, store: library.store, days: period)
-        guard days.count >= MovieSelection.minimumMoments else { return nil }
+        guard days.count >= MovieSelection.minimumSuggested else { return nil }
         return YearSuggestion(year: target, days: days)
     }
 
@@ -184,7 +184,7 @@ final class MoviesModel {
         guard !made else { return nil }
         // A suggested movie is picked automatically: only what the pick may take counts.
         let candidates = try Self.candidates(in: library.context, from: month * 100 + 1, through: month * 100 + 31).filter(\.isPicked)
-        guard candidates.count >= MovieSelection.minimumMoments else { return nil }
+        guard candidates.count >= MovieSelection.minimumSuggested else { return nil }
         let quick = MovieSelection.pick(candidates, target: Self.quickSeconds, seed: 0)
         let seconds = MovieSelection.seconds(of: candidates.filter { quick.contains($0.id) })
         return MovieSuggestion(month: month, candidates: candidates, days: Set(candidates.map(\.day)).count, seconds: seconds)

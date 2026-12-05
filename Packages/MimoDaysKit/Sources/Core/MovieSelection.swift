@@ -26,8 +26,10 @@ public enum MovieSelection {
     public static let photoSeconds = 2.5
     /// A video plays at most this long before the next clip.
     public static let longestVideoSeconds = 5.0
-    /// Fewer moments than this don't make a movie (F16): we never repeat or pad clips.
-    public static let minimumMoments = 5
+    /// A movie made by hand needs only one moment (Andrew, 2026-12-05: a single long video to edit is a movie too).
+    public static let minimumMoments = 1
+    /// A movie the app suggests by itself (a month, a year) waits for this many, so it never offers a thin one.
+    public static let minimumSuggested = 5
 
     public static func seconds(of candidate: Candidate) -> Double {
         candidate.videoDuration.map { min($0, longestVideoSeconds) } ?? photoSeconds

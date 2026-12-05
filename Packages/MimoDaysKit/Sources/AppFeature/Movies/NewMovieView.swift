@@ -411,8 +411,8 @@ struct SourceStep: View {
                 .padding(.top, 18)
                 .accessibilityAddTraits(.isHeader)
             Text(verbatim: model.notEnoughCount + " " + String(
-                appLocalized: "A movie needs at least 5 so it doesn't feel stretched. We never repeat or pad clips.",
-                bundle: .module, comment: "New movie (F16): after the sentence with the moment count"
+                appLocalized: "Capture a moment, and it can become a movie.",
+                bundle: .module, comment: "New movie (F16): after the sentence with the moment count; a movie needs only one moment now"
             ))
             .textStyle(.emptyBody)
             .foregroundStyle(ColorToken.textBody.color)

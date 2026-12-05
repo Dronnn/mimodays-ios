@@ -1,6 +1,143 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Capture a moment, and it can become a movie." : {
+      "comment" : "New movie (F16): after the sentence with the moment count; a movie needs only one moment now",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التقط لحظة، ويمكن أن تصبح فيلمًا."
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Зрабі здымак моманту, і з яго атрымаецца фільм."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Halte einen Moment fest, und er kann ein Film werden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capture a moment, and it can become a movie."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Captura un momento y podrá convertirse en una película."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capture un moment, et il pourra devenir un film."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "צלם רגע, והוא יכול להפוך לסרט."
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Նկարիր մի պահ, և այն կարող է ֆիլմ դառնալ։"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cattura un momento e potrà diventare un film."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "瞬間を撮れば、それが映画になります。"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "გადაიღე მომენტი და ის ფილმად იქცევა."
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Бір сәтті түсір, сонда ол фильмге айналады."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "순간을 담으면 영화가 될 수 있어요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leg een moment vast, dan kan het een film worden."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uchwyć chwilę, a może stać się filmem."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registre um momento, e ele pode virar um filme."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сними момент, и из него получится фильм."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fånga ett ögonblick, så kan det bli en film."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir an yakala, film olabilir."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Зніми момент, і з нього вийде фільм."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拍下一个瞬间，它就能成为一部电影。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拍下一個瞬間，它就能成為一部電影。"
+          }
+        }
+      }
+    },
     "Lock this collection" : {
       "comment" : "N31: collection ••• menu, its moments are covered everywhere and left off the map",
       "localizations" : {
@@ -26793,144 +26930,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在輸出影片"
-          }
-        }
-      }
-    },
-    "A movie needs at least 5 so it doesn't feel stretched. We never repeat or pad clips." : {
-      "comment" : "New movie (F16): after the sentence with the moment count",
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "يحتاج الفيلم إلى 5 لحظات على الأقل حتى لا يبدو مطوّلًا. لا نكرّر المقاطع أبدًا ولا نطيلها لمجرد ملء الوقت."
-          }
-        },
-        "be" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Для фільма патрэбна прынамсі 5 момантаў, каб ён не здаваўся зацягнутым. Мы ніколі не паўтараем кліпы і не расцягваем іх дзеля працягласці."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ein Film braucht mindestens 5 Momente, damit er sich nicht in die Länge zieht. Wir wiederholen Clips nie und verlängern sie auch nicht künstlich."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A movie needs at least 5 so it doesn't feel stretched. We never repeat or pad clips."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Una película necesita al menos 5 momentos para que no parezca alargada. Nunca repetimos ni alargamos los clips para rellenar."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Il faut au moins 5 moments pour qu’un film ne semble pas traîner en longueur. Nous ne répétons jamais les clips et ne les rallongeons pas artificiellement."
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "לסרט דרושים לפחות 5 רגעים כדי שלא ירגיש כאילו נמתח בכוח. אנחנו אף פעם לא חוזרים על קטעים או מאריכים אותם כדי למלא זמן."
-          }
-        },
-        "hy" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ֆիլմի համար առնվազն 5 պահ է պետք, որ այն ձգձգված չթվա։ Մենք երբեք չենք կրկնում հատվածները կամ արհեստականորեն երկարացնում դրանք։"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un film ha bisogno di almeno 5 momenti per non sembrare tirato per le lunghe. Non ripetiamo mai le clip e non le allunghiamo per riempire il tempo."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "間延びした感じにならないように、ムービーには最低5個のモーメントが必要です。クリップを繰り返したり、水増ししたりすることはありません。"
-          }
-        },
-        "ka" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ფილმს სულ მცირე 5 მომენტი სჭირდება, რომ გაწელილი არ გამოვიდეს. კლიპებს არასდროს ვიმეორებთ და ხელოვნურად არ ვახანგრძლივებთ."
-          }
-        },
-        "kk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Фильм созылыңқы болып көрінбеуі үшін кемінде 5 сәт қажет. Клиптерді ешқашан қайталамаймыз немесе жасанды түрде ұзартпаймыз."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "무비가 억지로 늘린 것처럼 느껴지지 않으려면 순간이 5개 이상 필요해요. 클립을 반복하거나 분량을 채우려고 늘리는 일은 없어요."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Een film heeft minstens 5 momenten nodig om niet uitgerekt aan te voelen. We herhalen clips nooit en rekken ze niet op om de tijd te vullen."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Film potrzebuje co najmniej 5 chwil, żeby nie sprawiał wrażenia rozciągniętego. Nigdy nie powtarzamy klipów ani nie wydłużamy ich, by wypełnić czas."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Um filme precisa de pelo menos 5 momentos para não parecer arrastado. Nunca repetimos nem alongamos os clipes para preencher o tempo."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Для фильма нужно хотя бы 5 моментов, чтобы он не казался затянутым. Мы никогда не повторяем клипы и не растягиваем их ради длительности."
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En film behöver minst 5 ögonblick för att inte kännas utdragen. Vi upprepar aldrig klipp eller drar ut dem för att fylla ut tiden."
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Filmin uzatılmış gibi hissettirmemesi için en az 5 an gerekir. Klipleri asla tekrarlamaz veya süreyi doldurmak için uzatmayız."
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Для фільму потрібно щонайменше 5 моментів, щоб він не здавався затягнутим. Ми ніколи не повторюємо кліпи й не розтягуємо їх заради тривалості."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "影片至少需要 5 个瞬间，才不会显得拖沓。我们从不重复片段或刻意凑时长。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "短片至少需要 5 個瞬間，節奏才不會太拖。我們不會重複片段或加入內容湊長度。"
           }
         }
       }

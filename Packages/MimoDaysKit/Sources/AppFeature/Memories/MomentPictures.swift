@@ -28,11 +28,20 @@ struct MomentPictures {
             } else if let photo = viewed.photo, let layout = photo.layout,
                       let main = url(viewed.mainPath), let selfie = url(viewed.selfiePath) {
                 let composed = layout.isHalves
-                    ? try await PhotoComposer.compose(mainURL: main, selfieURL: selfie, halves: viewed.format)
+                    ? try await PhotoComposer.compose(mainURL: main, selfieURL: selfie, halves: viewed.format, pieces: photo.pieces)
                     : try await PhotoComposer.compose(
                         mainURL: main, selfieURL: selfie,
-                        window: layout.windowFrame(in: MomentComposition.formatCrop(photo.pixelSize, viewed.format).size), format: viewed.format
+                        window: layout.windowFrame(in: MomentComposition.formatCrop(photo.pixelSize, viewed.format).size), format: viewed.format,
+                        pieces: photo.pieces
                     )
+                defer { try? FileManager.default.removeItem(at: composed) }
+                let path = try replace(.composedPreview, of: viewed.id, with: composed)
+                guard let image = await ReviewModel.still(composed, maxPixelSize: MomentSaver.thumbnailSize, at: 0)?.cgImage else { return path }
+                try replace(.thumbnail, of: viewed.id, with: image)
+                return path
+            } else if let photo = viewed.photo, !photo.pieces.isEmpty, let main = url(viewed.mainPath) {
+                // TX04: one camera with pieces over it: they stay in its picture.
+                let composed = try await PhotoComposer.compose(mainURL: main, format: viewed.format, pieces: photo.pieces)
                 defer { try? FileManager.default.removeItem(at: composed) }
                 let path = try replace(.composedPreview, of: viewed.id, with: composed)
                 guard let image = await ReviewModel.still(composed, maxPixelSize: MomentSaver.thumbnailSize, at: 0)?.cgImage else { return path }

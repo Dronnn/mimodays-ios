@@ -16,6 +16,8 @@ struct VideoTiming: Codable, Equatable, Sendable {
     var halves: CaptureFormat?
     /// rev-capture 13: the window composite shows the format's part of the main frame, as the card; nil, all of it.
     var format: CaptureFormat?
+    /// TX04: words, stickers, confetti and fireworks placed on the camera, from the video's start. Nil or empty: none.
+    var pieces: [MoviePlan.Overlay]?
 }
 
 /// Plays (and later exports) the two streams as one: the main video with the selfie video in the signature
@@ -56,17 +58,25 @@ enum VideoComposer {
             try audioTrack.insertTimeRange(range, of: audio, at: .zero)
         }
 
-        guard let selfieURL, timing.window != nil || timing.halves != nil else {
+        let pieces = timing.pieces ?? []
+        let hasSelfie = selfieURL != nil && (timing.window != nil || timing.halves != nil)
+        guard hasSelfie || !pieces.isEmpty else {
             return Composed(asset: composition, videoComposition: nil)
         }
-        let selfie = AVURLAsset(url: selfieURL)
-        guard let selfieVideo = try await selfie.loadTracks(withMediaType: .video).first,
-              let selfieTrack = composition.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) else {
-            throw Failure.noVideo
-        }
-        let selfieRange = try await mediaRange(of: selfieVideo)
-        if let (source, start) = placement(selfie: selfieRange, offset: timing.selfieOffset, main: range) {
-            try selfieTrack.insertTimeRange(source, of: selfieVideo, at: start)
+        var selfieTrackID: CMPersistentTrackID?
+        var selfieOrientation = CGImagePropertyOrientation.up
+        if hasSelfie, let selfieURL {
+            let selfie = AVURLAsset(url: selfieURL)
+            guard let selfieVideo = try await selfie.loadTracks(withMediaType: .video).first,
+                  let selfieTrack = composition.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) else {
+                throw Failure.noVideo
+            }
+            let selfieRange = try await mediaRange(of: selfieVideo)
+            if let (source, start) = placement(selfie: selfieRange, offset: timing.selfieOffset, main: range) {
+                try selfieTrack.insertTimeRange(source, of: selfieVideo, at: start)
+            }
+            selfieTrackID = selfieTrack.trackID
+            selfieOrientation = .init(try await selfieVideo.load(.preferredTransform))
         }
 
         let naturalSize = try await mainVideo.load(.naturalSize)
@@ -80,9 +90,8 @@ enum VideoComposer {
             SelfieWindowArt(window: timing.window ?? SelfieWindowFrame(frame: .zero, preview: mainSize), canvas: mainSize)
         }
         let instruction = SelfieWindowInstruction(
-            timeRange: CMTimeRange(start: .zero, duration: range.duration), mainTrackID: mainTrack.trackID, selfieTrackID: selfieTrack.trackID,
-            mainOrientation: .init(mainTransform), selfieOrientation: .init(try await selfieVideo.load(.preferredTransform)),
-            art: art
+            timeRange: CMTimeRange(start: .zero, duration: range.duration), mainTrackID: mainTrack.trackID, selfieTrackID: selfieTrackID,
+            mainOrientation: .init(mainTransform), selfieOrientation: selfieOrientation, art: art, pieces: pieces
         )
         let videoComposition = AVMutableVideoComposition()
         videoComposition.customVideoCompositorClass = SelfieWindowCompositor.self
@@ -153,14 +162,18 @@ final class SelfieWindowInstruction: NSObject, AVVideoCompositionInstructionProt
     let requiredSourceTrackIDs: [NSValue]?
     let passthroughTrackID = kCMPersistentTrackID_Invalid
     let mainTrackID: CMPersistentTrackID
-    let selfieTrackID: CMPersistentTrackID
+    /// Nil: one camera, composed only for the pieces over it.
+    let selfieTrackID: CMPersistentTrackID?
     let mainOrientation: CGImagePropertyOrientation
     let selfieOrientation: CGImagePropertyOrientation
     let art: any FrameArt
+    /// TX04: drawn over each frame in their seconds.
+    let pieces: [MoviePlan.Overlay]
 
     init(
-        timeRange: CMTimeRange, mainTrackID: CMPersistentTrackID, selfieTrackID: CMPersistentTrackID,
-        mainOrientation: CGImagePropertyOrientation, selfieOrientation: CGImagePropertyOrientation, art: any FrameArt
+        timeRange: CMTimeRange, mainTrackID: CMPersistentTrackID, selfieTrackID: CMPersistentTrackID?,
+        mainOrientation: CGImagePropertyOrientation, selfieOrientation: CGImagePropertyOrientation, art: any FrameArt,
+        pieces: [MoviePlan.Overlay] = []
     ) {
         self.timeRange = timeRange
         self.mainTrackID = mainTrackID
@@ -168,13 +181,15 @@ final class SelfieWindowInstruction: NSObject, AVVideoCompositionInstructionProt
         self.mainOrientation = mainOrientation
         self.selfieOrientation = selfieOrientation
         self.art = art
-        requiredSourceTrackIDs = [NSNumber(value: mainTrackID), NSNumber(value: selfieTrackID)]
+        self.pieces = pieces
+        requiredSourceTrackIDs = ([mainTrackID] + (selfieTrackID.map { [$0] } ?? [])).map { NSNumber(value: $0) }
     }
 }
 
 /// Draws each frame with `SelfieWindowArt`, the same pipeline as the composed photo.
 final class SelfieWindowCompositor: NSObject, AVVideoCompositing, @unchecked Sendable {
     private let context = CIContext(options: [.cacheIntermediates: false])
+    private let pieceRenderer = PieceRenderer()
 
     let sourcePixelBufferAttributes: [String: any Sendable]? = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
     let requiredPixelBufferAttributesForRenderContext: [String: any Sendable] = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
@@ -189,8 +204,12 @@ final class SelfieWindowCompositor: NSObject, AVVideoCompositing, @unchecked Sen
             return
         }
         let main = Self.upright(mainBuffer, instruction.mainOrientation)
-        let selfie = request.sourceFrame(byTrackID: instruction.selfieTrackID).map { Self.upright($0, instruction.selfieOrientation) }
-        let frame = instruction.art.compose(main: main, selfie: selfie)
+        let selfie = instruction.selfieTrackID.flatMap { request.sourceFrame(byTrackID: $0) }.map { Self.upright($0, instruction.selfieOrientation) }
+        var frame = instruction.art.compose(main: main, selfie: selfie)
+        let now = request.compositionTime.seconds
+        for piece in instruction.pieces where piece.isShown(at: now) {
+            frame = pieceRenderer.draw(piece, at: now, over: frame, canvas: instruction.art.canvas, typefaces: .current)
+        }
         context.render(frame, to: output, bounds: CGRect(origin: .zero, size: instruction.art.canvas), colorSpace: CGColorSpace(name: CGColorSpace.sRGB))
         request.finish(withComposedVideoFrame: output)
     }

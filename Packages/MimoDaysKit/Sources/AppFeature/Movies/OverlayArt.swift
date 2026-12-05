@@ -1,5 +1,7 @@
 import CoreGraphics
+import CoreImage
 import DesignSystem
+import os
 import Persistence
 import UIKit
 
@@ -320,4 +322,39 @@ enum OverlayArt {
             }
         }
     }
+}
+
+/// Draws words, stickers, confetti and fireworks over frames, the way a movie and a moment's own video show them;
+/// each word or sticker is drawn once per size and kept.
+final class PieceRenderer: Sendable {
+    private struct RasterKey: Hashable {
+        let overlay: MoviePlan.Overlay
+        let canvas: CGSize
+    }
+    private let rasters = OSAllocatedUnfairLock<[RasterKey: CIImage]>(initialState: [:])
+
+    /// N20/N26: confetti and fireworks over the whole frame; a word or a sticker turned about its centre where it was
+    /// put. Core Image counts from the bottom, and turns the other way.
+    func draw(_ overlay: MoviePlan.Overlay, at now: Double, over frame: CIImage, canvas: CGSize, typefaces: Typefaces) -> CIImage {
+        if overlay.kind.fillsTheFrame {
+            guard let image = OverlayArt.particles(overlay.kind, time: now - overlay.start, length: overlay.duration, size: canvas, seed: overlay.seed) else {
+                return frame
+            }
+            return CIImage(cgImage: image).composited(over: frame)
+        }
+        let key = RasterKey(overlay: overlay, canvas: canvas)
+        let raster = rasters.withLock { $0[key] } ?? {
+            let unit = min(canvas.width, canvas.height) / 402
+            let made = OverlayArt.image(overlay, unit: unit, typefaces: typefaces).map { CIImage(cgImage: $0) } ?? CIImage.empty()
+            rasters.withLock { $0[key] = made }
+            return made
+        }()
+        guard !raster.extent.isEmpty else { return frame }
+        let centre = CGPoint(x: overlay.centerX * canvas.width, y: canvas.height - overlay.centerY * canvas.height)
+        let placed = CGAffineTransform(translationX: -raster.extent.midX, y: -raster.extent.midY)
+            .concatenating(CGAffineTransform(rotationAngle: -overlay.rotation * .pi / 180))
+            .concatenating(CGAffineTransform(translationX: centre.x, y: centre.y))
+        return raster.transformed(by: placed).composited(over: frame)
+    }
+
 }

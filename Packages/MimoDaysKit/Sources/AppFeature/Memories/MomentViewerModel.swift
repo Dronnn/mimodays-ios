@@ -73,6 +73,8 @@ struct ViewerMoment: Equatable, Identifiable {
         var pixelSize: CGSize
         /// Nil without a selfie.
         var layout: PiPLayout?
+        /// TX04: drawn into the composed picture.
+        var pieces: [MoviePlan.Overlay] = []
 
         var aspectRatio: CGFloat { pixelSize.height > 0 ? pixelSize.width / pixelSize.height : 3.0 / 4.0 }
     }
@@ -160,7 +162,8 @@ struct ViewerMoment: Equatable, Identifiable {
             let encoded = CGSize(width: main.pixelWidth, height: main.pixelHeight)
             photo = PhotoSource(
                 pixelSize: main.orientation >= 5 ? CGSize(width: encoded.height, height: encoded.width) : encoded,
-                layout: summary.selfiePath == nil ? nil : moment.pipLayout
+                layout: summary.selfiePath == nil ? nil : moment.pipLayout,
+                pieces: moment.pieces
             )
         }
         if moment.mediaType == .video, let main = moment.media.first(where: { $0.relativePath == summary.mainPath }) {
@@ -173,7 +176,8 @@ struct ViewerMoment: Equatable, Identifiable {
                     duration: main.duration ?? 0, selfieOffset: selfie?.startOffset ?? 0, hasAudio: main.hasAudio,
                     mainPosition: main.role == .frontSource ? .front : .back,
                     window: layout?.windowFrame(in: MomentComposition.formatCrop(pixelSize, moment.captureFormat).size),
-                    halves: layout?.isHalves == true ? moment.captureFormat : nil, format: moment.captureFormat
+                    halves: layout?.isHalves == true ? moment.captureFormat : nil, format: moment.captureFormat,
+                    pieces: moment.pieces
                 ),
                 pixelSize: pixelSize, layout: layout
             )

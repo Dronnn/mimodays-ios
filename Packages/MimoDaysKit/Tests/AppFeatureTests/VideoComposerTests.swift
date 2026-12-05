@@ -3,6 +3,7 @@
 @testable import Core
 import CoreGraphics
 import Foundation
+import Persistence
 import Testing
 
 struct VideoComposerTests {
@@ -118,6 +119,36 @@ struct VideoComposerTests {
         let composed = try await VideoComposer.compose(mainURL: video.mainURL, selfieURL: nil, timing: timing)
         #expect(composed.videoComposition == nil)
         #expect(try await composed.asset.loadTracks(withMediaType: .video).count == 1)
+    }
+
+    /// TX04: one camera with a sticker over it: composed for the sticker, which shows in its seconds only.
+    @Test func aStickerFilmedOnOneCameraShowsInItsSeconds() async throws {
+        let engine = SimulatedCaptureEngine(multiCam: false)
+        _ = await engine.start()
+        let video = try await engine.record(limit: .seconds(1))
+        defer { try? FileManager.default.removeItem(at: video.mainURL) }
+        let sticker = MoviePlan.Overlay(
+            id: UUID(), kind: .sticker, text: "", sticker: .star, font: .bold, color: .cream, backing: .outline, start: 0.5, duration: 0.5,
+            centerX: 0.5, centerY: 0.5, scale: 1, rotation: 0
+        )
+        let timing = VideoTiming(
+            duration: video.duration, selfieOffset: 0, hasAudio: false, mainPosition: .back, window: nil, pieces: [sticker]
+        )
+        let composed = try await VideoComposer.compose(mainURL: video.mainURL, selfieURL: nil, timing: timing)
+        let videoComposition = try #require(composed.videoComposition)
+        let generator = AVAssetImageGenerator(asset: composed.asset)
+        generator.videoComposition = videoComposition
+        generator.requestedTimeToleranceBefore = .zero
+        generator.requestedTimeToleranceAfter = .zero
+        let size = videoComposition.renderSize
+        let (before, _) = try await generator.image(at: CMTime(seconds: 0.2, preferredTimescale: 600))
+        let (during, _) = try await generator.image(at: CMTime(seconds: 0.7, preferredTimescale: 600))
+        let centre = (Int(size.width / 2), Int(size.height / 2))
+        let plain = try color(of: before)(centre.0, centre.1)
+        let star = try color(of: during)(centre.0, centre.1)
+        // The star is yellow where the picture wasn't.
+        #expect(abs(star.r - plain.r) + abs(star.g - plain.g) + abs(star.b - plain.b) > 60)
+        #expect(star.r > 200 && star.g > 150 && star.b < 120)
     }
 
     private func color(of image: CGImage) throws -> (Int, Int) -> (r: Int, g: Int, b: Int) {

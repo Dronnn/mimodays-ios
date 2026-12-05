@@ -40,6 +40,19 @@ extension AppDependencies {
     /// the payload opens the camera for it.
     static let demoPromptID = UUID(uuidString: "DE30DE30-0000-4000-8000-000000000001")!
 
+    /// `-demo-repeat N`: the clips over and over, one a day back from today, N moments in all - an archive of many
+    /// videos for measuring scrolling with every tile playing.
+    private static func demoList() -> [DemoMoment] {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: "-demo-repeat"), index + 1 < arguments.count,
+              let count = Int(arguments[index + 1]), count > 0 else { return demoMoments }
+        return (0..<count).map { day in
+            var moment = demoMoments[day % demoMoments.count]
+            moment.daysAgo = day
+            return moment
+        }
+    }
+
     /// Six seconds of each clip; the selfie window where the camera puts it by default, on the 9:16 preview.
     func seedDemoMoments(from folder: URL) {
         let window = SelfieWindowFrame(frame: CGRect(x: 266.7, y: 140, width: 112, height: 150), preview: CGSize(width: 402, height: 715))
@@ -55,7 +68,7 @@ extension AppDependencies {
             try? modelContainer.mainContext.save()
         }
         Task {
-            for moment in Self.demoMoments {
+            for moment in Self.demoList() {
                 guard let back = DemoFootage.clip(moment.back, in: folder),
                       let day = calendar.date(byAdding: .day, value: -moment.daysAgo, to: now),
                       var date = calendar.date(bySettingHour: moment.hour, minute: moment.minute, second: 0, of: day),

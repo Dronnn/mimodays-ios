@@ -961,7 +961,8 @@ struct MomentsStep: View {
     @State private var showsAll = true
 
     var body: some View {
-        let shown = showsAll ? model.items : model.items.filter { model.picked.contains($0.id) }
+        // The newest first, as Memories shows them (Andrew, 2026-12-05); the movie still runs oldest to newest.
+        let shown = Array((showsAll ? model.items : model.items.filter { model.picked.contains($0.id) }).reversed())
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 WizardHeader(step: 3, question: Text("Which moments?", bundle: .module))

@@ -294,6 +294,8 @@ struct BackupService {
             for member in record.members where members.insert(member.momentID).inserted {
                 guard let moment = present[member.momentID] else { continue }
                 context.insert(CollectionMembership(collection: collection, moment: moment, position: member.position, addedAt: member.addedAt))
+                // N31: a collection in the vault takes its moments there, ones already on this phone too.
+                if collection.isInVault { moment.isInVault = true }
             }
         }
 

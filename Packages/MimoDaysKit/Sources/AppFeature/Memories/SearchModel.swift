@@ -156,7 +156,7 @@ final class SearchModel {
                     memberships[moment, default: []].insert(collection)
                 }
             }
-            collections = try library.context.fetch(FetchDescriptor<MomentCollection>(sortBy: [SortDescriptor(\.sortOrder)]))
+            collections = try library.context.fetch(FetchDescriptor<MomentCollection>(predicate: #Predicate { !$0.isInVault }, sortBy: [SortDescriptor(\.sortOrder)]))
                 .map { CollectionChoice(id: $0.id, title: $0.title) }
             var voices: [UUID: String] = [:]
             for voice in try library.context.fetch(FetchDescriptor<MomentVoiceNote>()) {

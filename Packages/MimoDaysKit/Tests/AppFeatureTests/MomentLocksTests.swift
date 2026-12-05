@@ -181,6 +181,29 @@ struct VaultTests {
         #expect(!inside.isInVault && collections.collections.map(\.id) == [collection.id])
     }
 
+    /// N31: a moment in two collections in the vault stays there when one comes out; one in Recently deleted goes in
+    /// with its collection, so putting it back can't show it.
+    @Test func aSharedMomentStaysWithTheCollectionStillInTheVault() throws {
+        let shared = insert()
+        let deleted = insert(Self.lateInNewYork.addingTimeInterval(-60))
+        deleted.deletedAt = .now
+        let italy = MomentCollection(title: "Italy", sortOrder: 0)
+        let rome = MomentCollection(title: "Rome", sortOrder: 1)
+        context.insert(italy)
+        context.insert(rome)
+        context.insert(CollectionMembership(collection: italy, moment: shared, position: 0))
+        context.insert(CollectionMembership(collection: italy, moment: deleted, position: 1))
+        context.insert(CollectionMembership(collection: rome, moment: shared, position: 0))
+        try context.save()
+        try MomentVault.move(italy, intoVault: true, in: context)
+        try MomentVault.move(rome, intoVault: true, in: context)
+        #expect(deleted.isInVault)
+        try MomentVault.move(italy, intoVault: false, in: context)
+        #expect(shared.isInVault && !deleted.isInVault)
+        try MomentVault.move(rome, intoVault: false, in: context)
+        #expect(!shared.isInVault)
+    }
+
     /// PL09: a day's moments all go.
     @Test func aDayMovesToTheVault() throws {
         let first = insert()

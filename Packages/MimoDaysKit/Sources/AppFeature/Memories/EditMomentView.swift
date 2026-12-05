@@ -289,7 +289,7 @@ struct EditMomentView: View {
     /// "Lena's firsts", "Lena's firsts and Walks", or None.
     @ViewBuilder
     private var collectionNames: some View {
-        let names = ((try? model.library.context.fetch(FetchDescriptor<MomentCollection>(sortBy: [SortDescriptor(\.sortOrder)]))) ?? [])
+        let names = ((try? model.library.context.fetch(FetchDescriptor<MomentCollection>(predicate: #Predicate { !$0.isInVault }, sortBy: [SortDescriptor(\.sortOrder)]))) ?? [])
             .filter { model.collectionIDs.contains($0.id) }
             .map(\.title)
         if names.isEmpty {

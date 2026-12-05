@@ -167,7 +167,7 @@ final class NewMovieModel {
     func loadChoices() {
         do {
             let visibility = MemoryVisibility(context: library.context)
-            let all = try library.context.fetch(FetchDescriptor<MomentCollection>(sortBy: [SortDescriptor(\.sortOrder)]))
+            let all = try library.context.fetch(FetchDescriptor<MomentCollection>(predicate: #Predicate { !$0.isInVault }, sortBy: [SortDescriptor(\.sortOrder)]))
             collections = all.map { collection in
                 // Each moment once, as the wizard takes them.
                 Choice(id: collection.id, title: collection.title, count: Set(visibility.visible(collection.orderedMoments.filter { $0.deletedAt == nil && !$0.isInVault }).map(\.id)).count)

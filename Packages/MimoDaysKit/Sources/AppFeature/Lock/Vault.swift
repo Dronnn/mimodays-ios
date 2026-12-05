@@ -22,11 +22,13 @@ enum MomentVault {
         }
     }
 
-    /// N31: a whole collection moves in with every moment in it, or out with them; saved at once.
+    /// N31: a whole collection moves in with every moment in it (Recently deleted's too, so putting one back can't
+    /// show it), or out with them; a moment that's also in another collection in the vault stays there. Saved at once.
     static func move(_ collection: MomentCollection, intoVault: Bool, in context: ModelContext) throws {
         collection.isInVault = intoVault
-        for moment in collection.memberships.compactMap(\.moment) where moment.deletedAt == nil {
-            moment.isInVault = intoVault
+        for moment in collection.memberships.compactMap(\.moment) {
+            let keptByAnother = moment.memberships.contains { $0.collection !== collection && $0.collection?.isInVault == true }
+            moment.isInVault = intoVault || keptByAnother
         }
         do {
             try context.save()

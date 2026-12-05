@@ -49,6 +49,11 @@ struct PatternLockSnapshotTests {
         assertScreenSnapshots(of: PatternSetupView(grid: 4, first: [0, 5, 10, 15, 11]) { _ in }, variants: variants + SnapshotVariant.languages)
     }
 
+    /// PL03: both drawings matched: the pattern, the warning and Save.
+    @Test func patternReady() {
+        assertScreenSnapshots(of: PatternSetupView(grid: 4, first: [0, 5, 10, 15, 11], ready: true) { _ in }, variants: variants + SnapshotVariant.languages)
+    }
+
     /// PL04: the lock screen after Face ID.
     @Test func lockScreenWithPattern() {
         assertScreenSnapshots(of: AppLockView(biometry: .faceID, pattern: pattern(), afterFaceID: true) {}, variants: variants + SnapshotVariant.languages)

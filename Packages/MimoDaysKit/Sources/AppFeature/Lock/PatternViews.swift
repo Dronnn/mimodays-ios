@@ -1,34 +1,46 @@
 import DesignSystem
 import SwiftUI
 
-/// N27 PL02/PL02b/PL03: a new pattern. Pick the grid, draw it, draw it again, read that it can't be recovered,
-/// Set pattern. `done` gets the pattern once it's set, nil on Cancel.
+/// N27 PL02/PL02b/PL03: a new pattern. Pick the grid and draw it; the page slides away and "Draw it again" slides
+/// in; drawn the same, it slides on to the pattern with the warning and Save (Andrew, 2026-12-05: a right second
+/// drawing used to leave the line there with nothing to say what came next). `done` gets the pattern once it's saved,
+/// nil on Cancel.
 struct PatternSetupView: View {
     let done: (Pattern?) -> Void
 
+    enum Step: Hashable {
+        case draw, again, ready
+    }
+
     @State private var grid: Int
     @State private var first: [Int]?
+    @State private var step: Step
+    @State private var message: Text?
 
-    /// `first`: drawn once already, for snapshots of PL03.
-    init(grid: Int = 3, first: [Int]? = nil, done: @escaping (Pattern?) -> Void) {
+    /// `first`: drawn once already, for snapshots of PL03; `ready`: the second drawing matched.
+    init(grid: Int = 3, first: [Int]? = nil, ready: Bool = false, done: @escaping (Pattern?) -> Void) {
         self.done = done
         _grid = State(initialValue: grid)
         _first = State(initialValue: first)
+        _step = State(initialValue: first == nil ? .draw : ready ? .ready : .again)
     }
-    @State private var matches = false
-    @State private var message: Text?
+
+    /// Forward, the next page comes in from the trailing side; Back, from the leading one.
+    @State private var forward = true
+    /// The page about to slide: a drawing meanwhile is ignored, Back cancels it.
+    @State private var moving: Task<Void, Never>?
 
     var body: some View {
         VStack(spacing: 0) {
             TitleBar {
                 Button {
-                    if first != nil {
-                        withAnimation(.snappy) { reset() }
+                    if step != .draw {
+                        go(.draw, forward: false)
                     } else {
                         done(nil)
                     }
                 } label: {
-                    (first == nil ? Text("Cancel", bundle: .module) : Text("Back", bundle: .module))
+                    (step == .draw ? Text("Cancel", bundle: .module) : Text("Back", bundle: .module))
                         .textStyle(.editorCancel)
                         .foregroundStyle(ColorToken.textLink.color)
                         .padding(.horizontal, 20)
@@ -44,45 +56,66 @@ struct PatternSetupView: View {
                     .accessibilityAddTraits(.isHeader)
             }
             .frame(height: 44)
+            ZStack {
+                page
+                    .id(step)
+                    .transition(.asymmetric(
+                        insertion: .move(edge: forward ? .trailing : .leading),
+                        removal: .move(edge: forward ? .leading : .trailing)
+                    ))
+            }
+            .frame(maxHeight: .infinity, alignment: .top)
+            .clipped()
+        }
+        .background(ColorToken.canvas.color.ignoresSafeArea())
+    }
+
+    @ViewBuilder private var page: some View {
+        VStack(spacing: 0) {
             ScrollView {
                 VStack(spacing: 0) {
-                    Group {
-                        if first == nil {
-                            Text("Draw your pattern", bundle: .module, comment: "N27 PL02: heading over the dots")
-                        } else {
-                            Text("Draw it again", bundle: .module, comment: "N27 PL03: heading over the dots, the second time")
-                        }
-                    }
-                    .textStyle(.displaySheet)
-                    .foregroundStyle(ColorToken.textPrimary.color)
-                    .multilineTextAlignment(.center)
-                    .padding(.top, 20)
-                    (message ?? subtitle)
-                        .textStyle(.sheetBody)
-                        .foregroundStyle(message == nil ? ColorToken.textSecondary.color : ColorToken.textDestructive.color)
+                    heading
+                        .textStyle(.displaySheet)
+                        .foregroundStyle(ColorToken.textPrimary.color)
                         .multilineTextAlignment(.center)
-                        .padding(.top, 8)
-                        .accessibilityIdentifier("patternSetup.message")
-                    if first == nil {
+                        .padding(.top, 20)
+                    if step != .ready {
+                        (message ?? subtitle)
+                            .textStyle(.sheetBody)
+                            .foregroundStyle(message == nil ? ColorToken.textSecondary.color : ColorToken.textDestructive.color)
+                            .multilineTextAlignment(.center)
+                            .padding(.top, 8)
+                            .accessibilityIdentifier("patternSetup.message")
+                    }
+                    switch step {
+                    case .draw:
                         SegmentedControl(selection: $grid, options: Pattern.grids) { grid in
                             Text("\(grid) × \(grid)", bundle: .module, comment: "N27 PL02: a grid size, e.g. '3 × 3'")
                         }
                         .padding(.horizontal, 26)
                         .padding(.top, 22)
                         .accessibilityIdentifier("patternSetup.grid")
-                    }
-                    PatternPad(grid: grid, drawn: drawn)
-                        .id(grid)
-                        .frame(maxWidth: first == nil ? 320 : 300)
-                        .padding(.horizontal, 40)
-                        .padding(.top, first == nil ? 26 : 22)
-                    if first == nil {
+                        PatternPad(grid: grid, drawn: drawn)
+                            .id(grid)
+                            .frame(maxWidth: 320)
+                            .padding(.horizontal, 40)
+                            .padding(.top, 26)
                         Text("Bigger grids are harder to guess.", bundle: .module, comment: "N27 PL02: under the dots")
                             .textStyle(.sheetBody)
                             .foregroundStyle(ColorToken.textSecondary.color)
                             .multilineTextAlignment(.center)
                             .padding(.top, 22)
-                    } else {
+                    case .again:
+                        PatternPad(grid: grid, drawn: drawn)
+                            .frame(maxWidth: 320)
+                            .padding(.horizontal, 40)
+                            .padding(.top, 26)
+                    case .ready:
+                        // The pattern itself, small, to see what was saved.
+                        PatternPad(grid: grid, isEnabled: false, shown: first ?? []) { _ in .accepted }
+                            .frame(maxWidth: 200)
+                            .padding(.top, 22)
+                            .accessibilityHidden(true)
                         NoRecoveryCard()
                             .padding(.horizontal, 20)
                             .padding(.top, 24)
@@ -93,58 +126,68 @@ struct PatternSetupView: View {
                 .frame(maxWidth: .infinity)
             }
             .scrollBounceBehavior(.basedOnSize)
-            if first != nil {
+            if step == .ready {
                 Button {
                     if let first { done(Pattern(grid: grid, dots: first)) }
                 } label: {
-                    Text("Set pattern", bundle: .module, comment: "N27 PL03: the button that keeps the new pattern")
+                    Text("Save", bundle: .module)
                 }
                 .buttonStyle(.primary)
-                .disabled(!matches)
-                .opacity(matches ? 1 : 0.5)
                 .accessibilityIdentifier("patternSetup.set")
                 .padding(.horizontal, 20)
                 .padding(.bottom, 16)
             }
         }
-        .background(ColorToken.canvas.color.ignoresSafeArea())
-        .animation(.snappy, value: first == nil)
+        .accessibilityIdentifier("patternSetup.step.\(String(describing: step))")
+    }
+
+    private var heading: Text {
+        switch step {
+        case .draw: Text("Draw your pattern", bundle: .module, comment: "N27 PL02: heading over the dots")
+        case .again: Text("Draw it again", bundle: .module, comment: "N27 PL03: heading over the dots, the second time")
+        case .ready: Text("Your pattern is ready", bundle: .module, comment: "N27 PL03: both drawings matched; the pattern and Save below")
+        }
     }
 
     private var subtitle: Text {
-        if first == nil {
+        if step == .draw {
             Text("Join at least 4 dots in one line.", bundle: .module, comment: "N27 PL02: under 'Draw your pattern'")
-        } else if matches {
-            Text("Same pattern. Set it below.", bundle: .module, comment: "N27 PL03: the second drawing matched the first")
         } else {
             Text("To be sure you remember it.", bundle: .module, comment: "N27 PL03: under 'Draw it again'")
         }
     }
 
     private func drawn(_ dots: [Int]) -> PatternPad.Outcome {
-        guard let first else {
+        guard moving == nil else { return .accepted }
+        guard let first, step == .again else {
             guard Pattern(grid: grid, dots: dots).isLongEnough else {
                 message = Text("Join at least 4 dots.", bundle: .module, comment: "N27 PL02: the drawn line was too short")
                 return .rejected
             }
-            message = nil
-            withAnimation(.snappy) { self.first = dots }
+            first = dots
+            go(.again)
             return .accepted
         }
-        if dots == first {
-            message = nil
-            matches = true
-            return .accepted
+        guard dots == first else {
+            message = Text("Not the same. Draw it as before.", bundle: .module, comment: "N27 PL03: the second drawing didn't match the first")
+            return .rejected
         }
-        matches = false
-        message = Text("Not the same. Draw it as before.", bundle: .module, comment: "N27 PL03: the second drawing didn't match the first")
-        return .rejected
+        go(.ready)
+        return .accepted
     }
 
-    private func reset() {
-        first = nil
-        matches = false
-        message = nil
+    /// The line stays a moment, then the page slides.
+    private func go(_ next: Step, forward: Bool = true) {
+        moving?.cancel()
+        moving = Task { @MainActor in
+            defer { moving = nil }
+            if forward { try? await Task.sleep(for: .milliseconds(350)) }
+            guard !Task.isCancelled else { return }
+            self.forward = forward
+            message = nil
+            if next == .draw { first = nil }
+            withAnimation(.smooth(duration: 0.4)) { step = next }
+        }
     }
 }
 

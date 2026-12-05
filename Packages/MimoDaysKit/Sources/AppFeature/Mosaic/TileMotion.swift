@@ -223,10 +223,8 @@ private struct TileMotionTile: ViewModifier {
     @Environment(\.tileMotion) private var motion
     @Environment(\.mediaLibrary) private var library
     @Environment(\.tileOpen) private var open
-    @Environment(MoviePreferences.self) private var moviePreferences: MoviePreferences?
     /// The moment this tile counts as on screen for, nil while off screen: each tile counts once, for one moment.
     @State private var registered: UUID?
-    @State private var exporting: MomentExportModel?
 
     private var isOnScreen: Bool { registered != nil }
 
@@ -238,8 +236,18 @@ private struct TileMotionTile: ViewModifier {
     }
 
     func body(content: Content) -> some View {
+        // Every tile that opens is held for its menu (Andrew, 2026-12-05); not while selecting.
+        if holds, let open, let library {
+            played(content).modifier(TileMenu(id: id, isVideo: isVideo, still: still, library: library, open: open))
+        } else {
+            played(content)
+        }
+    }
+
+    @ViewBuilder
+    private func played(_ content: Content) -> some View {
         if let motion, isVideo, let library {
-            let tile = content
+            content
                 .overlay {
                     if plays, isOnScreen, motion.plays(id) { TileLoop(id: id, still: still, library: library) }
                 }
@@ -251,43 +259,8 @@ private struct TileMotionTile: ViewModifier {
                 .onChange(of: id) { _, new in
                     if registered != nil { register(new, motion) }
                 }
-            if !holds || open == nil {
-                tile
-            } else {
-                // Touch and hold lifts the tile and plays it without sound, as iOS previews do, with Open, Share and
-                // Favorite under it, whether the screen's motion is on or off (Andrew, 2026-11-16); letting go doesn't
-                // open it, a tap still does. Only on tiles that open (not while selecting).
-                tile.contextMenu {
-                    menu(open, library)
-                } preview: {
-                    TilePreview(id: id, still: still, library: library)
-                }
-                .sheet(item: $exporting) { MomentExportSheet(model: $0) }
-            }
         } else {
             content
-        }
-    }
-}
-
-extension TileMotionTile {
-    /// Open, Share and Favorite under the held tile (Andrew, 2026-11-16), as the Memory Card has them.
-    @ViewBuilder
-    private func menu(_ open: TileOpen?, _ library: MediaLibrary) -> some View {
-        let label = Label { Text("Open", bundle: .module) } icon: { Icon.glyphChevron.image }
-        switch open {
-        case let .route(route): NavigationLink(value: route) { label }
-        case let .action(action): Button(action: action) { label }
-        case nil: EmptyView()
-        }
-        Button {
-            exporting = MomentExportModel(ids: [id], library: library, exactPlace: moviePreferences?.value.exactPlaceInFiles ?? false)
-        } label: {
-            Label { Text("Share", bundle: .module) } icon: { Icon.glyphShare.image }
-        }
-        let isFavorite = library.moment(id)?.isFavorite == true
-        Button { library.toggleFavorite(id) } label: {
-            Label { Text("Favorite", bundle: .module) } icon: { (isFavorite ? Icon.glyphHeartFilled : .glyphHeart).image }
         }
     }
 }
@@ -315,7 +288,7 @@ extension MediaLibrary {
 }
 
 /// The held tile, larger, its video playing: the composed picture until the stream is ready.
-private struct TilePreview: View {
+struct TilePreview: View {
     let id: UUID
     let still: UIImage?
     let library: MediaLibrary

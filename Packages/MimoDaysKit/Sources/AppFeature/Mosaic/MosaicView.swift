@@ -223,7 +223,13 @@ struct MosaicPiece: View {
         Color(hex: 0xC9B8AA)
             .overlay {
                 // II06: a written moment is paper with its first words.
-                if item.mediaType == .text { PaperTileFace(excerpt: detail?.excerpt, face: item.paperFace, glyphSize: 18) } else { picture }
+                if item.mediaType == .text {
+                    // Held like the others for its menu.
+                    PaperTileFace(excerpt: detail?.excerpt, face: item.paperFace, glyphSize: 18)
+                        .tileMotion(item.id, isVideo: false, still: nil)
+                } else {
+                    picture
+                }
             }
             .clipShape(MemoryCardOutline())
             .overlay { MemoryCardOutline().strokeBorder(ColorToken.mosaicFrame.color, lineWidth: 4) }

@@ -13,6 +13,7 @@ struct MovieTimeline: View {
     let transition: (Int) -> Void
     /// The voice over the movie's length, once read: its band runs from where it starts for as long as it lasts.
     @State private var voiceLength: Double?
+    @State private var isScrubbing = false
 
     /// Points per second of movie, and the narrowest an item gets.
     static let pointsPerSecond: CGFloat = 12
@@ -20,6 +21,7 @@ struct MovieTimeline: View {
     static let spacing: CGFloat = 4
     static let laneHeight: CGFloat = 48
     static let gutter: CGFloat = 44
+    private static let lanesSpace = "movieLanes"
 
     var body: some View {
         let widths = model.plan.clips.map { Self.width($0.duration) }
@@ -40,6 +42,7 @@ struct MovieTimeline: View {
                         musicLane(widths)
                     }
                     .overlay(alignment: .topLeading) { playhead(widths) }
+                    .coordinateSpace(.named(Self.lanesSpace))
                     .padding(.trailing, 16)
                 }
                 .scrollIndicators(.hidden)
@@ -315,12 +318,44 @@ struct MovieTimeline: View {
             x = 0
         }
         return ZStack(alignment: .top) {
+            // A wide grip: the line itself is too thin to catch.
+            Color.clear.frame(width: 36, height: Self.laneHeight * 4).contentShape(Rectangle())
             Capsule().fill(ColorToken.actionCoral.color).frame(width: 2, height: Self.laneHeight * 4)
-            Circle().fill(ColorToken.actionCoral.color).frame(width: 11, height: 11).offset(y: -5)
+            Circle().fill(ColorToken.actionCoral.color).frame(width: isScrubbing ? 16 : 11, height: isScrubbing ? 16 : 11)
+                .offset(y: isScrubbing ? -7 : -5)
         }
-        .offset(x: x - 1)
-        .allowsHitTesting(false)
+        .frame(width: 36)
+        .offset(x: x - 18)
+        // Andrew, 2026-12-05: dragged left and right, the picture follows, as in video editors.
+        .gesture(
+            DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.lanesSpace))
+                .onChanged { drag in
+                    if !isScrubbing {
+                        isScrubbing = true
+                        model.pause()
+                    }
+                    model.seek(to: time(at: drag.location.x, widths))
+                }
+                .onEnded { _ in
+                    isScrubbing = false
+                    model.selectAtPlayhead()
+                }
+        )
         .accessibilityHidden(true)
+    }
+
+    /// The movie's time under `x` on the lanes: each tile spans its item's length.
+    private func time(at x: CGFloat, _ widths: [CGFloat]) -> Double {
+        let clips = model.plan.clips
+        var left: CGFloat = 0
+        for (index, width) in widths.enumerated() where clips.indices.contains(index) {
+            if x < left + width + Self.spacing || index == widths.count - 1 {
+                let fraction = min(max(Double((x - left) / width), 0), 1)
+                return model.starts[index] + fraction * clips[index].duration
+            }
+            left += width + Self.spacing
+        }
+        return 0
     }
 
     private func label(_ item: MovieEditorModel.Item, index: Int) -> Text {

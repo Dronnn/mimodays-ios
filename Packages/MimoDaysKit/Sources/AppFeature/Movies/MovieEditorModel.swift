@@ -204,6 +204,11 @@ final class MovieEditorModel {
     /// How many items are clips ("Clip 3 of 24").
     var clipCount: Int { clips.count }
 
+    /// After a scrub: the item under the playhead is the one Trim or Remove act on.
+    func selectAtPlayhead() {
+        if let index = playhead?.index { selected = index }
+    }
+
     func select(_ index: Int) {
         guard items.indices.contains(index) else { return }
         selected = index

@@ -238,7 +238,7 @@ private struct TileMotionTile: ViewModifier {
     func body(content: Content) -> some View {
         // Every tile that opens is held for its menu (Andrew, 2026-12-05); not while selecting.
         if holds, let open, let library {
-            played(content).modifier(TileMenu(id: id, isVideo: isVideo, still: still, library: library, open: open))
+            played(content).modifier(TileMenu(id: id, library: library, open: open))
         } else {
             played(content)
         }
@@ -283,39 +283,6 @@ extension MediaLibrary {
             try context.save()
         } catch {
             context.rollback()
-        }
-    }
-}
-
-/// The held tile, larger, its video playing: the moment's own shape and outline from the first frame (B2), its
-/// picture until the stream is ready.
-struct TilePreview: View {
-    let id: UUID
-    let still: UIImage?
-    let library: MediaLibrary
-    @State private var picture: UIImage?
-
-    var body: some View {
-        let moment = library.moment(id)
-        let videoAspect: CGFloat? = moment.flatMap { ViewerMoment($0).video?.aspectRatio }
-        let stillAspect: CGFloat? = still.map { $0.size.width / max($0.size.height, 1) }
-        let aspect: CGFloat = videoAspect ?? stillAspect ?? 3.0 / 4.0
-        let width: CGFloat = min(300, 520 * aspect)
-        ZStack {
-            Color(hex: 0xC9B8AA)
-            if let image = still ?? picture { Image(uiImage: image).filling() }
-            // The Mosaic's tiles draw their window themselves: the composed picture lays it over the stream here.
-            TileLoop(id: id, still: still ?? picture, library: library)
-        }
-        .frame(width: width, height: width / aspect)
-        .clipShape(MemoryCardOutline())
-        .accessibilityElement()
-        .accessibilityIdentifier("tile.preview")
-        .task {
-            guard still == nil, let path = moment?.media.first(where: { $0.role == .thumbnail })?.relativePath,
-                  let url = try? library.store.url(for: path),
-                  let image = try? await library.thumbnails.thumbnail(for: url, maxPixelSize: 600) else { return }
-            picture = UIImage(cgImage: image)
         }
     }
 }

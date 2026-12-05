@@ -8,8 +8,6 @@ import SwiftUI
 /// memories, Lock this moment and Move to the vault (with a pattern), Delete. Covered tiles never get here.
 struct TileMenu: ViewModifier {
     let id: UUID
-    let isVideo: Bool
-    let still: UIImage?
     let library: MediaLibrary
     let open: TileOpen?
 
@@ -37,17 +35,11 @@ struct TileMenu: ViewModifier {
 
     func body(content: Content) -> some View {
         Group {
-            // B2: lifted from the tile's own outline, not from its square picture.
-            if isVideo {
-                // Lifted and playing without sound, as iOS previews do (Andrew, 2026-11-16).
-                content
-                    .contentShape(.contextMenuPreview, MemoryCardOutline())
-                    .contextMenu { items } preview: { TilePreview(id: id, still: still, library: library) }
-            } else {
-                content
-                    .contentShape(.contextMenuPreview, MemoryCardOutline())
-                    .contextMenu { items }
-            }
+            // B2 (Andrew, 2026-12-05): the tile itself lifts, its own size and outline, its video playing in it. A
+            // larger preview sat on iOS's white plate, which showed through the outline.
+            content
+                .contentShape(.contextMenuPreview, MemoryCardOutline())
+                .contextMenu { items }
         }
         .sheet(item: $action, onDismiss: saveCollections) { action in
             switch action {

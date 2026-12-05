@@ -513,7 +513,7 @@ final class CameraUITests: XCTestCase {
         sleep(3)
         attachScreenshot("hero-playing")
         hero.press(forDuration: 1.5)
-        XCTAssertTrue(app.descendants(matching: .any)["tile.preview"].waitForExistence(timeout: 5), "held, it plays lifted")
+        XCTAssertTrue(app.buttons["Share"].waitForExistence(timeout: 5), "held, it lifts with its menu")
         sleep(1)
         attachScreenshot("held")
         XCTAssertFalse(app.buttons["viewer.favorite"].exists, "letting go after a hold doesn't open it")

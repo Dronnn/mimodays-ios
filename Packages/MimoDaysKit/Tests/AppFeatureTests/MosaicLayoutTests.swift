@@ -222,19 +222,33 @@ struct MosaicDaysLabelTests {
     }
 
     @Test func theLineMarksEachYearOnce() {
-        #expect(MonthScrubber.yearStarts([202602, 202601, 202512, 202511, 202401]) == [0, 2, 4])
-        // Five months fit: a year where it changes, the rest months; a finger steps through each.
-        let few = MonthScrubber.entries([202602, 202601, 202512, 202511, 202401], rows: 20)
-        #expect(few.map(\.kind) == [.year, .month, .year, .month, .year])
-        let row = MonthScrubber.rowHeight
-        #expect(MonthScrubber.month(at: -5, entries: few, count: 5) == 0)
-        #expect(MonthScrubber.month(at: row * 2.5, entries: few, count: 5) == 2)
-        #expect(MonthScrubber.month(at: 500, entries: few, count: 5) == 4)
-        // Three years of months in ten lines: every year, dots between, and every month still reachable.
-        let many = (0..<36).map { 202612 - ($0 / 12) * 100 - $0 % 12 }
-        let short = MonthScrubber.entries(many, rows: 10)
-        #expect(short.count <= 10 && short.filter { $0.kind == .year }.map(\.index) == [0, 12, 24])
-        let reached = Set(stride(from: 0, to: CGFloat(short.count) * row, by: 1).map { MonthScrubber.month(at: $0, entries: short, count: 36) })
-        #expect(reached == Set(0..<36))
+        #expect(MonthScrubber.month(at: -5, track: 100, count: 5) == 0)
+        #expect(MonthScrubber.month(at: 49, track: 100, count: 5) == 2)
+        #expect(MonthScrubber.month(at: 500, track: 100, count: 5) == 4)
+    }
+
+    /// §X8 C: the date tab goes down with the block of days across the top edge, never back up as the list scrolls
+    /// down, and names the month at the top.
+    @MainActor @Test func theDateTabFollowsTheBlockAtTheTop() {
+        let progress = ScrollProgress()
+        progress.months = [202612, 202611, 202610, 202609]
+        #expect(progress.value == 0)
+        // The second of November's two blocks, halfway through.
+        progress.row(202611_00, blocks: 2, at: CGRect(x: 0, y: -400, width: 400, height: 200))
+        progress.row(202611_01, blocks: 2, at: CGRect(x: 0, y: -100, width: 400, height: 200))
+        progress.row(202610_00, blocks: 1, at: CGRect(x: 0, y: 100, width: 400, height: 300))
+        progress.scrolled(toBottom: 5000, visible: 800)
+        #expect(progress.month == 202611)
+        #expect(abs(progress.value - (1 + 1.5 / 2) / 4) < 0.002)
+        var last = progress.value
+        for y in stride(from: 100.0, through: -290, by: -15) {
+            progress.row(202611_01, blocks: 2, at: CGRect(x: 0, y: y - 200, width: 400, height: 200))
+            progress.row(202610_00, blocks: 1, at: CGRect(x: 0, y: y, width: 400, height: 300))
+            #expect(progress.value >= last)
+            last = progress.value
+        }
+        #expect(progress.month == 202610)
+        progress.scrolled(toBottom: 0, visible: 800)
+        #expect(progress.value == 1, "the very bottom")
     }
 }

@@ -36,11 +36,13 @@ struct MosaicMonths: View {
                 .padding(.bottom, 2)
                 .id(month.id)
             let items = Dictionary(uniqueKeysWithValues: month.items.map { ($0.id, $0) })
-            ForEach(Self.blockRows(month, width: width, labelHeight: labelHeight), id: \.index) { row in
+            let rows = Self.blockRows(month, width: width, labelHeight: labelHeight)
+            ForEach(rows, id: \.index) { row in
                 MosaicBlockRow(
                     model: model, row: row, items: items, width: width, selection: $selection, isLive: isLive, zoom: zoom, direction: direction
                 )
-                // yyyymm and the block: the month at the top reads back as yyyymm (MemoriesView's index).
+                // yyyymm and the block: the month at the top reads back as yyyymm.
+                .modifier(RowPlace(id: month.id * 100 + row.index, blocks: rows.count))
                 .id(month.id * 100 + row.index)
             }
         }
@@ -481,5 +483,22 @@ private struct DriftingPicture: UIViewRepresentable {
         let point = CGPoint(x: anchor.x, y: anchor.y)
         if picture.anchor != point { picture.anchor = point }
         picture.drift(drifts)
+    }
+}
+
+/// Reports a block row's place in the visible area to Memories' date tab, while the row is laid out.
+private struct RowPlace: ViewModifier {
+    let id: Int
+    let blocks: Int
+    @Environment(\.monthProgress) private var progress
+
+    func body(content: Content) -> some View {
+        if let progress {
+            content
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .scrollView) } action: { progress.row(id, blocks: blocks, at: $0) }
+                .onDisappear { progress.row(id, blocks: blocks, at: nil) }
+        } else {
+            content
+        }
     }
 }

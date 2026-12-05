@@ -13,6 +13,7 @@ struct MemoriesView: View {
     @State private var width: CGFloat = 0
     /// U16: the Mosaic moves only while it's on screen.
     @State private var isShown = false
+    @State private var scrollProgress = ScrollProgress()
     /// The moments changed while another tab was in front.
     @State private var isStale = true
     @Environment(\.tileMotion) private var motion
@@ -90,18 +91,29 @@ struct MemoriesView: View {
             .frame(maxWidth: .infinity)
         }
         .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = min($0, 1180) }
-        // The months' index stands in for the scroll bar (Andrew, 2026-12-05).
+        // The date tab stands in for the scroll bar (Andrew, 2026-12-05).
         .scrollIndicators(showsScrubber ? .hidden : .automatic)
         .overlay(alignment: .trailing) {
-            // N28: the months' index to jump through them, once there are a few.
+            // N28: the date tab to jump through the months, once there are a few.
             if showsScrubber {
-                MonthScrubber(months: months, current: { model.scrolledRow.map { $0 > 999_999 ? $0 / 100 : $0 } }) { month in
+                MonthScrubber(months: months, progress: scrollProgress) { month in
                     model.scrolledRow = month
                 }
-                .padding(.vertical, 16)
+                // Its way starts under the header's controls and chips.
+                .padding(.top, 206)
+                .padding(.bottom, 16)
             }
         }
         .scrollPosition(id: $model.scrolledRow, anchor: .top)
+        .onScrollGeometryChange(for: CGSize.self) { geometry in
+            // Near the bottom every row is laid out, so this distance is the real one.
+            let toBottom = geometry.contentSize.height + geometry.contentInsets.bottom - geometry.containerSize.height - geometry.contentOffset.y
+            return CGSize(width: geometry.containerSize.height, height: toBottom.rounded())
+        } action: { _, value in
+            scrollProgress.scrolled(toBottom: value.height, visible: value.width)
+        }
+        .environment(\.monthProgress, scrollProgress)
+        .onChange(of: months, initial: true) { scrollProgress.months = $1 }
         .scrollDismissesKeyboard(isSearching ? .immediately : .automatic)
         .background(ColorToken.canvas.color.ignoresSafeArea())
         // The title names the way back from a day; the bar itself stays hidden here.

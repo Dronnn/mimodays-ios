@@ -2,162 +2,165 @@ import Core
 import DesignSystem
 import SwiftUI
 
-/// N28: the months' index along Memories' trailing edge, as Contacts has its letters (Andrew, 2026-12-05): a column of
-/// years and months that stays still while the list scrolls. A finger held on it and drawn along jumps month by month,
-/// with a tick, the month and year beside the finger; VoiceOver steps a month at a time.
+/// How far down Memories' months the list is, 0 at the top and 1 at the very bottom, and the month at the top. Its
+/// own object, so a scroll redraws the date tab alone and not the list.
+///
+/// Worked out from the block of days across the top edge and how far through it the list is, never from the list's
+/// whole height: a lazy list only guesses the height of what it hasn't shown, and each new guess made the old line's
+/// knob jump (B4).
+@MainActor @Observable
+final class ScrollProgress {
+    private(set) var value: CGFloat = 0
+    /// yyyymm at the top of the screen.
+    private(set) var month: Int?
+    /// yyyymm in the order shown.
+    @ObservationIgnored var months: [Int] = []
+    /// Each block row shown (yyyymm * 100 + block), where it is in the visible area, and its month's block count.
+    @ObservationIgnored private var rows: [Int: (frame: CGRect, blocks: Int)] = [:]
+    @ObservationIgnored private var toBottom: CGFloat = .infinity
+    @ObservationIgnored private var visible: CGFloat = 1
+
+    func row(_ id: Int, blocks: Int, at frame: CGRect?) {
+        rows[id] = frame.map { ($0, max(1, blocks)) }
+        update()
+    }
+
+    func scrolled(toBottom: CGFloat, visible: CGFloat) {
+        self.toBottom = toBottom
+        self.visible = max(visible, 1)
+        update()
+    }
+
+    private func update() {
+        guard !months.isEmpty else { return }
+        // The row across the top edge, or the last one above it.
+        let above = rows.filter { $0.value.frame.minY <= 0 }
+        var position: CGFloat = 0
+        var top = months.first
+        if let (id, row) = above.max(by: { $0.value.frame.minY < $1.value.frame.minY }), let index = months.firstIndex(of: id / 100) {
+            let through = row.frame.height > 0 ? min(1, -row.frame.minY / row.frame.height) : 1
+            position = CGFloat(index) + (CGFloat(id % 100) + through) / CGFloat(row.blocks)
+            top = id / 100
+        }
+        var progress = min(1, position / CGFloat(months.count))
+        // The last screen of scrolling takes the tab the rest of the way: the last months never reach the top.
+        if toBottom < visible {
+            progress += (1 - progress) * (1 - max(0, toBottom) / visible)
+        }
+        let rounded = (min(max(progress, 0), 1) * 1000).rounded() / 1000
+        if rounded != value { value = rounded }
+        if top != month { month = top }
+    }
+}
+
+extension EnvironmentValues {
+    /// Where Memories' block rows report their place for the date tab; nil elsewhere.
+    @Entry var monthProgress: ScrollProgress?
+}
+
+/// N28 (§X8 C, Andrew 2026-12-05): a date tab at Memories' trailing edge, always shown, going down as the list
+/// scrolls and naming the month at the top. Held and drawn up or down, it turns coral, names the month in full and
+/// jumps month by month with a tick; VoiceOver steps a month at a time.
 struct MonthScrubber: View {
     /// yyyymm in the order shown.
     let months: [Int]
-    /// The month at the top of the screen; read here, so a new month redraws the index and not the list.
-    let current: () -> Int?
+    let progress: ScrollProgress
     let jump: (Int) -> Void
+    /// The finger's place along the edge while the tab is held.
+    @State private var held: CGFloat?
     @State private var dragged: Int?
-    @State private var dragLocation: CGFloat = 0
 
     /// Shown from this many months on: fewer scroll by hand.
     static let fewestMonths = 3
-    /// The column's width: room for "2026" and a short month; touches land only here.
-    static let width: CGFloat = 36
-    /// One line of the index.
-    static let rowHeight: CGFloat = 17
-
-    /// One line: a year where the year changes, otherwise a month; or a dot standing for months left out.
-    struct Entry: Hashable {
-        enum Kind: Hashable { case year, month, dot }
-        let index: Int
-        let kind: Kind
-    }
+    /// The column the tab moves in: wide enough for the held tab's month.
+    static let width: CGFloat = 190
+    private static let restHeight: CGFloat = 30
+    private static let heldHeight: CGFloat = 40
 
     var body: some View {
         GeometryReader { proxy in
-            let entries = Self.entries(months, rows: Int(proxy.size.height / Self.rowHeight))
-            let height = CGFloat(entries.count) * Self.rowHeight
-            let top = (proxy.size.height - height) / 2
-            ZStack(alignment: .topTrailing) {
-                VStack(spacing: 0) {
-                    ForEach(entries, id: \.self) { entry in
-                        label(entry)
-                            .frame(width: Self.width - 6, height: Self.rowHeight)
-                    }
-                }
-                .padding(.vertical, 6)
-                // Over the pieces, on a card of its own: hand-cut, as every card in the app.
-                .background(
-                    ReviewChipBlob()
-                        .fill(ColorToken.surfaceCard.color.opacity(0.92))
-                        .shadow(color: ColorToken.textPrimary.color.opacity(0.14), radius: 4, y: 2)
+            let height = held == nil ? Self.restHeight : Self.heldHeight
+            let track = max(1, proxy.size.height - height)
+            let y = held.map { min(max(0, $0 - height / 2), track) } ?? track * progress.value
+            tab
+                .frame(height: height)
+                .offset(x: 6)
+                .frame(width: proxy.size.width, alignment: .trailing)
+                .offset(y: y)
+                .gesture(
+                    DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.space))
+                        .onChanged { value in
+                            held = value.location.y
+                            let index = Self.month(at: value.location.y - height / 2, track: track, count: months.count)
+                            guard index != dragged else { return }
+                            dragged = index
+                            jump(months[index])
+                        }
+                        .onEnded { _ in
+                            held = nil
+                            dragged = nil
+                        }
                 )
-                .padding(.trailing, 3)
-                .offset(y: top - 6)
-                if let dragged, let month = months[safe: dragged] {
-                    bubble(month)
-                        .offset(x: -Self.width - 8, y: min(max(0, dragLocation - 18), proxy.size.height - 36))
-                }
-            }
-            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topTrailing)
-            .contentShape(Rectangle())
-            .gesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { value in
-                        dragLocation = value.location.y
-                        let index = Self.month(at: value.location.y - top, entries: entries, count: months.count)
-                        guard index != dragged else { return }
-                        dragged = index
-                        jump(months[index])
-                    }
-                    .onEnded { _ in dragged = nil }
-            )
         }
+        .coordinateSpace(.named(Self.space))
         .frame(width: Self.width)
+        .animation(.snappy(duration: 0.2), value: held == nil)
         .sensoryFeedback(.selection, trigger: dragged) { _, new in new != nil }
         .accessibilityElement()
         .accessibilityLabel(Text("Months", bundle: .module, comment: "N28: VoiceOver name of the line along Memories' edge that jumps month by month"))
-        .accessibilityValue(Text(Self.name(months[safe: shownIndex] ?? 0)))
+        .accessibilityValue(Text(Self.name(shown ?? 0)))
         .accessibilityAdjustableAction { direction in
-            let index = switch direction {
-            case .increment: min(months.count - 1, shownIndex + 1)
-            case .decrement: max(0, shownIndex - 1)
-            @unknown default: shownIndex
+            let index = months.firstIndex(of: shown ?? 0) ?? 0
+            let next = switch direction {
+            case .increment: min(months.count - 1, index + 1)
+            case .decrement: max(0, index - 1)
+            @unknown default: index
             }
-            jump(months[index])
+            jump(months[next])
         }
         .accessibilityIdentifier("memories.scrubber")
     }
 
-    private var shownIndex: Int {
-        if let dragged { return min(dragged, max(0, months.count - 1)) }
-        guard let current = current() else { return 0 }
-        return months.firstIndex(of: current) ?? 0
+    private static let space = "memories.scrubber.track"
+
+    /// The month the tab names: the finger's while held, otherwise the one at the top of the screen.
+    private var shown: Int? {
+        dragged.flatMap { months.indices.contains($0) ? months[$0] : nil } ?? progress.month ?? months.first
     }
 
-    @ViewBuilder
-    private func label(_ entry: Entry) -> some View {
-        let isOn = entry.index == dragged
-        switch entry.kind {
-        case .dot:
-            Circle()
-                .fill(ColorToken.textSecondary.color.opacity(0.6))
-                .frame(width: 3, height: 3)
-        case .year, .month:
-            Text(entry.kind == .year ? Self.year(months[entry.index]) : Self.shortMonth(months[entry.index]))
-                .font(.system(size: entry.kind == .year ? 10 : 10.5, weight: entry.kind == .year ? .heavy : .semibold, design: .rounded))
+    private var tab: some View {
+        let isHeld = held != nil
+        return HStack(spacing: 8) {
+            Text(isHeld ? Self.name(shown ?? 0) : Self.short(shown ?? 0))
+                .font(.system(size: isHeld ? 14 : 12, weight: .bold, design: .rounded))
                 .monospacedDigit()
-                .foregroundStyle(entry.kind == .year || isOn ? ColorToken.actionCoral.color : ColorToken.textSecondary.color)
                 .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .accessibilityHidden(true)
-        }
-    }
-
-    /// The lines that fit `rows`: every month, a year where it changes; with too many, the years and as many evenly
-    /// spread months as fit between them, dots where months are left out.
-    static func entries(_ months: [Int], rows: Int) -> [Entry] {
-        guard !months.isEmpty, rows > 0 else { return [] }
-        let starts = Set(yearStarts(months))
-        if months.count <= rows {
-            return months.indices.map { Entry(index: $0, kind: starts.contains($0) ? .year : .month) }
-        }
-        let years = yearStarts(months)
-        guard years.count < rows else {
-            // Even the years don't all fit: every few years.
-            let step = Int((Double(years.count) / Double(rows)).rounded(.up))
-            return stride(from: 0, to: years.count, by: step).map { Entry(index: years[$0], kind: .year) }
-        }
-        // Lines left for what lies between the years, shared by how many months each year has.
-        let spare = rows - years.count
-        var entries: [Entry] = []
-        for (n, start) in years.enumerated() {
-            entries.append(Entry(index: start, kind: .year))
-            let end = n + 1 < years.count ? years[n + 1] : months.count
-            let inside = end - start - 1
-            guard inside > 0 else { continue }
-            let share = min(inside, Int((Double(spare) * Double(inside) / Double(months.count - years.count)).rounded(.down)))
-            guard share > 0 else { continue }
-            for k in 1...share {
-                let index = start + Int((Double(k) * Double(inside + 1) / Double(share + 1)).rounded())
-                entries.append(Entry(index: min(index, end - 1), kind: share < inside ? .dot : .month))
+                .fixedSize()
+            // The grip: two short lines at the tab's inner end.
+            HStack(spacing: 2.5) {
+                Capsule().frame(width: 1.6, height: isHeld ? 14 : 10)
+                Capsule().frame(width: 1.6, height: isHeld ? 14 : 10)
             }
+            .opacity(0.8)
         }
-        return entries
+        .foregroundStyle(isHeld ? ColorToken.surfaceCard.color : ColorToken.textPrimary.color)
+        .padding(.leading, 13)
+        .padding(.trailing, 15)
+        .frame(maxHeight: .infinity)
+        .background(
+            HandCutCard(cornerRadius: 12, wobble: 1.4)
+                .fill(isHeld ? ColorToken.actionCoral.color : ColorToken.surfaceCard.color)
+                .shadow(color: ColorToken.textPrimary.color.opacity(0.16), radius: 6, y: 3)
+        )
+        .contentShape(HandCutCard(cornerRadius: 12, wobble: 1.4))
     }
 
-    /// The month under a point of the column: the line's own month, and between two lines the months between them in
-    /// turn, so a finger drawn along steps through every month.
-    static func month(at y: CGFloat, entries: [Entry], count: Int) -> Int {
-        guard let first = entries.first, let last = entries.last, count > 0 else { return 0 }
-        let position = y / rowHeight - 0.5
-        guard position > 0 else { return first.index }
-        let row = Int(position)
-        guard row + 1 < entries.count else { return last.index }
-        let from = entries[row].index
-        let to = entries[row + 1].index
-        let fraction = position - CGFloat(row)
-        return min(count - 1, from + Int((CGFloat(to - from) * fraction).rounded()))
-    }
-
-    /// The indexes of the months where a new year starts, the first one included.
-    static func yearStarts(_ months: [Int]) -> [Int] {
-        months.indices.filter { $0 == 0 || months[$0] / 100 != months[$0 - 1] / 100 }
+    /// The month under the tab's top at `y` along a track `track` long: the months shared out evenly, the ends
+    /// included.
+    static func month(at y: CGFloat, track: CGFloat, count: Int) -> Int {
+        guard count > 1 else { return 0 }
+        let fraction = min(max(y / track, 0), 1)
+        return Int((fraction * CGFloat(count - 1)).rounded())
     }
 
     /// "November 2025".
@@ -165,29 +168,8 @@ struct MonthScrubber: View {
         MemoriesView.monthDate(month).formatted(Date.FormatStyle(locale: AppLanguage.shared.locale, timeZone: .gmt).month(.wide).year())
     }
 
-    /// "Nov", without a dot.
-    static func shortMonth(_ month: Int) -> String {
-        MemoriesView.monthDate(month).formatted(Date.FormatStyle(locale: AppLanguage.shared.locale, timeZone: .gmt).month(.abbreviated))
-            .replacingOccurrences(of: ".", with: "")
+    /// "Nov 2025".
+    static func short(_ month: Int) -> String {
+        MemoriesView.monthDate(month).formatted(Date.FormatStyle(locale: AppLanguage.shared.locale, timeZone: .gmt).month(.abbreviated).year())
     }
-
-    static func year(_ month: Int) -> String {
-        String(month / 100)
-    }
-
-    private func bubble(_ month: Int) -> some View {
-        Text(Self.name(month))
-            .textStyle(.reviewChip)
-            .foregroundStyle(ColorToken.textPrimary.color)
-            .lineLimit(1)
-            .fixedSize()
-            .padding(.horizontal, 14)
-            .frame(minHeight: 36)
-            .background(ReviewChipBlob().fill(ColorToken.surfaceCard.color).shadow(color: ColorToken.textPrimary.color.opacity(0.14), radius: 6, y: 3))
-            .accessibilityHidden(true)
-    }
-}
-
-private extension Array {
-    subscript(safe index: Int) -> Element? { indices.contains(index) ? self[index] : nil }
 }

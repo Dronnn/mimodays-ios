@@ -293,11 +293,7 @@ struct MosaicPiece: View {
             LockedCover()
                 .clipShape(MemoryCardOutline())
                 .overlay { MemoryCardOutline().strokeBorder(ColorToken.mosaicFrame.color, lineWidth: 4) }
-                .background {
-                    MemoryCardOutline()
-                        .fill(ColorToken.mosaicFrame.color)
-                        .shadow(color: ColorToken.textPrimary.color.opacity(0.14), radius: 4, y: 3)
-                }
+                .background { TileBacking() }
                 .contentShape(MemoryCardOutline())
                 .accessibilityAddTraits(.isButton)
         } else {
@@ -317,11 +313,7 @@ struct MosaicPiece: View {
             }
             .clipShape(MemoryCardOutline())
             .overlay { MemoryCardOutline().strokeBorder(ColorToken.mosaicFrame.color, lineWidth: 4) }
-            .background {
-                MemoryCardOutline()
-                    .fill(ColorToken.mosaicFrame.color)
-                    .shadow(color: ColorToken.textPrimary.color.opacity(0.14), radius: 4, y: 3)
-            }
+            .background { TileBacking() }
             .overlay(alignment: .topTrailing) {
                 if let selfie {
                     GeometryReader { proxy in
@@ -500,5 +492,58 @@ private struct RowPlace: ViewModifier {
         } else {
             content
         }
+    }
+}
+
+/// A piece's frame colour and soft shadow as one picture, drawn once per size: a live shadow on every turned piece
+/// costs the scroll an offscreen pass each frame (B4).
+struct TileBacking: View {
+    @Environment(\.self) private var environment
+    @Environment(\.displayScale) private var displayScale
+
+    /// Room for the shadow around the piece: its blur and its drop.
+    private static let margin: CGFloat = 12
+
+    var body: some View {
+        GeometryReader { proxy in
+            if let image = image(proxy.size) {
+                Image(uiImage: image)
+                    .frame(width: proxy.size.width + Self.margin * 2, height: proxy.size.height + Self.margin * 2)
+                    .offset(x: -Self.margin, y: -Self.margin)
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private struct Key: Hashable {
+        let width: Int, height: Int
+        let fill: Color.Resolved, shadow: Color.Resolved
+        let scale: CGFloat
+    }
+
+    @MainActor private static var images: [Key: UIImage] = [:]
+
+    private func image(_ size: CGSize) -> UIImage? {
+        guard size.width > 0, size.height > 0 else { return nil }
+        let fill = ColorToken.mosaicFrame.color.resolve(in: environment)
+        let shadow = ColorToken.textPrimary.color.opacity(0.14).resolve(in: environment)
+        let key = Key(width: Int((size.width * 2).rounded()), height: Int((size.height * 2).rounded()), fill: fill, shadow: shadow, scale: displayScale)
+        if let image = Self.images[key] { return image }
+        let margin = Self.margin
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = displayScale
+        format.opaque = false
+        let image = UIGraphicsImageRenderer(size: CGSize(width: size.width + margin * 2, height: size.height + margin * 2), format: format).image { context in
+            let cg = context.cgContext
+            // As SwiftUI's radius 4: a blur of twice that.
+            cg.setShadow(offset: CGSize(width: 0, height: 3), blur: 8, color: shadow.cgColor)
+            cg.setFillColor(fill.cgColor)
+            cg.addPath(MemoryCardOutline().path(in: CGRect(x: margin, y: margin, width: size.width, height: size.height)).cgPath)
+            cg.fillPath()
+        }
+        if Self.images.count > 200 { Self.images.removeAll() }
+        Self.images[key] = image
+        return image
     }
 }

@@ -6,9 +6,9 @@ import UIKit
 /// N20/N26 (§X7): how a piece over the picture looks. The movie's frames and the editor's stage draw it from here, so
 /// what is placed on the stage is what the movie shows.
 enum OverlayArt {
-    /// A word's size and a sticker's side on a 402-point-wide picture, before the person's pinch.
-    static let textSize: CGFloat = 40
-    static let stickerSide: CGFloat = 96
+    /// A word's size and a sticker's side on a 402-point-wide picture, before the person's pinch: as large as TX01 draws them.
+    static let textSize: CGFloat = 64
+    static let stickerSide: CGFloat = 128
 
     // MARK: Words and stickers
 

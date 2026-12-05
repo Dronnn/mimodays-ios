@@ -15,6 +15,8 @@ final class MovieEditorModel {
         case shape
         /// F08's captions and U51's text cards ("Captions" became "Text").
         case text
+        /// N20/N26 (§X7): words, stickers, confetti and fireworks over the picture.
+        case effects
         case audio
     }
 
@@ -77,6 +79,23 @@ final class MovieEditorModel {
         var voiceNoteID: UUID?
     }
 
+    /// One piece over the picture (N20/N26), as Undo puts it back.
+    struct OverlayState: Equatable {
+        var id: UUID
+        var kind: OverlayKind
+        var text: String
+        var sticker: OverlaySticker?
+        var font: OverlayFont
+        var color: OverlayColor
+        var backing: OverlayBacking
+        var start: Double
+        var duration: Double
+        var centerX: Double
+        var centerY: Double
+        var scale: Double
+        var rotation: Double
+    }
+
     /// The whole project's edit decisions at one moment.
     struct Snapshot: Equatable {
         var title: String
@@ -92,6 +111,9 @@ final class MovieEditorModel {
         var selectedTrackID: UUID?
         var clips: [ClipState]
         var cards: [CardState]
+        var overlays: [OverlayState] = []
+        /// The piece over the picture picked then.
+        var selectedOverlayID: UUID?
     }
 
     /// A music piece or a voice-over (F09, N29: as many as the person likes).
@@ -109,7 +131,10 @@ final class MovieEditorModel {
 
     let project: MovieProject
     let tiles: MemoriesModel
-    var tool: Tool = .clips
+    var tool: Tool = .clips {
+        // In and out of Effects, the picked piece moves between the stage's own drawing and the movie.
+        didSet { if (oldValue == .effects) != (tool == .effects), selectedOverlayID != nil { reload() } }
+    }
     /// The clips and text cards as the movie plays them, and what the composer made of each (same order).
     private(set) var items: [Item] = []
     private(set) var plan: MoviePlan
@@ -760,6 +785,127 @@ final class MovieEditorModel {
         return Double(file.length) / file.processingFormat.sampleRate
     }
 
+    // MARK: Words, stickers, confetti and fireworks (N20/N26, §X7)
+
+    /// A new piece lasts this long, or to the movie's end.
+    static let overlayLength = 3.0
+    /// The shortest a piece can be trimmed to.
+    static let shortestOverlay = 0.5
+
+    /// In the order they start.
+    var overlays: [MovieOverlay] {
+        project.overlays.sorted { ($0.start, $0.id.uuidString) < ($1.start, $1.id.uuidString) }
+    }
+
+    private(set) var selectedOverlayID: UUID?
+    var selectedOverlay: MovieOverlay? { project.overlays.first { $0.id == selectedOverlayID } }
+
+    /// The picked word or sticker while the Effects tab is open: the stage draws it, the movie under it leaves it out.
+    /// Confetti and fireworks have no place to move: they stay in the movie.
+    var editingOverlayID: UUID? {
+        guard tool == .effects, let overlay = selectedOverlay, !overlay.kind.fillsTheFrame else { return nil }
+        return overlay.id
+    }
+
+    /// Picks a piece (nil: none); the stage is built again with or without it.
+    func selectOverlay(_ id: UUID?) {
+        guard id != selectedOverlayID else { return }
+        selectedOverlayID = id
+        reload()
+    }
+
+    /// TX02: a piece lands at the playhead for three seconds, picked; a word starts empty, for typing (TX03).
+    @discardableResult
+    func addOverlay(_ kind: OverlayKind, sticker: OverlaySticker? = nil) -> MovieOverlay {
+        pushUndo()
+        let start = max(0, min(time, duration - Self.shortestOverlay))
+        let overlay = MovieOverlay(project: project, kind: kind, start: start, duration: max(Self.shortestOverlay, min(Self.overlayLength, duration - start)))
+        overlay.sticker = sticker
+        library.context.insert(overlay)
+        selectedOverlayID = overlay.id
+        saved()
+        return overlay
+    }
+
+    /// TX03's Done: a word as typed and styled, one Undo step. A new one (nil) lands at the playhead; a word left
+    /// empty goes, or isn't made.
+    func commitWord(_ id: UUID?, text: String, font: OverlayFont, color: OverlayColor, backing: OverlayBacking) {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let id else {
+            guard !text.isEmpty else { return }
+            let overlay = addOverlay(.text)
+            overlay.text = text
+            overlay.font = font
+            overlay.color = color
+            overlay.backing = backing
+            return saved()
+        }
+        guard let overlay = project.overlays.first(where: { $0.id == id }) else { return }
+        selectedOverlayID = id
+        guard !text.isEmpty else { return removeOverlay() }
+        guard (overlay.text, overlay.font, overlay.color, overlay.backing) != (text, font, color, backing) else { return reload() }
+        edit {
+            overlay.text = text
+            overlay.font = font
+            overlay.color = color
+            overlay.backing = backing
+        }
+    }
+
+    func setOverlayText(_ text: String) {
+        guard let overlay = selectedOverlay, overlay.text != text else { return }
+        edit { overlay.text = text }
+    }
+
+    func setOverlayFont(_ font: OverlayFont) {
+        guard let overlay = selectedOverlay, overlay.font != font else { return }
+        edit { overlay.font = font }
+    }
+
+    func setOverlayColor(_ color: OverlayColor) {
+        guard let overlay = selectedOverlay, overlay.color != color else { return }
+        edit { overlay.color = color }
+    }
+
+    func setOverlayBacking(_ backing: OverlayBacking) {
+        guard let overlay = selectedOverlay, overlay.backing != backing else { return }
+        edit { overlay.backing = backing }
+    }
+
+    /// A drag or a pinch on the stage, or a bar dragged along the lane, starts: the whole gesture is one Undo step.
+    func beginOverlayChange() { pushUndo() }
+
+    /// While a finger moves it: where its centre is (shares of the frame), how large and how turned. Kept on the
+    /// picture; saved when the gesture ends.
+    func placeOverlay(center: CGPoint? = nil, scale: Double? = nil, rotation: Double? = nil) {
+        guard let overlay = selectedOverlay else { return }
+        if let center {
+            overlay.centerX = min(max(center.x, 0), 1)
+            overlay.centerY = min(max(center.y, 0), 1)
+        }
+        if let scale { overlay.scale = min(max(scale, 0.3), 5) }
+        if let rotation { overlay.rotation = rotation.truncatingRemainder(dividingBy: 360) }
+    }
+
+    /// While its bar moves or its ends are dragged: its seconds, inside the movie, at least half a second long.
+    func timeOverlay(start: Double, duration length: Double) {
+        guard let overlay = selectedOverlay else { return }
+        let length = min(max(length, Self.shortestOverlay), max(Self.shortestOverlay, duration))
+        overlay.start = min(max(start, 0), max(0, duration - length))
+        overlay.duration = length
+    }
+
+    func endOverlayChange() { saved() }
+
+    /// The picked piece goes; Undo brings it back picked.
+    func removeOverlay() {
+        guard let overlay = selectedOverlay else { return }
+        edit {
+            library.context.delete(overlay)
+            selectedOverlayID = nil
+        }
+    }
+
     // MARK: Undo
 
     func undo() {
@@ -790,7 +936,9 @@ final class MovieEditorModel {
                     id: $0.id, position: $0.position, text: $0.text, look: $0.look, duration: $0.duration, transition: $0.transition,
                     atmosphere: $0.atmosphere, voiceNoteID: $0.voiceNoteID
                 )
-            }
+            },
+            overlays: overlays.map(OverlayState.init),
+            selectedOverlayID: selectedOverlayID
         )
     }
 
@@ -832,6 +980,15 @@ final class MovieEditorModel {
                 library.context.insert(clip)
             }
         }
+        if overlays.map(OverlayState.init) != snapshot.overlays {
+            for overlay in project.overlays { library.context.delete(overlay) }
+            for state in snapshot.overlays {
+                let overlay = MovieOverlay(id: state.id, project: project, kind: state.kind, start: state.start, duration: state.duration)
+                state.write(to: overlay)
+                library.context.insert(overlay)
+            }
+        }
+        selectedOverlayID = snapshot.selectedOverlayID
         if self.snapshot.cards != snapshot.cards {
             for card in project.textCards { library.context.delete(card) }
             for state in snapshot.cards {
@@ -883,6 +1040,8 @@ final class MovieEditorModel {
     func reload() {
         let full = MoviePlan(project, store: library.store)
         plan = full.leavingOut(unreadable)
+        // The piece picked on the Effects tab is drawn live on the stage while it's moved, not in the movie under it.
+        if let editing = editingOverlayID { plan.overlays.removeAll { $0.id == editing } }
         // The plan has the same order: each of its entries is a card by its id or the next clip of that moment.
         var clips = MovieStore.liveClips(of: project)
         let cards = Dictionary(project.textCards.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -950,5 +1109,29 @@ private extension MovieEditorModel.Track {
             id: track.id, kind: track.kind, relativePath: track.relativePath, name: track.name, gain: track.gain,
             startOffset: track.startOffset, recordedOver: track.recordedOver
         )
+    }
+}
+
+extension MovieEditorModel.OverlayState {
+    init(_ overlay: MovieOverlay) {
+        self.init(
+            id: overlay.id, kind: overlay.kind, text: overlay.text, sticker: overlay.sticker, font: overlay.font, color: overlay.color,
+            backing: overlay.backing, start: overlay.start, duration: overlay.duration, centerX: overlay.centerX, centerY: overlay.centerY,
+            scale: overlay.scale, rotation: overlay.rotation
+        )
+    }
+
+    func write(to overlay: MovieOverlay) {
+        overlay.text = text
+        overlay.sticker = sticker
+        overlay.font = font
+        overlay.color = color
+        overlay.backing = backing
+        overlay.start = start
+        overlay.duration = duration
+        overlay.centerX = centerX
+        overlay.centerY = centerY
+        overlay.scale = scale
+        overlay.rotation = rotation
     }
 }

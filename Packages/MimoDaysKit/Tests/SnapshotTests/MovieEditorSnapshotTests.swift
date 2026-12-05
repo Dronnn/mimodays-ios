@@ -128,6 +128,39 @@ struct MovieEditorSnapshotTests {
         assertScreenSnapshots(of: page(MovieEditorView(model: model, export: {})), variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .dark)])
     }
 
+    /// TX01: a word picked on the picture, a sticker, confetti and fireworks on the Effects lane.
+    @Test func effects() async throws {
+        let model = try await editor(.effects)
+        model.seek(to: 1)
+        model.addOverlay(.confetti)
+        model.seek(to: 6)
+        model.addOverlay(.fireworks)
+        model.seek(to: 3)
+        model.addOverlay(.sticker, sticker: .heart)
+        model.placeOverlay(center: CGPoint(x: 0.7, y: 0.75), rotation: -12)
+        model.seek(to: 2)
+        model.commitWord(nil, text: "Hooray!", font: .bold, color: .sun, backing: .outline)
+        model.placeOverlay(rotation: 8)
+        await model.settled()
+        assertScreenSnapshots(
+            of: page(MovieEditorView(model: model, export: {})),
+            variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .dark), SnapshotVariant(.iPhone, .light, language: "ar")]
+        )
+    }
+
+    /// TX02.
+    @Test func addOverSheet() async throws {
+        let model = try await editor(.effects)
+        assertScreenSnapshots(of: sheet(AddOverSheet(model: model, word: {})), variants: variants)
+    }
+
+    /// TX03.
+    @Test func wordSheet() async throws {
+        let model = try await editor(.effects)
+        model.commitWord(nil, text: "Hooray!", font: .bold, color: .sun, backing: .outline)
+        assertScreenSnapshots(of: page(WordSheet(model: model, overlayID: model.selectedOverlayID)), variants: variants)
+    }
+
     private func sheet(_ view: some View) -> some View {
         page(view.background(ColorToken.canvas.color.ignoresSafeArea()))
     }

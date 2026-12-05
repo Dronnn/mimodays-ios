@@ -60,6 +60,10 @@ struct MovieEditorView: View {
         case card
         /// U53: into the item at this index.
         case transition(Int)
+        /// TX02: a word, a sticker, confetti or fireworks.
+        case addOver
+        /// TX03: typing a word (nil: a new one).
+        case word(UUID?)
 
         var id: Self { self }
     }
@@ -86,6 +90,8 @@ struct MovieEditorView: View {
             case .clip: ClipSheet(model: model)
             case .card: CardSheet(model: model)
             case let .transition(index): TransitionSheet(model: model, index: index)
+            case .addOver: AddOverSheet(model: model, word: { self.sheet = .word(nil) })
+            case let .word(id): WordSheet(model: model, overlayID: id)
             }
         }
         // Playback moves the selection on: a sheet edits the item it opened for, so playing stops.
@@ -313,6 +319,12 @@ struct MovieEditorView: View {
                         }
                     }
                     .overlay(alignment: .bottom) { if let lead = model.leadProgress { leadBadge(lead) } }
+                    // TX01: the picked word or sticker, moved and turned by hand right on the picture.
+                    .overlay {
+                        if sheet == nil, model.editingOverlayID != nil, let overlay = model.selectedOverlay {
+                            OverlayHandle(model: model, overlay: overlay, size: size)
+                        }
+                    }
                 if model.failed {
                     Text("This movie can't play right now.", bundle: .module)
                         .textStyle(.pageIntro)
@@ -496,6 +508,7 @@ struct MovieEditorView: View {
                 model.addCard()
                 sheet = .card
             })
+        case .effects: EffectsPanel(model: model, add: { sheet = .addOver }, edit: { sheet = .word($0) })
         case .audio: AudioPanel(model: model, music: { musicOptions = true })
         }
     }
@@ -539,6 +552,7 @@ extension MovieEditorModel.Tool {
         case .clips: .glyphScissors
         case .shape: .glyphCrop
         case .text: .glyphText
+        case .effects: .glyphSparkle
         case .audio: .glyphMusic
         }
     }
@@ -548,6 +562,7 @@ extension MovieEditorModel.Tool {
         case .clips: Text("Clips", bundle: .module)
         case .shape: Text("Shape", bundle: .module)
         case .text: Text("Text", bundle: .module, comment: "Editor tool: captions and text cards")
+        case .effects: Text("Effects", bundle: .module, comment: "Editor tool: words, stickers, confetti and fireworks over the movie")
         case .audio: Text("Audio", bundle: .module)
         }
     }

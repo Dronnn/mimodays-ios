@@ -77,6 +77,88 @@ struct MovieEditorModelTests {
         #expect(!model.canUndo)
     }
 
+    // MARK: N20/N26 (§X7)
+
+    @Test func aStickerLandsAtThePlayheadForThreeSecondsAndUndoTakesItAway() async throws {
+        let model = try editor(try await save(5))
+        model.seek(to: 4)
+        let sticker = model.addOverlay(.sticker, sticker: .heart)
+        #expect(sticker.start == 4 && sticker.duration == 3)
+        #expect(model.selectedOverlayID == sticker.id)
+        #expect(model.plan.overlays.map(\.id) == [sticker.id])
+        model.undo()
+        #expect(model.project.overlays.isEmpty && model.selectedOverlayID == nil && model.plan.overlays.isEmpty)
+    }
+
+    @Test func aPieceNearTheEndIsShortenedToFit() async throws {
+        let model = try editor(try await save(2))
+        model.seek(to: model.duration - 1)
+        let confetti = model.addOverlay(.confetti)
+        #expect(abs(confetti.start + confetti.duration - model.duration) < 0.001)
+        #expect(confetti.duration >= MovieEditorModel.shortestOverlay)
+    }
+
+    @Test func aTypedWordIsOneUndoStepAndAnEmptyOneIsntMade() async throws {
+        let model = try editor(try await save(3))
+        model.commitWord(nil, text: "  ", font: .hand, color: .coral, backing: .plate)
+        #expect(model.project.overlays.isEmpty && !model.canUndo)
+        model.commitWord(nil, text: "Hooray!", font: .hand, color: .coral, backing: .plate)
+        let word = try #require(model.selectedOverlay)
+        #expect((word.text, word.font, word.color, word.backing) == ("Hooray!", .hand, .coral, .plate))
+        model.commitWord(word.id, text: "Yay", font: .bold, color: .sun, backing: .outline)
+        #expect(word.text == "Yay" && word.font == .bold)
+        model.undo()
+        #expect(model.selectedOverlay?.text == "Hooray!")
+        model.undo()
+        #expect(model.project.overlays.isEmpty && !model.canUndo)
+    }
+
+    @Test func emptyingAWordRemovesIt() async throws {
+        let model = try editor(try await save(3))
+        model.commitWord(nil, text: "Hi", font: .bold, color: .sun, backing: .outline)
+        let id = try #require(model.selectedOverlayID)
+        model.commitWord(id, text: "", font: .bold, color: .sun, backing: .outline)
+        #expect(model.project.overlays.isEmpty)
+        model.undo()
+        #expect(model.selectedOverlay?.text == "Hi")
+    }
+
+    @Test func movingTurningAndRetimingKeepThePieceOnThePictureAndInTheMovie() async throws {
+        let model = try editor(try await save(3))
+        let sticker = model.addOverlay(.sticker, sticker: .star)
+        model.beginOverlayChange()
+        model.placeOverlay(center: CGPoint(x: 1.4, y: -0.2), scale: 9, rotation: 400)
+        model.endOverlayChange()
+        #expect((sticker.centerX, sticker.centerY, sticker.scale, sticker.rotation) == (1, 0, 5, 40))
+        model.beginOverlayChange()
+        model.timeOverlay(start: -3, duration: 0.1)
+        model.endOverlayChange()
+        #expect(sticker.start == 0 && sticker.duration == MovieEditorModel.shortestOverlay)
+        model.timeOverlay(start: model.duration, duration: 2)
+        #expect(abs(sticker.start + sticker.duration - model.duration) < 0.001)
+        model.undo()
+        model.undo()
+        // Undo puts the piece back as it was, picked.
+        let back = try #require(model.selectedOverlay)
+        #expect(back.id == sticker.id)
+        #expect((back.centerX, back.centerY, back.scale, back.rotation) == (0.5, 0.4, 1, 0))
+    }
+
+    @Test func thePickedWordIsLeftOutOfTheMovieWhileEffectsIsOpen() async throws {
+        let model = try editor(try await save(3))
+        model.commitWord(nil, text: "Hi", font: .bold, color: .sun, backing: .outline)
+        let fireworks = model.addOverlay(.fireworks)
+        let word = try #require(model.overlays.first { $0.kind == .text })
+        model.tool = .effects
+        model.selectOverlay(word.id)
+        #expect(model.plan.overlays.map(\.id) == [fireworks.id])
+        model.selectOverlay(fireworks.id)
+        #expect(Set(model.plan.overlays.map(\.id)) == [word.id, fireworks.id])
+        model.selectOverlay(word.id)
+        model.tool = .clips
+        #expect(model.plan.overlays.count == 2)
+    }
+
     @Test func theLastClipCantBeRemoved() async throws {
         let ids = try await save(1)
         let model = try editor(ids)

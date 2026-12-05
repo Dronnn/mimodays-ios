@@ -50,13 +50,15 @@ struct MemoriesView: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                if selection == nil, !isSearching {
+                // B6: selecting moves nothing: the bar lies over the header's buttons, only ticks come onto the tiles.
+                if !isSearching {
                     header
+                        .allowsHitTesting(selection == nil)
                         .transition(.opacity.combined(with: .move(edge: .top)))
                 }
                 if isSearching { SearchResults(model: search) }
                 // M01e keeps the switch and the search too (9.16).
-                if model.isLoaded, selection == nil, !isSearching {
+                if model.isLoaded, !isSearching {
                     SegmentedControl(selection: $model.mode, options: [.timeline, .calendar]) { mode in
                         switch mode {
                         case .timeline: Text("Timeline", bundle: .module)
@@ -65,11 +67,13 @@ struct MemoriesView: View {
                     }
                     .padding(.horizontal, 20)
                     .padding(.top, 21)
+                    .allowsHitTesting(selection == nil)
                     .accessibilityIdentifier("memories.mode")
                     .transition(.opacity.combined(with: .move(edge: .top)))
                     if model.mode == .timeline, !model.isEmpty {
                         shortcuts
                             .padding(.top, 12)
+                            .allowsHitTesting(selection == nil)
                             .transition(.opacity.combined(with: .move(edge: .top)))
                     }
                 }
@@ -121,15 +125,16 @@ struct MemoriesView: View {
         .toolbar(.hidden, for: .navigationBar)
         .toolbar(selection == nil ? .automatic : .hidden, for: .tabBar)
         .safeAreaInset(edge: .top, spacing: 0) {
-            Group {
-                if selection != nil {
-                    SelectBar(selection: $selection, all: model.allIDs)
-                        .transition(.move(edge: .top).combined(with: .opacity))
-                } else if isSearching {
-                    searchBar
-                }
+            if isSearching {
+                searchBar.clearOfBareTopEdge()
             }
-            .clearOfBareTopEdge()
+        }
+        .overlay(alignment: .top) {
+            if selection != nil {
+                SelectBar(selection: $selection, all: model.allIDs)
+                    .clearOfBareTopEdge()
+                    .transition(.opacity)
+            }
         }
         .sheet(isPresented: $showsFilters) { SearchFiltersSheet(model: search) }
         // Into and out of selecting, however it's left (Cancel, a delete, the mode switch).
@@ -214,7 +219,8 @@ struct MemoriesView: View {
     /// apricot star.
     private var header: some View {
         VStack(alignment: .leading, spacing: 7) {
-            if selection == nil {
+            // Kept in place while selecting, under the select bar (B6).
+            do {
                 HStack(spacing: 0) {
                     Spacer()
                     if model.isLoaded, !model.isEmpty, model.mode == .timeline {
@@ -254,7 +260,9 @@ struct MemoriesView: View {
                     .accessibilityIdentifier("settings")
                 }
                 .padding(.trailing, 19)
-                        }
+                .opacity(selection == nil ? 1 : 0)
+                .accessibilityHidden(selection != nil)
+            }
             Text("Memories", bundle: .module)
                 .textStyle(.screenTitle)
                 .foregroundStyle(ColorToken.textPrimary.color)

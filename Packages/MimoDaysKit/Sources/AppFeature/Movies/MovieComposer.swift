@@ -144,7 +144,9 @@ enum MovieComposer {
                 }
                 let edges = Set([cursor, audibleFrom, voiceRange?.start, voiceRange?.end].compactMap(\.self).filter { $0 < cursor + length })
                 for edge in edges.sorted() {
-                    let volume = edge < audibleFrom ? 0 : voiceRange.map { $0.containsTime(edge) } == true ? level * voiceDip : level
+                    // A comment turned all the way down dips nothing.
+                    let dips = clip.voiceVolume > 0 && voiceRange.map { $0.containsTime(edge) } == true
+                    let volume = edge < audibleFrom ? 0 : dips ? level * voiceDip : level
                     soundLevels.append(Level(at: edge, volume: volume))
                 }
                 video = .init(
@@ -245,7 +247,8 @@ enum MovieComposer {
                 continue
             }
             guard from != level else { continue }
-            let next = levels.indices.contains(index + 1) ? levels[index + 1].at : .positiveInfinity
+            // The next step that changes it: one at the same level leaves this glide alone.
+            let next = levels[(index + 1)...].first { $0.volume != level }?.at ?? .positiveInfinity
             let length = CMTimeMinimum(time(step.glide), next - at)
             if length > .zero {
                 parameters.setVolumeRamp(fromStartVolume: Float(from), toEndVolume: Float(level), timeRange: CMTimeRange(start: at, duration: length))

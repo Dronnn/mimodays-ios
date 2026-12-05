@@ -224,9 +224,7 @@ struct MosaicPiece: View {
             .overlay {
                 // II06: a written moment is paper with its first words.
                 if item.mediaType == .text {
-                    // Held like the others for its menu.
                     PaperTileFace(excerpt: detail?.excerpt, face: item.paperFace, glyphSize: 18)
-                        .tileMotion(item.id, isVideo: false, still: nil)
                 } else {
                     picture
                 }
@@ -274,6 +272,10 @@ struct MosaicPiece: View {
                 .padding(item.isFavorite ? 12 : 8)
             }
             .contentShape(MemoryCardOutline())
+            // B2 (Andrew, 2026-12-05): held, the piece itself lifts - its own size, outline and window, its video
+            // playing in it - not a larger picture on a white plate. Held here, not on the drifting picture, so it
+            // grows from the piece as it is.
+            .tileMotion(item.id, isVideo: false, still: nil, plays: false)
             .onScrollVisibilityChange(threshold: 0.3) { visible in
                 isOnScreen = visible
             }
@@ -293,7 +295,7 @@ struct MosaicPiece: View {
             if let image { Image(uiImage: image).filling() }
         }
         // H.9: the main stream plays; the selfie is drawn over the piece, a still.
-        .tileMotion(item.id, isVideo: item.mediaType == .video, still: nil)
+        .tileMotion(item.id, isVideo: item.mediaType == .video, still: nil, holds: false)
         .scaleEffect(drifts ? 1.14 : isLive ? 1.06 : 1, anchor: driftAnchor)
         .modifier(MosaicParallax(isOn: isLive))
     }

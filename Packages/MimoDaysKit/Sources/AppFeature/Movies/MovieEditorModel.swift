@@ -890,7 +890,7 @@ final class MovieEditorModel {
             overlay.centerX = min(max(center.x, 0), 1)
             overlay.centerY = min(max(center.y, 0), 1)
         }
-        if let scale { overlay.scale = min(max(scale, 0.3), 5) }
+        if let scale { overlay.scale = min(max(scale, PiecePlacement.scales.lowerBound), PiecePlacement.scales.upperBound) }
         if let rotation { overlay.rotation = rotation.truncatingRemainder(dividingBy: 360) }
     }
 

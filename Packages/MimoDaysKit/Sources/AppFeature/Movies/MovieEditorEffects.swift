@@ -16,6 +16,7 @@ struct EffectsPanel: View {
                 Text("+ Text, sticker, effect", bundle: .module, comment: "TX01: opens the sheet that adds a word, a sticker, confetti or fireworks over the movie")
             }
             .buttonStyle(PlumButtonStyle())
+            .disabled(model.duration <= 0)
             .padding(.horizontal, 16)
             .padding(.top, 10)
             .accessibilityIdentifier("editor.addOver")
@@ -84,102 +85,156 @@ struct PlumButtonStyle: ButtonStyle {
 
 // MARK: - The piece on the stage
 
-/// The picked word or sticker drawn live over the stage (the movie under it leaves it out), in a dashed frame with
-/// corner dots. One finger drags it; two turn and resize it; a tap beside it lets it go.
+/// The picked word or sticker in the movie editor: drawn live on the stage (the movie under it leaves it out).
 struct OverlayHandle: View {
     let model: MovieEditorModel
     let overlay: MovieOverlay
     /// The movie's frame on the stage, in points.
     let size: CGSize
-    @Environment(\.displayScale) private var displayScale
-    @State private var moved: CGSize = .zero
-    @State private var zoom: CGFloat = 1
-    @State private var turn: Angle = .zero
 
     var body: some View {
         let piece = MoviePlan.Overlay(overlay)
         let shows = !model.isPlaying || piece.isShown(at: model.time)
+        PieceHandle(piece: piece, size: size, isShown: shows, isEditing: !model.isPlaying) { placement in
+            // One Undo step for the whole gesture.
+            model.beginOverlayChange()
+            model.placeOverlay(center: placement.center, scale: placement.scale, rotation: placement.rotation)
+            model.endOverlayChange()
+        } letGo: {
+            model.selectOverlay(nil)
+        }
+    }
+}
+
+/// Where a word or sticker sits on the picture: its centre (shares of the frame), size and turn (degrees, clockwise).
+struct PiecePlacement: Equatable {
+    var center: CGPoint
+    var scale: Double
+    var rotation: Double
+
+    static let scales = 0.3...5.0
+
+    init(center: CGPoint, scale: Double, rotation: Double) {
+        self.center = CGPoint(x: min(max(center.x, 0), 1), y: min(max(center.y, 0), 1))
+        self.scale = min(max(scale, Self.scales.lowerBound), Self.scales.upperBound)
+        self.rotation = rotation.truncatingRemainder(dividingBy: 360)
+    }
+
+    init(_ piece: MoviePlan.Overlay) {
+        self.init(center: CGPoint(x: piece.centerX, y: piece.centerY), scale: piece.scale, rotation: piece.rotation)
+    }
+}
+
+/// A word or sticker drawn over a picture as the movie and the camera draw it, in a dashed frame with corner dots
+/// while it's edited. One finger drags it; two turn and resize it (on the whole picture); a tap beside it lets it go.
+/// What the finger shows is kept inside the picture and the sizes allowed, and is what's kept when it lifts.
+struct PieceHandle: View {
+    let piece: MoviePlan.Overlay
+    /// The picture's frame, in points.
+    let size: CGSize
+    var isShown = true
+    var isEditing = true
+    let place: (PiecePlacement) -> Void
+    let letGo: () -> Void
+    @Environment(\.displayScale) private var displayScale
+    @GestureState private var moved: CGSize = .zero
+    @GestureState private var pinched = Pinch()
+
+    struct Pinch: Equatable {
+        var zoom: CGFloat = 1
+        var turn: Angle = .zero
+    }
+
+    var body: some View {
+        let placed = placement(moved: moved, pinch: pinched)
         ZStack(alignment: .topLeading) {
             Color.clear
                 .contentShape(Rectangle())
-                .onTapGesture { model.selectOverlay(nil) }
-            if shows, let image = OverlayArt.image(piece, unit: min(size.width, size.height) / 402 * displayScale) {
+                .onTapGesture(perform: letGo)
+            if isShown, let image = OverlayArt.image(piece, unit: min(size.width, size.height) / 402 * displayScale) {
                 let side = CGSize(width: CGFloat(image.width) / displayScale, height: CGFloat(image.height) / displayScale)
+                let zoom = placed.scale / piece.scale
                 Image(decorative: image, scale: displayScale)
-                    .overlay {
-                        if !model.isPlaying { frame(side) }
-                    }
+                    .overlay { if isEditing { frame(zoom: zoom) } }
                     .frame(width: side.width, height: side.height)
                     .scaleEffect(zoom)
-                    .rotationEffect(.degrees(overlay.rotation) + turn)
-                    .gesture(drag)
-                    .position(x: overlay.centerX * size.width + moved.width, y: overlay.centerY * size.height + moved.height)
+                    .rotationEffect(.degrees(placed.rotation))
+                    .gesture(drag, including: isEditing ? .all : .none)
+                    .position(x: placed.center.x * size.width, y: placed.center.y * size.height)
                     .accessibilityElement()
                     .accessibilityLabel(label)
-                    .accessibilityIdentifier("editor.overlay")
+                    .accessibilityAction(named: Text("Make bigger", bundle: .module, comment: "VoiceOver action on a word or sticker over a picture")) {
+                        commit(PiecePlacement(center: placed.center, scale: placed.scale * 1.25, rotation: placed.rotation))
+                    }
+                    .accessibilityAction(named: Text("Make smaller", bundle: .module, comment: "VoiceOver action on a word or sticker over a picture")) {
+                        commit(PiecePlacement(center: placed.center, scale: placed.scale / 1.25, rotation: placed.rotation))
+                    }
+                    .accessibilityAction(named: Text("Turn right", bundle: .module, comment: "VoiceOver action: turns a word or sticker clockwise")) {
+                        commit(PiecePlacement(center: placed.center, scale: placed.scale, rotation: placed.rotation + 15))
+                    }
+                    .accessibilityAction(named: Text("Turn left", bundle: .module, comment: "VoiceOver action: turns a word or sticker anticlockwise")) {
+                        commit(PiecePlacement(center: placed.center, scale: placed.scale, rotation: placed.rotation - 15))
+                    }
+                    .accessibilityIdentifier("piece.handle")
             }
         }
         .frame(width: size.width, height: size.height)
         .coordinateSpace(.named(Self.space))
         .clipped()
-        .simultaneousGesture(pinch)
+        // Only while the piece is there to see.
+        .simultaneousGesture(pinch, including: isShown && isEditing ? .all : .subviews)
+    }
+
+    private func placement(moved: CGSize, pinch: Pinch) -> PiecePlacement {
+        PiecePlacement(
+            center: CGPoint(x: piece.centerX + moved.width / max(size.width, 1), y: piece.centerY + moved.height / max(size.height, 1)),
+            scale: piece.scale * Double(pinch.zoom),
+            rotation: piece.rotation + pinch.turn.degrees
+        )
+    }
+
+    /// Kept only when it changed: a drag against an edge makes no Undo step.
+    private func commit(_ placement: PiecePlacement) {
+        if placement != PiecePlacement(piece) { place(placement) }
     }
 
     private var label: Text {
-        switch overlay.kind {
-        case .text: Text(verbatim: overlay.text)
-        default: Text("Sticker", bundle: .module, comment: "TX01: VoiceOver name of a sticker over the movie")
+        switch piece.kind {
+        case .text: Text(verbatim: piece.text)
+        default: piece.sticker?.title ?? Text("Sticker", bundle: .module, comment: "TX01: VoiceOver name of a sticker over the movie")
         }
     }
 
-    private func frame(_ side: CGSize) -> some View {
-        let dot = Circle().fill(Color.white).frame(width: 10, height: 10)
+    private func frame(zoom: CGFloat) -> some View {
+        let dot = Circle().fill(Color.white).frame(width: 10 / zoom, height: 10 / zoom)
         return Rectangle()
             .stroke(Color.white, style: StrokeStyle(lineWidth: 1.5 / zoom, dash: [6 / zoom, 4 / zoom]))
-            .overlay(alignment: .topLeading) { dot.offset(x: -5, y: -5) }
-            .overlay(alignment: .topTrailing) { dot.offset(x: 5, y: -5) }
-            .overlay(alignment: .bottomLeading) { dot.offset(x: -5, y: 5) }
-            .overlay(alignment: .bottomTrailing) { dot.offset(x: 5, y: 5) }
-            .padding(-4)
+            .overlay(alignment: .topLeading) { dot.offset(x: -5 / zoom, y: -5 / zoom) }
+            .overlay(alignment: .topTrailing) { dot.offset(x: 5 / zoom, y: -5 / zoom) }
+            .overlay(alignment: .bottomLeading) { dot.offset(x: -5 / zoom, y: 5 / zoom) }
+            .overlay(alignment: .bottomTrailing) { dot.offset(x: 5 / zoom, y: 5 / zoom) }
+            .padding(-4 / zoom)
             .allowsHitTesting(false)
     }
 
-    private static let space = "overlayStage"
+    private static let space = "pieceStage"
 
     private var drag: some Gesture {
-        // On the stage, not the turned piece: the finger's way is the piece's way.
+        // On the picture, not the turned piece: the finger's way is the piece's way.
         DragGesture(minimumDistance: 2, coordinateSpace: .named(Self.space))
-            .onChanged { moved = $0.translation }
-            .onEnded { value in
-                moved = .zero
-                place(center: CGPoint(
-                    x: overlay.centerX + value.translation.width / max(size.width, 1),
-                    y: overlay.centerY + value.translation.height / max(size.height, 1)
-                ))
-            }
+            .updating($moved) { value, moved, _ in moved = value.translation }
+            .onEnded { commit(placement(moved: $0.translation, pinch: Pinch())) }
     }
 
     private var pinch: some Gesture {
         MagnifyGesture()
             .simultaneously(with: RotateGesture())
-            .onChanged { value in
-                zoom = value.first?.magnification ?? 1
-                turn = value.second?.rotation ?? .zero
+            .updating($pinched) { value, pinch, _ in
+                pinch = Pinch(zoom: value.first?.magnification ?? 1, turn: value.second?.rotation ?? .zero)
             }
             .onEnded { value in
-                let scale = overlay.scale * Double(value.first?.magnification ?? 1)
-                let rotation = overlay.rotation + (value.second?.rotation.degrees ?? 0)
-                zoom = 1
-                turn = .zero
-                place(scale: scale, rotation: rotation)
+                commit(placement(moved: .zero, pinch: Pinch(zoom: value.first?.magnification ?? 1, turn: value.second?.rotation ?? .zero)))
             }
-    }
-
-    /// One Undo step for the whole gesture.
-    private func place(center: CGPoint? = nil, scale: Double? = nil, rotation: Double? = nil) {
-        model.beginOverlayChange()
-        model.placeOverlay(center: center, scale: scale, rotation: rotation)
-        model.endOverlayChange()
     }
 }
 
@@ -353,6 +408,9 @@ struct WordSheet: View {
             .multilineTextAlignment(.center)
             .lineLimit(1...3)
             .focused($typing)
+            // A dark colour on the dark: a light card behind it, so the word can be read while typed.
+            .padding(.vertical, 6)
+            .background(RoundedRectangle(cornerRadius: 14).fill(Color(hex: 0xFBF3EA).opacity(OverlayArt.isLight(color) ? 0 : 0.85)))
             .padding(.horizontal, 20)
             .accessibilityIdentifier("word.field")
             Spacer(minLength: 16)

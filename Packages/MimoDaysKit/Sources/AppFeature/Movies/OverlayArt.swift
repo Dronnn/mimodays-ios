@@ -1,0 +1,323 @@
+import CoreGraphics
+import DesignSystem
+import Persistence
+import UIKit
+
+/// N20/N26 (§X7): how a piece over the picture looks. The movie's frames and the editor's stage draw it from here, so
+/// what is placed on the stage is what the movie shows.
+enum OverlayArt {
+    /// A word's size and a sticker's side on a 402-point-wide picture, before the person's pinch.
+    static let textSize: CGFloat = 40
+    static let stickerSide: CGFloat = 96
+
+    // MARK: Words and stickers
+
+    /// The piece upright at its size (`unit` is the picture's short side over 402), with room around it for the
+    /// outline; nil for confetti and fireworks, which fill the frame.
+    static func image(_ piece: MoviePlan.Overlay, unit: CGFloat, typefaces: Typefaces = .current) -> CGImage? {
+        let scale = unit * CGFloat(piece.scale)
+        switch piece.kind {
+        case .text: return word(piece, scale: scale, typefaces: typefaces)
+        case .sticker: return piece.sticker.flatMap { sticker($0, side: stickerSide * scale) }
+        case .confetti, .fireworks: return nil
+        }
+    }
+
+    private static func word(_ piece: MoviePlan.Overlay, scale: CGFloat, typefaces: Typefaces) -> CGImage? {
+        let text = piece.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return nil }
+        let size = textSize * scale
+        let colour = color(piece.color)
+        let onPlate = piece.backing == .plate
+        let ink = onPlate ? (isLight(piece.color) ? color(.plum) : color(.cream)) : colour
+        let edge = isLight(piece.color) ? color(.plum) : color(.cream)
+        let face = font(piece.font, size: size, typefaces: typefaces)
+        let string = NSAttributedString(string: text, attributes: [.font: face, .foregroundColor: ink])
+        // The outline is drawn first and the letters over it, so it rings them without crossing their strokes.
+        let outline = NSAttributedString(string: text, attributes: [.font: face, .strokeColor: edge, .strokeWidth: 16])
+        let bounds = string.boundingRect(with: CGSize(width: size * 20, height: size * 4), options: [.usesLineFragmentOrigin], context: nil)
+        let pad = onPlate ? CGSize(width: size * 0.45, height: size * 0.22) : CGSize(width: size * 0.12, height: size * 0.08)
+        let canvas = CGSize(width: ceil(bounds.width + pad.width * 2), height: ceil(bounds.height + pad.height * 2))
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: canvas, format: format).image { context in
+            if onPlate {
+                colour.setFill()
+                handPlate(CGRect(origin: .zero, size: canvas), radius: min(canvas.height / 2, size * 0.5)).fill()
+            }
+            let rect = CGRect(x: pad.width, y: pad.height, width: bounds.width + 1, height: bounds.height + 1)
+            if !onPlate {
+                context.cgContext.setLineJoin(.round)
+                outline.draw(with: rect, options: [.usesLineFragmentOrigin], context: nil)
+            }
+            string.draw(with: rect, options: [.usesLineFragmentOrigin], context: nil)
+        }.cgImage
+    }
+
+    /// TX03's faces: Bold is the heading face, Round the body face at its heaviest, Hand the handwriting face, Type a
+    /// typewriter.
+    static func font(_ font: OverlayFont, size: CGFloat, typefaces: Typefaces) -> UIFont {
+        switch font {
+        case .bold: TextStyle(.heading, size: size, weight: 700, relativeTo: .largeTitle).ctFont(pointSize: size, typefaces: typefaces) as UIFont
+        case .round: TextStyle(.body, size: size, weight: 900, relativeTo: .largeTitle).ctFont(pointSize: size, typefaces: typefaces) as UIFont
+        case .hand: TextStyle(.hand, size: size, relativeTo: .largeTitle).ctFont(pointSize: size * 1.15, typefaces: typefaces) as UIFont
+        case .type: UIFont.monospacedSystemFont(ofSize: size * 0.9, weight: .bold)
+        }
+    }
+
+    /// TX03's eight colours.
+    static func color(_ color: OverlayColor) -> UIColor {
+        switch color {
+        case .cream: UIColor(red: 0.984, green: 0.965, blue: 0.937, alpha: 1)
+        case .plum: UIColor(red: 0.294, green: 0.161, blue: 0.220, alpha: 1)
+        case .coral: UIColor(red: 0.941, green: 0.431, blue: 0.271, alpha: 1)
+        case .sun: UIColor(red: 0.957, green: 0.773, blue: 0.259, alpha: 1)
+        case .mint: UIColor(red: 0.180, green: 0.769, blue: 0.627, alpha: 1)
+        case .sky: UIColor(red: 0.176, green: 0.549, blue: 0.753, alpha: 1)
+        case .lilac: UIColor(red: 0.706, green: 0.604, blue: 0.839, alpha: 1)
+        case .ink: UIColor(red: 0.118, green: 0.078, blue: 0.094, alpha: 1)
+        }
+    }
+
+    static func isLight(_ color: OverlayColor) -> Bool {
+        [.cream, .sun, .mint, .lilac].contains(color)
+    }
+
+    /// A plate with a hand-cut edge, as every card in the app has (never a plain rounded rectangle).
+    private static func handPlate(_ rect: CGRect, radius: CGFloat) -> UIBezierPath {
+        let r = min(radius, rect.height / 2)
+        let wobble = rect.height * 0.035
+        let path = UIBezierPath()
+        path.move(to: CGPoint(x: rect.minX + r, y: rect.minY + wobble))
+        path.addQuadCurve(to: CGPoint(x: rect.maxX - r, y: rect.minY), controlPoint: CGPoint(x: rect.midX, y: rect.minY - wobble))
+        path.addQuadCurve(to: CGPoint(x: rect.maxX - r * 0.9, y: rect.maxY - wobble), controlPoint: CGPoint(x: rect.maxX + r * 0.25, y: rect.midY))
+        path.addQuadCurve(to: CGPoint(x: rect.minX + r, y: rect.maxY), controlPoint: CGPoint(x: rect.midX, y: rect.maxY + wobble))
+        path.addQuadCurve(to: CGPoint(x: rect.minX + r, y: rect.minY + wobble), controlPoint: CGPoint(x: rect.minX - r * 0.3, y: rect.midY))
+        path.close()
+        return path
+    }
+
+    /// TX02's stickers, drawn as the design has them: filled, with a plum outline, on a 64-point grid.
+    static func sticker(_ sticker: OverlaySticker, side: CGFloat) -> CGImage? {
+        guard side >= 1 else { return nil }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format).image { context in
+            let cg = context.cgContext
+            cg.scaleBy(x: side / 64, y: side / 64)
+            let outline = color(.plum)
+            outline.setStroke()
+            func shape(_ path: UIBezierPath, _ fill: UIColor?) {
+                path.lineWidth = 2.5
+                path.lineJoinStyle = .round
+                path.lineCapStyle = .round
+                if let fill { fill.setFill(); path.fill() }
+                path.stroke()
+            }
+            let yellow = color(.sun)
+            let coral = color(.coral)
+            switch sticker {
+            case .heart:
+                let p = UIBezierPath()
+                p.move(to: CGPoint(x: 32, y: 55))
+                p.addCurve(to: CGPoint(x: 8, y: 19), controlPoint1: CGPoint(x: 14, y: 42), controlPoint2: CGPoint(x: 5, y: 31))
+                p.addCurve(to: CGPoint(x: 32, y: 18), controlPoint1: CGPoint(x: 11, y: 9), controlPoint2: CGPoint(x: 24, y: 7))
+                p.addCurve(to: CGPoint(x: 56, y: 19), controlPoint1: CGPoint(x: 40, y: 7), controlPoint2: CGPoint(x: 53, y: 9))
+                p.addCurve(to: CGPoint(x: 32, y: 55), controlPoint1: CGPoint(x: 59, y: 31), controlPoint2: CGPoint(x: 50, y: 42))
+                p.close()
+                shape(p, coral)
+            case .star:
+                shape(polygon([(32, 5), (39.5, 23), (58, 24.5), (44, 37), (48.5, 56), (32, 46), (15.5, 56.5), (20, 37), (6, 24), (24.5, 22.5)]), yellow)
+            case .sun:
+                for (a, b) in [((32, 4), (32, 13)), ((32, 51), (32, 60)), ((4, 32), (13, 32)), ((51, 32), (60, 32)),
+                               ((12, 12), (18, 18)), ((46, 46), (52, 52)), ((12, 52), (18, 46)), ((46, 18), (52, 12))] {
+                    let ray = UIBezierPath()
+                    ray.move(to: CGPoint(x: a.0, y: a.1))
+                    ray.addLine(to: CGPoint(x: b.0, y: b.1))
+                    shape(ray, nil)
+                }
+                shape(UIBezierPath(ovalIn: CGRect(x: 19, y: 19, width: 26, height: 26)), yellow)
+            case .smile:
+                shape(UIBezierPath(ovalIn: CGRect(x: 7, y: 7, width: 50, height: 50)), yellow)
+                outline.setFill()
+                UIBezierPath(ovalIn: CGRect(x: 21, y: 24, width: 6, height: 6)).fill()
+                UIBezierPath(ovalIn: CGRect(x: 37, y: 24, width: 6, height: 6)).fill()
+                let mouth = UIBezierPath()
+                mouth.move(to: CGPoint(x: 21, y: 37))
+                mouth.addCurve(to: CGPoint(x: 43, y: 37), controlPoint1: CGPoint(x: 26, y: 45), controlPoint2: CGPoint(x: 38, y: 45))
+                shape(mouth, nil)
+            case .flower:
+                let pink = UIColor(red: 0.949, green: 0.647, blue: 0.710, alpha: 1)
+                for (x, y) in [(32.0, 15.0), (49, 28), (42, 48), (22, 48), (15, 28)] {
+                    shape(UIBezierPath(ovalIn: CGRect(x: x - 10, y: y - 10, width: 20, height: 20)), pink)
+                }
+                shape(UIBezierPath(ovalIn: CGRect(x: 24, y: 24, width: 16, height: 16)), yellow)
+            case .partyHat:
+                shape(polygon([(32, 6), (52, 56), (12, 56)]), color(.sky))
+                coral.setStroke()
+                for (a, b) in [((22, 31), (42, 31)), ((17, 44), (47, 44))] {
+                    let stripe = UIBezierPath()
+                    stripe.move(to: CGPoint(x: a.0, y: a.1))
+                    stripe.addLine(to: CGPoint(x: b.0, y: b.1))
+                    stripe.lineWidth = 4
+                    stripe.lineCapStyle = .round
+                    stripe.stroke()
+                }
+                outline.setStroke()
+                shape(UIBezierPath(ovalIn: CGRect(x: 27, y: 1, width: 10, height: 10)), coral)
+            case .balloon:
+                let p = UIBezierPath()
+                p.move(to: CGPoint(x: 32, y: 4))
+                p.addCurve(to: CGPoint(x: 50, y: 26), controlPoint1: CGPoint(x: 46, y: 4), controlPoint2: CGPoint(x: 52, y: 16))
+                p.addCurve(to: CGPoint(x: 32, y: 45), controlPoint1: CGPoint(x: 48, y: 38), controlPoint2: CGPoint(x: 38, y: 45))
+                p.addCurve(to: CGPoint(x: 14, y: 26), controlPoint1: CGPoint(x: 26, y: 45), controlPoint2: CGPoint(x: 16, y: 38))
+                p.addCurve(to: CGPoint(x: 32, y: 4), controlPoint1: CGPoint(x: 12, y: 16), controlPoint2: CGPoint(x: 18, y: 4))
+                p.close()
+                shape(p, coral)
+                shape(polygon([(29, 45), (32, 50), (35, 45)]), coral)
+                let string = UIBezierPath()
+                string.move(to: CGPoint(x: 32, y: 50))
+                string.addCurve(to: CGPoint(x: 31, y: 62), controlPoint1: CGPoint(x: 27, y: 54), controlPoint2: CGPoint(x: 37, y: 57))
+                shape(string, nil)
+            case .sparkle:
+                shape(sparkle(center: CGPoint(x: 30, y: 32), radius: 27), yellow)
+                shape(sparkle(center: CGPoint(x: 52, y: 13), radius: 7), coral)
+            }
+        }.cgImage
+    }
+
+    private static func polygon(_ points: [(Double, Double)]) -> UIBezierPath {
+        let path = UIBezierPath()
+        for (index, point) in points.enumerated() {
+            let p = CGPoint(x: point.0, y: point.1)
+            if index == 0 { path.move(to: p) } else { path.addLine(to: p) }
+        }
+        path.close()
+        return path
+    }
+
+    private static func sparkle(center c: CGPoint, radius r: CGFloat) -> UIBezierPath {
+        let k = r * 0.18
+        let path = UIBezierPath()
+        path.move(to: CGPoint(x: c.x, y: c.y - r))
+        path.addQuadCurve(to: CGPoint(x: c.x + r, y: c.y), controlPoint: CGPoint(x: c.x + k, y: c.y - k))
+        path.addQuadCurve(to: CGPoint(x: c.x, y: c.y + r), controlPoint: CGPoint(x: c.x + k, y: c.y + k))
+        path.addQuadCurve(to: CGPoint(x: c.x - r, y: c.y), controlPoint: CGPoint(x: c.x - k, y: c.y + k))
+        path.addQuadCurve(to: CGPoint(x: c.x, y: c.y - r), controlPoint: CGPoint(x: c.x - k, y: c.y - k))
+        path.close()
+        return path
+    }
+
+    // MARK: Confetti and fireworks
+
+    /// Seven colours of paper and light.
+    private static let festive: [UIColor] = [
+        color(.coral), color(.sun), UIColor(red: 0.561, green: 0.722, blue: 0.871, alpha: 1), UIColor(red: 0.612, green: 0.784, blue: 0.643, alpha: 1),
+        UIColor(red: 0.949, green: 0.647, blue: 0.710, alpha: 1), color(.cream), color(.lilac),
+    ]
+
+    /// A small, fixed random sequence: the same piece looks the same on the stage, in the preview and in the file.
+    private struct Seeded {
+        var state: UInt64
+        mutating func next() -> Double {
+            state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+            return Double(state >> 11) / Double(1 << 53)
+        }
+    }
+
+    /// The frame `time` seconds into a confetti or fireworks piece `length` seconds long, `size` in pixels: clear
+    /// where nothing flies. Both fade out over their last half second.
+    static func particles(_ kind: OverlayKind, time: Double, length: Double, size: CGSize, seed: UInt64) -> CGImage? {
+        guard kind.fillsTheFrame, size.width >= 1, size.height >= 1, time >= 0, time <= length else { return nil }
+        let fade = min(max((length - time) / 0.5, 0), 1)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = false
+        return UIGraphicsImageRenderer(size: size, format: format).image { context in
+            let cg = context.cgContext
+            cg.setAlpha(fade)
+            if kind == .confetti {
+                confetti(cg, time: time, size: size, seed: seed)
+            } else {
+                fireworks(cg, time: time, size: size, seed: seed)
+            }
+        }.cgImage
+    }
+
+    /// Paper falling from above the frame, turning and swaying; it keeps coming for as long as the piece lasts.
+    private static func confetti(_ cg: CGContext, time: Double, size: CGSize, seed: UInt64) {
+        var random = Seeded(state: seed | 1)
+        let unit = min(size.width, size.height) / 402
+        for _ in 0..<140 {
+            // Most of the paper is in the air within the first second, falling through the frame in two to three.
+            let x0 = random.next(), delay = random.next() * 0.9, speed = 0.32 + random.next() * 0.25
+            let spin = (random.next() - 0.5) * 9, sway = random.next() * 6.28, colour = festive[Int(random.next() * Double(festive.count)) % festive.count]
+            let round = random.next() < 0.3, w = (5 + random.next() * 4) * unit, h = (9 + random.next() * 6) * unit
+            // Each piece falls through the frame in a few seconds, then starts again from the top.
+            guard time >= delay else { continue }
+            let t = (time - delay).truncatingRemainder(dividingBy: 1.25 / speed)
+            let y = (-0.08 + speed * t) * size.height
+            let x = (x0 + 0.03 * sin(t * 2.2 + sway)) * size.width
+            cg.saveGState()
+            cg.translateBy(x: x, y: y)
+            cg.rotate(by: spin * t)
+            // Turning over: the piece narrows and widens.
+            cg.scaleBy(x: 1, y: abs(cos(t * 3 + sway)) * 0.8 + 0.2)
+            cg.setFillColor(colour.cgColor)
+            if round {
+                cg.fillEllipse(in: CGRect(x: -w / 2, y: -w / 2, width: w, height: w))
+            } else {
+                cg.fill(CGRect(x: -w / 2, y: -h / 2, width: w, height: h))
+            }
+            cg.restoreGState()
+        }
+    }
+
+    /// Bright colours for the sparks: sun, coral, pink, sky, cream, lilac, mint.
+    private static let sparks: [UIColor] = [
+        UIColor(red: 1, green: 0.82, blue: 0.3, alpha: 1), UIColor(red: 1, green: 0.48, blue: 0.32, alpha: 1), UIColor(red: 1, green: 0.55, blue: 0.7, alpha: 1),
+        UIColor(red: 0.45, green: 0.78, blue: 1, alpha: 1), UIColor(red: 1, green: 0.98, blue: 0.92, alpha: 1), UIColor(red: 0.78, green: 0.65, blue: 1, alpha: 1),
+        UIColor(red: 0.4, green: 0.92, blue: 0.72, alpha: 1),
+    ]
+
+    /// Bursts one after another over the upper part of the frame: a flash, then a ring of sparks in two colours flying
+    /// out, dropping a little and fading.
+    private static func fireworks(_ cg: CGContext, time: Double, size: CGSize, seed: UInt64) {
+        var random = Seeded(state: seed | 1)
+        let unit = min(size.width, size.height) / 402
+        let every = 0.55, life = 1.5
+        cg.setLineCap(.round)
+        for index in 0...Int(time / every) {
+            let centre = CGPoint(x: (0.18 + random.next() * 0.64) * size.width, y: (0.12 + random.next() * 0.42) * size.height)
+            let first = sparks[Int(random.next() * Double(sparks.count)) % sparks.count]
+            let second = sparks[Int(random.next() * Double(sparks.count)) % sparks.count]
+            let radius = (85 + random.next() * 55) * unit
+            let age = time - Double(index) * every
+            guard age >= 0, age <= life else { continue }
+            let p = age / life
+            let reach = radius * (1 - pow(1 - p, 3))
+            let alpha = 1 - p * p
+            let drop = 34 * unit * p * p
+            if p < 0.18 {
+                // The flash where it bursts.
+                let flash = (1 - p / 0.18) * 26 * unit
+                cg.setFillColor(UIColor(white: 1, alpha: 0.9 * (1 - p / 0.18)).cgColor)
+                cg.fillEllipse(in: CGRect(x: centre.x - flash, y: centre.y - flash, width: flash * 2, height: flash * 2))
+            }
+            for spark in 0..<22 {
+                let colour = (spark % 2 == 0 ? first : second).withAlphaComponent(alpha)
+                let angle = Double(spark) / 22 * 2 * .pi + Double(index)
+                let length = spark % 2 == 0 ? 1.0 : 0.82
+                let tip = CGPoint(x: centre.x + cos(angle) * reach * length, y: centre.y + sin(angle) * reach * length + drop)
+                let tail = CGPoint(x: centre.x + cos(angle) * reach * length * 0.62, y: centre.y + sin(angle) * reach * length * 0.62 + drop * 0.6)
+                cg.setStrokeColor(colour.cgColor)
+                cg.setLineWidth(3.4 * unit)
+                cg.move(to: tail)
+                cg.addLine(to: tip)
+                cg.strokePath()
+                cg.setFillColor(colour.cgColor)
+                cg.fillEllipse(in: CGRect(x: tip.x - 3 * unit, y: tip.y - 3 * unit, width: 6 * unit, height: 6 * unit))
+            }
+        }
+    }
+}

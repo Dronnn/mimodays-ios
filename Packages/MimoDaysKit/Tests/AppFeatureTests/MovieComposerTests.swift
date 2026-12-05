@@ -564,6 +564,55 @@ struct MovieComposerTests {
         #expect(abs(dark.r - 0x4B) < 8 && abs(dark.g - 0x29) < 8 && abs(dark.b - 0x38) < 8, "plum: \(dark)")
     }
 
+    /// N20 (§X7): a sticker shows only in its own seconds, where it was put, turned and grown; the clips it spans each
+    /// carry it.
+    @Test func aStickerShowsInItsSecondsWhereItWasPut() async throws {
+        let project = try project(try await save(2))
+        let heart = MovieOverlay(project: project, kind: .sticker, start: 1, duration: 2.5)
+        heart.sticker = .heart
+        heart.centerX = 0.5
+        heart.centerY = 0.5
+        heart.scale = 1.5
+        heart.rotation = 30
+        context.insert(heart)
+        let plan = MoviePlan(project, store: store)
+        #expect(plan.overlays.map(\.id) == [heart.id])
+        let composed = try await MovieComposer.compose(plan, renderSize: portrait)
+        let carried = composed.videoComposition.instructions.compactMap { $0 as? MovieClipInstruction }.map(\.overlays.count)
+        #expect(carried == [1, 1], "1-3.5 s spans both 2.5 s clips")
+        let centre = (Int(portrait.width / 2), Int(portrait.height / 2))
+        let coral = (r: 0xF0, g: 0x6E, b: 0x45)
+        func isCoral(_ p: (r: Int, g: Int, b: Int)) -> Bool { abs(p.r - coral.r) < 12 && abs(p.g - coral.g) < 12 && abs(p.b - coral.b) < 12 }
+        #expect(!isCoral(pixel(try await frame(composed, at: 0.5), centre.0, centre.1)), "before its start")
+        let shown = pixel(try await frame(composed, at: 1.5), centre.0, centre.1)
+        #expect(isCoral(shown), "the heart over the middle: \(shown)")
+        #expect(isCoral(pixel(try await frame(composed, at: 3), centre.0, centre.1)), "over the second clip too")
+        #expect(!isCoral(pixel(try await frame(composed, at: 4), centre.0, centre.1)), "after its end")
+    }
+
+    /// N26: confetti falls over the whole frame in its seconds and leaves the picture as it was outside them.
+    @Test func confettiFallsOverThePictureInItsSeconds() async throws {
+        let ids = try await save(1)
+        let plain = try await MovieComposer.compose(MoviePlan(try project(ids), store: store), renderSize: portrait)
+        let project = try project(ids)
+        context.insert(MovieOverlay(project: project, kind: .confetti, start: 0.5, duration: 1.5))
+        let festive = try await MovieComposer.compose(MoviePlan(project, store: store), renderSize: portrait)
+        func changed(at seconds: Double) async throws -> Int {
+            let a = try await frame(plain, at: seconds), b = try await frame(festive, at: seconds)
+            var count = 0
+            for x in stride(from: 4, to: Int(portrait.width), by: 9) {
+                for y in stride(from: 4, to: Int(portrait.height), by: 9) {
+                    let p = pixel(a, x, y), q = pixel(b, x, y)
+                    if abs(p.r - q.r) + abs(p.g - q.g) + abs(p.b - q.b) > 60 { count += 1 }
+                }
+            }
+            return count
+        }
+        #expect(try await changed(at: 0.2) == 0)
+        #expect(try await changed(at: 1.4) > 5, "paper all over")
+        #expect(try await changed(at: 2.3) == 0)
+    }
+
     @Test func atmosphereHoldsThePictureBackThenFadesItIn() async throws {
         let ids = try await save(2)
         let project = try project(ids)

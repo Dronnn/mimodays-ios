@@ -83,6 +83,32 @@ struct MoviePlan: Sendable, Equatable {
         var recordedOver: Set<UUID>?
     }
 
+    /// N20/N26: a word, a sticker, confetti or fireworks over the picture, at its own time in the movie.
+    struct Overlay: Sendable, Hashable, Identifiable {
+        var id: UUID
+        var kind: OverlayKind
+        var text: String
+        var sticker: OverlaySticker?
+        var font: OverlayFont
+        var color: OverlayColor
+        var backing: OverlayBacking
+        var start: Double
+        var duration: Double
+        /// The centre as a share of the frame, from the top left.
+        var centerX: Double
+        var centerY: Double
+        var scale: Double
+        /// Degrees, clockwise.
+        var rotation: Double
+
+        var end: Double { start + duration }
+
+        func isShown(at seconds: Double) -> Bool { seconds >= start && seconds < end }
+
+        /// The same confetti every time this piece plays.
+        var seed: UInt64 { withUnsafeBytes(of: id.uuid) { $0.load(as: UInt64.self) } }
+    }
+
     var clips: [Clip]
     var aspectRatio: MovieAspectRatio
     var fit: MovieFit
@@ -93,6 +119,8 @@ struct MoviePlan: Sendable, Equatable {
     var voiceNoteLevel: Double
     /// N29: every music piece and voice-over, in the order they start; all of them play, none replaces another.
     var music: [Music] = []
+    /// N20/N26, in the order they start: a later one is drawn over an earlier one.
+    var overlays: [Overlay] = []
 
     var duration: Double { clips.reduce(0) { $0 + $1.duration } }
 
@@ -124,6 +152,7 @@ struct MoviePlan: Sendable, Equatable {
             else { return nil }
             return (clip.position, planned)
         }
+        overlays = project.overlays.sorted { ($0.start, $0.id.uuidString) < ($1.start, $1.id.uuidString) }.map(Overlay.init)
         let cards = project.textCards.map { ($0.position, Self.card($0, store: store)) }
         self.clips = (clips + cards).sorted { $0.0 < $1.0 }.map(\.1)
     }
@@ -308,5 +337,16 @@ private extension MoviePlan.Clip {
             case .video: return (try? await AVURLAsset(url: mainURL).loadTracks(withMediaType: .video).first) != nil
             }
         }
+    }
+}
+
+extension MoviePlan.Overlay {
+    @MainActor
+    init(_ overlay: MovieOverlay) {
+        self.init(
+            id: overlay.id, kind: overlay.kind, text: overlay.text, sticker: overlay.sticker, font: overlay.font, color: overlay.color,
+            backing: overlay.backing, start: overlay.start, duration: overlay.duration, centerX: overlay.centerX, centerY: overlay.centerY,
+            scale: overlay.scale, rotation: overlay.rotation
+        )
     }
 }

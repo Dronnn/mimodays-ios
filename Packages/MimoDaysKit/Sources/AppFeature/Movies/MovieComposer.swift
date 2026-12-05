@@ -169,7 +169,8 @@ enum MovieComposer {
             instructions.append(MovieClipInstruction(
                 timeRange: range, clip: clip, index: index, video: video, canvas: renderSize, fit: plan.fit,
                 fadeIn: index > 0 && clip.transition == .fade, fadeOut: next?.transition == .fade, title: index == titled ? plan.title : nil,
-                card: cards[index], lead: clip.lead, backdrop: lead == nil ? nil : cards[index - 1], typefaces: typefaces
+                card: cards[index], lead: clip.lead, backdrop: lead == nil ? nil : cards[index - 1], typefaces: typefaces,
+                overlays: plan.overlays.filter { $0.start < (range.start + range.duration).seconds && $0.end > range.start.seconds }
             ))
             cursor = cursor + length
         }
@@ -522,13 +523,16 @@ final class MovieClipInstruction: NSObject, AVVideoCompositionInstructionProtoco
     private let backdropRaster: CardRaster?
     /// The faces for the title and captions, fixed when the movie starts.
     let typefaces: Typefaces
+    /// N20/N26: the pieces over the picture at some time in this clip.
+    let overlays: [MoviePlan.Overlay]
 
     init(
         timeRange: CMTimeRange, clip: MoviePlan.Clip, index: Int, video: Video?, canvas: CGSize, fit: MovieFit,
         fadeIn: Bool, fadeOut: Bool, title: String? = nil, card: CardRaster? = nil, lead: Double? = nil, backdrop: CardRaster? = nil,
-        typefaces: Typefaces = .latin
+        typefaces: Typefaces = .latin, overlays: [MoviePlan.Overlay] = []
     ) {
         self.typefaces = typefaces
+        self.overlays = overlays
         self.title = title
         cardRaster = card
         self.lead = lead
@@ -575,6 +579,12 @@ final class MovieCompositor: NSObject, AVVideoCompositing, @unchecked Sendable {
 
     private let context = CIContext(options: [.cacheIntermediates: false])
     private let current = OSAllocatedUnfairLock<Look?>(initialState: nil)
+    /// N20: each word and sticker drawn once at the frame's size, kept while the movie plays.
+    private struct RasterKey: Hashable {
+        let overlay: MoviePlan.Overlay
+        let canvas: CGSize
+    }
+    private let rasters = OSAllocatedUnfairLock<[RasterKey: CIImage]>(initialState: [:])
 
     let sourcePixelBufferAttributes: [String: any Sendable]? = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
     let requiredPixelBufferAttributesForRenderContext: [String: any Sendable] = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
@@ -647,6 +657,10 @@ final class MovieCompositor: NSObject, AVVideoCompositing, @unchecked Sendable {
                 frame = title.applyingFilter("CIColorMatrix", parameters: ["inputAVector": CIVector(x: 0, y: 0, z: 0, w: alpha)]).composited(over: frame)
             }
         }
+        let now = request.compositionTime.seconds
+        for overlay in instruction.overlays where overlay.isShown(at: now) {
+            frame = draw(overlay, at: now, over: frame, canvas: canvas, typefaces: instruction.typefaces)
+        }
         let emergence = instruction.emergence(at: seconds)
         if emergence < 1 {
             let backdrop = (instruction.backdrop ?? CIImage(color: .black)).cropped(to: bounds)
@@ -663,6 +677,30 @@ final class MovieCompositor: NSObject, AVVideoCompositing, @unchecked Sendable {
         }
         context.render(frame.cropped(to: bounds), to: output, bounds: bounds, colorSpace: CGColorSpace(name: CGColorSpace.sRGB))
         request.finish(withComposedVideoFrame: output)
+    }
+
+    /// N20/N26: confetti and fireworks over the whole frame; a word or a sticker turned about its centre where it was
+    /// put. Core Image counts from the bottom, and turns the other way.
+    private func draw(_ overlay: MoviePlan.Overlay, at now: Double, over frame: CIImage, canvas: CGSize, typefaces: Typefaces) -> CIImage {
+        if overlay.kind.fillsTheFrame {
+            guard let image = OverlayArt.particles(overlay.kind, time: now - overlay.start, length: overlay.duration, size: canvas, seed: overlay.seed) else {
+                return frame
+            }
+            return CIImage(cgImage: image).composited(over: frame)
+        }
+        let key = RasterKey(overlay: overlay, canvas: canvas)
+        let raster = rasters.withLock { $0[key] } ?? {
+            let unit = min(canvas.width, canvas.height) / 402
+            let made = OverlayArt.image(overlay, unit: unit, typefaces: typefaces).map { CIImage(cgImage: $0) } ?? CIImage.empty()
+            rasters.withLock { $0[key] = made }
+            return made
+        }()
+        guard !raster.extent.isEmpty else { return frame }
+        let centre = CGPoint(x: overlay.centerX * canvas.width, y: canvas.height - overlay.centerY * canvas.height)
+        let placed = CGAffineTransform(translationX: -raster.extent.midX, y: -raster.extent.midY)
+            .concatenating(CGAffineTransform(rotationAngle: -overlay.rotation * .pi / 180))
+            .concatenating(CGAffineTransform(translationX: centre.x, y: centre.y))
+        return raster.transformed(by: placed).composited(over: frame)
     }
 
     /// U52 "Side by side": the two cameras each filling half the frame, top and bottom (side by side when wide).

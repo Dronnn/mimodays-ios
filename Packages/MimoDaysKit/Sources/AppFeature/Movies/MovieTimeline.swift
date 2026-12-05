@@ -285,13 +285,22 @@ struct MovieTimeline: View {
     /// Audio panel's level and Remove act on it); hold it a moment, then drag, to move it in time.
     private func pieceLane(_ kind: AudioTrackKind, _ widths: [CGFloat]) -> some View {
         let total = widths.reduce(0, +) + Self.spacing * CGFloat(max(widths.count - 1, 0))
-        let pieces = model.tracks.filter { $0.kind == kind }
+        let bands = model.tracks.filter { $0.kind == kind }.map { piece in
+            // A piece being dragged follows the finger; the others are where the movie plays them.
+            let at = dragging?.id == piece.id ? piece.startOffset : model.plannedStart(of: piece)
+            let start = x(at: at, widths)
+            let end = lengths[piece.relativePath].map { x(at: at + $0, widths) } ?? total
+            return (piece: piece, start: start, width: max(min(end, total) - start, 34))
+        }
+        // Overlapping pieces take a row each, so every one can be tapped and dragged.
+        let rows = Self.rows(bands.map { ($0.start, $0.start + $0.width) })
+        let count = CGFloat((rows.max() ?? 0) + 1)
+        let height = count == 1 ? 34 : (Self.laneHeight - 4) / count - 2
         return lane {
-            ZStack(alignment: .leading) {
-                Color.clear.frame(width: total, height: 34)
-                ForEach(pieces, id: \.id) { piece in
-                    let start = x(at: model.plannedStart(of: piece), widths)
-                    let end = lengths[piece.relativePath].map { x(at: model.plannedStart(of: piece) + $0, widths) } ?? total
+            ZStack(alignment: .topLeading) {
+                Color.clear.frame(width: total, height: count == 1 ? 34 : Self.laneHeight - 4)
+                ForEach(Array(bands.enumerated()), id: \.element.piece.id) { index, band in
+                    let piece = band.piece
                     let selected = model.track?.id == piece.id
                     RibbonBlob()
                         .fill(ColorToken.accentSage.color.opacity(selected ? 0.85 : 0.55))
@@ -299,17 +308,17 @@ struct MovieTimeline: View {
                         .overlay { if selected { RibbonBlob().stroke(ColorToken.actionCoral.color, lineWidth: 2) } }
                         .overlay(alignment: .leading) {
                             Text(verbatim: "\(piece.title) · \(piece.gain.formatted(.percent.precision(.fractionLength(0)).locale(locale)))")
-                                .textStyle(TextStyle(.body, size: 11, weight: 700, relativeTo: .caption2, maximumScale: 1))
+                                .textStyle(TextStyle(.body, size: count > 2 ? 9 : 11, weight: 700, relativeTo: .caption2, maximumScale: 1))
                                 .foregroundStyle(Color(hex: 0x3B4E37))
                                 .lineLimit(1)
                                 .padding(.leading, 12)
                         }
-                        .frame(width: max(min(end, total) - start, 34), height: 34)
+                        .frame(width: band.width, height: height)
                         .scaleEffect(dragging?.id == piece.id ? 1.04 : 1)
                         .contentShape(Rectangle())
                         .onTapGesture { model.selectTrack(piece.id) }
                         .gesture(move(piece, widths))
-                        .offset(x: start)
+                        .offset(x: band.start, y: CGFloat(rows[index]) * (height + 2))
                         .accessibilityElement()
                         .accessibilityLabel(Text(verbatim: piece.title))
                         .accessibilityAddTraits(.isButton)
@@ -317,6 +326,19 @@ struct MovieTimeline: View {
                 }
             }
             .frame(width: total, alignment: .leading)
+        }
+    }
+
+    /// Each band's row: the first one free where it starts.
+    static func rows(_ bands: [(start: CGFloat, end: CGFloat)]) -> [Int] {
+        var ends: [CGFloat] = []
+        return bands.map { band in
+            if let row = ends.firstIndex(where: { $0 <= band.start }) {
+                ends[row] = band.end
+                return row
+            }
+            ends.append(band.end)
+            return ends.count - 1
         }
     }
 

@@ -88,6 +88,8 @@ final class MovieEditorModel {
         var clipSoundLevel: Double
         var voiceNoteLevel: Double
         var tracks: [Track]
+        /// The piece picked then: Undo picks it again.
+        var selectedTrackID: UUID?
         var clips: [ClipState]
         var cards: [CardState]
     }
@@ -533,10 +535,10 @@ final class MovieEditorModel {
     var track: MovieAudioTrack? { project.audioTracks.first { $0.id == selectedTrackID } ?? tracks.last }
 
     /// Where the movie plays a piece: a voice keeps to its pictures when a clip it was recorded over broke since.
+    /// Each piece's file is its own, so the plan's piece is found by it.
     func plannedStart(of track: MovieAudioTrack) -> Double {
-        let ordered = tracks
-        guard plan.music.count == ordered.count, let index = ordered.firstIndex(where: { $0.id == track.id }) else { return track.startOffset }
-        return plan.music[index].start
+        guard let url = try? library.store.url(for: track.relativePath) else { return track.startOffset }
+        return plan.music.first { $0.url == url }?.start ?? track.startOffset
     }
 
     func selectTrack(_ id: UUID?) { selectedTrackID = id }
@@ -545,6 +547,9 @@ final class MovieEditorModel {
     func moveTrack(_ id: UUID, to start: Double) {
         guard let track = project.audioTracks.first(where: { $0.id == id }) else { return }
         track.startOffset = min(max(start, 0), max(duration - Self.shortestVoiceover, 0))
+        // Placed on the movie as it plays now: a voice keeps to these pictures, so a clip broken already moves it no
+        // more (it was placed without it).
+        if track.kind == .voiceover { track.recordedOver = Array(Set(plan.clips.filter { !$0.isCard }.map(\.momentID))) }
     }
 
     /// A slider started moving: one Undo step for the whole drag.
@@ -768,7 +773,7 @@ final class MovieEditorModel {
         Snapshot(
             title: project.title, aspectRatio: project.aspectRatio, fit: project.fit, showsDates: project.showsDates,
             showsPlaces: project.showsPlaces, showsTitle: project.showsTitle, clipSoundLevel: project.clipSoundLevel,
-            voiceNoteLevel: project.voiceNoteLevel, tracks: tracks.map(Track.init),
+            voiceNoteLevel: project.voiceNoteLevel, tracks: tracks.map(Track.init), selectedTrackID: selectedTrackID,
             clips: project.orderedClips.compactMap { clip in
                 clip.moment.map {
                     ClipState(
@@ -799,11 +804,10 @@ final class MovieEditorModel {
         project.clipSoundLevel = snapshot.clipSoundLevel
         project.voiceNoteLevel = snapshot.voiceNoteLevel
         if tracks.map(Track.init) != snapshot.tracks {
-            let selected = selectedTrackID
             for track in project.audioTracks { library.context.delete(track) }
             snapshot.tracks.forEach(insert)
-            selectedTrackID = selected
         }
+        selectedTrackID = snapshot.selectedTrackID
         if self.snapshot.clips != snapshot.clips {
             for clip in project.clips { library.context.delete(clip) }
             let ids = snapshot.clips.map(\.momentID)

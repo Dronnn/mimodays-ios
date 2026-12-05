@@ -337,6 +337,26 @@ struct MovieEditorModelTests {
     }
 
     /// P5.3: the voice's band runs where it was recorded, from its start for its length; a song's spans the movie.
+    /// N29: Undo puts the pick back too, so Remove never takes a piece the person didn't pick.
+    @Test func undoPicksThePieceThatWasPicked() async throws {
+        let ids = try await save(2)
+        let model = try editor(ids)
+        await model.settled()
+        model.setMusic(from: try song())
+        let first = try #require(model.track)
+        model.addVoiceover(at: try recordedVoice(), startingAt: 1)
+        model.selectTrack(first.id)
+        model.addVoiceover(at: try recordedVoice(), startingAt: 0.5)
+        model.undo()
+        #expect(model.project.audioTracks.count == 2 && model.track?.id == first.id)
+    }
+
+    /// N29: overlapping pieces take a row each; one starting where another ends shares its row.
+    @Test func overlappingPiecesTakeARowEach() {
+        #expect(MovieTimeline.rows([(0, 100), (50, 120), (100, 160), (130, 200)]) == [0, 1, 0, 1])
+        #expect(MovieTimeline.rows([(0, 40), (0, 40), (0, 40)]) == [0, 1, 2])
+    }
+
     @Test func theVoicesBandRunsWhereItWasRecorded() async throws {
         let ids = try await save(2)
         let model = try editor(ids)

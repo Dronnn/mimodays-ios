@@ -91,11 +91,16 @@ struct OverlayHandle: View {
     let overlay: MovieOverlay
     /// The movie's frame on the stage, in points.
     let size: CGSize
+    /// TX03 for a word tapped.
+    let edit: (UUID) -> Void
 
     var body: some View {
         let piece = MoviePlan.Overlay(overlay)
         let shows = !model.isPlaying || (model.placed(overlay)?.isShown(at: model.time) ?? false)
-        PieceHandle(piece: piece, size: size, isShown: shows, isEditing: !model.isPlaying) { placement in
+        PieceHandle(
+            piece: piece, size: size, isShown: shows, isEditing: !model.isPlaying,
+            tapped: overlay.kind == .text ? { edit(overlay.id) } : nil
+        ) { placement in
             // One Undo step for the whole gesture.
             model.beginOverlayChange()
             model.placeOverlay(center: placement.center, scale: placement.scale, rotation: placement.rotation)
@@ -134,6 +139,8 @@ struct PieceHandle: View {
     let size: CGSize
     var isShown = true
     var isEditing = true
+    /// A tap on the piece itself (a word: typed again).
+    var tapped: (() -> Void)?
     let place: (PiecePlacement) -> Void
     let letGo: () -> Void
     @Environment(\.displayScale) private var displayScale
@@ -159,6 +166,7 @@ struct PieceHandle: View {
                     .frame(width: side.width, height: side.height)
                     .scaleEffect(zoom)
                     .rotationEffect(.degrees(placed.rotation))
+                    .onTapGesture { tapped?() }
                     .gesture(drag, including: isEditing ? .all : .none)
                     .position(x: placed.center.x * size.width, y: placed.center.y * size.height)
                     .accessibilityElement()
@@ -367,9 +375,17 @@ extension OverlaySticker {
 /// The word big on the dark, the keyboard up; its face, colour and outline or plate. Done keeps it (one Undo step),
 /// Cancel leaves everything as it was.
 struct WordSheet: View {
-    let model: MovieEditorModel
-    /// The word being changed; nil: a new one, made on Done.
-    let overlayID: UUID?
+    /// A word as typed and styled.
+    struct Word: Equatable {
+        var text = ""
+        var font = OverlayFont.bold
+        var color = OverlayColor.sun
+        var backing = OverlayBacking.outline
+    }
+
+    /// The word being changed; a new one starts empty.
+    var initial = Word()
+    let done: (Word) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var text = ""
     @State private var font: OverlayFont = .bold
@@ -384,7 +400,7 @@ struct WordSheet: View {
                     .accessibilityIdentifier("word.cancel")
                 Spacer()
                 Button {
-                    model.commitWord(overlayID, text: text, font: font, color: color, backing: backing)
+                    done(Word(text: text, font: font, color: color, backing: backing))
                     dismiss()
                 } label: {
                     Text("Done", bundle: .module).fontWeight(.bold)
@@ -460,12 +476,10 @@ struct WordSheet: View {
         .presentationBackground(Color(hex: 0x1E1418))
         .environment(\.colorScheme, .dark)
         .onAppear {
-            if let overlay = model.project.overlays.first(where: { $0.id == overlayID }) {
-                text = overlay.text
-                font = overlay.font
-                color = overlay.color
-                backing = overlay.backing
-            }
+            text = initial.text
+            font = initial.font
+            color = initial.color
+            backing = initial.backing
             typing = true
         }
     }

@@ -20,6 +20,13 @@ struct CameraView: View {
     @State private var chipHeight: CGFloat?
     /// C06c, our explainer before the microphone prompt.
     @State private var asker = PermissionAsker()
+    /// TX03 from the camera: a new word (nil id) or one placed, typed again.
+    @State private var typing: Typing?
+
+    struct Typing: Identifiable {
+        var pieceID: UUID?
+        var id: String { pieceID?.uuidString ?? "new" }
+    }
     @Environment(\.permissions) private var permissions
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -82,6 +89,16 @@ struct CameraView: View {
         .sheet(isPresented: $adjustsSelfie, onDismiss: explainMicrophone) {
             SelfieWindowSheet(placement: $model.settings.selfieWindow)
         }
+        .sheet(item: $typing) { typing in
+            let placed = model.pieces.all.first { $0.id == typing.pieceID }
+            WordSheet(initial: placed.map { WordSheet.Word(text: $0.text, font: $0.font, color: $0.color, backing: $0.backing) } ?? .init()) { word in
+                if let id = typing.pieceID {
+                    model.pieces.setWord(id, word)
+                } else if !word.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    model.pieces.add(.text, word: word, at: model.pieceSeconds)
+                }
+            }
+        }
         // First time in Video with sound on and the microphone not asked yet (Andrew, 2026-11-13). Sound turned on in
         // the camera's sheet waits for it to close: the explainer can't be shown over it.
         .onChange(of: model.mode == .video && model.settings.recordsSound, initial: true) { explainMicrophone() }
@@ -140,6 +157,11 @@ struct CameraView: View {
                 if !fills {
                     FormatMask(frame: turn.rect(shape))
                 }
+                if placesPieces(turn), !model.pieces.all.isEmpty {
+                    let frame = turn.rect(shape)
+                    CameraPiecesLayer(model: model, size: frame.size) { typing = Typing(pieceID: $0) }
+                        .position(x: frame.midX, y: frame.midY)
+                }
                 overPreview(turn, chrome, shape: shape, windowArea: windowArea, insideShape: !fills && windowArea == shape)
                     .id(turnIdentity)
                     .transition(.opacity)
@@ -192,10 +214,17 @@ struct CameraView: View {
                 RecordingPill(model: model)
                     .rotationEffect(spin(turn))
                     .turned(chrome.timer, turn, direction: direction)
+                // TX04: words, stickers and effects while filming too.
+                if placesPieces(turn) {
+                    effectsButton.turned(chrome.button(.more), turn, direction: direction)
+                    tray(chrome, turn, direction)
+                }
                 FormatLockedChip(format: model.format)
                     .rotationEffect(spin(turn))
                     .turned(chrome.lockChip, turn, direction: direction)
-                zoomLabel(turn, chrome.zoomLabel(above: chrome.lockChip), direction, spins: true)
+                if !(model.pieces.isOpen && placesPieces(turn)) {
+                    zoomLabel(turn, chrome.zoomLabel(above: chrome.lockChip), direction, spins: true)
+                }
             } else {
                 buttons(turn, chrome, direction)
                 if model.isSurprise {
@@ -213,10 +242,38 @@ struct CameraView: View {
         .animation(.easeInOut(duration: 0.2), value: model.needsRotation)
     }
 
+    /// TX04 is drawn upright: pieces are placed while the phone is held the format's way up.
+    private func placesPieces(_ turn: CameraTurn) -> Bool { !turn.hold.isLandscape && !model.needsRotation }
+
+    private var effectsButton: some View {
+        RoundButton(
+            icon: .glyphSparkle, label: Text("Effects", bundle: .module), id: "camera.effects", isOn: model.pieces.isOpen, highlights: true
+        ) {
+            withAnimation(.easeInOut(duration: 0.2)) { model.pieces.isOpen.toggle() }
+        }
+    }
+
+    /// TX04's tray, standing on the format picker.
+    @ViewBuilder
+    private func tray(_ chrome: CameraChrome, _ turn: CameraTurn, _ direction: LayoutDirection) -> some View {
+        if model.pieces.isOpen {
+            let picker = chrome.formatPicker(withDuration: false)
+            CameraPiecesTray(model: model) { typing = Typing(pieceID: nil) }
+                .turned(
+                    CGRect(x: 12, y: picker.minY - 14 - CameraPiecesTray.height, width: turn.size.width - 24, height: CameraPiecesTray.height),
+                    turn, direction: direction
+                )
+                .transition(.opacity)
+        }
+    }
+
     @ViewBuilder
     private func buttons(_ turn: CameraTurn, _ chrome: CameraChrome, _ direction: LayoutDirection) -> some View {
         RoundButton(icon: .glyphClose, label: Text("Close", bundle: .module), id: "capture.close", action: onClose)
             .turned(chrome.button(.close), turn, direction: direction)
+        if placesPieces(turn) {
+            effectsButton.turned(chrome.button(.effects), turn, direction: direction)
+        }
         RoundButton(
             icon: model.settings.flash.icon, label: Text("Flash", bundle: .module), id: "camera.flash",
             value: model.settings.flash.label
@@ -253,14 +310,19 @@ struct CameraView: View {
         let zoom = chrome.zoomLabel(above: picker)
         // The notes stand on the zoom label when it shows.
         let base = showsZoomLabel ? zoom : picker
-        if let notice = model.notice {
+        if model.pieces.isOpen, placesPieces(turn) {
+            // TX04: the tray takes the notes' and the zoom label's place.
+            tray(chrome, turn, direction)
+        } else if let notice = model.notice {
             CameraNote(notice)
                 .turned(chrome.note(above: base, gap: model.mode == .video ? 17 : 20), turn, alignment: .bottom, direction: direction)
         } else if model.showsSingleCameraNote {
             CameraNote(icon: .glyphInfo, text: Text("This iPhone can use one camera at a time. Tap ↻ to switch between you and the world.", bundle: .module), id: "camera.singleNote")
                 .turned(chrome.note(above: base, gap: 20), turn, alignment: .bottom, direction: direction)
         }
-        zoomLabel(turn, zoom, direction, spins: false)
+        if !(model.pieces.isOpen && placesPieces(turn)) {
+            zoomLabel(turn, zoom, direction, spins: false)
+        }
         FormatPicker(selection: model.format) { format in
             withAnimation(.easeInOut(duration: 0.3)) { model.setFormat(format) }
         }
@@ -352,8 +414,15 @@ private struct RoundButton: View {
     var isOn: Bool?
     /// Says more than on or off (the flash's Auto).
     var value: Text?
+    /// On shows as a coral disc (TX04's Effects).
+    var highlights = false
     let action: () -> Void
     @Environment(\.colorSchemeContrast) private var contrast
+
+    private var scrim: Color {
+        if highlights, isOn == true { return CameraPalette.coral }
+        return contrast == .increased ? CameraPalette.controlScrimIncreased : CameraPalette.controlScrim
+    }
 
     var body: some View {
         Button(action: action) {
@@ -361,7 +430,7 @@ private struct RoundButton: View {
                 .frame(width: 24, height: 24)
                 .foregroundStyle(CameraPalette.cream)
                 .frame(width: 40, height: 40)
-                .background(contrast == .increased ? CameraPalette.controlScrimIncreased : CameraPalette.controlScrim, in: Circle())
+                .background(scrim, in: Circle())
                 .frame(width: Size.minimumTapTarget, height: Size.minimumTapTarget)
                 .contentShape(Rectangle())
         }

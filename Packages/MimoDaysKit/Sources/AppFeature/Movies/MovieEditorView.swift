@@ -91,7 +91,11 @@ struct MovieEditorView: View {
             case .card: CardSheet(model: model)
             case let .transition(index): TransitionSheet(model: model, index: index)
             case .addOver: AddOverSheet(model: model, word: { self.sheet = .word(nil) })
-            case let .word(id): WordSheet(model: model, overlayID: id)
+            case let .word(id):
+                let overlay = model.project.overlays.first { $0.id == id }
+                WordSheet(initial: overlay.map { WordSheet.Word(text: $0.text, font: $0.font, color: $0.color, backing: $0.backing) } ?? .init()) {
+                    model.commitWord(id, text: $0.text, font: $0.font, color: $0.color, backing: $0.backing)
+                }
             }
         }
         // Playback moves the selection on: a sheet edits the item it opened for, so playing stops.
@@ -326,7 +330,7 @@ struct MovieEditorView: View {
                     // TX01: the picked word or sticker, moved and turned by hand right on the picture.
                     .overlay {
                         if sheet == nil, model.editingOverlayID != nil, let overlay = model.selectedOverlay {
-                            OverlayHandle(model: model, overlay: overlay, size: size)
+                            OverlayHandle(model: model, overlay: overlay, size: size) { sheet = .word($0) }
                         }
                     }
                 if model.failed {

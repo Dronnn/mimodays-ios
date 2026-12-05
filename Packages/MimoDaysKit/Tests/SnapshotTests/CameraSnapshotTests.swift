@@ -98,6 +98,25 @@ struct CameraSnapshotTests {
         assertScreenSnapshots(of: screen(model), variants: [SnapshotVariant(.iPhone, .light)])
     }
 
+    /// TX04: the tray open, a word picked and a sticker over the picture (confetti moves with the clock: not here).
+    @Test func effects() async {
+        let model = await camera()
+        model.pieces.isOpen = true
+        let star = model.pieces.add(.sticker, sticker: .star, at: nil)
+        model.pieces.place(star, PiecePlacement(center: CGPoint(x: 0.75, y: 0.62), scale: 1, rotation: -14))
+        model.pieces.add(.text, word: WordSheet.Word(text: "Hooray!", font: .bold, color: .sun, backing: .outline), at: nil)
+        assertScreenSnapshots(of: screen(model), variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .light, language: "ar")])
+    }
+
+    /// TX04 while filming: the Effects button where More was, the tray over the bottom.
+    @Test func effectsWhileRecording() async {
+        let model = await camera(mode: .video)
+        model.phase = .recording(startedAt: Date().addingTimeInterval(-7.5))
+        model.pieces.isOpen = true
+        model.pieces.add(.sticker, sticker: .heart, at: 7.5)
+        assertScreenSnapshots(of: screen(model), variants: [SnapshotVariant(.iPhone, .light)])
+    }
+
     /// U02: 1:1, phone upright.
     @Test func square() async {
         assertScreenSnapshots(of: screen(await camera(mode: .video, format: .square), last: true), variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .light, .accessibilityExtraLarge)])

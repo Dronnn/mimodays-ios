@@ -32,8 +32,6 @@ struct MomentDraft {
     var mood: Mood?
     /// The id to save under; a moment already saved with it is the same save again (rev-capture 19).
     var momentID: UUID?
-    /// TX04: the words, stickers and effects placed on the camera, their seconds from the video's start.
-    var pieces: [MoviePlan.Overlay] = []
 }
 
 enum SaveError: Error, Equatable {
@@ -72,7 +70,7 @@ struct MomentSaver {
             let isPhoto = if case .photo = capture.media { true } else { false }
             let window = capture.selfieURL == nil ? nil : draft.window
             let halves = capture.isHalves ? capture.format : nil
-            let pieces = draft.pieces
+            let pieces = capture.pieces ?? []
             if isPhoto, let selfieURL = capture.selfieURL {
                 if let halves {
                     composedPhoto = try? await PhotoComposer.compose(mainURL: capture.mainURL, selfieURL: selfieURL, halves: halves, pieces: pieces)
@@ -126,7 +124,7 @@ struct MomentSaver {
             moment.repeatOfMomentID = ThenNow.source(for: draft.repeatOf, in: context)
             moment.tags = draft.tags
             moment.mood = draft.mood
-            moment.pieces = draft.pieces
+            moment.pieces = pieces
             var voiceNote: MomentVoiceNote?
             if let voice = draft.voice {
                 let file = try await store.storeDetached(copyOf: voice.url, in: .originals)

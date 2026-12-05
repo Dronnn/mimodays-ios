@@ -20,6 +20,8 @@ struct CaptureResult: Codable, Equatable, Sendable {
     var format = CaptureFormat.portrait
     /// H.8: halves when the two cameras shared the frame; nil is the window.
     var arrangement: PiPLayout.Arrangement?
+    /// TX04: the words, stickers and effects placed on the camera, their seconds from the video's start; nil: none.
+    var pieces: [MoviePlan.Overlay]?
 
     /// Both cameras in halves: only with a selfie, and never on 1:1.
     var isHalves: Bool { arrangement == .halves && selfieURL != nil && format != .square }
@@ -563,10 +565,25 @@ final class CameraModel {
     private var now: CaptureTime { CaptureTime(instant: clock.now(), timeZone: .current) }
 
     private func result(_ media: CaptureResult.Media, selfie: URL?, at time: CaptureTime, as shot: Shot) -> CaptureResult {
-        CaptureResult(
+        var length: Double?
+        if case let .video(video) = media { length = video.duration }
+        let taken = pieces.taken(length: length)
+        return CaptureResult(
             media: media, window: selfie == nil ? nil : shot.window, capturedAt: time, format: shot.format,
-            arrangement: selfie != nil && shot.halves ? .halves : nil
+            arrangement: selfie != nil && shot.halves ? .halves : nil, pieces: taken.isEmpty ? nil : taken
         )
+    }
+
+    /// TX04: what's placed over the picture.
+    let pieces = CameraPieces()
+
+    /// Seconds into the recording now; nil when not recording.
+    var pieceSeconds: Double? { recordingSeconds(at: clock.now()) }
+
+    /// Seconds since the recording began; nil when not recording.
+    func recordingSeconds(at date: Date) -> Double? {
+        guard case let .recording(startedAt?) = phase else { return nil }
+        return max(date.timeIntervalSince(startedAt), 0)
     }
 
     private func arranged(_ video: CapturedVideo, as shot: Shot) -> CapturedVideo {

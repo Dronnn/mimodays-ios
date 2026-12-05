@@ -77,14 +77,13 @@ struct MomentSaverTests {
     @Test func aPhotoWithAWordKeepsItAndItsPictureShowsIt() async throws {
         let engine = SimulatedCaptureEngine(multiCam: false)
         _ = await engine.start()
-        let capture = CaptureResult(media: .photo(try await engine.capturePhoto(flash: .off, silent: true)), window: .init(), capturedAt: time)
+        var capture = CaptureResult(media: .photo(try await engine.capturePhoto(flash: .off, silent: true)), window: .init(), capturedAt: time)
         let word = MoviePlan.Overlay(
             id: UUID(), kind: .text, text: "Hooray", sticker: nil, font: .bold, color: .sun, backing: .plate, start: 0, duration: 1,
             centerX: 0.5, centerY: 0.5, scale: 1, rotation: 0
         )
-        var draft = MomentDraft(capture: capture, caption: "", window: nil, promptID: nil)
-        draft.pieces = [word]
-        let moment = try await saver().save(draft)
+        capture.pieces = [word]
+        let moment = try await saver().save(MomentDraft(capture: capture, caption: "", window: nil, promptID: nil))
         #expect(moment.pieces == [word])
         #expect(Set(moment.media.map(\.role)) == [.rearSource, .composedPreview, .thumbnail])
     }

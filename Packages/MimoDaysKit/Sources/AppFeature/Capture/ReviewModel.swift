@@ -393,7 +393,7 @@ final class ReviewModel {
         VideoTiming(
             duration: video.duration, selfieOffset: video.selfieOffset, hasAudio: video.hasAudio,
             mainPosition: video.mainPosition, window: video.selfieURL == nil ? nil : windowFrame,
-            halves: capture.isHalves ? capture.format : nil
+            halves: capture.isHalves ? capture.format : nil, pieces: capture.pieces
         )
     }
 

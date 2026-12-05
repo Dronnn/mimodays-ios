@@ -158,7 +158,9 @@ struct MovieEditorSnapshotTests {
     @Test func wordSheet() async throws {
         let model = try await editor(.effects)
         model.commitWord(nil, text: "Hooray!", font: .bold, color: .sun, backing: .outline)
-        assertScreenSnapshots(of: page(WordSheet(model: model, overlayID: model.selectedOverlayID)), variants: variants)
+        let word = try #require(model.selectedOverlay)
+        let initial = WordSheet.Word(text: word.text, font: word.font, color: word.color, backing: word.backing)
+        assertScreenSnapshots(of: page(WordSheet(initial: initial) { _ in }), variants: variants)
     }
 
     private func sheet(_ view: some View) -> some View {

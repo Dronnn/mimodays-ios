@@ -155,7 +155,8 @@ struct ReviewView: View {
                             move: { model.window = $0 }, swap: { swap() }, halves: model.capture.isHalves
                         )
                         : nil,
-                    swapped: swapped, cornerOnRight: nil, controlsShown: $controlsShown, actions: nil
+                    swapped: swapped, cornerOnRight: nil, controlsShown: $controlsShown, actions: nil,
+                    pieces: model.capture.pieces ?? []
                 )
                 .background {
                     MemoryCardOutline()

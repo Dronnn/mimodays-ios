@@ -806,8 +806,24 @@ final class MovieEditorModel {
             .map(\.0)
     }
 
-    /// A piece on the movie's time: a moment's own (TX04) where its clip plays. Nil when it doesn't play.
+    /// A piece on the movie's time and frame: a moment's own (TX04) where its clip plays. Nil when it doesn't play.
     func placed(_ overlay: MovieOverlay) -> MoviePlan.Overlay? { plan.place(MoviePlan.Overlay(overlay)) }
+
+    /// Every piece for Undo, the ones a trim keeps from playing too.
+    private var overlayStates: [OverlayState] {
+        project.overlays.sorted { $0.id.uuidString < $1.id.uuidString }.map(OverlayState.init)
+    }
+
+    /// Moved by hand, a piece filmed on the camera keeps to the movie's time and frame from then on, where it plays now.
+    private func letGoOfItsMoment(_ overlay: MovieOverlay) {
+        guard overlay.momentID != nil, let placed = placed(overlay) else { return }
+        overlay.momentID = nil
+        overlay.start = placed.start
+        overlay.duration = placed.duration
+        overlay.centerX = placed.centerX
+        overlay.centerY = placed.centerY
+        overlay.scale = placed.scale
+    }
 
     private(set) var selectedOverlayID: UUID?
     var selectedOverlay: MovieOverlay? { project.overlays.first { $0.id == selectedOverlayID } }
@@ -898,6 +914,7 @@ final class MovieEditorModel {
     /// picture; saved when the gesture ends.
     func placeOverlay(center: CGPoint? = nil, scale: Double? = nil, rotation: Double? = nil) {
         guard let overlay = selectedOverlay else { return }
+        letGoOfItsMoment(overlay)
         if let center {
             overlay.centerX = min(max(center.x, 0), 1)
             overlay.centerY = min(max(center.y, 0), 1)
@@ -909,8 +926,7 @@ final class MovieEditorModel {
     /// While its bar moves or its ends are dragged: its seconds, inside the movie, at least half a second long.
     func timeOverlay(start: Double, duration length: Double) {
         guard let overlay = selectedOverlay else { return }
-        // Moved in time, a piece filmed on the camera keeps to the movie's time from then on.
-        overlay.momentID = nil
+        letGoOfItsMoment(overlay)
         let length = min(max(length, shortest), duration)
         overlay.start = min(max(start, 0), max(0, duration - length))
         overlay.duration = length
@@ -958,7 +974,7 @@ final class MovieEditorModel {
                     atmosphere: $0.atmosphere, voiceNoteID: $0.voiceNoteID
                 )
             },
-            overlays: overlays.map(OverlayState.init),
+            overlays: overlayStates,
             selectedOverlayID: selectedOverlayID
         )
     }
@@ -1001,7 +1017,7 @@ final class MovieEditorModel {
                 library.context.insert(clip)
             }
         }
-        if overlays.map(OverlayState.init) != snapshot.overlays {
+        if overlayStates != snapshot.overlays {
             for overlay in project.overlays { library.context.delete(overlay) }
             for state in snapshot.overlays {
                 let overlay = MovieOverlay(id: state.id, project: project, kind: state.kind, start: state.start, duration: state.duration)

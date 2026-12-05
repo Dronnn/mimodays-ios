@@ -784,3 +784,55 @@ struct MovieVoiceAnchorTests {
         #expect(end.map(\.at.seconds) == [0, 0, 11, 11.15])
     }
 }
+
+/// TX04: a moment's pieces in the movie: in its clip's seconds and on its picture.
+struct MoviePiecePlacementTests {
+    private let a = UUID(), b = UUID()
+
+    private func video(_ id: UUID, from start: Double, lasts: Double, shown: Double? = nil, picture: CGSize? = nil) -> MoviePlan.Clip {
+        var clip = MoviePlan.Clip(
+            momentID: id, media: .video(start: start, selfieOffset: 0, hasAudio: false), mainURL: URL(filePath: "/dev/null"), selfieURL: nil,
+            window: nil, placement: nil, layout: nil, duration: lasts, transition: .cut, atmosphere: nil, caption: nil, voiceURL: nil, soundOn: true
+        )
+        clip.shown = shown
+        clip.pictureSize = picture
+        return clip
+    }
+
+    private func sticker(of id: UUID, from start: Double, lasts: Double) -> MoviePlan.Overlay {
+        var piece = MoviePlan.Overlay(
+            id: UUID(), kind: .sticker, text: "", sticker: .star, font: .bold, color: .sun, backing: .outline,
+            start: start, duration: lasts, centerX: 0.5, centerY: 0.25, scale: 1, rotation: 0
+        )
+        piece.momentID = id
+        return piece
+    }
+
+    @Test func aPieceTrimmedOutOfTheFirstClipPlaysInTheNextOneThatShowsIt() throws {
+        let plan = MoviePlan(clips: [video(a, from: 0, lasts: 1), video(b, from: 0, lasts: 2), video(a, from: 4, lasts: 3)], aspectRatio: .portrait9x16, fit: .fill)
+        let placed = try #require(plan.place(sticker(of: a, from: 5, lasts: 1)))
+        #expect(placed.start == 4 && placed.duration == 1)
+    }
+
+    @Test func aPieceOnAHeldLastFrameHoldsWithIt() throws {
+        let plan = MoviePlan(clips: [video(a, from: 0, lasts: 1, shown: 0.4)], aspectRatio: .portrait9x16, fit: .fill)
+        // Put on at 0.6 s: the clip never plays that second.
+        #expect(plan.place(sticker(of: a, from: 0.6, lasts: 5)) == nil)
+        // On from 0.2 s to the end: through the held frame.
+        let held = try #require(plan.place(sticker(of: a, from: 0.2, lasts: 5)))
+        #expect(abs(held.start - 0.2) < 0.001 && abs(held.end - 1) < 0.001)
+    }
+
+    @Test func aLandscapeMomentsPieceStaysOnItsPictureInAPortraitMovie() throws {
+        let plan = MoviePlan(
+            clips: [video(a, from: 0, lasts: 3, picture: CGSize(width: 1920, height: 1080))], aspectRatio: .portrait9x16, fit: .showAll
+        )
+        let placed = try #require(plan.place(sticker(of: a, from: 0, lasts: 3)))
+        // The picture is the middle band: 1080 x 607.5 of 1080 x 1920.
+        #expect(placed.centerX == 0.5)
+        let band: Double = 607.5 / 1920
+        let expected: Double = 0.5 - band / 2 + 0.25 * band
+        #expect(abs(placed.centerY - expected) < 0.0001)
+        #expect(abs(placed.scale - 607.5 / 1080) < 0.0001)
+    }
+}

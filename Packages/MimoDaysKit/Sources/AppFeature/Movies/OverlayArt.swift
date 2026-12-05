@@ -3,6 +3,7 @@ import CoreImage
 import DesignSystem
 import os
 import Persistence
+import SwiftUI
 import UIKit
 
 /// N20/N26 (§X7): how a piece over the picture looks. The movie's frames and the editor's stage draw it from here, so
@@ -357,4 +358,78 @@ final class PieceRenderer: Sendable {
         return raster.transformed(by: placed).composited(over: frame)
     }
 
+}
+
+extension OverlayArt {
+    /// The same picture of a word or sticker for screens that draw it often (the stage, the camera, the card); the
+    /// last few are kept.
+    @MainActor
+    static func cachedImage(_ piece: MoviePlan.Overlay, unit: CGFloat) -> CGImage? {
+        var look = piece
+        // Where and when it is doesn't change how it looks.
+        look.start = 0
+        look.duration = 0
+        look.centerX = 0
+        look.centerY = 0
+        look.rotation = 0
+        let key = ScreenKey(look: look, unit: unit)
+        if let image = screenImages[key] { return image }
+        let image = OverlayArt.image(look, unit: unit)
+        if screenImages.count > 48 { screenImages.removeAll() }
+        screenImages[key] = image
+        return image
+    }
+
+    private struct ScreenKey: Hashable {
+        let look: MoviePlan.Overlay
+        let unit: CGFloat
+    }
+
+    @MainActor private static var screenImages: [ScreenKey: CGImage?] = [:]
+}
+
+/// TX04: a moment's words, stickers, confetti and fireworks over its card, as its composed video and picture show
+/// them: a video's in their seconds as it plays, a photo's all at once. Only drawn; touches go through.
+struct MomentPiecesLayer: View {
+    let pieces: [MoviePlan.Overlay]
+    /// A video's player; nil for a photo.
+    let playback: ViewerVideoPlayer?
+    let size: CGSize
+    @Environment(\.displayScale) private var displayScale
+
+    var body: some View {
+        let unit = min(size.width, size.height) / 402 * displayScale
+        let time = playback?.time
+        ZStack(alignment: .topLeading) {
+            particles
+            ForEach(pieces.filter { !$0.kind.fillsTheFrame && (time.map($0.isShown(at:)) ?? true) }) { piece in
+                if let image = OverlayArt.cachedImage(piece, unit: unit) {
+                    Image(decorative: image, scale: displayScale)
+                        .rotationEffect(.degrees(piece.rotation))
+                        .position(x: piece.centerX * size.width, y: piece.centerY * size.height)
+                }
+            }
+        }
+        .frame(width: size.width, height: size.height)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private var particles: some View {
+        let effects = pieces.filter(\.kind.fillsTheFrame)
+        return TimelineView(.animation(minimumInterval: 1 / 30, paused: effects.isEmpty || playback?.isPlaying != true)) { _ in
+            Canvas { canvas, area in
+                let now = playback.map { $0.main.currentTime().seconds }
+                let half = CGSize(width: area.width / 2, height: area.height / 2)
+                for piece in effects {
+                    // A photo's are as its picture has them.
+                    let at = now ?? min(piece.start + PhotoComposer.pieceMoment, piece.end - 0.01)
+                    guard at.isFinite, piece.isShown(at: at),
+                          let image = OverlayArt.particles(piece.kind, time: at - piece.start, length: piece.duration, size: half, seed: piece.seed)
+                    else { continue }
+                    canvas.draw(Image(decorative: image, scale: 1), in: CGRect(origin: .zero, size: area))
+                }
+            }
+        }
+    }
 }

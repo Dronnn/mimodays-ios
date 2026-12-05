@@ -228,6 +228,32 @@ struct MovieEditorModelTests {
         #expect(model.project.overlays.first?.momentID == ids[1])
     }
 
+    @Test func movingAFilmedPieceOnThePictureKeepsItWhereItPlays() async throws {
+        let ids = try await save(3)
+        try moment(ids[1]).pieces = [piece(.sticker, start: 0, duration: 99)]
+        let model = try editor(ids)
+        let overlay = try #require(model.project.overlays.first)
+        let before = try #require(model.placed(overlay))
+        model.selectOverlay(overlay.id)
+        model.beginOverlayChange()
+        model.placeOverlay(rotation: 30)
+        model.endOverlayChange()
+        #expect(overlay.momentID == nil && overlay.start == before.start && overlay.duration == before.duration)
+        #expect(overlay.rotation == 30)
+    }
+
+    @Test func undoKeepsAFilmedPieceItsClipTrimmedAway() async throws {
+        let ids = try await save(2)
+        try moment(ids[1]).pieces = [piece(.sticker, start: 0, duration: 99), piece(.text, start: 50, duration: 1)]
+        let model = try editor(ids)
+        #expect(model.project.overlays.count == 2 && model.overlays.count == 1)
+        let shown = try #require(model.overlays.first)
+        model.selectOverlay(shown.id)
+        model.setOverlayColor(.sky)
+        model.undo()
+        #expect(model.project.overlays.count == 2)
+    }
+
     @Test func theLastClipCantBeRemoved() async throws {
         let ids = try await save(1)
         let model = try editor(ids)

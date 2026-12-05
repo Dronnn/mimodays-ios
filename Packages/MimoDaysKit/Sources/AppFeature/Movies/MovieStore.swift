@@ -239,8 +239,10 @@ extension MovieStore {
     /// there like any other; they ride with the clip wherever it goes. Once per moment: one already there stays as it is.
     static func adoptPieces(of moment: Moment, into project: MovieProject, in context: ModelContext) {
         guard !project.overlays.contains(where: { $0.momentID == moment.id }) else { return }
-        for piece in moment.pieces {
-            let overlay = MovieOverlay(project: project, kind: piece.kind, start: piece.start, duration: piece.duration)
+        for (index, piece) in moment.pieces.enumerated() {
+            // A millisecond apart: pieces placed before filming all start at 0, and the movie draws a later start over
+            // an earlier one, so they stay stacked as on the camera.
+            let overlay = MovieOverlay(project: project, kind: piece.kind, start: piece.start + Double(index) * 0.001, duration: piece.duration)
             overlay.momentID = moment.id
             overlay.text = piece.text
             overlay.sticker = piece.sticker

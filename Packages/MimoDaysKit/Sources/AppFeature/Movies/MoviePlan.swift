@@ -131,38 +131,61 @@ struct MoviePlan: Sendable, Equatable {
     /// its video's start: `placedOverlays` puts them on the movie's time.
     var overlays: [Overlay] = []
 
-    /// Every piece on the movie's time, in the order they start. A moment's own plays where its clip is, over the part
-    /// of it the clip shows; one whose clip isn't in the movie, or whose seconds were trimmed away, doesn't play.
+    /// Every piece on the movie's time and frame, in the order they start. A moment's own plays where its clip is,
+    /// over the part of it the clip shows and on its picture; one whose clip isn't in the movie, or whose seconds were
+    /// trimmed away, doesn't play.
     var placedOverlays: [Overlay] {
         let starts = momentStarts
-        return overlays.compactMap { Self.place($0, starts) }.sorted { ($0.start, $0.id.uuidString) < ($1.start, $1.id.uuidString) }
+        return overlays.compactMap { place($0, starts) }.sorted { ($0.start, $0.id.uuidString) < ($1.start, $1.id.uuidString) }
     }
 
-    /// One piece on the movie's time; nil when it doesn't play.
-    func place(_ overlay: Overlay) -> Overlay? { Self.place(overlay, momentStarts) }
+    /// One piece on the movie's time and frame; nil when it doesn't play.
+    func place(_ overlay: Overlay) -> Overlay? { place(overlay, momentStarts) }
 
-    /// Where each moment's first clip starts in the movie.
-    private var momentStarts: [UUID: (start: Double, clip: Clip)] {
-        var starts: [UUID: (start: Double, clip: Clip)] = [:]
+    /// Where each moment's clips start in the movie, in the movie's order.
+    private var momentStarts: [UUID: [(start: Double, clip: Clip)]] {
+        var starts: [UUID: [(start: Double, clip: Clip)]] = [:]
         var cursor = 0.0
         for clip in clips {
-            if !clip.isCard, starts[clip.momentID] == nil { starts[clip.momentID] = (cursor, clip) }
+            if !clip.isCard { starts[clip.momentID, default: []].append((cursor, clip)) }
             cursor += clip.duration
         }
         return starts
     }
 
-    private static func place(_ overlay: Overlay, _ starts: [UUID: (start: Double, clip: Clip)]) -> Overlay? {
+    /// A moment's piece plays in the first of its clips that shows its seconds. A clip that plays fewer seconds than
+    /// it lasts (N11) holds its last frame, and a piece on that frame holds with it.
+    private func place(_ overlay: Overlay, _ starts: [UUID: [(start: Double, clip: Clip)]]) -> Overlay? {
         guard let momentID = overlay.momentID else { return overlay }
-        guard let (start, clip) = starts[momentID] else { return nil }
-        var placed = overlay
-        let from = max(overlay.start - clip.mediaStart, 0)
-        let to = min(overlay.end - clip.mediaStart, clip.duration)
-        guard to - from > 0.05 else { return nil }
-        placed.start = start + from
-        placed.duration = to - from
-        placed.momentID = nil
-        return placed
+        for (start, clip) in starts[momentID] ?? [] {
+            let plays = clip.shown ?? clip.duration
+            let from = max(overlay.start - clip.mediaStart, 0)
+            let end = overlay.end - clip.mediaStart
+            let to = end >= plays ? clip.duration : end
+            guard from < plays, to - from > 0.05 else { continue }
+            var placed = overlay
+            placed.start = start + from
+            placed.duration = to - from
+            placed.momentID = nil
+            if !overlay.kind.fillsTheFrame { onPicture(&placed, of: clip) }
+            return placed
+        }
+        return nil
+    }
+
+    /// Placed on the camera's frame, which is the clip's picture: on the movie's frame, where and as large as the
+    /// picture is drawn (a 16:9 moment in a 9:16 movie sits in its middle band).
+    private func onPicture(_ piece: inout Overlay, of clip: Clip) {
+        let canvas = aspectRatio.renderSize(.p1080)
+        let source: CGSize = switch clip.layout {
+        // Shown alone or as halves, a camera's picture isn't the frame the pieces were placed on: the movie's frame.
+        case .swapped, .selfieOnly, .sideBySide: canvas
+        default: clip.pictureSize ?? canvas
+        }
+        let rect = MovieComposer.pictureRect(source: source, canvas: canvas, fit: fit)
+        piece.centerX = (rect.minX + piece.centerX * rect.width) / canvas.width
+        piece.centerY = (rect.minY + piece.centerY * rect.height) / canvas.height
+        piece.scale *= min(rect.width, rect.height) / min(canvas.width, canvas.height)
     }
 
     var duration: Double { clips.reduce(0) { $0 + $1.duration } }

@@ -95,7 +95,8 @@ struct OverlayHandle: View {
     let edit: (UUID) -> Void
 
     var body: some View {
-        let piece = MoviePlan.Overlay(overlay)
+        // A moment's own where its clip shows it.
+        let piece = model.placed(overlay) ?? MoviePlan.Overlay(overlay)
         let shows = !model.isPlaying || (model.placed(overlay)?.isShown(at: model.time) ?? false)
         PieceHandle(
             piece: piece, size: size, isShown: shows, isEditing: !model.isPlaying,

@@ -129,7 +129,7 @@ struct MemoryCardPage: View {
                         ),
                         playback: playback, size: card, window: window,
                         swapped: swapped, cornerOnRight: cornerOnRight, controlsShown: $controlsShown,
-                        actions: cardActions
+                        actions: cardActions, pieces: moment.video?.timing.pieces ?? moment.photo?.pieces ?? []
                     )
                     .overlay {
                         // EE06: a Live Photo's still first, its motion on request.

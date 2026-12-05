@@ -81,6 +81,17 @@ final class MapModel {
     private(set) var images: [UUID: UIImage] = [:]
     /// N27: the locked moments, read with the places.
     private var locked: Set<UUID> = []
+    /// N27: the pattern was drawn: locked moments' pictures show until MimoDays is left.
+    var locksOpen = false {
+        didSet {
+            guard locksOpen != oldValue else { return }
+            if locksOpen {
+                for id in locked { Task { await load(id, again: true) } }
+            } else {
+                for id in locked { images[id] = nil }
+            }
+        }
+    }
     /// A video's length, read with its picture (P02's `Badge / Video`).
     private(set) var durations: [UUID: Double] = [:]
     /// The thumbnail each picture was read from.
@@ -145,7 +156,7 @@ final class MapModel {
             .sorted { $0.item.capturedAt > $1.item.capturedAt }
             locked = Set(moments.filter(\.item.isLocked).map(\.id))
             // A moment locked since its picture was read loses it.
-            for id in locked { images[id] = nil }
+            if !locksOpen { for id in locked { images[id] = nil } }
             let alive = try library.context.fetchCount(FetchDescriptor<Moment>(predicate: #Predicate { $0.deletedAt == nil && !$0.isInVault }))
             unlocatedCount = alive - moments.count
             readCollection()
@@ -163,7 +174,7 @@ final class MapModel {
         descriptor.fetchLimit = 1
         guard let moment = try? library.context.fetch(descriptor).first else { return }
         // N27: a locked moment's picture never shows on the map, its pin stays plain.
-        guard !locked.contains(id) else { return }
+        guard locksOpen || !locked.contains(id) else { return }
         if moment.mediaType == .video { durations[id] = moment.media.compactMap(\.duration).max() }
         guard let path = moment.media.first(where: { $0.role == .thumbnail })?.relativePath,
               let url = try? library.store.url(for: path),

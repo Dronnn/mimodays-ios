@@ -12,8 +12,12 @@ struct MapModelTests {
     private let container = try! TestStore.container()
     private let store: MediaStore
 
+    /// Pictures the map starts reading can finish after a test returns; its store must outlive the test.
+    private static var stores: [ModelContainer] = []
+
     init() throws {
         store = try MediaStore(root: FileManager.default.temporaryDirectory.appending(path: "Map-\(UUID().uuidString)"))
+        Self.stores.append(container)
     }
 
     private var context: ModelContext { container.mainContext }
@@ -63,7 +67,7 @@ struct MapModelTests {
 
     /// N31: a locked collection's moments leave the map while the locks are closed (Andrew: "на карте должно быть
     /// пусто"), and come back with the pattern.
-    @Test func aLockedCollectionsMomentsAreOffTheMap() async throws {
+    @Test func aLockedCollectionsMomentsAreOffTheMap() throws {
         let inside = try insert(Self.date(2026, 11, 1), at: (40.18, 44.51), place: "Yerevan")
         let outside = try insert(Self.date(2026, 11, 2), at: (40.18, 44.51), place: "Yerevan")
         let collection = MomentCollection(title: "Italy", sortOrder: 0)
@@ -75,8 +79,6 @@ struct MapModelTests {
         #expect(model.moments.map(\.id) == [outside])
         model.locksOpen = true
         #expect(Set(model.moments.map(\.id)) == [inside, outside])
-        // The pictures opening the locks started reading finish before the store goes with the test.
-        for _ in 0..<20 { await Task.yield() }
     }
 
     @Test func placesGroupByNameElseByNearbyCellMostMomentsFirst() throws {

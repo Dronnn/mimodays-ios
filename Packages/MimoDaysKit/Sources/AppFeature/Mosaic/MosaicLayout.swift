@@ -13,6 +13,8 @@ enum MosaicLayout {
         let id: UUID
         /// A favorite or a video: it takes the block's larger piece.
         let prefersLarge: Bool
+        /// Its day (`localDay`): a block with no day the block before it lacks gets no label.
+        var day = 0
     }
 
     struct Tile: Equatable {
@@ -23,7 +25,8 @@ enum MosaicLayout {
         let tilt: Double
     }
 
-    /// A block's moments and the place of its label above it (N28: the days it shows).
+    /// A block's moments and the place of its label above it (N28: the days it shows). Only blocks that bring a new
+    /// day have one: "December 4" once, not over every block of the 4th (Andrew, 2026-12-05).
     struct BlockSlot: Equatable {
         let ids: [UUID]
         let label: CGRect
@@ -109,6 +112,7 @@ enum MosaicLayout {
         var slots: [BlockSlot] = []
         var tops = [CGFloat](repeating: 0, count: count)
         var index = 0
+        var previousDays: Set<Int> = []
         for block in blocks(moments) {
             // The lane that ends highest, the leading one on a tie.
             let column = tops.indices.min { tops[$0] < tops[$1] } ?? 0
@@ -119,7 +123,9 @@ enum MosaicLayout {
             if let large = members.firstIndex(where: \.prefersLarge), large > 0 {
                 members.insert(members.remove(at: large), at: 0)
             }
-            if labelHeight > 0 {
+            let days = Set(members.map(\.day))
+            defer { previousDays = days }
+            if labelHeight > 0, !days.isSubset(of: previousDays) {
                 slots.append(BlockSlot(ids: members.map(\.id), label: CGRect(x: left, y: tops[column], width: lane, height: labelHeight)))
                 tops[column] += labelHeight
             }

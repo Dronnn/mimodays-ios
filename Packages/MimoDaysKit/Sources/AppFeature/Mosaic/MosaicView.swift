@@ -103,7 +103,7 @@ struct MosaicMonths: View {
 
     private func chapter(_ month: Month, doodle: Doodle) -> some View {
         let layout = MosaicLayout.chapter(
-            month.items.map { MosaicLayout.Moment(id: $0.id, prefersLarge: $0.isFavorite || $0.mediaType == .video) },
+            month.items.map { MosaicLayout.Moment(id: $0.id, prefersLarge: $0.isFavorite || $0.mediaType == .video, day: $0.localDay) },
             width: width, labelHeight: labelHeight
         )
         let items = Dictionary(uniqueKeysWithValues: month.items.map { ($0.id, $0) })

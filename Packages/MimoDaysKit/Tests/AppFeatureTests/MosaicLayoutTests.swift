@@ -5,9 +5,13 @@ import Testing
 
 /// E.4: the Mosaic's month layout (U13, U16).
 struct MosaicLayoutTests {
-    private func moments(_ count: Int, large: Set<Int> = []) -> [MosaicLayout.Moment] {
+    /// Each moment on a day of its own unless `sameDay`.
+    private func moments(_ count: Int, large: Set<Int> = [], sameDay: Bool = false) -> [MosaicLayout.Moment] {
         (0..<count).map { index in
-            MosaicLayout.Moment(id: UUID(uuidString: String(format: "00000000-0000-0000-0000-%012d", index + 1))!, prefersLarge: large.contains(index))
+            MosaicLayout.Moment(
+                id: UUID(uuidString: String(format: "00000000-0000-0000-0000-%012d", index + 1))!, prefersLarge: large.contains(index),
+                day: sameDay ? 20_261_204 : 20_261_231 - index
+            )
         }
     }
 
@@ -43,6 +47,17 @@ struct MosaicLayoutTests {
         // On iPad the blocks go side by side, each label in its own lane.
         let wide = MosaicLayout.chapter(month, width: 1024, labelHeight: 20)
         #expect(Set(wide.blocks.map(\.label.minX)).count == MosaicLayout.lanes(width: 1024))
+    }
+
+    /// A day's label once: blocks that bring no new day go without one and take no room for it.
+    @Test func aDayIsLabeledOnce() {
+        let month = moments(9, sameDay: true)
+        let plain = MosaicLayout.chapter(month, width: 402)
+        let labeled = MosaicLayout.chapter(month, width: 402, labelHeight: 20)
+        #expect(MosaicLayout.blocks(month).count > 1)
+        #expect(labeled.blocks.count == 1)
+        #expect(labeled.blocks[0].ids == Array(labeled.tiles.prefix(labeled.blocks[0].ids.count)).map(\.id))
+        #expect(labeled.height == plain.height + 20)
     }
 
     @Test func onlyAMonthOfOneHasASinglePiece() {

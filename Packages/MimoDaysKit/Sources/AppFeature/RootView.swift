@@ -144,6 +144,7 @@ public struct RootView: View {
         .environment(privacyPreferences)
         .environment(appearancePreferences)
         .environment(appLock)
+        .environment(appLock.pattern)
         .environment(\.appEraser, eraser)
         .environment(\.tipStore, tipStore)
         .environment(\.celebrations, celebrations)

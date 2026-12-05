@@ -105,8 +105,56 @@ struct AppLockTests {
         }
     }
 
-    private func lock(_ settings: PrivacySettings, owner: Owner, clock: Clock) -> AppLock {
-        AppLock(settings: { settings }, biometry: .faceID, authenticate: { await owner.authenticate($0) }, now: { clock.now })
+    private func lock(_ settings: PrivacySettings, owner: Owner, clock: Clock, pattern: PatternLock? = nil) -> AppLock {
+        AppLock(settings: { settings }, pattern: pattern, biometry: .faceID, authenticate: { await owner.authenticate($0) }, now: { clock.now })
+    }
+
+    private func pattern() -> PatternLock {
+        let pattern = PatternLock(keeper: MemoryPatternKeeper(), defaults: nil)
+        pattern.set(Pattern(grid: 3, dots: [0, 1, 2, 5]))
+        return pattern
+    }
+
+    /// N27: "Face ID, then pattern" asks for both, Face ID first; leaving starts again from Face ID.
+    @Test func faceIDThenPatternAsksForBoth() async {
+        var settings = on
+        settings.unlockWith = .faceIDThenPattern
+        let owner = Owner([true, true])
+        let lock = lock(settings, owner: owner, clock: Clock(), pattern: pattern())
+        await lock.didBecomeActive()
+        #expect(owner.asked == 1 && lock.isLocked && lock.waitsForPattern)
+        lock.didEnterBackground()
+        #expect(lock.isLocked && !lock.waitsForPattern)
+        await lock.didBecomeActive()
+        #expect(owner.asked == 2 && lock.waitsForPattern)
+        lock.patternOpened()
+        #expect(!lock.isLocked && !lock.waitsForPattern)
+    }
+
+    /// N27: "Pattern" alone goes straight to the pad; a failed Face ID never reaches it with both.
+    @Test func patternAloneSkipsFaceID() async {
+        var settings = on
+        settings.unlockWith = .pattern
+        let owner = Owner([])
+        let lock = lock(settings, owner: owner, clock: Clock(), pattern: pattern())
+        await lock.didBecomeActive()
+        #expect(owner.asked == 0 && lock.waitsForPattern)
+
+        settings.unlockWith = .faceIDThenPattern
+        let refused = Owner([false])
+        let both = self.lock(settings, owner: refused, clock: Clock(), pattern: self.pattern())
+        await both.didBecomeActive()
+        #expect(both.isLocked && !both.waitsForPattern)
+    }
+
+    /// N27: with the pattern turned off, App Lock falls back to Face ID.
+    @Test func noPatternMeansFaceID() async {
+        var settings = on
+        settings.unlockWith = .pattern
+        let owner = Owner([true])
+        let lock = lock(settings, owner: owner, clock: Clock(), pattern: PatternLock(keeper: MemoryPatternKeeper(), defaults: nil))
+        await lock.didBecomeActive()
+        #expect(owner.asked == 1 && !lock.isLocked)
     }
 
     private var on: PrivacySettings {

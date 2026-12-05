@@ -8,26 +8,33 @@ import SwiftData
 struct MomentLocks {
     /// Days locked as a whole (`Moment.localDay` keys).
     let lockedDays: Set<Int>
+    /// The locked days couldn't be read: every day counts as locked rather than any showing open.
+    private var allDaysLocked = false
 
     init(lockedDays: Set<Int> = []) {
         self.lockedDays = lockedDays
     }
 
     init(context: ModelContext) {
-        lockedDays = Set(((try? context.fetch(FetchDescriptor<LockedDay>())) ?? []).map(\.localDay))
+        do {
+            lockedDays = Set(try context.fetch(FetchDescriptor<LockedDay>()).map(\.localDay))
+        } catch {
+            lockedDays = []
+            allDaysLocked = true
+        }
     }
 
     func isLocked(_ moment: Moment) -> Bool {
-        moment.isLocked || lockedDays.contains(moment.localDay)
+        moment.isLocked || isDayLocked(moment.localDay)
     }
 
     /// Locked by its day rather than on its own: unlocking it is the day's choice.
     func isLockedWithItsDay(_ moment: Moment) -> Bool {
-        lockedDays.contains(moment.localDay)
+        isDayLocked(moment.localDay)
     }
 
     func isDayLocked(_ day: Int) -> Bool {
-        lockedDays.contains(day)
+        allDaysLocked || lockedDays.contains(day)
     }
 
     // MARK: Changes
@@ -46,6 +53,18 @@ struct MomentLocks {
         } else if !locked {
             existing.forEach(context.delete)
         }
+        try save(context)
+    }
+
+    /// N27 PL01c Turn pattern off: every lock goes and the vault's moments come back to Memories.
+    static func openEverything(in context: ModelContext) throws {
+        let moments = try context.fetch(FetchDescriptor<Moment>(predicate: #Predicate { $0.isLocked || $0.isInVault }))
+        let days = try context.fetch(FetchDescriptor<LockedDay>())
+        for moment in moments {
+            moment.isLocked = false
+            moment.isInVault = false
+        }
+        days.forEach(context.delete)
         try save(context)
     }
 

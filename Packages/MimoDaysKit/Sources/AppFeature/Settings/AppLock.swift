@@ -36,7 +36,11 @@ final class AppLock {
     private(set) var isCovered = false
     /// True while Face ID (or the passcode sheet) is up.
     private(set) var isAuthenticating = false
+    /// N27 PL04: Face ID is done (or not asked) and the lock screen waits for the pattern.
+    private(set) var waitsForPattern = false
 
+    /// N27: the pattern, for "Pattern" and "Face ID, then pattern".
+    @ObservationIgnored let pattern: PatternLock?
     @ObservationIgnored private let settings: @MainActor () -> PrivacySettings
     @ObservationIgnored private let authenticate: Authenticate
     @ObservationIgnored private let now: () -> Date
@@ -46,11 +50,13 @@ final class AppLock {
 
     init(
         settings: @escaping @MainActor () -> PrivacySettings,
+        pattern: PatternLock? = nil,
         biometry: Biometry = .current,
         authenticate: @escaping Authenticate = AppLock.deviceOwner,
         now: @escaping () -> Date = AppLock.uptime
     ) {
         self.settings = settings
+        self.pattern = pattern
         self.biometry = biometry
         self.authenticate = authenticate
         self.now = now
@@ -58,6 +64,11 @@ final class AppLock {
     }
 
     var isEnabled: Bool { settings().appLock }
+
+    /// What opens the app now. A pattern that's gone (turned off) leaves Face ID.
+    var unlockWith: PrivacySettings.UnlockMethod {
+        pattern?.isSet == true ? settings().unlockWith : .faceID
+    }
 
     /// Locked, or about to be: back after the timeout, before `didBecomeActive` ran (a notification tap comes first).
     var isLockedOrDue: Bool {
@@ -72,17 +83,18 @@ final class AppLock {
         leftAt = now()
         asksOnActive = true
         isCovered = true
-        if settings().lockAfter == .immediately { isLocked = true }
+        if settings().lockAfter == .immediately { lock() }
     }
 
     /// Back from the background: away long enough, it locks and asks straight away.
     func didBecomeActive() async {
         guard isEnabled else {
             isLocked = false
+            waitsForPattern = false
             isCovered = false
             return
         }
-        if let leftAt, now().timeIntervalSince(leftAt) >= settings().lockAfter.seconds { isLocked = true }
+        if let leftAt, now().timeIntervalSince(leftAt) >= settings().lockAfter.seconds { lock() }
         leftAt = nil
         isCovered = false
         // After a failed Face ID the lock screen's button asks again.
@@ -92,11 +104,31 @@ final class AppLock {
     }
 
     /// The lock screen's button, and the first ask at launch.
+    /// With the pattern, Face ID (when asked for) leads to the pad rather than into the app.
     func unlock() async {
-        guard isLocked, !isAuthenticating else { return }
-        if await confirm(String(appLocalized: "Unlock MimoDays", bundle: .module, comment: "Why Face ID is asked for: to open the locked app")) {
+        guard isLocked, !isAuthenticating, !waitsForPattern else { return }
+        let method = unlockWith
+        if method.usesFaceID {
+            guard await confirm(String(appLocalized: "Unlock MimoDays", bundle: .module, comment: "Why Face ID is asked for: to open the locked app")) else { return }
+        }
+        if method.usesPattern {
+            waitsForPattern = true
+        } else {
             isLocked = false
         }
+    }
+
+    /// N27 PL04: the right pattern was drawn on the lock screen.
+    func patternOpened() {
+        guard waitsForPattern else { return }
+        waitsForPattern = false
+        isLocked = false
+    }
+
+    private func lock() {
+        isLocked = true
+        // Face ID again next time, not straight to the pad.
+        waitsForPattern = false
     }
 
     /// Face ID for one thing: turning App Lock on, opening Recently deleted, deleting everything.

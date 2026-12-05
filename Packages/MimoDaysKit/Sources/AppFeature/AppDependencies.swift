@@ -36,6 +36,8 @@ public final class AppDependencies {
     /// §V17 LL03: shown once after the 1.0.7 update.
     let whatsNewPreferences: WhatsNewPreferences
     let appLock: AppLock
+    /// N27: the pattern for App Lock, locked moments and the vault.
+    let patternLock: PatternLock
     /// S08 Delete all data.
     let eraser: AppEraser
     /// D01: StoreKit, or fixed US prices in UI tests.
@@ -138,6 +140,10 @@ public final class AppDependencies {
         let moviePreferences = self.moviePreferences
         let appearancePreferences = self.appearancePreferences
         let surprises = self.surprises
+        let patternLock = configuration.isUITesting
+            ? PatternLock(keeper: MemoryPatternKeeper(), defaults: nil)
+            : PatternLock()
+        self.patternLock = patternLock
         eraser = AppEraser(
             context: modelContainer.mainContext, store: momentSaver.store, notifications: notifications, drafts: camera.drafts,
             resetSettings: {
@@ -151,6 +157,7 @@ public final class AppDependencies {
                 UserDefaults.standard.removeObject(forKey: BackupReminder.key)
                 UserDefaults.standard.removeObject(forKey: MoviesModel.dismissedKey)
                 surprises.resetSettings()
+                patternLock.remove()
             },
             writing: camera.writing,
             temporaryDirectory: FileManager.default.temporaryDirectory
@@ -194,7 +201,7 @@ public final class AppDependencies {
         )
         // After the sweep above: a run iOS ended goes on from the video it stopped at.
         shrinks.resumeIfNeeded()
-        appLock = AppLock(settings: { privacyPreferences.value })
+        appLock = AppLock(settings: { privacyPreferences.value }, pattern: patternLock)
         if configuration.isUITesting {
             tipStore = SampleTipStore()
             tipTransactions = nil

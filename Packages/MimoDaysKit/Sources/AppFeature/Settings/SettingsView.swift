@@ -10,6 +10,10 @@ enum SettingsRoute: Hashable {
     case memories
     case movies
     case privacy
+    /// N27 PL01b Privacy › Unlock with.
+    case unlockWith
+    /// N27 PL01c Privacy › Pattern.
+    case pattern
     case appearance
     case donations
     case help
@@ -86,6 +90,8 @@ private struct SettingsHost: View {
                     case .memories: MemoriesSettingsScreen().settingsPage()
                     case .movies: MovieSettingsScreen().settingsPage()
                     case .privacy: PrivacySettingsScreen().settingsPage()
+                    case .unlockWith: UnlockWithScreen().settingsPage()
+                    case .pattern: PatternSettingsScreen().settingsPage()
                     case .appearance: AppearanceSettingsScreen().settingsPage()
                     case .donations: DonationsScreen().settingsPage()
                     case .help: HelpView().settingsPage()

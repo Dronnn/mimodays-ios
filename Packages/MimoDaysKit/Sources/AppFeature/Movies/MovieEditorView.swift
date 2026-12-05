@@ -145,6 +145,10 @@ struct MovieEditorView: View {
             model.finishVoiceover(take)
             voiceover = nil
         }
+        // The full-screen preview plays the movie the editor built: the word or sticker picked is let go, so it's in it.
+        .onChange(of: previewing) { _, on in
+            if on { model.selectOverlay(nil) }
+        }
         .fullScreenCover(isPresented: $previewing) {
             MoviePreviewView(model: model, export: {
                 previewing = false

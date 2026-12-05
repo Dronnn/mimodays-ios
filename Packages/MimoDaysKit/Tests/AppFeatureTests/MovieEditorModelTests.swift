@@ -82,7 +82,7 @@ struct MovieEditorModelTests {
     @Test func aStickerLandsAtThePlayheadForThreeSecondsAndUndoTakesItAway() async throws {
         let model = try editor(try await save(5))
         model.seek(to: 4)
-        let sticker = model.addOverlay(.sticker, sticker: .heart)
+        let sticker = try #require(model.addOverlay(.sticker, sticker: .heart))
         #expect(sticker.start == 4 && sticker.duration == 3)
         #expect(model.selectedOverlayID == sticker.id)
         #expect(model.plan.overlays.map(\.id) == [sticker.id])
@@ -93,9 +93,17 @@ struct MovieEditorModelTests {
     @Test func aPieceNearTheEndIsShortenedToFit() async throws {
         let model = try editor(try await save(2))
         model.seek(to: model.duration - 1)
-        let confetti = model.addOverlay(.confetti)
+        let confetti = try #require(model.addOverlay(.confetti))
         #expect(abs(confetti.start + confetti.duration - model.duration) < 0.001)
         #expect(confetti.duration >= MovieEditorModel.shortestOverlay)
+    }
+
+    @Test func aPieceInAVeryShortMovieLastsTheWholeMovie() async throws {
+        let model = try editor(try await save(1))
+        let sticker = try #require(model.addOverlay(.sticker, sticker: .sun))
+        #expect(sticker.start == 0 && sticker.duration <= model.duration + 0.001)
+        model.timeOverlay(start: 0, duration: 0)
+        #expect(sticker.duration == min(MovieEditorModel.shortestOverlay, model.duration))
     }
 
     @Test func aTypedWordIsOneUndoStepAndAnEmptyOneIsntMade() async throws {
@@ -125,7 +133,7 @@ struct MovieEditorModelTests {
 
     @Test func movingTurningAndRetimingKeepThePieceOnThePictureAndInTheMovie() async throws {
         let model = try editor(try await save(3))
-        let sticker = model.addOverlay(.sticker, sticker: .star)
+        let sticker = try #require(model.addOverlay(.sticker, sticker: .star))
         model.beginOverlayChange()
         model.placeOverlay(center: CGPoint(x: 1.4, y: -0.2), scale: 9, rotation: 400)
         model.endOverlayChange()
@@ -147,7 +155,7 @@ struct MovieEditorModelTests {
     @Test func thePickedWordIsLeftOutOfTheMovieWhileEffectsIsOpen() async throws {
         let model = try editor(try await save(3))
         model.commitWord(nil, text: "Hi", font: .bold, color: .sun, backing: .outline)
-        let fireworks = model.addOverlay(.fireworks)
+        let fireworks = try #require(model.addOverlay(.fireworks))
         let word = try #require(model.overlays.first { $0.kind == .text })
         model.tool = .effects
         model.selectOverlay(word.id)

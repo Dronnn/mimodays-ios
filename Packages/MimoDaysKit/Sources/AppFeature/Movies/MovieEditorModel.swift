@@ -814,13 +814,19 @@ final class MovieEditorModel {
         reload()
     }
 
-    /// TX02: a piece lands at the playhead for three seconds, picked; a word starts empty, for typing (TX03).
+    /// The shortest a piece can be: half a second, or the whole of a shorter movie.
+    private var shortest: Double { min(Self.shortestOverlay, duration) }
+
+    /// TX02: a piece lands at the playhead for three seconds, picked, made whole (`configure`) before it's saved.
+    /// Nothing in a movie with nothing to play.
     @discardableResult
-    func addOverlay(_ kind: OverlayKind, sticker: OverlaySticker? = nil) -> MovieOverlay {
+    func addOverlay(_ kind: OverlayKind, sticker: OverlaySticker? = nil, configure: (MovieOverlay) -> Void = { _ in }) -> MovieOverlay? {
+        guard duration > 0 else { return nil }
         pushUndo()
-        let start = max(0, min(time, duration - Self.shortestOverlay))
-        let overlay = MovieOverlay(project: project, kind: kind, start: start, duration: max(Self.shortestOverlay, min(Self.overlayLength, duration - start)))
+        let start = max(0, min(time, duration - shortest))
+        let overlay = MovieOverlay(project: project, kind: kind, start: start, duration: max(shortest, min(Self.overlayLength, duration - start)))
         overlay.sticker = sticker
+        configure(overlay)
         library.context.insert(overlay)
         selectedOverlayID = overlay.id
         saved()
@@ -833,12 +839,13 @@ final class MovieEditorModel {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let id else {
             guard !text.isEmpty else { return }
-            let overlay = addOverlay(.text)
-            overlay.text = text
-            overlay.font = font
-            overlay.color = color
-            overlay.backing = backing
-            return saved()
+            addOverlay(.text) { overlay in
+                overlay.text = text
+                overlay.font = font
+                overlay.color = color
+                overlay.backing = backing
+            }
+            return
         }
         guard let overlay = project.overlays.first(where: { $0.id == id }) else { return }
         selectedOverlayID = id
@@ -890,7 +897,7 @@ final class MovieEditorModel {
     /// While its bar moves or its ends are dragged: its seconds, inside the movie, at least half a second long.
     func timeOverlay(start: Double, duration length: Double) {
         guard let overlay = selectedOverlay else { return }
-        let length = min(max(length, Self.shortestOverlay), max(Self.shortestOverlay, duration))
+        let length = min(max(length, shortest), duration)
         overlay.start = min(max(start, 0), max(0, duration - length))
         overlay.duration = length
     }

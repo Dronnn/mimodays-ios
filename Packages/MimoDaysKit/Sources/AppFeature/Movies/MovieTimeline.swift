@@ -17,8 +17,15 @@ struct MovieTimeline: View {
     /// A piece being dragged along its lane: where it started and the start it has now.
     @State private var dragging: (id: UUID, from: Double)?
     @State private var isScrubbing = false
-    /// A piece over the picture being moved or trimmed on its lane: its seconds when the finger came down.
-    @State private var timing: (id: UUID, start: Double, length: Double)?
+    /// A piece over the picture being moved or trimmed on its lane: its seconds when it began to change. Cleared
+    /// when the finger lifts or the gesture is cancelled.
+    @GestureState private var timing: Timing?
+
+    struct Timing: Equatable {
+        var id: UUID
+        var start: Double
+        var length: Double
+    }
 
     /// Points per second of movie, and the narrowest an item gets.
     static let pointsPerSecond: CGFloat = 12
@@ -392,17 +399,25 @@ struct MovieTimeline: View {
     private func effectsLane(_ widths: [CGFloat]) -> some View {
         let total = widths.reduce(0, +) + Self.spacing * CGFloat(max(widths.count - 1, 0))
         let overlays = model.overlays
-        // In the order they start: each in the first row where it overlaps nothing.
-        let rows = Self.rows(overlays.map { (CGFloat($0.start), CGFloat($0.start + $0.duration)) })
+        // As drawn (at least 34 points wide), in the order they start: each in the first row where it overlaps nothing.
+        let bars = overlays.map { overlay in
+            let start = x(at: overlay.start, widths)
+            return (start: start, width: max(x(at: overlay.start + overlay.duration, widths) - start, 34))
+        }
+        let rows = Self.rows(bars.map { ($0.start, $0.start + $0.width) })
         let height = Self.laneHeight * (Self.lanes - 2)
-        let rowHeight = min(32, (height - 8) / CGFloat(max((rows.max() ?? 0) + 1, 3)) - 4)
-        return ZStack(alignment: .topLeading) {
-            Color.clear.frame(width: total, height: height)
+        let count = CGFloat(max((rows.max() ?? 0) + 1, 3))
+        // Many at once: rows keep a size a finger can hit, and the lane scrolls.
+        let rowHeight = max(22, min(32, (height - 8) / count - 4))
+        let content = max(height, 6 + count * (rowHeight + 4))
+        return ScrollView(.vertical) {
+            ZStack(alignment: .topLeading) {
+            Color.clear.frame(width: total, height: content)
                 .contentShape(Rectangle())
                 .onTapGesture { model.selectOverlay(nil) }
             ForEach(Array(overlays.enumerated()), id: \.element.id) { index, overlay in
-                let start = x(at: overlay.start, widths)
-                let width = max(x(at: overlay.start + overlay.duration, widths) - start, 34)
+                let start = bars[index].start
+                let width = bars[index].width
                 let selected = model.selectedOverlayID == overlay.id
                 effectBar(overlay, selected: selected)
                     .frame(width: width, height: rowHeight)
@@ -418,7 +433,10 @@ struct MovieTimeline: View {
                     .accessibilityAction { model.selectOverlay(overlay.id) }
                     .accessibilityIdentifier("editor.effect.\(overlay.kind)")
             }
+            }
         }
+        .scrollBounceBehavior(.basedOnSize)
+        .scrollIndicators(.hidden)
         .frame(width: total, height: height, alignment: .topLeading)
         .overlay(alignment: .bottom) { separator.padding(.leading, -Self.gutter) }
     }
@@ -474,25 +492,23 @@ struct MovieTimeline: View {
             .contentShape(Rectangle())
             .gesture(
                 DragGesture(minimumDistance: 1, coordinateSpace: .named(Self.lanesSpace))
-                    .onChanged { drag in
-                        if timing?.id != overlay.id {
+                    .updating($timing) { drag, from, _ in
+                        if from == nil {
                             model.beginOverlayChange()
-                            timing = (overlay.id, overlay.start, overlay.duration)
+                            from = Timing(id: overlay.id, start: overlay.start, length: overlay.duration)
                         }
-                        guard let from = timing else { return }
-                        let at = time(at: drag.location.x, widths)
+                        guard let from else { return }
+                        // From where that end was, by as far as the finger went: no jump on the first move.
+                        let end = from.start + from.length
                         if isStart {
-                            let end = from.start + from.length
-                            model.timeOverlay(start: min(at, end - MovieEditorModel.shortestOverlay), duration: end - min(at, end - MovieEditorModel.shortestOverlay))
+                            let at = min(time(at: x(at: from.start, widths) + drag.translation.width, widths), end - MovieEditorModel.shortestOverlay)
+                            model.timeOverlay(start: at, duration: end - at)
                         } else {
+                            let at = time(at: x(at: end, widths) + drag.translation.width, widths)
                             model.timeOverlay(start: from.start, duration: at - from.start)
                         }
                     }
-                    .onEnded { _ in
-                        guard timing != nil else { return }
-                        timing = nil
-                        model.endOverlayChange()
-                    }
+                    .onEnded { _ in model.endOverlayChange() }
             )
             .accessibilityHidden(true)
     }
@@ -501,21 +517,19 @@ struct MovieTimeline: View {
     private func shift(_ overlay: MovieOverlay, _ widths: [CGFloat]) -> some Gesture {
         LongPressGesture(minimumDuration: 0.3)
             .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.lanesSpace)))
-            .onChanged { value in
-                guard case let .second(true, drag) = value, let drag else { return }
-                if timing?.id != overlay.id {
-                    model.beginOverlayChange()
+            .updating($timing) { value, from, _ in
+                // Held without moving changes nothing, and makes no Undo step.
+                guard case let .second(true, drag) = value, let drag, abs(drag.translation.width) > 0.5 || from != nil else { return }
+                if from == nil {
                     model.selectOverlay(overlay.id)
-                    timing = (overlay.id, overlay.start, overlay.duration)
+                    model.beginOverlayChange()
+                    from = Timing(id: overlay.id, start: overlay.start, length: overlay.duration)
                 }
-                guard let from = timing else { return }
-                let at = time(at: x(at: from.start, widths) + drag.translation.width, widths)
-                model.timeOverlay(start: at, duration: from.length)
+                guard let from else { return }
+                model.timeOverlay(start: time(at: x(at: from.start, widths) + drag.translation.width, widths), duration: from.length)
             }
-            .onEnded { _ in
-                guard timing != nil else { return }
-                timing = nil
-                model.endOverlayChange()
+            .onEnded { value in
+                if case let .second(true, drag) = value, let drag, abs(drag.translation.width) > 0.5 { model.endOverlayChange() }
             }
     }
 

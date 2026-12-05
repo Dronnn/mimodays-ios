@@ -103,7 +103,7 @@ struct CameraSnapshotTests {
         let model = await camera()
         model.pieces.isOpen = true
         let star = model.pieces.add(.sticker, sticker: .star, at: nil)
-        model.pieces.place(star, PiecePlacement(center: CGPoint(x: 0.75, y: 0.62), scale: 1, rotation: -14))
+        model.pieces.place(star, PiecePlacement(center: CGPoint(x: 0.75, y: 0.62), scale: 1, rotation: -14), at: nil)
         model.pieces.add(.text, word: WordSheet.Word(text: "Hooray!", font: .bold, color: .sun, backing: .outline), at: nil)
         assertScreenSnapshots(of: screen(model), variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .light, language: "ar")])
     }

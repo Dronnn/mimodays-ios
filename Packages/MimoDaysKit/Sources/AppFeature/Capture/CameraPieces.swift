@@ -41,22 +41,38 @@ final class CameraPieces {
 
     func select(_ id: UUID?) { selectedID = id }
 
-    func place(_ id: UUID, _ placement: PiecePlacement) {
-        guard let index = all.firstIndex(where: { $0.id == id }) else { return }
+    func place(_ id: UUID, _ placement: PiecePlacement, at seconds: Double?) {
+        guard let index = changing(id, at: seconds) else { return }
         all[index].centerX = placement.center.x
         all[index].centerY = placement.center.y
         all[index].scale = placement.scale
         all[index].rotation = placement.rotation
     }
 
-    func setWord(_ id: UUID, _ word: WordSheet.Word) {
-        guard let index = all.firstIndex(where: { $0.id == id }) else { return }
+    func setWord(_ id: UUID, _ word: WordSheet.Word, at seconds: Double?) {
         let text = word.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return remove(id, at: nil) }
+        guard !text.isEmpty else { return remove(id, at: seconds) }
+        guard let index = changing(id, at: seconds) else { return }
         all[index].text = text
         all[index].font = word.font
         all[index].color = word.color
         all[index].backing = word.backing
+    }
+
+    /// The piece to change. Shown for a while of the recording, it stays as it was until now, and a copy goes on
+    /// from now, picked: what's filmed keeps every change at its second.
+    private func changing(_ id: UUID, at seconds: Double?) -> Int? {
+        guard !ended.contains(id), let index = all.firstIndex(where: { $0.id == id }) else { return nil }
+        guard let seconds, seconds - all[index].start > 0.1 else { return index }
+        var next = all[index]
+        next.id = UUID()
+        next.start = seconds
+        next.duration = max(all[index].end - seconds, 0)
+        all[index].duration = seconds - all[index].start
+        ended.insert(id)
+        all.append(next)
+        if selectedID == id { selectedID = next.id }
+        return all.count - 1
     }
 
     /// Before filming, or placed in this same recording a moment ago: gone. Shown for a while of the recording: it

@@ -392,14 +392,15 @@ extension OverlayArt {
 /// them: a video's in their seconds as it plays, a photo's all at once. Only drawn; touches go through.
 struct MomentPiecesLayer: View {
     let pieces: [MoviePlan.Overlay]
-    /// A video's player; nil for a photo.
+    let isVideo: Bool
+    /// A video's player; nil for a photo, and for a video until it has one (its first frame then).
     let playback: ViewerVideoPlayer?
     let size: CGSize
     @Environment(\.displayScale) private var displayScale
 
     var body: some View {
         let unit = min(size.width, size.height) / 402 * displayScale
-        let time = playback?.time
+        let time = playback?.time ?? (isVideo ? 0 : nil)
         ZStack(alignment: .topLeading) {
             particles
             ForEach(pieces.filter { !$0.kind.fillsTheFrame && (time.map($0.isShown(at:)) ?? true) }) { piece in
@@ -419,7 +420,7 @@ struct MomentPiecesLayer: View {
         let effects = pieces.filter(\.kind.fillsTheFrame)
         return TimelineView(.animation(minimumInterval: 1 / 30, paused: effects.isEmpty || playback?.isPlaying != true)) { _ in
             Canvas { canvas, area in
-                let now = playback.map { $0.main.currentTime().seconds }
+                let now = playback.map { $0.main.currentTime().seconds } ?? (isVideo ? 0 : nil)
                 let half = CGSize(width: area.width / 2, height: area.height / 2)
                 for piece in effects {
                     // A photo's are as its picture has them.

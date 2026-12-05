@@ -823,6 +823,17 @@ struct MoviePiecePlacementTests {
         #expect(abs(held.start - 0.2) < 0.001 && abs(held.end - 1) < 0.001)
     }
 
+    @Test func aSquareMomentsPieceStaysOnTheSquareTheCameraShowed() throws {
+        var clip = video(a, from: 0, lasts: 3, picture: CGSize(width: 1080, height: 1920))
+        clip.format = .square
+        let plan = MoviePlan(clips: [clip], aspectRatio: .portrait9x16, fit: .fill)
+        let placed = try #require(plan.place(sticker(of: a, from: 0, lasts: 3)))
+        // The square is the picture's middle 1080 x 1080.
+        let square: Double = 1080 / 1920
+        #expect(abs(placed.centerY - (0.5 - square / 2 + 0.25 * square)) < 0.0001)
+        #expect(abs(placed.scale - 1) < 0.0001)
+    }
+
     @Test func aLandscapeMomentsPieceStaysOnItsPictureInAPortraitMovie() throws {
         let plan = MoviePlan(
             clips: [video(a, from: 0, lasts: 3, picture: CGSize(width: 1920, height: 1080))], aspectRatio: .portrait9x16, fit: .showAll

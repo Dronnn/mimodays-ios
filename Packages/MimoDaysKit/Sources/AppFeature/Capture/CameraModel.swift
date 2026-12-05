@@ -567,7 +567,9 @@ final class CameraModel {
     private func result(_ media: CaptureResult.Media, selfie: URL?, at time: CaptureTime, as shot: Shot) -> CaptureResult {
         var length: Double?
         if case let .video(video) = media { length = video.duration }
-        let taken = pieces.taken(length: length)
+        // TX04 shows only held upright: held sideways, the shot takes none (they stay for the next one).
+        let placed = pieces.taken(length: length)
+        let taken = hold.isLandscape ? [] : placed
         return CaptureResult(
             media: media, window: selfie == nil ? nil : shot.window, capturedAt: time, format: shot.format,
             arrangement: selfie != nil && shot.halves ? .halves : nil, pieces: taken.isEmpty ? nil : taken

@@ -23,7 +23,7 @@ struct CameraPiecesLayer: View {
                 PieceHandle(
                     piece: selected, size: size, tapped: selected.kind == .text ? { editWord(selected.id) } : nil
                 ) { placement in
-                    pieces.place(selected.id, placement)
+                    pieces.place(selected.id, placement, at: model.pieceSeconds)
                 } letGo: {
                     pieces.select(nil)
                 }

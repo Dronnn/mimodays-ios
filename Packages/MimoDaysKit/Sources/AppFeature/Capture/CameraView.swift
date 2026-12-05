@@ -93,7 +93,7 @@ struct CameraView: View {
             let placed = model.pieces.all.first { $0.id == typing.pieceID }
             WordSheet(initial: placed.map { WordSheet.Word(text: $0.text, font: $0.font, color: $0.color, backing: $0.backing) } ?? .init()) { word in
                 if let id = typing.pieceID {
-                    model.pieces.setWord(id, word)
+                    model.pieces.setWord(id, word, at: model.pieceSeconds)
                 } else if !word.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     model.pieces.add(.text, word: word, at: model.pieceSeconds)
                 }
@@ -242,6 +242,9 @@ struct CameraView: View {
         .animation(.easeInOut(duration: 0.2), value: model.needsRotation)
     }
 
+    /// The 10/30/60 s picker under the format picker: Video, no note.
+    private var showsDuration: Bool { model.notice == nil && !model.showsSingleCameraNote && model.mode == .video }
+
     /// TX04 is drawn upright: pieces are placed while the phone is held the format's way up.
     private func placesPieces(_ turn: CameraTurn) -> Bool { !turn.hold.isLandscape && !model.needsRotation }
 
@@ -257,7 +260,7 @@ struct CameraView: View {
     @ViewBuilder
     private func tray(_ chrome: CameraChrome, _ turn: CameraTurn, _ direction: LayoutDirection) -> some View {
         if model.pieces.isOpen {
-            let picker = chrome.formatPicker(withDuration: false)
+            let picker = chrome.formatPicker(withDuration: !model.recordingHasBegun && showsDuration)
             CameraPiecesTray(model: model) { typing = Typing(pieceID: nil) }
                 .turned(
                     CGRect(x: 12, y: picker.minY - 14 - CameraPiecesTray.height, width: turn.size.width - 24, height: CameraPiecesTray.height),
@@ -305,7 +308,7 @@ struct CameraView: View {
     @ViewBuilder
     private func pickersAndNotes(_ turn: CameraTurn, _ chrome: CameraChrome, _ direction: LayoutDirection) -> some View {
         let sideways = turn.hold.isLandscape
-        let withDuration = model.notice == nil && !model.showsSingleCameraNote && model.mode == .video
+        let withDuration = showsDuration
         let picker = chrome.formatPicker(withDuration: withDuration)
         let zoom = chrome.zoomLabel(above: picker)
         // The notes stand on the zoom label when it shows.

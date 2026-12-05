@@ -100,7 +100,7 @@ struct MemoryCardFront: View {
             .id(reduceMotion && swapped)
             .transition(.opacity)
             if !pieces.isEmpty {
-                MomentPiecesLayer(pieces: pieces, playback: isVideo ? playback : nil, size: size)
+                MomentPiecesLayer(pieces: pieces, isVideo: isVideo, playback: isVideo ? playback : nil, size: size)
             }
             if isVideo, controlsShown {
                 MemoryCardVideoControls(playback: playback, fallbackDuration: pictures.duration, foldOnRight: cornerOnRight)

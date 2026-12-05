@@ -58,6 +58,8 @@ struct MoviePlan: Sendable, Equatable {
         var trackVolume: Double = 1
         /// The main picture's upright size in pixels: where the window goes on the stage (U52).
         var pictureSize: CGSize?
+        /// The camera's format: the part of the picture its pieces (TX04) were placed on.
+        var format: CaptureFormat?
 
         var isCard: Bool {
             if case .card = media { true } else { false }
@@ -177,12 +179,19 @@ struct MoviePlan: Sendable, Equatable {
     /// picture is drawn (a 16:9 moment in a 9:16 movie sits in its middle band).
     private func onPicture(_ piece: inout Overlay, of clip: Clip) {
         let canvas = aspectRatio.renderSize(.p1080)
-        let source: CGSize = switch clip.layout {
         // Shown alone or as halves, a camera's picture isn't the frame the pieces were placed on: the movie's frame.
-        case .swapped, .selfieOnly, .sideBySide: canvas
-        default: clip.pictureSize ?? canvas
+        let onMain = ![.swapped, .selfieOnly, .sideBySide].contains(clip.layout)
+        let source = onMain ? clip.pictureSize ?? canvas : canvas
+        let picture = MovieComposer.pictureRect(source: source, canvas: canvas, fit: fit)
+        // The camera showed only its format's part of the picture (a square's middle).
+        var rect = picture
+        if onMain, clip.pictureSize != nil, let format = clip.format {
+            let crop = MomentComposition.formatCrop(source, format)
+            let share = picture.width / source.width
+            rect = CGRect(
+                x: picture.minX + crop.minX * share, y: picture.minY + crop.minY * share, width: crop.width * share, height: crop.height * share
+            )
         }
-        let rect = MovieComposer.pictureRect(source: source, canvas: canvas, fit: fit)
         piece.centerX = (rect.minX + piece.centerX * rect.width) / canvas.width
         piece.centerY = (rect.minY + piece.centerY * rect.height) / canvas.height
         piece.scale *= min(rect.width, rect.height) / min(canvas.width, canvas.height)
@@ -300,7 +309,8 @@ struct MoviePlan: Sendable, Equatable {
                 // Photos keep their EXIF turn: 5-8 lie on their side.
                 (5...8).contains(media.orientation) && moment.mediaType == .photo && motion == nil
                     ? CGSize(width: media.pixelHeight, height: media.pixelWidth) : CGSize(width: media.pixelWidth, height: media.pixelHeight)
-            }
+            },
+            format: moment.captureFormat
         )
     }
 

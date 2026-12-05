@@ -46,10 +46,22 @@ struct CameraPiecesTests {
         #expect(next.map(\.duration) == [4])
     }
 
+    @Test func movedWhileFilmingItStaysWhereItWasUntilThenAndGoesOnFromThere() {
+        let pieces = CameraPieces()
+        let star = pieces.add(.sticker, sticker: .star, at: nil)
+        pieces.place(star, PiecePlacement(center: CGPoint(x: 0.2, y: 0.3), scale: 1, rotation: 0), at: 4)
+        // The old one is done: changing it does nothing.
+        pieces.place(star, PiecePlacement(center: CGPoint(x: 0.9, y: 0.9), scale: 1, rotation: 0), at: 5)
+        #expect(pieces.selectedID != star)
+        let taken = pieces.taken(length: 10)
+        #expect(taken.map(\.start) == [0, 4] && taken.map(\.duration) == [4, 6])
+        #expect(taken.map(\.centerX) == [0.5, 0.2])
+    }
+
     @Test func aWordTypedEmptyGoes() {
         let pieces = CameraPieces()
         let word = pieces.add(.text, word: WordSheet.Word(text: "Hi"), at: nil)
-        pieces.setWord(word, WordSheet.Word(text: "  "))
+        pieces.setWord(word, WordSheet.Word(text: "  "), at: nil)
         #expect(pieces.all.isEmpty)
     }
 }

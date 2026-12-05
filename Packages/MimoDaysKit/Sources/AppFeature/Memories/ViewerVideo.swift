@@ -131,14 +131,17 @@ final class ViewerVideoPlayer {
     }
 }
 
-/// An `AVPlayerLayer` filling its view.
+/// An `AVPlayerLayer` filling its view. `fadesIn`: hidden until its first frame is ready, then faded in, so a loop
+/// starting over its still never jumps (B3, Andrew 2026-12-05).
 struct PlayerLayerView: UIViewRepresentable {
     let player: AVPlayer
+    var fadesIn = false
 
     func makeUIView(context _: Context) -> LayerView {
         let view = LayerView()
         view.playerLayer.player = player
         view.playerLayer.videoGravity = .resizeAspectFill
+        if fadesIn { view.fadeInWhenReady() }
         return view
     }
 
@@ -149,5 +152,25 @@ struct PlayerLayerView: UIViewRepresentable {
     final class LayerView: UIView {
         override static var layerClass: AnyClass { AVPlayerLayer.self }
         var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
+        private var readiness: NSKeyValueObservation?
+
+        func fadeInWhenReady() {
+            guard !playerLayer.isReadyForDisplay else { return }
+            playerLayer.opacity = 0
+            readiness = playerLayer.observe(\.isReadyForDisplay, options: [.new]) { [weak self] layer, _ in
+                guard layer.isReadyForDisplay else { return }
+                DispatchQueue.main.async {
+                    guard let self, self.playerLayer.opacity == 0 else { return }
+                    let fade = CABasicAnimation(keyPath: "opacity")
+                    fade.fromValue = 0
+                    fade.toValue = 1
+                    fade.duration = 0.35
+                    fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                    self.playerLayer.opacity = 1
+                    self.playerLayer.add(fade, forKey: "fadeIn")
+                    self.readiness = nil
+                }
+            }
+        }
     }
 }

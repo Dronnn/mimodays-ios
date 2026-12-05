@@ -126,6 +126,7 @@ final class CameraModel {
     var settings: CameraSettings {
         didSet {
             store.save(settings)
+            if settings.usesSelfie != oldValue.usesSelfie { showsSelfie = settings.usesSelfie }
             if settings.recordsSound != oldValue.recordsSound { Task { await refreshMicrophone() } }
             // P3.4: from the next take, between takes.
             if settings.videoSize != oldValue.videoSize {
@@ -180,6 +181,7 @@ final class CameraModel {
         self.onCapture = onCapture
         let settings = store.load()
         self.settings = settings
+        showsSelfie = settings.usesSelfie
         mode = settings.opensIn
     }
 

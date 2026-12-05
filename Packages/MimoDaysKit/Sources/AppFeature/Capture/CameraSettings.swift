@@ -95,6 +95,8 @@ struct CameraSettings: Codable, Equatable, Sendable {
     /// H.8: the selfie in its window, or both cameras in halves (9:16 and 16:9; 1:1 keeps the window).
     var arrangement = PiPLayout.Arrangement.window
     var startsByItself = StartByItself.off
+    /// N30 (Andrew, 2026-12-05): off, photos and videos are taken with the main camera alone.
+    var usesSelfie = true
 
     init() {}
 
@@ -125,6 +127,7 @@ struct CameraSettings: Codable, Equatable, Sendable {
         backLens = (try? container.decodeIfPresent(BackLens.self, forKey: .backLens)) ?? backLens
         arrangement = (try? container.decodeIfPresent(PiPLayout.Arrangement.self, forKey: .arrangement)) ?? arrangement
         startsByItself = (try? container.decodeIfPresent(StartByItself.self, forKey: .startsByItself)) ?? startsByItself
+        usesSelfie = (try? container.decodeIfPresent(Bool.self, forKey: .usesSelfie)) ?? usesSelfie
     }
 }
 

@@ -665,7 +665,7 @@ struct TodayView: View {
         guard let heroPlayer, heroPlayer.isReady, heroPlayer.hasSelfie, let image = model.image(path, TodayModel.selfiePixels) else {
             return media(path, TodayModel.selfiePixels)
         }
-        return .view(AnyView(Image(uiImage: image).filling().overlay { PlayerLayerView(player: heroPlayer.selfie).allowsHitTesting(false) }))
+        return .view(AnyView(Image(uiImage: image).filling().overlay { PlayerLayerView(player: heroPlayer.selfie, fadesIn: true).allowsHitTesting(false) }))
     }
 
     /// H.9: the latest moment's video while Today's motion plays it (on screen, among the four, motion on).

@@ -287,22 +287,35 @@ extension MediaLibrary {
     }
 }
 
-/// The held tile, larger, its video playing: the composed picture until the stream is ready.
+/// The held tile, larger, its video playing: the moment's own shape and outline from the first frame (B2), its
+/// picture until the stream is ready.
 struct TilePreview: View {
     let id: UUID
     let still: UIImage?
     let library: MediaLibrary
+    @State private var picture: UIImage?
 
     var body: some View {
-        let size = still.map { CGSize(width: 300, height: 300 * $0.size.height / max($0.size.width, 1)) } ?? CGSize(width: 300, height: 400)
+        let moment = library.moment(id)
+        let videoAspect: CGFloat? = moment.flatMap { ViewerMoment($0).video?.aspectRatio }
+        let stillAspect: CGFloat? = still.map { $0.size.width / max($0.size.height, 1) }
+        let aspect: CGFloat = videoAspect ?? stillAspect ?? 3.0 / 4.0
+        let width: CGFloat = min(300, 520 * aspect)
         ZStack {
             Color(hex: 0xC9B8AA)
-            if let still { Image(uiImage: still).filling() }
+            if let image = still ?? picture { Image(uiImage: image).filling() }
             TileLoop(id: id, still: still, library: library)
         }
-        .frame(width: size.width, height: min(size.height, 520))
+        .frame(width: width, height: width / aspect)
+        .clipShape(MemoryCardOutline())
         .accessibilityElement()
         .accessibilityIdentifier("tile.preview")
+        .task {
+            guard still == nil, let path = moment?.media.first(where: { $0.role == .thumbnail })?.relativePath,
+                  let url = try? library.store.url(for: path),
+                  let image = try? await library.thumbnails.thumbnail(for: url, maxPixelSize: 600) else { return }
+            picture = UIImage(cgImage: image)
+        }
     }
 }
 
@@ -325,14 +338,14 @@ struct TileLoop: View {
                     // The tile fills with the format's frame; the main stream has the first half.
                     let canvas = MomentComposition.fitted(aspect: format.aspectRatio, in: bounds, fit: .fill)
                     let half = HalvesArt.halves(canvas.size).first.offsetBy(dx: canvas.minX, dy: canvas.minY)
-                    PlayerLayerView(player: player.main)
+                    PlayerLayerView(player: player.main, fadesIn: true)
                         .frame(width: half.width, height: half.height)
                         .clipped()
                         .position(x: half.midX, y: half.midY)
                 } else {
                     let canvas = MomentComposition.fitted(aspect: video.aspectRatio, in: bounds, fit: .fill)
                     ZStack {
-                        PlayerLayerView(player: player.main)
+                        PlayerLayerView(player: player.main, fadesIn: true)
                             .frame(width: canvas.width, height: canvas.height)
                             .position(x: canvas.midX, y: canvas.midY)
                         if let still, let window = video.timing.window, video.selfiePath != nil {
@@ -383,7 +396,7 @@ struct HeroVideo: View {
                     if player.hasSelfie { half(player.selfie, second.offsetBy(dx: canvas.minX, dy: canvas.minY)) }
                 }
             } else {
-                PlayerLayerView(player: player.main)
+                PlayerLayerView(player: player.main, fadesIn: true)
             }
         }
         .allowsHitTesting(false)
@@ -391,7 +404,7 @@ struct HeroVideo: View {
     }
 
     private func half(_ player: AVPlayer, _ rect: CGRect) -> some View {
-        PlayerLayerView(player: player)
+        PlayerLayerView(player: player, fadesIn: true)
             .frame(width: rect.width, height: rect.height)
             .clipped()
             .position(x: rect.midX, y: rect.midY)

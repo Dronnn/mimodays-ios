@@ -810,6 +810,17 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
             connection.automaticallyAdjustsVideoMirroring = false
             connection.isVideoMirrored = true
         }
+        // N32 (Andrew, 2026-12-05): zoomed in, a hand's shake shook the whole video. The back camera's recording is
+        // stabilized, and its preview too where the phone offers a light mode for it.
+        if position == .back, connection.isVideoStabilizationSupported,
+           let format = (connection.inputPorts.first?.input as? AVCaptureDeviceInput)?.device.activeFormat {
+            if connection.output is AVCaptureMovieFileOutput {
+                // As the Camera app films: cinematic where the format has it, else the standard one.
+                connection.preferredVideoStabilizationMode = format.isVideoStabilizationModeSupported(.cinematic) ? .cinematic : .standard
+            } else if connection.videoPreviewLayer != nil, format.isVideoStabilizationModeSupported(.previewOptimized) {
+                connection.preferredVideoStabilizationMode = .previewOptimized
+            }
+        }
     }
 
     /// Each camera's stream records the microphone facing its way, so whichever stream ends up the main one after a

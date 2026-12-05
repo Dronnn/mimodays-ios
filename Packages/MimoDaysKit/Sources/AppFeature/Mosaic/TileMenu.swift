@@ -37,11 +37,16 @@ struct TileMenu: ViewModifier {
 
     func body(content: Content) -> some View {
         Group {
+            // B2: lifted from the tile's own outline, not from its square picture.
             if isVideo {
                 // Lifted and playing without sound, as iOS previews do (Andrew, 2026-11-16).
-                content.contextMenu { items } preview: { TilePreview(id: id, still: still, library: library) }
+                content
+                    .contentShape(.contextMenuPreview, MemoryCardOutline())
+                    .contextMenu { items } preview: { TilePreview(id: id, still: still, library: library) }
             } else {
-                content.contextMenu { items }
+                content
+                    .contentShape(.contextMenuPreview, MemoryCardOutline())
+                    .contextMenu { items }
             }
         }
         .sheet(item: $action, onDismiss: saveCollections) { action in

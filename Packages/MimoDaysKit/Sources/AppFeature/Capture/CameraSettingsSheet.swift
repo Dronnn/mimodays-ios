@@ -12,6 +12,8 @@ struct CameraSettingsSheet: View {
     var chooseLens: (BackLens) -> Void = { _ in }
     /// P3.3: both cameras record narrower than the size right now.
     var reducedWidth: Int32?
+    /// The phone films with both cameras: the selfie camera can be switched off (N30).
+    var hasSelfie = false
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -32,14 +34,21 @@ struct CameraSettingsSheet: View {
                                 .accessibilityIdentifier("cameraSettings.lens")
                         }
                     }
+                    if hasSelfie {
+                        toggle(Text("Selfie camera", bundle: .module, comment: "Camera ••• sheet (N30): off, photos and videos are taken with the main camera alone"), isOn: $settings.usesSelfie, id: "cameraSettings.selfieCamera")
+                            .padding(.vertical, 12)
+                            .background(ColorToken.surfaceCard.color, in: HandCutCard())
+                            .padding(.top, 12)
+                    }
+                    let showsSelfie = settings.usesSelfie || !hasSelfie
                     // H.8: halves split the frame across its long side; 1:1 has the window only.
-                    if settings.format != .square {
+                    if showsSelfie, settings.format != .square {
                         section(Text("Layout", bundle: .module, comment: "Camera and viewer ••• menus (H.8): the selfie in its window, or both cameras in halves")) {
                             SegmentedControl(selection: $settings.arrangement, options: PiPLayout.Arrangement.allCases) { $0.label }
                                 .accessibilityIdentifier("cameraSettings.arrangement")
                         }
                     }
-                    if settings.arrangement == .window || settings.format == .square {
+                    if showsSelfie, settings.arrangement == .window || settings.format == .square {
                     section(Text("Selfie window", bundle: .module)) {
                         SegmentedControl(selection: $settings.selfieWindow.corner, options: CameraSettings.SelfieWindow.Corner.allCases, fitsLabels: true) {
                             Text($0.title)

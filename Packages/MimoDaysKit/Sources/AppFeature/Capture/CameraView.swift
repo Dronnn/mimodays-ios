@@ -1,3 +1,4 @@
+@preconcurrency import AVFoundation
 import Core
 import DesignSystem
 import Persistence
@@ -76,7 +77,7 @@ struct CameraView: View {
         // P8.20: a minute's recording outlasts the auto-lock, which would stop it.
         .keepsScreenOn(model.isRecording)
         .sheet(isPresented: $showsSettings, onDismiss: explainMicrophone) {
-            CameraSettingsSheet(settings: $model.settings, lenses: model.lenses, chooseLens: model.chooseBackLens, reducedWidth: model.reducedWidth)
+            CameraSettingsSheet(settings: $model.settings, lenses: model.lenses, chooseLens: model.chooseBackLens, reducedWidth: model.reducedWidth, hasSelfie: model.canToggleSelfie)
         }
         .sheet(isPresented: $adjustsSelfie, onDismiss: explainMicrophone) {
             SelfieWindowSheet(placement: $model.settings.selfieWindow)
@@ -756,8 +757,48 @@ struct CameraPreview: UIViewRepresentable {
             // On a swap the other preview may already have taken this view's old layer.
             if let hosted, hosted.superlayer === self.layer { hosted.removeFromSuperlayer() }
             hosted = layer
-            if let layer { self.layer.addSublayer(layer) }
+            if let layer {
+                self.layer.addSublayer(layer)
+                fadeInWhenRunning(layer)
+            }
             setNeedsLayout()
+        }
+
+        private var started: (any NSObjectProtocol)?
+
+        /// B1 (Andrew, 2026-12-05): a camera that is still starting shows its picture with a short fade, not a jump.
+        private func fadeInWhenRunning(_ layer: CALayer) {
+            stopWaiting()
+            guard let session = (layer as? AVCaptureVideoPreviewLayer)?.session, !session.isRunning else {
+                layer.opacity = 1
+                return
+            }
+            layer.opacity = 0
+            started = NotificationCenter.default.addObserver(forName: AVCaptureSession.didStartRunningNotification, object: session, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.fadeIn(after: 0.12) }
+            }
+            // Started meanwhile, or never says so: the picture shows anyway.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.fadeIn(after: 0) }
+        }
+
+        private func fadeIn(after delay: CFTimeInterval) {
+            stopWaiting()
+            guard let hosted, hosted.opacity == 0 else { return }
+            let fade = CABasicAnimation(keyPath: "opacity")
+            fade.fromValue = 0
+            fade.toValue = 1
+            // The first frames land a moment after the session starts.
+            fade.beginTime = CACurrentMediaTime() + delay
+            fade.duration = 0.4
+            fade.fillMode = .backwards
+            fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            hosted.opacity = 1
+            hosted.add(fade, forKey: "fadeIn")
+        }
+
+        private func stopWaiting() {
+            if let started { NotificationCenter.default.removeObserver(started) }
+            started = nil
         }
 
         override func layoutSubviews() {

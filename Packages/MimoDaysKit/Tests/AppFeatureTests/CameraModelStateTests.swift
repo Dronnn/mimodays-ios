@@ -85,6 +85,22 @@ struct CameraModelStateTests {
         #expect(photo.selfieURL == nil && result.window == nil)
     }
 
+    /// N30: the Selfie camera switch off films with the main camera alone, and the next camera opens that way too.
+    @Test func theSelfieCameraSwitchedOffFilmsWithOneCamera() async throws {
+        let captures = Captures()
+        let model = await camera(mode: .video, captures: captures)
+        model.settings.usesSelfie = false
+        #expect(model.selfiePosition == nil)
+        await model.shutter()
+        try await eventually { model.recordingHasBegun }
+        await model.shutter()
+        let result = try #require(captures.results.first)
+        guard case let .video(video) = result.media else { Issue.record("not a video"); return }
+        #expect(video.selfieURL == nil && result.window == nil)
+        model.settings.usesSelfie = true
+        #expect(model.selfiePosition == .front)
+    }
+
     @Test func recordingStopsOnTheSecondTapAndLocksTheControls() async throws {
         let captures = Captures()
         let model = await camera(mode: .video, captures: captures)

@@ -223,8 +223,18 @@ struct MosaicDaysLabelTests {
 
     @Test func theLineMarksEachYearOnce() {
         #expect(MonthScrubber.yearStarts([202602, 202601, 202512, 202511, 202401]) == [0, 2, 4])
-        #expect(MonthScrubber.index(at: -5, track: 100, count: 5) == 0)
-        #expect(MonthScrubber.index(at: 49, track: 100, count: 5) == 2)
-        #expect(MonthScrubber.index(at: 500, track: 100, count: 5) == 4)
+        // Five months fit: a year where it changes, the rest months; a finger steps through each.
+        let few = MonthScrubber.entries([202602, 202601, 202512, 202511, 202401], rows: 20)
+        #expect(few.map(\.kind) == [.year, .month, .year, .month, .year])
+        let row = MonthScrubber.rowHeight
+        #expect(MonthScrubber.month(at: -5, entries: few, count: 5) == 0)
+        #expect(MonthScrubber.month(at: row * 2.5, entries: few, count: 5) == 2)
+        #expect(MonthScrubber.month(at: 500, entries: few, count: 5) == 4)
+        // Three years of months in ten lines: every year, dots between, and every month still reachable.
+        let many = (0..<36).map { 202612 - ($0 / 12) * 100 - $0 % 12 }
+        let short = MonthScrubber.entries(many, rows: 10)
+        #expect(short.count <= 10 && short.filter { $0.kind == .year }.map(\.index) == [0, 12, 24])
+        let reached = Set(stride(from: 0, to: CGFloat(short.count) * row, by: 1).map { MonthScrubber.month(at: $0, entries: short, count: 36) })
+        #expect(reached == Set(0..<36))
     }
 }

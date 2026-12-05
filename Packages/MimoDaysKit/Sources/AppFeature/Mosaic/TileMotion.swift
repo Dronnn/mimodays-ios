@@ -117,6 +117,7 @@ struct MotionSettings: Codable, Equatable, Sendable {
 /// Each tile watches its own slot only: a tile coming on screen or leaving while scrolling redraws the tiles that start
 /// or stop playing, not every tile on screen (B4: with all videos on, that redraw made Memories stutter).
 @MainActor
+@Observable
 final class TileMotion {
     /// Whether one moment's tiles play.
     @MainActor @Observable
@@ -138,12 +139,13 @@ final class TileMotion {
         didSet { if isOn != oldValue { update() } }
     }
 
-    private var onScreen: [UUID] = []
+    // Watched through the slots only: whether the screen plays at all (above) is the one thing watched here.
+    @ObservationIgnored private var onScreen: [UUID] = []
     /// How many tiles show each moment: Today's hero and its tile in the month can both be on screen, and one leaving
     /// doesn't take the other's place.
-    private var tiles: [UUID: Int] = [:]
-    private var slots: [UUID: Slot] = [:]
-    private var playing: Set<UUID> = []
+    @ObservationIgnored private var tiles: [UUID: Int] = [:]
+    @ObservationIgnored private var slots: [UUID: Slot] = [:]
+    @ObservationIgnored private var playing: Set<UUID> = []
 
     /// The moment's slot; a tile keeps the same one for as long as the screen lasts.
     func slot(_ id: UUID) -> Slot {

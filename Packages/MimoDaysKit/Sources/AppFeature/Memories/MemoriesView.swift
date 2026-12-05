@@ -11,7 +11,6 @@ struct MemoriesView: View {
     /// The Mosaic's own tiles: the main picture and the selfie apart.
     let mosaic: MemoriesModel
     @State private var width: CGFloat = 0
-    @State private var scrollProgress = ScrollProgress()
     /// U16: the Mosaic moves only while it's on screen.
     @State private var isShown = false
     @Environment(\.tileMotion) private var motion
@@ -89,26 +88,18 @@ struct MemoriesView: View {
             .frame(maxWidth: .infinity)
         }
         .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = min($0, 1180) }
-        // The line for the months stands in for the scroll bar (Andrew, 2026-12-05).
+        // The months' index stands in for the scroll bar (Andrew, 2026-12-05).
         .scrollIndicators(showsScrubber ? .hidden : .automatic)
         .overlay(alignment: .trailing) {
-            // N28: the line to jump through the months, once there are a few of them.
+            // N28: the months' index to jump through them, once there are a few.
             if showsScrubber {
-                MonthScrubber(months: months, progress: scrollProgress, current: { model.scrolledRow.map { $0 > 999_999 ? $0 / 100 : $0 } }) { month in
+                MonthScrubber(months: months, current: { model.scrolledRow.map { $0 > 999_999 ? $0 / 100 : $0 } }) { month in
                     model.scrolledRow = month
                 }
                 .padding(.vertical, 16)
             }
         }
         .scrollPosition(id: $model.scrolledRow, anchor: .top)
-        .onScrollGeometryChange(for: CGFloat.self) { geometry in
-            let room = geometry.contentSize.height + geometry.contentInsets.top + geometry.contentInsets.bottom - geometry.containerSize.height
-            guard room > 1 else { return 0 }
-            // In steps of a thousandth: the knob moves smoothly without a redraw for every point.
-            return ((geometry.contentOffset.y + geometry.contentInsets.top) / room * 1000).rounded() / 1000
-        } action: { _, value in
-            scrollProgress.value = value
-        }
         .scrollDismissesKeyboard(isSearching ? .immediately : .automatic)
         .background(ColorToken.canvas.color.ignoresSafeArea())
         // The title names the way back from a day; the bar itself stays hidden here.

@@ -23,8 +23,10 @@ struct PersistenceTests {
         #expect(SchemaV3.versionIdentifier == Schema.Version(3, 0, 0))
         #expect(SchemaV4.models.count == 17)
         #expect(SchemaV4.versionIdentifier == Schema.Version(4, 0, 0))
-        #expect(MimoDaysMigrationPlan.schemas.count == 4)
-        #expect(MimoDaysMigrationPlan.stages.count == 3)
+        #expect(SchemaV5.models.count == 17)
+        #expect(SchemaV5.versionIdentifier == Schema.Version(5, 0, 0))
+        #expect(MimoDaysMigrationPlan.schemas.count == 5)
+        #expect(MimoDaysMigrationPlan.stages.count == 4)
     }
 
     /// A 1.0.5 store on disk opens in 1.0.7 with everything kept: no moment hidden, no repeat link, no mood.

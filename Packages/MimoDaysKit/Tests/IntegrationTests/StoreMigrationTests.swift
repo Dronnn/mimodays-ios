@@ -41,6 +41,34 @@ struct StoreMigrationTests {
         #expect(moment.splitFromMomentID == nil && moment.splitLayout == nil)
     }
 
+    /// N29: a 1.0.9 development store from before the sound per clip opens, its clips at full level.
+    @Test func aVersionFourStoreMovesToFive() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appending(path: "MimoDays.store")
+        do {
+            let schema = Schema(versionedSchema: SchemaV4.self)
+            let container = try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, url: url))
+            let context = ModelContext(container)
+            let moment = SchemaV4.Moment(
+                capturedAt: StoreFixture.date(0), timeZoneID: "Asia/Yerevan", localDay: 2026_12_05, origin: .manual, mediaType: .video
+            )
+            moment.splitFromMomentID = UUID()
+            let project = SchemaV4.MovieProject(title: "December", sourceRule: MovieSourceRule(kind: .selection), aspectRatio: .portrait9x16, length: .short)
+            context.insert(moment)
+            context.insert(project)
+            let clip = SchemaV4.MovieClip(project: project, moment: moment, position: 0)
+            clip.clipVolume = 0.4
+            context.insert(clip)
+            try context.save()
+        }
+        let context = ModelContext(try MimoDaysStore.makeContainer(url: url))
+        let clip = try Self.one(context, MovieClip.self)
+        #expect(clip.clipVolume == 0.4 && clip.voiceNoteVolume == 1 && clip.trackVolume == 1)
+        #expect(try Self.one(context, Moment.self).splitFromMomentID != nil)
+    }
+
     /// Writes the fixtures; run once per new schema version with TEST_RUNNER_WRITE_STORE_FIXTURES=<folder>, then
     /// fold each store's journal into it (sqlite3 MimoDays.store "PRAGMA wal_checkpoint(TRUNCATE)") and never again.
     @Test(.enabled(if: ProcessInfo.processInfo.environment["WRITE_STORE_FIXTURES"] != nil))

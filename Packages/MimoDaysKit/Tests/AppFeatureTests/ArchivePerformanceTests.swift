@@ -75,7 +75,7 @@ struct ArchivePerformanceTests {
         var labels = 0
         let elapsed = time {
             for month in MosaicMonths.months(model.rows) {
-                let moments = month.items.map { MosaicLayout.Moment(id: $0.id, prefersLarge: $0.isFavorite || $0.mediaType == .video) }
+                let moments = month.items.map { MosaicLayout.Moment(id: $0.id, prefersLarge: $0.isFavorite || $0.mediaType == .video, day: $0.localDay) }
                 let chapter = MosaicLayout.chapter(moments, width: 402, labelHeight: 24)
                 pieces += chapter.tiles.count
                 // N28: each block's days, as the screen writes them.

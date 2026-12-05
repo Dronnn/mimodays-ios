@@ -39,10 +39,14 @@ final class PatternLockUITests: XCTestCase {
         drawTopRow(app)
         // The page slides away; "Draw it again" slides in, then the pattern with Save.
         XCTAssertTrue(app.descendants(matching: .any)["patternSetup.step.again"].waitForExistence(timeout: 5))
-        sleep(1)
-        drawTopRow(app)
+        // A slow runner may still be sliding the page in: a drawing it misses is drawn again.
         let set = app.buttons["patternSetup.set"]
-        XCTAssertTrue(set.waitForExistence(timeout: 5))
+        for _ in 0..<3 where !set.exists {
+            sleep(1)
+            drawTopRow(app)
+            _ = set.waitForExistence(timeout: 4)
+        }
+        XCTAssertTrue(set.exists)
         set.tap()
         XCTAssertTrue(app.buttons["privacySettings.pattern"].waitForExistence(timeout: 5))
         // The page's back, not the Memories header's settings button under the sheet.

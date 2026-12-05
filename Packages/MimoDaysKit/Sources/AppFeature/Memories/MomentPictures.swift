@@ -1,0 +1,114 @@
+import Core
+import CoreGraphics
+import Foundation
+import os
+import Persistence
+import SwiftData
+import UniformTypeIdentifiers
+
+/// What grids and sharing show of a moment, made again from its cameras: the thumbnail, and a photo's composed
+/// picture. After the viewer moves the selfie window, and after N2 keeps one camera or puts the other back.
+@MainActor
+struct MomentPictures {
+    let library: MediaLibrary
+    private static let logger = Logger(subsystem: "MimoDays", category: "Pictures")
+
+    /// Both cameras: the window or halves where the moment has them. One camera: that camera alone, and a photo
+    /// loses its composed picture. A photo's new composed path, if it has one.
+    @discardableResult
+    func refresh(_ viewed: ViewerMoment) async -> String? {
+        do {
+            if let video = viewed.video {
+                guard let main = url(video.mainPath),
+                      let image = await MomentSaver.videoThumbnail(
+                          mainURL: main, selfieURL: url(video.selfiePath), selfieOffset: video.timing.selfieOffset,
+                          window: video.timing.window, halves: video.timing.halves
+                      ) else { return nil }
+                try replace(.thumbnail, of: viewed.id, with: image)
+            } else if let photo = viewed.photo, let layout = photo.layout,
+                      let main = url(viewed.mainPath), let selfie = url(viewed.selfiePath) {
+                let composed = layout.isHalves
+                    ? try await PhotoComposer.compose(mainURL: main, selfieURL: selfie, halves: viewed.format)
+                    : try await PhotoComposer.compose(
+                        mainURL: main, selfieURL: selfie,
+                        window: layout.windowFrame(in: MomentComposition.formatCrop(photo.pixelSize, viewed.format).size), format: viewed.format
+                    )
+                defer { try? FileManager.default.removeItem(at: composed) }
+                let path = try replace(.composedPreview, of: viewed.id, with: composed)
+                guard let image = await ReviewModel.still(composed, maxPixelSize: MomentSaver.thumbnailSize, at: 0)?.cgImage else { return path }
+                try replace(.thumbnail, of: viewed.id, with: image)
+                return path
+            } else if viewed.photo != nil, let main = url(viewed.mainPath) {
+                // N2: one camera left: no composed picture of two, the thumbnail from the one.
+                try remove(.composedPreview, of: viewed.id)
+                guard let image = await ReviewModel.still(main, maxPixelSize: MomentSaver.thumbnailSize, at: 0)?.cgImage else { return nil }
+                try replace(.thumbnail, of: viewed.id, with: image)
+            }
+        } catch {
+            Self.logger.error("Making the pictures again failed: \(error.localizedDescription, privacy: .public)")
+        }
+        return nil
+    }
+
+    private func url(_ path: String?) -> URL? {
+        path.flatMap { try? library.store.url(for: $0) }
+    }
+
+    private func fetch(_ id: UUID) -> Moment? {
+        var descriptor = FetchDescriptor<Moment>(predicate: #Predicate { $0.id == id })
+        descriptor.fetchLimit = 1
+        return try? library.context.fetch(descriptor).first
+    }
+
+    private func replace(_ role: MediaRole, of id: UUID, with image: CGImage) throws {
+        let temporary = try CaptureFiles.temporaryURL("jpg")
+        defer { try? FileManager.default.removeItem(at: temporary) }
+        try ThumbnailPipeline.jpegData(image).write(to: temporary)
+        try replace(role, of: id, with: temporary)
+    }
+
+    /// Stores a copy of `file` as the moment's media of that role, then removes the old file. The new path.
+    @discardableResult
+    private func replace(_ role: MediaRole, of id: UUID, with file: URL) throws -> String? {
+        guard let moment = fetch(id) else { return nil }
+        let existing = moment.media.first { $0.role == role }
+        let info = existing == nil ? try MomentSaver.imageInfo(file) : nil
+        let stored = try library.store.store(copyOf: file, in: .derived)
+        var old: String?
+        if let media = existing {
+            old = media.relativePath
+            media.relativePath = stored.relativePath
+            media.checksum = stored.checksum
+            media.byteCount = stored.byteCount
+        } else if let info {
+            // A save whose composite failed has none yet: it's made now (rev-capture 14).
+            moment.media.append(MomentMedia(
+                role: role, relativePath: stored.relativePath, uniformType: UTType(filenameExtension: file.pathExtension)?.identifier ?? "public.jpeg",
+                pixelWidth: info.width, pixelHeight: info.height, checksum: stored.checksum, byteCount: stored.byteCount, orientation: info.orientation
+            ))
+        }
+        do {
+            try library.context.save()
+        } catch {
+            library.context.rollback()
+            try? library.store.remove(stored.relativePath)
+            throw error
+        }
+        if let old { try? library.store.remove(old) }
+        return stored.relativePath
+    }
+
+    /// The moment's media of that role and its file go.
+    private func remove(_ role: MediaRole, of id: UUID) throws {
+        guard let moment = fetch(id), let media = moment.media.first(where: { $0.role == role }) else { return }
+        let path = media.relativePath
+        library.context.delete(media)
+        do {
+            try library.context.save()
+        } catch {
+            library.context.rollback()
+            throw error
+        }
+        try? library.store.remove(path)
+    }
+}

@@ -175,9 +175,42 @@ final class RecentlyDeletedModel {
 
     func daysLeft(_ item: DeletedItem) -> Int { DeletionStore.daysLeft(deletedAt: item.deletedAt, now: now) }
 
+    /// N2: the pictures of moments that got a camera back, being made again.
+    private(set) var pictures: Task<Void, Never>?
+
     /// The ones recovered: not what went past its 30 days meanwhile. Nil when saving failed and nothing changed.
     @discardableResult
-    func recover(_ ids: Set<UUID>) -> Set<UUID>? { try? store.recover(ids) }
+    func recover(_ ids: Set<UUID>) -> Set<UUID>? {
+        // N2: a deleted camera goes back into its moment when it can.
+        let split = CameraSplit(library: library, now: { [clock] in clock.now() })
+        let list = Array(ids)
+        let parts = (try? library.context.fetch(FetchDescriptor<Moment>(predicate: #Predicate { list.contains($0.id) && $0.splitFromMomentID != nil }))) ?? []
+        var back: Set<UUID> = []
+        var failed: Set<UUID> = []
+        var whole: [Moment] = []
+        for part in parts {
+            // Read before: a part put back is deleted.
+            let id = part.id
+            do {
+                if let moment = try split.putBack(part) {
+                    back.insert(id)
+                    whole.append(moment)
+                }
+            } catch {
+                // Not saved: it stays here, linked, for the next Recover.
+                failed.insert(id)
+            }
+        }
+        if !whole.isEmpty {
+            let previous = pictures
+            pictures = Task {
+                await previous?.value
+                await split.refreshPictures(whole)
+            }
+        }
+        guard let rest = try? store.recover(ids.subtracting(back).subtracting(failed)) else { return back.isEmpty ? nil : back }
+        return rest.union(back)
+    }
 
     /// The next moment here whose 30 days run out.
     var nextExpiry: Date? { items.map { DeletionStore.expiry(deletedAt: $0.deletedAt) }.min() }

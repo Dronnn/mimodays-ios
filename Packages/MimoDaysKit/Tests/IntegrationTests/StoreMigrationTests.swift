@@ -16,6 +16,31 @@ struct StoreMigrationTests {
         try open("StoreV2") { try Self.verify($0, fromV1: false) }
     }
 
+    /// 1.0.9 test builds hold V3 stores (the pattern lock); N2's V4 opens them with every lock and no split.
+    @Test func aVersionThreeStoreMovesToFour() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appending(path: "MimoDays.store")
+        let id = UUID()
+        do {
+            let schema = Schema(versionedSchema: SchemaV3.self)
+            let container = try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, url: url))
+            let context = ModelContext(container)
+            let moment = SchemaV3.Moment(
+                id: id, capturedAt: StoreFixture.date(0), timeZoneID: "Asia/Yerevan", localDay: 2026_12_05, origin: .manual, mediaType: .video
+            )
+            moment.isLocked = true
+            moment.isInVault = true
+            context.insert(moment)
+            try context.save()
+        }
+        let context = ModelContext(try MimoDaysStore.makeContainer(url: url))
+        let moment = try Self.one(context, Moment.self)
+        #expect(moment.id == id && moment.isLocked && moment.isInVault && moment.mediaType == .video)
+        #expect(moment.splitFromMomentID == nil && moment.splitLayout == nil)
+    }
+
     /// Writes the fixtures; run once per new schema version with TEST_RUNNER_WRITE_STORE_FIXTURES=<folder>, then
     /// fold each store's journal into it (sqlite3 MimoDays.store "PRAGMA wal_checkpoint(TRUNCATE)") and never again.
     @Test(.enabled(if: ProcessInfo.processInfo.environment["WRITE_STORE_FIXTURES"] != nil))

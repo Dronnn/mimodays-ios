@@ -25,6 +25,8 @@ struct EditMomentView: View {
     @State private var saveFailed = false
     @State private var confirmsDelete = false
     @State private var deleted = false
+    /// N2: the cameras' pictures while the Keep one camera sheet is up.
+    @State private var keeping: KeepingImages?
 
     var body: some View {
         ScrollView {
@@ -83,6 +85,11 @@ struct EditMomentView: View {
         }) {
             DeleteConfirmationSheet(count: 1, parts: model.parts, movieDrafts: model.movieDrafts) {
                 deleted = model.delete()
+            }
+        }
+        .sheet(item: $keeping) { images in
+            KeepOneCameraSheet(main: images.main, selfie: images.selfie) { camera in
+                Task { await model.keepOneCamera(deleting: camera) }
             }
         }
         .sheet(isPresented: $choosesPlace) {
@@ -236,6 +243,17 @@ struct EditMomentView: View {
                     }
                 } action: {
                     model.voice == nil ? recordVoice() : (choosesVoice = true)
+                }
+            }
+            // N2: both cameras: keep one.
+            if model.cameras != nil {
+                row(icon: .glyphPiP, title: Text("Cameras", bundle: .module, comment: "Edit moment (N2): the row that keeps one of the moment's two cameras"), id: "edit.cameras") {
+                    Text("Both", bundle: .module, comment: "Edit moment (N2): the moment has the main camera and the selfie")
+                } action: {
+                    Task {
+                        let images = await model.cameraImages()
+                        keeping = KeepingImages(main: images.main, selfie: images.selfie)
+                    }
                 }
             }
             row(icon: .glyphPin, title: Text("Place", bundle: .module), id: "edit.place") {
@@ -406,4 +424,11 @@ struct EditMomentView: View {
             self.recording = recording
         }
     }
+}
+
+/// N2: the two pictures the Keep one camera sheet shows.
+private struct KeepingImages: Identifiable {
+    let id = UUID()
+    let main: UIImage?
+    let selfie: UIImage?
 }

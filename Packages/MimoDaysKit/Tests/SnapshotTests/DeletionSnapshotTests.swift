@@ -66,6 +66,23 @@ struct DeletionSnapshotTests {
         )
     }
 
+    /// N2 DC02: both cameras, the main one picked first.
+    @Test func keepOneCamera() {
+        func picture(_ top: UIColor, _ bottom: UIColor) -> UIImage {
+            UIGraphicsImageRenderer(size: CGSize(width: 300, height: 400)).image { context in
+                let colors = [top.cgColor, bottom.cgColor] as CFArray
+                let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: [0, 1])!
+                context.cgContext.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: 300, y: 400), options: [])
+            }
+        }
+        let main = picture(UIColor(red: 0.96, green: 0.80, blue: 0.68, alpha: 1), UIColor(red: 0.79, green: 0.45, blue: 0.34, alpha: 1))
+        let selfie = picture(UIColor(red: 0.84, green: 0.90, blue: 0.93, alpha: 1), UIColor(red: 0.50, green: 0.64, blue: 0.71, alpha: 1))
+        assertScreenSnapshots(
+            of: KeepOneCameraSheet(main: main, selfie: selfie) { _ in }.background(ColorToken.surfaceSheet.color.ignoresSafeArea()),
+            variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .dark), SnapshotVariant(.iPhone, .light, .accessibilityExtraLarge)]
+        )
+    }
+
     /// M15 for a video with only a note: the other parts aren't named.
     @Test func sheetForAVideoWithANote() {
         assertScreenSnapshots(

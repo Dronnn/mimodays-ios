@@ -32,7 +32,9 @@ final class EditMomentModel: Identifiable, PlaceChoosing {
     let captured: CaptureTime
     let mediaType: MediaType
     /// What it has as saved, for the delete sheet (M15).
-    let parts: MomentParts
+    private(set) var parts: MomentParts
+    /// N2: both cameras' files while the moment shows both, out of the vault: the Cameras row.
+    private(set) var cameras: KeepingCamera?
     private(set) var thumbnail: UIImage?
     var caption: String
     var note: String
@@ -59,7 +61,7 @@ final class EditMomentModel: Identifiable, PlaceChoosing {
     private let originalCollections: Set<UUID>
     private let originalTags: [String]
     private let originalMood: Mood?
-    private let thumbnailPath: String?
+    private var thumbnailPath: String?
     private let voiceServices: VoiceServices
     private let places: PlaceServices
     private var transcription: Task<Void, Never>?
@@ -90,6 +92,7 @@ final class EditMomentModel: Identifiable, PlaceChoosing {
         mediaType = moment.mediaType
         parts = MomentParts(moment)
         thumbnailPath = moment.media.first { $0.role == .thumbnail }?.relativePath
+        cameras = Self.cameras(moment)
         let place = moment.location.map {
             ReviewPlace(label: $0.placeLabel, latitude: $0.latitude, longitude: $0.longitude, precision: $0.precision, source: $0.source)
         }
@@ -123,6 +126,41 @@ final class EditMomentModel: Identifiable, PlaceChoosing {
         guard thumbnail == nil, let path = thumbnailPath, let url = try? library.store.url(for: path),
               let image = try? await library.thumbnails.thumbnail(for: url, maxPixelSize: 400) else { return }
         thumbnail = UIImage(cgImage: image)
+    }
+
+    // MARK: Cameras (N2)
+
+    private static func cameras(_ moment: Moment) -> KeepingCamera? {
+        guard CameraSplit.canSplit(moment), let both = CameraSplit.cameras(of: moment) else { return nil }
+        return KeepingCamera(id: moment.id, mainPath: both.main.relativePath, selfiePath: both.selfie.relativePath)
+    }
+
+    /// The two cameras' pictures for the sheet.
+    func cameraImages() async -> (main: UIImage?, selfie: UIImage?) {
+        func image(_ path: String?) async -> UIImage? {
+            guard let path, let url = try? library.store.url(for: path),
+                  let image = try? await library.thumbnails.thumbnail(for: url, maxPixelSize: 600) else { return nil }
+            return UIImage(cgImage: image)
+        }
+        return await (image(cameras?.mainPath), image(cameras?.selfiePath))
+    }
+
+    /// The other camera goes to Recently deleted at once, like Delete moment; the rest waits for Save.
+    func keepOneCamera(deleting camera: CameraSplit.Camera) async {
+        var descriptor = FetchDescriptor<Moment>(predicate: #Predicate { $0.id == id })
+        descriptor.fetchLimit = 1
+        guard let moment = try? library.context.fetch(descriptor).first else { return }
+        do {
+            try await CameraSplit(library: library).delete(camera, of: moment)
+        } catch {
+            logger.error("Keeping one camera failed: \(error.localizedDescription, privacy: .public)")
+            return
+        }
+        cameras = Self.cameras(moment)
+        parts = MomentParts(moment)
+        thumbnailPath = moment.media.first { $0.role == .thumbnail }?.relativePath
+        thumbnail = nil
+        await loadThumbnail()
     }
 
     // MARK: Place

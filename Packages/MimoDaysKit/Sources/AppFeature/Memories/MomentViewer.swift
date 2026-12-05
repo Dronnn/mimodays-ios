@@ -62,6 +62,8 @@ struct MomentViewer: View {
     @State private var collecting: CollectingMoment?
     /// E01, from Share.
     @State private var exporting: MomentExportModel?
+    /// N2: the moment whose two cameras the sheet shows.
+    @State private var keepingCamera: KeepingCamera?
     /// P8.11: Share text, a written moment's words.
     @State private var sharingText: SharedText?
     /// The status bar's height and the screen's width: the selfie window is laid out from them, as on the camera.
@@ -149,6 +151,11 @@ struct MomentViewer: View {
             .onDisappear { model.setCollections(self.collecting?.selection ?? collecting.selection, for: collecting.id) }
         }
         .sheet(item: $exporting) { MomentExportSheet(model: $0) }
+        .sheet(item: $keepingCamera) { keeping in
+            KeepOneCameraSheet(main: model.image(keeping.mainPath), selfie: model.image(keeping.selfiePath)) { camera in
+                Task { await model.keepOneCamera(deleting: camera, of: keeping.id) }
+            }
+        }
         .sheet(item: $sharingText) { ShareSheet(items: [$0.text]).presentationDetents([.medium, .large]) }
         .fileImporter(isPresented: Binding { movingTo != nil } set: { if !$0 { movingTo = nil } }, allowedContentTypes: [.folder]) { result in
             guard let id = movingTo, case let .success(url) = result, let shrinks, (try? shrinks.archive?.setFolder(url)) != nil else { return }
@@ -370,6 +377,15 @@ struct MomentViewer: View {
                         }
                         .pickerStyle(.menu)
                         .accessibilityIdentifier("viewer.arrangement")
+                    }
+                    // N2 DC01: both cameras, out of the vault (the vault keeps nothing in Recently deleted).
+                    if moment.selfiePath != nil, !moment.isInVault {
+                        Button {
+                            keepingCamera = KeepingCamera(id: moment.id, mainPath: moment.mainPath, selfiePath: moment.selfiePath)
+                        } label: {
+                            Label { Text("Keep one camera…", bundle: .module, comment: "Memory Card ••• (N2 DC01): opens the sheet that deletes the main camera or the selfie") } icon: { Icon.glyphPiP.image }
+                        }
+                        .accessibilityIdentifier("viewer.keepOneCamera")
                     }
                 } label: {
                     Icon.glyphMore.image
@@ -606,4 +622,11 @@ struct SwipeBackEnabler: UIViewControllerRepresentable {
             navigation?.interactivePopGestureRecognizer?.delegate = previous
         }
     }
+}
+
+/// N2: what the Keep one camera sheet shows.
+struct KeepingCamera: Identifiable {
+    let id: UUID
+    let mainPath: String?
+    let selfiePath: String?
 }

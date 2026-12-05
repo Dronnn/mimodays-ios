@@ -359,6 +359,20 @@ final class MomentViewerModel {
         removeFromPager(id)
     }
 
+    /// N2: the other camera goes to Recently deleted; the card shows the one kept.
+    func keepOneCamera(deleting camera: CameraSplit.Camera, of id: UUID) async {
+        guard let moment = fetch(id) else { return }
+        stopVoice()
+        // A window just moved is composed first: its pictures must not land over the one camera's.
+        await thumbnailRefresh?.value
+        do {
+            try await CameraSplit(library: library).delete(camera, of: moment)
+        } catch {
+            logger.error("Keeping one camera failed: \(error.localizedDescription, privacy: .public)")
+        }
+        await load(id)
+    }
+
     /// To the next (+1) or previous (-1) moment it was opened among, when there is one.
     func step(_ offset: Int) {
         guard let current, let index = ids.firstIndex(of: current), ids.indices.contains(index + offset) else { return }
@@ -496,71 +510,11 @@ final class MomentViewerModel {
     /// in order.
     private(set) var thumbnailRefresh: Task<Void, Never>?
 
-    /// Grids and sharing show the window where the viewer put it: a video's thumbnail is composed again; a
-    /// photo's shared picture too, and its thumbnail from that. New files replace the old ones.
+    /// Grids and sharing show the window where the viewer put it (`MomentPictures`).
     private func recompose(_ viewed: ViewerMoment) async {
-        do {
-            if let video = viewed.video {
-                guard let main = url(video.mainPath),
-                      let image = await MomentSaver.videoThumbnail(
-                          mainURL: main, selfieURL: url(video.selfiePath), selfieOffset: video.timing.selfieOffset,
-                          window: video.timing.window, halves: video.timing.halves
-                      ) else { return }
-                try replace(.thumbnail, of: viewed.id, with: image)
-            } else if let photo = viewed.photo, let layout = photo.layout,
-                      let main = url(viewed.mainPath), let selfie = url(viewed.selfiePath) {
-                let composed = layout.isHalves
-                    ? try await PhotoComposer.compose(mainURL: main, selfieURL: selfie, halves: viewed.format)
-                    : try await PhotoComposer.compose(
-                        mainURL: main, selfieURL: selfie,
-                        window: layout.windowFrame(in: MomentComposition.formatCrop(photo.pixelSize, viewed.format).size), format: viewed.format
-                    )
-                defer { try? FileManager.default.removeItem(at: composed) }
-                moments[viewed.id]?.composedPath = try replace(.composedPreview, of: viewed.id, with: composed)
-                guard let image = await ReviewModel.still(composed, maxPixelSize: MomentSaver.thumbnailSize, at: 0)?.cgImage else { return }
-                try replace(.thumbnail, of: viewed.id, with: image)
-            }
-        } catch {
-            logger.error("Recomposing after the window moved failed: \(error.localizedDescription, privacy: .public)")
+        if let composed = await MomentPictures(library: library).refresh(viewed) {
+            moments[viewed.id]?.composedPath = composed
         }
-    }
-
-    private func replace(_ role: MediaRole, of id: UUID, with image: CGImage) throws {
-        let temporary = try CaptureFiles.temporaryURL("jpg")
-        defer { try? FileManager.default.removeItem(at: temporary) }
-        try ThumbnailPipeline.jpegData(image).write(to: temporary)
-        try replace(role, of: id, with: temporary)
-    }
-
-    /// Stores a copy of `file` as the moment's media of that role, then removes the old file. The new path.
-    @discardableResult
-    private func replace(_ role: MediaRole, of id: UUID, with file: URL) throws -> String? {
-        guard let moment = fetch(id) else { return nil }
-        let existing = moment.media.first { $0.role == role }
-        let info = existing == nil ? try MomentSaver.imageInfo(file) : nil
-        let stored = try library.store.store(copyOf: file, in: .derived)
-        var old: String?
-        if let media = existing {
-            old = media.relativePath
-            media.relativePath = stored.relativePath
-            media.checksum = stored.checksum
-            media.byteCount = stored.byteCount
-        } else if let info {
-            // A save whose composite failed has none yet: it's made now (rev-capture 14).
-            moment.media.append(MomentMedia(
-                role: role, relativePath: stored.relativePath, uniformType: UTType(filenameExtension: file.pathExtension)?.identifier ?? "public.jpeg",
-                pixelWidth: info.width, pixelHeight: info.height, checksum: stored.checksum, byteCount: stored.byteCount, orientation: info.orientation
-            ))
-        }
-        do {
-            try library.context.save()
-        } catch {
-            library.context.rollback()
-            try? library.store.remove(stored.relativePath)
-            throw error
-        }
-        if let old { try? library.store.remove(old) }
-        return stored.relativePath
     }
 
     /// Main and selfie streams as one, the window where the player has it: what sharing exports.

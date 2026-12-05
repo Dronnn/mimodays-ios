@@ -25010,6 +25010,143 @@
         }
       }
     },
+    "A forgotten pattern can't be recovered. The pattern locks the screen; it doesn't encrypt the files on your iPhone." : {
+      "comment" : "Help. Must not promise encryption",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يمكن استعادة النمط إذا نسيته. يقفل النمط الشاشة فقط، ولا يجعل ملفات iPhone نفسها غير قابلة للقراءة."
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Забыты графічны ключ нельга аднавіць. Графічны ключ блакуе толькі экран; самі файлы на iPhone ён не робіць нечытэльнымі."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein vergessenes Muster lässt sich nicht wiederherstellen. Das Muster sperrt nur den Bildschirm; es macht die Dateien auf deinem iPhone selbst nicht unlesbar."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A forgotten pattern can't be recovered. The pattern locks the screen; it doesn't encrypt the files on your iPhone."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un patrón olvidado no se puede recuperar. El patrón solo bloquea la pantalla; no vuelve ilegibles los archivos de tu iPhone."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un schéma oublié ne peut pas être récupéré. Le schéma verrouille seulement l’écran ; il ne rend pas illisibles les fichiers de ton iPhone eux-mêmes."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לא ניתן לשחזר תבנית שנשכחה. התבנית נועלת רק את המסך; היא אינה הופכת את הקבצים עצמם ב-iPhone לבלתי קריאים."
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Մոռացված նախշը չի կարելի վերականգնել։ Նախշը կողպում է միայն էկրանը. այն չի դարձնում iPhone-ի ֆայլերն ինքնին չընթեռնելի։"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una sequenza dimenticata non si può recuperare. La sequenza blocca solo lo schermo; non rende illeggibili i file sul tuo iPhone."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "パターンを忘れると復旧できません。パターンは画面をロックするだけで、iPhone上のファイル自体を読めなくするわけではありません。"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "დავიწყებული ნიმუშის აღდგენა შეუძლებელია. ნიმუში მხოლოდ ეკრანს კეტავს; ის iPhone-ზე არსებულ ფაილებს თავად არ ხდის წაუკითხავად."
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ұмытылған үлгіні қалпына келтіру мүмкін емес. Үлгі тек экранды құлыптайды; ол iPhone-дағы файлдардың өзін оқыла алмайтын етпейді."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "잊어버린 패턴은 복구할 수 없어요. 패턴은 화면만 잠글 뿐, iPhone의 파일 자체를 읽을 수 없게 만들지는 않아요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Een vergeten patroon kun je niet herstellen. Het patroon vergrendelt alleen het scherm; het maakt de bestanden op je iPhone zelf niet onleesbaar."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zapomnianego wzoru nie da się odzyskać. Wzór blokuje tylko ekran; sam nie sprawia, że pliki na iPhone stają się nieczytelne."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um padrão esquecido não pode ser recuperado. O padrão bloqueia apenas a tela; ele não torna ilegíveis os arquivos no seu iPhone."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Забытый графический ключ восстановить нельзя. Ключ закрывает только экран: файлы на iPhone он не шифрует."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ett glömt mönster går inte att återställa. Mönstret låser bara skärmen; det gör inte själva filerna på din iPhone oläsliga."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unutulan bir desen kurtarılamaz. Desen yalnızca ekranı kilitler; iPhone'undaki dosyaları okunamaz hâle getirmez."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Забутий графічний ключ не можна відновити. Графічний ключ блокує лише екран; самі файли на iPhone він не робить нечитабельними."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "忘记图案后无法恢复。图案只锁定屏幕；它不会让 iPhone 上的文件本身变得无法读取。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "忘記圖形後無法復原。圖形只鎖定螢幕；它不會讓 iPhone 上的檔案本身變得無法讀取。"
+          }
+        }
+      }
+    },
     "A hundred little pieces of your life." : {
       "comment" : "N17 celebration line, 100 moments",
       "extractionState" : "manual",
@@ -61540,6 +61677,143 @@
         }
       }
     },
+    "Draw your pattern to open it." : {
+      "comment" : "under 'Locked moment'",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ارسم نمطك لفتحها."
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Намалюй свой графічны ключ, каб адкрыць яго."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeichne dein Muster, um ihn zu öffnen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Draw your pattern to open it."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dibuja tu patrón para abrirlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dessine ton schéma pour l’ouvrir."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "צייר את התבנית שלך כדי לפתוח אותו."
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Նկարիր քո նախշը, որ բացես այն։"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disegna la tua sequenza per aprirlo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開くためにパターンを描いてください。"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "დახატე შენი ნიმუში მის გასახსნელად."
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Оны ашу үшін үлгіңді сыз."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "열려면 패턴을 그려요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teken je patroon om het te openen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Narysuj swój wzór, aby go otworzyć."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desenhe seu padrão para abri-lo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нарисуй графический ключ, чтобы открыть."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rita ditt mönster för att öppna det."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Açmak için desenini çiz."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Намалюй свій графічний ключ, щоб його відкрити."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画出你的图案来打开它。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "畫出你的圖形來開啟它。"
+          }
+        }
+      }
+    },
     "Draw your pattern with one finger" : {
       "comment" : "VoiceOver hint on the pattern's dots",
       "localizations" : {
@@ -80451,6 +80725,143 @@
         }
       }
     },
+    "In Settings › Privacy & App Lock, tap Set pattern, choose 3 × 3, 4 × 4 or 5 × 5, and draw a line through at least 4 dots, twice." : {
+      "comment" : "Help. 'Settings', 'Privacy & App Lock', 'Set pattern' are the app's labels: use exactly the app's existing translations (look them up in Localizable.xcstrings)",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "في الإعدادات › الخصوصية وقفل التطبيق، انقر على تعيين النمط، واختر 3 × 3 أو 4 × 4 أو 5 × 5، وارسم خطًا عبر 4 نقاط على الأقل، مرتين."
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "У раздзеле Налады › Прыватнасць і блакіроўка націсні Задаць графічны ключ, выбяры 3 × 3, 4 × 4 або 5 × 5 і правядзі лінію праз не менш за 4 кропкі двойчы."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tippe in Einstellungen › Datenschutz & App-Sperre auf Muster festlegen, wähle 3 × 3, 4 × 4 oder 5 × 5 und zeichne zweimal eine Linie durch mindestens 4 Punkte."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Settings › Privacy & App Lock, tap Set pattern, choose 3 × 3, 4 × 4 or 5 × 5, and draw a line through at least 4 dots, twice."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En Ajustes › Privacidad y bloqueo, toca Definir patrón, elige 3 × 3, 4 × 4 o 5 × 5 y dibuja dos veces una línea por al menos 4 puntos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dans Réglages › Confidentialité et verrouillage, touche Définir le schéma, choisis 3 × 3, 4 × 4 ou 5 × 5 et dessine deux fois un trait passant par au moins 4 points."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "בהגדרות › פרטיות ונעילת האפליקציה, הקש על הגדרת תבנית, בחר 3 × 3, 4 × 4 או 5 × 5, וצייר קו דרך לפחות 4 נקודות, פעמיים."
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Կարգավորումներ › Գաղտնիություն և հավելվածի կողպում բաժնում սեղմիր Սահմանել նախշը, ընտրիր 3 × 3, 4 × 4 կամ 5 × 5 և երկու անգամ գծիր գիծ առնվազն 4 կետով։"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Impostazioni › Privacy e Blocco app, tocca Imposta sequenza, scegli 3 × 3, 4 × 4 o 5 × 5 e disegna due volte una linea attraverso almeno 4 punti."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「設定」›「プライバシーとアプリロック」で「パターンを設定」をタップし、3 × 3、4 × 4、5 × 5 のいずれかを選んで、少なくとも4つのドットを通る線を2回描いてください。"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "პარამეტრები › კონფიდენციალურობა და აპის ჩაკეტვა-ში დააწკაპუნე ნიმუშის დაყენება-ზე, აირჩიე 3 × 3, 4 × 4 ან 5 × 5 და ორჯერ დახატე ხაზი მინიმუმ 4 წერტილზე."
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Параметрлер › Құпиялылық және қолданба құлпы бөлімінде Үлгіні орнату түймесін бас, 3 × 3, 4 × 4 немесе 5 × 5 таңда және кемінде 4 нүктеден өтетін сызықты екі рет сыз."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "설정 › 개인정보 보호 및 앱 잠금에서 패턴 설정을 탭하고 3 × 3, 4 × 4 또는 5 × 5를 선택한 뒤, 최소 4개의 점을 지나는 선을 두 번 그리세요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tik in Instellingen › Privacy en App-vergrendeling op Patroon instellen, kies 3 × 3, 4 × 4 of 5 × 5 en teken tweemaal een lijn door minstens 4 punten."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "W sekcji Ustawienia › Prywatność i Blokada aplikacji stuknij Ustaw wzór, wybierz 3 × 3, 4 × 4 lub 5 × 5 i dwukrotnie narysuj linię przez co najmniej 4 punkty."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Em Ajustes › Privacidade e Bloqueio do app, toque em Definir padrão, escolha 3 × 3, 4 × 4 ou 5 × 5 e desenhe duas vezes uma linha por pelo menos 4 pontos."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В разделе Настройки › Конфиденциальность и блокировка нажми «Задать графический ключ», выбери 3 × 3, 4 × 4 или 5 × 5 и дважды проведи линию минимум через 4 точки."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I Inställningar › Integritet och Applås, tryck på Ställ in mönster, välj 3 × 3, 4 × 4 eller 5 × 5 och rita två gånger en linje genom minst 4 punkter."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayarlar › Gizlilik ve Uygulama Kilidi içinde Deseni ayarla'ya dokun, 3 × 3, 4 × 4 veya 5 × 5 seç ve en az 4 noktadan geçen bir çizgiyi iki kez çiz."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "У розділі Налаштування › Конфіденційність і блокування застосунку натисни Задати графічний ключ, обери 3 × 3, 4 × 4 або 5 × 5 і двічі проведи лінію щонайменше через 4 точки."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在设置 › 隐私与应用锁中，点击设置图案，选择 3 × 3、4 × 4 或 5 × 5，并画两次至少经过 4 个点的线。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在設定 › 隱私權與 App 鎖定中，點按設定圖形，選擇 3 × 3、4 × 4 或 5 × 5，並畫兩次至少經過 4 個點的線。"
+          }
+        }
+      }
+    },
     "In Settings › Surprises, turn on Fallback reminder and choose a time." : {
       "comment" : "Help & about (P8.15)",
       "extractionState" : "manual",
@@ -81803,6 +82214,143 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "It's gone for good: the vault keeps nothing in Recently deleted." : {
+      "comment" : "N27: before deleting a vault moment from its card",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ستختفي نهائيًا: الخزنة لا تحتفظ بشيء في «المحذوفة مؤخرًا»."
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ён знікне назаўсёды: тайнік нічога не захоўвае ў «Нядаўна выдаленых»."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Er ist endgültig weg: Der Tresor bewahrt nichts in „Zuletzt gelöscht“ auf."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It's gone for good: the vault keeps nothing in Recently deleted."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desaparece para siempre: la caja fuerte no guarda nada en Eliminado recientemente."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il disparaît pour de bon : le coffre ne garde rien dans Suppressions récentes."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הוא נעלם לתמיד: הכספת לא שומרת כלום ב״נמחקו לאחרונה״."
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Այն անհետանում է ընդմիշտ։ Պահոցը ոչինչ չի պահում «Վերջերս ջնջված» բաժնում։"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sparisce per sempre: la cassaforte non conserva nulla in Eliminati di recente."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完全に消えてしまいます：金庫は「最近削除した項目」に何も残しません。"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ის სამუდამოდ გაქრება: სეიფი არაფერს ინახავს „ახლახან წაშლილში“."
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ол мәңгі жоғалады: сейф «Жақында жойылғандарда» ештеңе сақтамайды."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "영원히 사라져요: 금고는 최근 삭제된 항목에 아무것도 남기지 않아요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Het is voorgoed weg: de kluis bewaart niets in Recent verwijderd."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Znika na dobre: sejf nic nie przechowuje w Ostatnio usuniętych."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ele some de vez: o cofre não guarda nada em Apagados."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Он удалится навсегда: тайник ничего не держит в «Недавно удаленных»."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det försvinner för gott: kassaskåpet sparar ingenting i Nyligen raderade."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonsuza dek kaybolur: kasa Son Silinenler'de hiçbir şey tutmaz."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Він зникне назавжди: схованка нічого не тримає в «Нещодавно видалені»."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它将永远消失：保险箱不会在“最近删除”中保留任何内容。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它將永遠消失：保險箱不會在「最近刪除」中保留任何內容。"
           }
         }
       }
@@ -88083,6 +88631,143 @@
         }
       }
     },
+    "Lock" : {
+      "comment" : "button chip on the vault screen that closes and locks the vault",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قفل"
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Заблакаваць"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sperren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lock"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bloquear"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verrouiller"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לנעול"
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Կողպել"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blocca"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ロック"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ჩაკეტვა"
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Құлыптау"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "잠그기"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vergrendelen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zablokuj"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bloquear"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закрыть"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lås"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kilitle"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Заблокувати"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "锁定"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "鎖定"
+          }
+        }
+      }
+    },
     "Lock MimoDays" : {
       "comment" : "App Lock switch (keep MimoDays untranslated)",
       "localizations" : {
@@ -88634,6 +89319,280 @@
         }
       }
     },
+    "Lock this day" : {
+      "comment" : "calendar day's menu: locks every moment of the day, the ones added later too",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قفل هذا اليوم"
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Заблакаваць гэты дзень"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diesen Tag sperren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lock this day"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bloquear este día"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verrouiller ce jour"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "נעילת היום הזה"
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Կողպել այս օրը"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blocca questo giorno"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この日をロック"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ამ დღის ჩაკეტვა"
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Бұл күнді құлыптау"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이날 잠그기"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vergrendel deze dag"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zablokuj ten dzień"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bloquear este dia"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Заблокировать день"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lås den här dagen"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu günü kilitle"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Заблокувати цей день"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "锁定这一天"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "鎖定這一天"
+          }
+        }
+      }
+    },
+    "Lock this moment" : {
+      "comment" : "menu item on a moment's card: covered everywhere until the pattern is drawn",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قفل هذه اللحظة"
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Заблакаваць гэты момант"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diesen Moment sperren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lock this moment"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bloquear este momento"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verrouiller ce moment"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "נעילת הרגע הזה"
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Կողպել այս պահը"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blocca questo momento"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この瞬間をロック"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ამ მომენტის ჩაკეტვა"
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Бұл сәтті құлыптау"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 순간 잠그기"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vergrendel dit moment"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zablokuj ten moment"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bloquear este momento"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Заблокировать момент"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lås detta ögonblick"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu anı kilitle"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Заблокувати цей момент"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "锁定这个瞬间"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "鎖定這個瞬間"
+          }
+        }
+      }
+    },
     "Lock with %@" : {
       "comment" : "Privacy settings (S05): App Lock switch. %@: Face ID, Touch ID, Optic ID or 'your passcode'",
       "extractionState" : "manual",
@@ -88910,6 +89869,143 @@
         }
       }
     },
+    "Locked moment" : {
+      "comment" : "title over the pattern pad on a locked moment; also VoiceOver name of its cover",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لحظة مقفلة"
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Заблакаваны момант"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gesperrter Moment"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Locked moment"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Momento bloqueado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moment verrouillé"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "רגע נעול"
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Կողպված պահ"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Momento bloccato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ロックされた瞬間"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ჩაკეტილი მომენტი"
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Құлыпталған сәт"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "잠긴 순간"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vergrendeld moment"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zablokowany moment"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Momento bloqueado"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Заблокированный момент"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Låst ögonblick"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kilitli an"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Заблокований момент"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "锁定的瞬间"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "鎖定的瞬間"
+          }
+        }
+      }
+    },
     "Locked moments and the vault open with your pattern. Forget it and they stay closed for good: no one can get it back." : {
       "comment" : "note under the pattern rows",
       "localizations" : {
@@ -89180,6 +90276,143 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "鎖定的瞬間透過 %@ 開啟"
+          }
+        }
+      }
+    },
+    "Locks again when the app goes to the background or after a minute untouched." : {
+      "comment" : "note under the vault's moments",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يُقفل مرة أخرى عندما ينتقل التطبيق إلى الخلفية أو بعد دقيقة دون لمس."
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Блакуецца зноў, калі праграма пераходзіць у фон або праз хвіліну без дзеянняў."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sperrt wieder, wenn die App in den Hintergrund wechselt oder nach einer Minute ohne Interaktion."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Locks again when the app goes to the background or after a minute untouched."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se bloquea de nuevo cuando la app pasa a segundo plano o después de un minuto sin interacción."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se verrouille à nouveau quand l’app passe en arrière-plan ou après une minute sans y toucher."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ננעל שוב כשהאפליקציה עוברת לרקע או אחרי דקה ללא מגע."
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Կրկին կողպվում է, երբ հավելվածը անցնում է ֆոն, կամ մեկ րոպե անգործությունից հետո։"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si blocca di nuovo quando l’app passa in secondo piano o dopo un minuto di inattività."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリがバックグラウンドに入るか、1分間操作しないと再びロックされます。"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ისევ ჩაიკეტება, როცა აპი ფონში გადავა, ან ერთი წუთის უმოქმედობის შემდეგ."
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Қолданба фонға ауысқанда немесе бір минут қол тигізбегенде қайта құлыпталады."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "앱이 백그라운드로 이동하거나 1분 동안 건드리지 않으면 다시 잠겨요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wordt opnieuw vergrendeld wanneer de app naar de achtergrond gaat of na een minuut zonder interactie."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blokuje się ponownie, gdy aplikacja przechodzi w tło lub po minucie bez interakcji."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bloqueia de novo quando o app vai para segundo plano ou depois de um minuto sem interação."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Снова блокируется, когда приложение уходит в фон или через минуту без касаний."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Låses igen när appen går till bakgrunden eller efter en minut utan interaktion."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uygulama arka plana geçtiğinde veya bir dakika dokunulmadığında yeniden kilitlenir."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Знову блокується, коли застосунок переходить у тло або через хвилину без дотиків."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当应用进入后台或一分钟未触碰时，会再次锁定。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "當應用程式進入背景或一分鐘未觸碰時，會再次鎖定。"
           }
         }
       }
@@ -99747,6 +100980,554 @@
         }
       }
     },
+    "Move out" : {
+      "comment" : "toolbar button in the vault: back to Memories, on its own day",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نقل إلى الخارج"
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перамясціць вон"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rausnehmen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move out"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mover fuera"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sortir"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "להוציא החוצה"
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Հանել"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sposta fuori"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外に出す"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "გარეთ გადატანა"
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Шығару"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "꺼내기"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verplaats naar buiten"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przenieś na zewnątrz"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mover para fora"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Достать"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flytta ut"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dışarı taşı"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемістити назовні"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移出"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移出"
+          }
+        }
+      }
+    },
+    "Move out of the vault" : {
+      "comment" : "menu item on a vault moment's card",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نقل خارج الخزنة"
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перамясціць з тайніка"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus dem Tresor verschieben"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move out of the vault"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mover fuera de la caja fuerte"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sortir du coffre"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "להוציא מהכספת"
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Հանել պահոցից"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sposta fuori dalla cassaforte"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "金庫から出す"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "სეიფიდან გადატანა"
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сейфтен шығару"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "금고에서 꺼내기"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verplaats uit de kluis"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przenieś z sejfu"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mover para fora do cofre"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Достать из тайника"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flytta ut ur kassaskåpet"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kasadan dışarı taşı"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемістити зі схованки"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移出保险箱"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移出保險箱"
+          }
+        }
+      }
+    },
+    "Move the day to the vault" : {
+      "comment" : "calendar day's menu",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نقل اليوم إلى الخزنة"
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перамясціць дзень у тайнік"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tag in den Tresor verschieben"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move the day to the vault"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mover el día a la caja fuerte"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettre le jour dans le coffre"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "להעביר את היום לכספת"
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Տեղափոխել օրը պահոց"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sposta il giorno nella cassaforte"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "その日を金庫へ移動"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "დღის გადატანა სეიფში"
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Күнді сейфке көшіру"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "그날을 금고로 이동"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verplaats de dag naar de kluis"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przenieś ten dzień do sejfu"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mover o dia para o cofre"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Переместить день в тайник"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flytta dagen till kassaskåpet"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Günü kasaya taşı"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемістити день у схованку"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "把这一天移到保险箱"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "把這一天移到保險箱"
+          }
+        }
+      }
+    },
+    "Move to the vault" : {
+      "comment" : "menu item on a moment's card and selection: the moment then shows only in the vault",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نقل إلى الخزنة"
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перамясціць у тайнік"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In den Tresor verschieben"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move to the vault"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mover a la caja fuerte"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettre dans le coffre"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "להעביר לכספת"
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Տեղափոխել պահոց"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sposta nella cassaforte"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "金庫に移動"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "სეიფში გადატანა"
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сейфке көшіру"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "금고로 이동"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verplaats naar de kluis"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przenieś do sejfu"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mover para o cofre"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Переместить в тайник"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flytta till kassaskåpet"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kasaya taşı"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемістити у схованку"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移到保险箱"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移到保險箱"
+          }
+        }
+      }
+    },
     "Movie" : {
       "comment" : "Memories select toolbar (M13): makes a movie of the selected moments.",
       "extractionState" : "manual",
@@ -109792,6 +111573,143 @@
         }
       }
     },
+    "Nothing in here yet" : {
+      "comment" : "the empty vault's title",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا شيء هنا بعد"
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Тут пакуль нічога няма"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hier ist noch nichts"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing in here yet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no hay nada aquí"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien ici pour l’instant"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "אין כאן כלום עדיין"
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Այստեղ դեռ ոչինչ չկա"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qui non c’è ancora niente"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ここにはまだ何もありません"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "აქ ჯერ არაფერია"
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Мұнда әлі ештеңе жоқ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "아직 여기엔 아무것도 없어요"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nog niets hier"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nic tu jeszcze nie ma"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada aqui ainda"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Здесь пока пусто"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inget här ännu"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Burada henüz hiçbir şey yok"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Тут ще нічого немає"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这里还什么都没有"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這裡還什麼都沒有"
+          }
+        }
+      }
+    },
     "Nothing is lost. Try again in a moment." : {
       "comment" : "Alert message when saving a moment failed for a reason other than space; the capture stays on review",
       "extractionState" : "manual",
@@ -117999,6 +119917,143 @@
         }
       }
     },
+    "only here" : {
+      "comment" : "N27 PL11: after the count under the vault title, e.g. \"5 moments · only here\"",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هنا فقط"
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "толькі тут"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nur hier"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "only here"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "solo aquí"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "uniquement ici"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "רק כאן"
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "միայն այստեղ"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "solo qui"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ここだけ"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "მხოლოდ აქ"
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "тек осында"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "여기만"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "alleen hier"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "tylko tutaj"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "só aqui"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "только здесь"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "bara här"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "yalnızca burada"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "лише тут"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只在这里"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只在這裡"
+          }
+        }
+      }
+    },
     "Only you set it. MimoDays never guesses your mood." : {
       "comment" : "Mood sheet (P8.10 CC04): under the list",
       "extractionState" : "manual",
@@ -118409,6 +120464,417 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開啟"
+          }
+        }
+      }
+    },
+    "Open a moment, tap ••• and choose Move to the vault. It leaves Today, Memories, the calendar, search, widgets, movies and the counts." : {
+      "comment" : "the empty vault's text; keep ••• ; 'Move to the vault' is a menu item (translate it the same as that key); Today and Memories are tab names",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "افتح لحظة، وانقر ••• واختر «نقل إلى الخزنة». ستختفي من اليوم والذكريات والتقويم والبحث والأدوات والأفلام والأعداد."
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Адкрый момант, націсні ••• і выбяры «Перамясціць у тайнік». Ён знікне з «Сёння», «Успаміны», календара, пошуку, віджэтаў, фільмаў і падлікаў."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffne einen Moment, tippe auf ••• und wähle „In den Tresor verschieben“. Er verschwindet aus Heute, Erinnerungen, Kalender, Suche, Widgets, Filmen und Zählern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open a moment, tap ••• and choose Move to the vault. It leaves Today, Memories, the calendar, search, widgets, movies and the counts."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre un momento, toca ••• y elige «Mover a la caja fuerte». Desaparece de Hoy, Recuerdos, el calendario, la búsqueda, los widgets, las películas y los conteos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvre un moment, touche ••• et choisis « Mettre dans le coffre ». Il disparaît d’Aujourd’hui, Souvenirs, du calendrier, de la recherche, des widgets, des films et des compteurs."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "פתח רגע, הקש על ••• ובחר «להעביר לכספת». הוא ייעלם מהיום, מזיכרונות, מלוח השנה, מהחיפוש, מהווידג׳טים, מהסרטים ומהספירות."
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Բացիր մի պահ, սեղմիր ••• և ընտրիր «Տեղափոխել պահոց»։ Այն անհետանում է Այսօրից, Հիշողություններից, օրացույցից, որոնումից, վիջեթներից, ֆիլմերից և հաշվարկներից։"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri un momento, tocca ••• e scegli «Sposta nella cassaforte». Sparisce da Oggi, Ricordi, calendario, ricerca, widget, film e conteggi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "瞬間を開いて ••• をタップし、「金庫に移動」を選んでください。今日、思い出、カレンダー、検索、ウィジェット、映画、件数から消えてしまいます。"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "გახსენი მომენტი, შეეხე •••-ს და აირჩიე „სეიფში გადატანა“. ის გაქრება დღესიდან, მოგონებებიდან, კალენდრიდან, ძიებიდან, ვიჯეტებიდან, ფილმებიდან და რაოდენობებიდან."
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сәтті аш, ••• басып, «Сейфке көшіру» опциясын таңда. Ол Бүгіннен, Естеліктерден, күнтізбеден, іздеуден, виджеттерден, фильмдерден және есептеулерден жоғалады."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "순간을 열고 •••를 누른 뒤 '금고로 이동'을 선택해요. 오늘, 추억, 달력, 검색, 위젯, 영화, 개수에 더 이상 나타나지 않아요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open een moment, tik op ••• en kies ‘Verplaats naar de kluis’. Het verdwijnt uit Vandaag, Herinneringen, de kalender, zoeken, widgets, films en aantallen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otwórz moment, stuknij ••• i wybierz „Przenieś do sejfu”. Zniknie z: Dziś, Wspomnienia, kalendarza, wyszukiwania, widżetów, filmów i liczb."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra um momento, toque em ••• e escolha “Mover para o cofre”. Ele sai de Hoje, Memórias, do calendário, da busca, dos widgets, dos filmes e das contagens."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открой момент, нажми ••• и выбери «Переместить в тайник». Он исчезнет из «Сегодня», «Воспоминания», календаря, поиска, виджетов, фильмов и счётчиков."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öppna ett ögonblick, tryck på ••• och välj ”Flytta till kassaskåpet”. Det försvinner från Idag, Minnen, kalendern, sökningen, widgets, filmerna och räkningarna."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir anı aç, ••• simgesine dokun ve “Kasaya taşı” seçeneğini seç. Bugün'den, Anılar'dan, takvimden, aramadan, widget'lardan, filmlerden ve sayımlardan kaybolur."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Відкрий момент, натисни ••• і обери «Перемістити у схованку». Він зникне зі «Сьогодні», «Спогади», календаря, пошуку, віджетів, фільмів і підрахунків."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开一个瞬间，点击 •••，然后选择“移到保险箱”。它会从今天、回忆、日历、搜索、小部件、影片和计数中消失。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打開一個瞬間，點擊 •••，然後選擇「移到保險箱」。它會從今天、回憶、日曆、搜尋、小工具、影片和計數中消失。"
+          }
+        }
+      }
+    },
+    "Open a moment, tap •••, then Move to the vault. A whole day goes from its menu in the calendar, several moments from Select in Memories." : {
+      "comment" : "Help. 'Move to the vault', 'Select', 'Memories' are app labels (use the app's translations)",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "افتح لحظة، وانقر •••، ثم نقل إلى الخزنة. ينتقل اليوم كاملًا من قائمته في التقويم، وتنتقل لحظات عدة من تحديد في الذكريات."
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Адкрый момант, націсні •••, а потым Перамясціць у тайнік. Цэлы дзень ідзе з яго меню ў календары, а некалькі момантаў — з раздзела Выбраць у «Успаміны»."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffne einen Moment, tippe auf ••• und dann auf „In den Tresor verschieben“. Ein ganzer Tag geht über sein Menü im Kalender, mehrere Momente über Auswählen in Erinnerungen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open a moment, tap •••, then Move to the vault. A whole day goes from its menu in the calendar, several moments from Select in Memories."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre un momento, toca ••• y luego Mover a la caja fuerte. Un día entero va desde su menú en el calendario y varios momentos desde Seleccionar en Recuerdos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvre un moment, touche •••, puis Mettre dans le coffre. Un jour entier se déplace depuis son menu dans le calendrier, et plusieurs moments depuis Sélectionner dans Souvenirs."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "פתח רגע, הקש על •••, ואז להעביר לכספת. יום שלם עובר מהתפריט שלו בלוח השנה, וכמה רגעים עוברים מלבחור בזיכרונות."
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Բացիր մի պահ, սեղմիր •••, հետո Տեղափոխել պահոց։ Ամբողջ օրը տեղափոխվում է նրա մենյուից օրացույցում, իսկ մի քանի պահեր՝ Ընտրել-ից «Հիշողություններ»-ում։"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri un momento, tocca •••, poi Sposta nella cassaforte. Un giorno intero va dal suo menu nel calendario, più momenti da Seleziona in Ricordi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "瞬間を開いて ••• をタップし、「金庫に移動」を選んでください。1日全体はカレンダーのメニューから、複数の瞬間は「思い出」の「選択」から移動します。"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "გახსენი მომენტი, დააწკაპუნე •••, მერე სეიფში გადატანა. მთელი დღე მისი მენიუდან კალენდარში გადადის, რამდენიმე მომენტი კი არჩევა-დან «მოგონებები»-ში."
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сәтті аш, ••• басып, Сейфке көшіруді таңда. Бүкіл күн күнтізбедегі оның мәзірінен өтеді, бірнеше сәт Естеліктер бөліміндегі Таңдау арқылы өтеді."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "순간을 열고 •••를 탭한 뒤 금고로 이동을 선택하세요. 하루 전체는 달력 메뉴에서, 여러 순간은 추억의 선택에서 이동해요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open een moment, tik op ••• en daarna op Verplaats naar de kluis. Een hele dag gaat via het menu in de agenda, meerdere momenten via Selecteer in Herinneringen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otwórz moment, stuknij •••, a potem Przenieś do sejfu. Cały dzień przechodzi z jego menu w kalendarzu, a kilka momentów z Zaznacz we „Wspomnienia”."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra um momento, toque em ••• e depois em Mover para o cofre. Um dia inteiro vai pelo menu dele no calendário, e vários momentos por Selecionar em Memórias."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открой момент, нажми •••, затем «Переместить в тайник». Целый день - из его меню в календаре, несколько моментов - через «Выбрать» в «Воспоминаниях»."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öppna ett ögonblick, tryck på ••• och sedan på Flytta till kassaskåpet. En hel dag går från menyn i kalendern, flera ögonblick från Välj i Minnen."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir anı aç, •••'e dokun ve sonra Kasaya taşı'yı seç. Bütün bir gün takvimdeki menüsünden gider, birkaç an Anılar'daki Seç'ten gider."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Відкрий момент, натисни •••, а потім Перемістити у схованку. Цілий день іде з його меню в календарі, а кілька моментів — із Вибрати у «Спогади»."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开一个瞬间，点击 •••，然后选择移到保险箱。一整天从日历中的菜单移动，多个瞬间从回忆的“选择”中移动。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟一個瞬間，點按 •••，然後選擇移到保險箱。一整天從行事曆中的選單移動，多個瞬間從回憶的「選取」移動。"
+          }
+        }
+      }
+    },
+    "Open locked moments" : {
+      "comment" : "why Face ID is asked for (system Face ID prompt reason)",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فتح اللحظات المقفلة"
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Адкрыць заблакаваныя моманты"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gesperrte Momente öffnen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open locked moments"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir momentos bloqueados"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir les moments verrouillés"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לפתוח רגעים נעולים"
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Բացել կողպված պահերը"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aprire i momenti bloccati"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ロックされた瞬間を開く"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ჩაკეტილი მომენტების გასახსნელად"
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Құлыпталған сәттерді ашу"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "잠긴 순간 열기"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vergrendelde momenten openen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otwórz zablokowane momenty"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir momentos bloqueados"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открыть заблокированные моменты"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öppna låsta ögonblick"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kilitli anları açmak"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Відкрити заблоковані моменти"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开锁定的瞬间"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打開鎖定的瞬間"
           }
         }
       }
@@ -119374,6 +121840,143 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在鎖定畫面、控制中心或用動作按鈕一按即可打開相機。用文字寫下一個瞬間，從圖庫匯入照片、原況照片和影片，或選一則日記建議。"
+          }
+        }
+      }
+    },
+    "Open the vault" : {
+      "comment" : "why Face ID is asked for (system Face ID prompt reason)",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فتح الخزنة"
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Адкрыць тайнік"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tresor öffnen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open the vault"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir la caja fuerte"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir le coffre"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "פתיחת הכספת"
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Բացել պահոցը"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aprire la cassaforte"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "金庫を開く"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "სეიფის გახსნა"
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сейфті ашу"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "금고 열기"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open de kluis"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otwórz sejf"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir o cofre"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открыть тайник"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öppna kassaskåpet"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kasayı aç"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Відкрити схованку"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开保险箱"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打開保險箱"
           }
         }
       }
@@ -121165,6 +123768,143 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "圖形"
+          }
+        }
+      }
+    },
+    "Pattern lock" : {
+      "comment" : "Help topic title: the pattern lock (draw a line through dots)",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قفل النمط"
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Графічны ключ"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mustersperre"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pattern lock"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bloqueo con patrón"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verrouillage par schéma"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "נעילת תבנית"
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Նախշային կողպում"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blocco con sequenza"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "パターンロック"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ნიმუშით ჩაკეტვა"
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Үлгі құлпы"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "패턴 잠금"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Patroonvergrendeling"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blokada wzorem"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bloqueio com padrão"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Графический ключ"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mönsterlås"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desen kilidi"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Графічний ключ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "图案锁定"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "圖形鎖定"
           }
         }
       }
@@ -166848,6 +169588,280 @@
         }
       }
     },
+    "The vault" : {
+      "comment" : "Help topic title: the hidden vault opened by shaking (use the app's word for Vault)",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الخزنة"
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Тайнік"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Tresor"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The vault"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La caja fuerte"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le coffre"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הכספת"
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Պահոցը"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La cassaforte"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "金庫"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "სეიფი"
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сейф"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "금고"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De kluis"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sejf"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O cofre"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Тайник"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kassaskåpet"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kasa"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Схованка"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保险箱"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保險箱"
+          }
+        }
+      }
+    },
+    "The vault locks when you leave MimoDays or after a minute untouched. To bring moments back, tap Select in the vault, then Move out." : {
+      "comment" : "Help. 'Select', 'Move out' are app labels (use the app's translations)",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تقفل الخزنة عندما تغادر MimoDays أو بعد دقيقة دون لمس. لإعادة اللحظات، انقر تحديد في الخزنة، ثم نقل إلى الخارج."
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Тайнік блакуецца, калі ты выходзіш з MimoDays або праз хвіліну без дзеянняў. Каб вярнуць моманты, націсні Выбраць у тайніку, а потым Перамясціць вон."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Tresor sperrt, wenn du MimoDays verlässt oder nach einer Minute ohne Berührung. Um Momente zurückzuholen, tippe im Tresor auf Auswählen und dann auf Rausnehmen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The vault locks when you leave MimoDays or after a minute untouched. To bring moments back, tap Select in the vault, then Move out."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La caja fuerte se bloquea cuando sales de MimoDays o al minuto sin tocarla. Para recuperar momentos, toca Seleccionar en la caja fuerte y luego Mover fuera."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le coffre se verrouille quand tu quittes MimoDays ou après une minute sans y toucher. Pour ramener des moments, touche Sélectionner dans le coffre, puis Sortir."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הכספת ננעלת כשעוזבים את MimoDays או אחרי דקה ללא מגע. כדי להחזיר רגעים, הקש על לבחור בכספת, ואז להוציא החוצה."
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Պահոցը կողպվում է, երբ լքում ես MimoDays-ը կամ մեկ րոպե առանց դիպչելուց հետո։ Պահերը վերադարձնելու համար սեղմիր Ընտրել պահոցում, հետո Հանել։"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La cassaforte si blocca quando lasci MimoDays o dopo un minuto senza toccarla. Per riportare i momenti indietro, tocca Seleziona nella cassaforte, poi Sposta fuori."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "金庫は、MimoDaysを離れるとき、または1分間操作しないとロックされます。瞬間を戻すには、金庫で「選択」をタップし、「外に出す」を選んでください。"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "სეიფი იკეტება, როცა ტოვებ MimoDays-ს ან ერთი წუთის შეუხებლობის შემდეგ. მომენტების დასაბრუნებლად დააწკაპუნე არჩევა სეიფში, მერე გარეთ გადატანა."
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сейф MimoDays-тен шыққанда немесе бір минут қол тигізбей тұрғаннан кейін құлыпталады. Сәттерді қайтару үшін сейфтегі Таңдау басып, Шығару таңда."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "금고는 MimoDays를 나갈 때나 1분 동안 만지지 않으면 잠겨요. 순간을 되돌리려면 금고에서 선택을 탭하고 꺼내기를 선택하세요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De kluis vergrendelt als je MimoDays verlaat of na een minuut zonder aanraking. Om momenten terug te halen, tik in de kluis op Selecteer en daarna op Verplaats naar buiten."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sejf blokuje się, gdy opuszczasz MimoDays albo po minucie bez dotykania. Aby przywrócić momenty, stuknij Zaznacz w sejfie, a potem Przenieś na zewnątrz."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O cofre bloqueia quando você sai do MimoDays ou após um minuto sem tocar nele. Para trazer momentos de volta, toque em Selecionar no cofre e depois em Mover para fora."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Тайник закрывается, когда ты выходишь из MimoDays или через минуту без касаний. Чтобы вернуть моменты, нажми «Выбрать» в тайнике, затем «Достать»."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kassaskåpet låses när du lämnar MimoDays eller efter en minut utan tryck. För att hämta tillbaka ögonblick, tryck på Välj i kassaskåpet och sedan på Flytta ut."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kasa, MimoDays'den çıkarken veya bir dakika dokunulmadan durunca kilitlenir. Anları geri getirmek için kasada Seç'e dokun, sonra Dışarı taşı'yı seç."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Схованка блокується, коли ти виходиш із MimoDays або за хвилину без дотиків. Щоб повернути моменти, натисни Вибрати у схованці, а потім Перемістити назовні."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "离开 MimoDays 时，或一分钟未触碰后，保险箱会锁定。要找回瞬间，请在保险箱中点击选择，然后点击移出。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "離開 MimoDays 時，或一分鐘未觸碰後，保險箱會鎖定。要找回瞬間，請在保險箱中點按選取，然後點按移出。"
+          }
+        }
+      }
+    },
     "The video and its time can't be changed." : {
       "comment" : "Edit moment: under the date, explains what stays fixed for a video.",
       "extractionState" : "manual",
@@ -170166,6 +173180,143 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "仍然無法打開。"
+          }
+        }
+      }
+    },
+    "They're gone for good: the vault keeps nothing in Recently deleted." : {
+      "comment" : "under that question",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ستختفي نهائيًا: الخزنة لا تحتفظ بشيء في «المحذوفة مؤخرًا»."
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Яны знікнуць назаўсёды: тайнік нічога не захоўвае ў «Нядаўна выдаленых»."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sie sind endgültig weg: Der Tresor bewahrt nichts in „Zuletzt gelöscht“ auf."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "They're gone for good: the vault keeps nothing in Recently deleted."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desaparecen para siempre: la caja fuerte no guarda nada en Eliminado recientemente."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ils disparaissent pour de bon : le coffre ne garde rien dans Suppressions récentes."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הם נעלמים לתמיד: הכספת לא שומרת כלום ב״נמחקו לאחרונה״."
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Դրանք անհետանում են ընդմիշտ։ պահոցը ոչինչ չի պահում «Վերջերս ջնջված» բաժնում։"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spariscono per sempre: la cassaforte non conserva nulla in Eliminati di recente."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完全に消えてしまいます：金庫は「最近削除した項目」に何も残しません。"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ისინი სამუდამოდ გაქრება: სეიფი არაფერს ინახავს „ახლახან წაშლილში“."
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Олар мәңгі жоғалады: сейф «Жақында жойылғандарда» ештеңе сақтамайды."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "영원히 사라져요: 금고는 최근 삭제된 항목에 아무것도 남기지 않아요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ze zijn voorgoed weg: de kluis bewaart niets in Recent verwijderd."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Znikają na dobre: sejf nic nie przechowuje w Ostatnio usuniętych."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eles somem de vez: o cofre não guarda nada em Apagados."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Они удалятся навсегда: тайник ничего не держит в «Недавно удаленных»."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De försvinner för gott: kassaskåpet sparar ingenting i Nyligen raderade."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonsuza dek kaybolurlar: kasa Son Silinenler'de hiçbir şey tutmaz."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вони зникнуть назавжди: схованка нічого не тримає в «Нещодавно видалені»."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它们将永远消失：保险箱不会在“最近删除”中保留任何内容。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它們將永遠消失：保險箱不會在「最近刪除」中保留任何內容。"
           }
         }
       }
@@ -179849,6 +183000,143 @@
         }
       }
     },
+    "To lock a moment, open it, tap •••, then Lock this moment. To lock a day, touch and hold it in the calendar. Locked moments stay covered until you draw your pattern." : {
+      "comment" : "Help. 'Lock this moment' is a menu item (use the app's translation)",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لقفل لحظة، افتحها، وانقر •••، ثم قفل هذه اللحظة. ولقفل يوم، المسه مطولًا في التقويم. تبقى اللحظات المقفلة مغطاة حتى ترسم نمطك."
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Каб заблакаваць момант, адкрый яго, націсні •••, а потым Заблакаваць гэты момант. Каб заблакаваць дзень, дакраніся да яго і ўтрымлівай у календары. Заблакаваныя моманты застаюцца закрытымі, пакуль ты не правядзеш графічны ключ."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um einen Moment zu sperren, öffne ihn, tippe auf ••• und dann auf „Diesen Moment sperren“. Um einen Tag zu sperren, halte ihn im Kalender gedrückt. Gesperrte Momente bleiben abgedeckt, bis du dein Muster zeichnest."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To lock a moment, open it, tap •••, then Lock this moment. To lock a day, touch and hold it in the calendar. Locked moments stay covered until you draw your pattern."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para bloquear un momento, ábrelo, toca ••• y luego Bloquear este momento. Para bloquear un día, mantenlo presionado en el calendario. Los momentos bloqueados siguen cubiertos hasta que dibujes tu patrón."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour verrouiller un moment, ouvre-le, touche •••, puis Verrouiller ce moment. Pour verrouiller un jour, appuie longuement dessus dans le calendrier. Les moments verrouillés restent couverts jusqu’à ce que tu dessines ton schéma."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "כדי לנעול רגע, פתח אותו, הקש על •••, ואז נעילת הרגע הזה. כדי לנעול יום, גע בו והחזק אותו בלוח השנה. רגעים נעולים נשארים מכוסים עד שתצייר את התבנית שלך."
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Մի պահ կողպելու համար բացիր այն, սեղմիր •••, հետո Կողպել այս պահը։ Մի օր կողպելու համար սեղմիր և պահիր այն օրացույցում։ Կողպված պահերը մնում են ծածկված, մինչև գծես քո նախշը։"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Per bloccare un momento, aprilo, tocca •••, poi Blocca questo momento. Per bloccare un giorno, tienilo premuto nel calendario. I momenti bloccati restano coperti finché non disegni la tua sequenza."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "瞬間をロックするには、その瞬間を開いて ••• をタップし、「この瞬間をロック」を選んでください。1日をロックするには、カレンダーでその日を長押ししてください。ロックされた瞬間は、パターンを描くまで覆われたままです。"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "მომენტის ჩაკეტვისთვის გახსენი ის, დააწკაპუნე •••, მერე ამ მომენტის ჩაკეტვა. დღის ჩაკეტვისთვის შეეხე და გააჩერე ის კალენდარში. ჩაკეტილი მომენტები დაფარული რჩება, სანამ შენს ნიმუშს დახატავ."
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сәтті құлыптау үшін оны ашып, ••• басып, содан кейін Бұл сәтті құлыптауды таңда. Күнді құлыптау үшін оны күнтізбеде ұстап тұр. Құлыпталған сәттер үлгіңді сызғанша жабық қалады."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "순간을 잠그려면 순간을 열고 •••를 탭한 뒤 이 순간 잠그기를 선택하세요. 하루를 잠그려면 달력에서 길게 누르세요. 잠긴 순간은 패턴을 그릴 때까지 덮여 있어요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Om een moment te vergrendelen, open het, tik op ••• en daarna op Vergrendel dit moment. Om een dag te vergrendelen, houd hem ingedrukt in de agenda. Vergrendelde momenten blijven bedekt tot je je patroon tekent."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aby zablokować moment, otwórz go, stuknij •••, a potem Zablokuj ten moment. Aby zablokować dzień, przytrzymaj go w kalendarzu. Zablokowane momenty pozostają zakryte, dopóki nie narysujesz wzoru."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para bloquear um momento, abra-o, toque em ••• e depois em Bloquear este momento. Para bloquear um dia, toque e segure no calendário. Momentos bloqueados ficam cobertos até você desenhar seu padrão."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Чтобы заблокировать момент, открой его, нажми •••, а затем «Заблокировать момент». Чтобы заблокировать день, коснись его в календаре и удерживай. Заблокированные моменты остаются закрытыми, пока ты не нарисуешь графический ключ."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "För att låsa ett ögonblick, öppna det, tryck på ••• och sedan på Lås detta ögonblick. För att låsa en dag, tryck och håll inne i kalendern. Låsta ögonblick förblir täckta tills du ritar ditt mönster."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir anı kilitlemek için onu aç, •••'e dokun ve sonra Bu anı kilitle'yi seç. Bir günü kilitlemek için takvimde ona basılı tut. Kilitli anlar desenini çizene kadar kapalı kalır."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Щоб заблокувати момент, відкрий його, натисни •••, а потім Заблокувати цей момент. Щоб заблокувати день, торкнися його в календарі та утримуй. Заблоковані моменти залишаються закритими, доки ти не намалюєш графічний ключ."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要锁定一个瞬间，请打开它，点击 •••，然后点击锁定这个瞬间。要锁定一天，请在日历中长按它。锁定的瞬间会一直盖住，直到你画出图案。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要鎖定一個瞬間，請開啟它，點按 •••，然後點按鎖定這個瞬間。要鎖定一天，請在行事曆中長按它。鎖定的瞬間會一直遮蓋住，直到你畫出圖形。"
+          }
+        }
+      }
+    },
     "To make older videos smaller, open Settings › Storage › Make videos smaller, choose the videos and the new size, then tap Make smaller. For one video, open it, tap ••• and Make smaller." : {
       "comment" : "Help topic: Make videos smaller (P3.5)",
       "localizations" : {
@@ -179982,6 +183270,143 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "要縮小較早的影片，請打開設定 › 儲存空間 › 縮小影片，選擇影片和新大小，然後點一下「縮小」。只縮小一部影片時，打開它，點一下 •••，再點一下「縮小」。"
+          }
+        }
+      }
+    },
+    "To open the vault, shake your iPhone anywhere in MimoDays and draw your pattern. It needs a pattern and Shake to open the vault in Settings › Privacy & App Lock." : {
+      "comment" : "Help. 'Shake to open the vault', 'Settings', 'Privacy & App Lock' are app labels",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لفتح الخزنة، هز iPhone في أي مكان في MimoDays وارسم نمطك. يحتاج إلى نمط وإلى هز لفتح الخزنة في الإعدادات › الخصوصية وقفل التطبيق."
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Каб адкрыць тайнік, патрасі iPhone у любым месцы MimoDays і правядзі графічны ключ. Для гэтага патрэбны графічны ключ і Патрасі, каб адкрыць тайнік у раздзеле Налады › Прыватнасць і блакіроўка."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um den Tresor zu öffnen, schüttle dein iPhone überall in MimoDays und zeichne dein Muster. Dafür brauchst du ein Muster und „Schütteln, um den Tresor zu öffnen“ in Einstellungen › Datenschutz & App-Sperre."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To open the vault, shake your iPhone anywhere in MimoDays and draw your pattern. It needs a pattern and Shake to open the vault in Settings › Privacy & App Lock."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para abrir la caja fuerte, agita tu iPhone en cualquier lugar de MimoDays y dibuja tu patrón. Necesita un patrón y Agita para abrir la caja fuerte en Ajustes › Privacidad y bloqueo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour ouvrir le coffre, secoue ton iPhone n’importe où dans MimoDays et dessine ton schéma. Il faut un schéma et Secoue pour ouvrir le coffre dans Réglages › Confidentialité et verrouillage."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "כדי לפתוח את הכספת, נער את iPhone בכל מקום ב-MimoDays וצייר את התבנית שלך. זה דורש תבנית וגם נער לפתיחת הכספת בהגדרות › פרטיות ונעילת האפליקציה."
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Պահոցը բացելու համար թափիր iPhone-ը MimoDays-ի ցանկացած տեղում և գծիր քո նախշը։ Դրա համար պետք է նախշ և Թափիր պահոցը բացելու համար Կարգավորումներ › Գաղտնիություն և հավելվածի կողպում։"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Per aprire la cassaforte, scuoti il tuo iPhone ovunque in MimoDays e disegna la tua sequenza. Serve una sequenza e Scuoti per aprire la cassaforte in Impostazioni › Privacy e Blocco app."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "金庫を開くには、MimoDays内のどこでもiPhoneを振ってからパターンを描いてください。パターンと「設定」›「プライバシーとアプリロック」の「振って金庫を開く」が必要です。"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "სეიფის გასახსნელად შეანჯღრიე iPhone MimoDays-ის ნებისმიერ ადგილას და დახატე შენი ნიმუში. ამისთვის საჭიროა ნიმუში და შეანჯღრიე სეიფის გასახსნელად პარამეტრები › კონფიდენციალურობა და აპის ჩაკეტვა-ში."
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сейфті ашу үшін iPhone-ды MimoDays-де кез келген жерде сілкілеп, үлгіңді сыз. Оған үлгі және Параметрлер › Құпиялылық және қолданба құлпы ішіндегі «Сейфті ашу үшін сілкіле» қажет."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "금고를 열려면 MimoDays 어디서든 iPhone을 흔들고 패턴을 그리세요. 패턴과 설정 › 개인정보 보호 및 앱 잠금의 흔들어서 금고 열기가 필요해요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Om de kluis te openen, schud je iPhone waar dan ook in MimoDays en teken je patroon. Daarvoor heb je een patroon nodig en Schud om de kluis te openen in Instellingen › Privacy en App-vergrendeling."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aby otworzyć sejf, potrząśnij iPhone gdziekolwiek w MimoDays i narysuj swój wzór. Potrzebny jest wzór oraz „Potrząśnij, aby otworzyć sejf” w Ustawienia › Prywatność i Blokada aplikacji."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para abrir o cofre, sacuda seu iPhone em qualquer lugar no MimoDays e desenhe seu padrão. Ele precisa de um padrão e de “Sacuda para abrir o cofre” em Ajustes › Privacidade e Bloqueio do app."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Чтобы открыть тайник, встряхни iPhone в любом месте MimoDays и нарисуй графический ключ. Для этого нужен графический ключ и «Встряхни, чтобы открыть тайник» в разделе Настройки › Конфиденциальность и блокировка."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "För att öppna kassaskåpet, skaka din iPhone var som helst i MimoDays och rita ditt mönster. Det kräver ett mönster och Skaka för att öppna kassaskåpet i Inställningar › Integritet och Applås."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kasayı açmak için iPhone'unu MimoDays'in herhangi bir yerinde salla ve desenini çiz. Bunun için bir desen ve Ayarlar › Gizlilik ve Uygulama Kilidi'nde Kasayı açmak için salla gerekir."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Щоб відкрити схованку, струсни iPhone у будь-якому місці MimoDays і намалюй графічний ключ. Для цього потрібен графічний ключ і Струси, щоб відкрити схованку в розділі Налаштування › Конфіденційність і блокування застосунку."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要打开保险箱，请在 MimoDays 的任何地方摇晃你的 iPhone，并画出你的图案。它需要图案，以及设置 › 隐私与应用锁中的摇一摇打开保险箱。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要開啟保險箱，請在 MimoDays 的任何地方搖晃你的 iPhone，並畫出你的圖形。它需要圖形，以及設定 › 隱私權與 App 鎖定中的搖一搖開啟保險箱。"
           }
         }
       }
@@ -186272,6 +189697,280 @@
         }
       }
     },
+    "Unlock this day" : {
+      "comment" : "calendar day's menu",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فتح قفل هذا اليوم"
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Разблакіраваць гэты дзень"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diesen Tag entsperren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlock this day"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desbloquear este día"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déverrouiller ce jour"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ביטול נעילת היום הזה"
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ապակողպել այս օրը"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sblocca questo giorno"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この日のロックを解除"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ამ დღის განბლოკვა"
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Бұл күннің құлпын ашу"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이날 잠금 해제"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ontgrendel deze dag"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odblokuj ten dzień"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desbloquear este dia"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Разблокировать день"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lås upp den här dagen"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu günün kilidini aç"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Розблокувати цей день"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "解锁这一天"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "解鎖這一天"
+          }
+        }
+      }
+    },
+    "Unlock this moment" : {
+      "comment" : "menu item on a locked moment's card",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فتح قفل هذه اللحظة"
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Разблакіраваць гэты момант"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diesen Moment entsperren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlock this moment"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desbloquear este momento"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déverrouiller ce moment"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ביטול נעילת הרגע הזה"
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ապակողպել այս պահը"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sblocca questo momento"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この瞬間のロックを解除"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ამ მომენტის განბლოკვა"
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Бұл сәттің құлпын ашу"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 순간 잠금 해제"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ontgrendel dit moment"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odblokuj ten moment"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desbloquear este momento"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Разблокировать момент"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lås upp detta ögonblick"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu anın kilidini aç"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Розблокувати цей момент"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "解锁这个瞬间"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "解鎖這個瞬間"
+          }
+        }
+      }
+    },
     "Unlock with" : {
       "comment" : "settings row/page title choosing how the app lock opens",
       "localizations" : {
@@ -186543,6 +190242,143 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "使用%@解鎖"
+          }
+        }
+      }
+    },
+    "Unlock with chooses what opens MimoDays: Face ID, the pattern, or Face ID and then the pattern." : {
+      "comment" : "Help. 'Unlock with' is a settings row label (use the app's translation)",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«الفتح باستخدام» يحدد ما يفتح MimoDays: Face ID أو النمط أو Face ID ثم النمط."
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Разблакаваць з дапамогай» вызначае, што адкрывае MimoDays: Face ID, графічны ключ або Face ID, а потым графічны ключ."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Entsperren mit“ legt fest, was MimoDays öffnet: Face ID, dein Muster oder zuerst Face ID und dann dein Muster."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlock with chooses what opens MimoDays: Face ID, the pattern, or Face ID and then the pattern."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Desbloquear con» elige qué abre MimoDays: Face ID, tu patrón o Face ID y después tu patrón."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« Déverrouiller avec » choisit ce qui ouvre MimoDays : Face ID, ton schéma, ou Face ID puis ton schéma."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«פתיחה באמצעות» קובע מה פותח את MimoDays: Face ID, התבנית, או Face ID ואז התבנית."
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Բացել հետևյալով»-ը որոշում է, թե ինչով կբացվի MimoDays-ը՝ Face ID-ով, նախշով կամ նախ Face ID-ով, հետո նախշով։"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Sblocca con» sceglie cosa apre MimoDays: Face ID, la tua sequenza, o Face ID e poi la tua sequenza."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「ロック解除の方法」では、MimoDaysを開く方法としてFace ID、パターン、またはFace IDの後にパターンを選べます。"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«განბლოკვა შემდეგი მეთოდით» განსაზღვრავს, რითი გაიხსნება MimoDays: Face ID-ით, ნიმუშით, თუ ჯერ Face ID-ით, მერე ნიმუშით."
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Құлыпты ашу тәсілі MimoDays-ті не ашатынын таңдайды: Face ID, үлгі немесе алдымен Face ID, содан кейін үлгі."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "잠금 해제 방법은 MimoDays를 열 때 Face ID, 패턴, 아니면 Face ID 후 패턴 중 무엇을 쓸지 정합니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Ontgrendelen met“ bepaalt wat MimoDays opent: Face ID, je patroon, of eerst Face ID en dan je patroon."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Odblokowanie za pomocą” określa, co otwiera MimoDays: Face ID, wzór, albo najpierw Face ID, a potem wzór."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Desbloquear com” escolhe o que abre o MimoDays: Face ID, seu padrão ou Face ID e depois seu padrão."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Открывать через» определяет, что открывает MimoDays: Face ID, графический ключ или сначала Face ID, а затем графический ключ."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Lås upp med“ väljer vad som öppnar MimoDays: Face ID, mönstret, eller först Face ID och sedan mönstret."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Şununla aç”, MimoDays'i neyin açacağını seçer: Face ID, desen ya da önce Face ID, sonra desen."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Розблокування за допомогою» визначає, що відкриває MimoDays: Face ID, графічний ключ або спочатку Face ID, а потім графічний ключ."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "解锁方式决定打开 MimoDays 的方式：Face ID、图案，或先 Face ID 后图案。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "解鎖方式決定開啟 MimoDays 的方式：Face ID、圖形，或先 Face ID 後圖形。"
           }
         }
       }
@@ -189683,6 +193519,143 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "保險箱"
+          }
+        }
+      }
+    },
+    "Vault moments show nowhere else: not in Today, Memories, the calendar, search, widgets, movies or the counts. Backups keep them." : {
+      "comment" : "Help. Today, Memories are tab names",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لحظات الخزنة لا تظهر في أي مكان آخر: لا في اليوم، ولا الذكريات، ولا التقويم، ولا البحث، ولا الأدوات، ولا الأفلام، ولا الأعداد. وتحتفظ بها النسخ الاحتياطية."
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Моманты тайніка нідзе больш не паказваюцца: ні ў «Сёння», ні ва «Успаміны», ні ў календары, ні ў пошуку, ні ў аджэтах, ні ў фільмах, ні ў лічбах. Рэзервовыя копіі іх захоўваюць."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Momente im Tresor erscheinen sonst nirgends: nicht in Heute, Erinnerungen, Kalender, Suche, Widgets, Filmen oder Zählern. Backups behalten sie."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vault moments show nowhere else: not in Today, Memories, the calendar, search, widgets, movies or the counts. Backups keep them."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los momentos de la caja fuerte no aparecen en ningún otro lado: ni en Hoy, Recuerdos, el calendario, la búsqueda, los widgets, las películas o los conteos. Las copias de seguridad los conservan."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les moments du coffre n’apparaissent nulle part ailleurs : ni dans Aujourd’hui, Souvenirs, le calendrier, la recherche, les widgets, les films ni les compteurs. Les sauvegardes les conservent."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "רגעים בכספת לא מופיעים בשום מקום אחר: לא בהיום, לא בזיכרונות, לא בלוח השנה, לא בחיפוש, לא בווידג'טים, לא בסרטים ולא בספירות. הגיבויים שומרים עליהם."
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Պահոցի պահերը ոչ մի տեղ այլ չեն երևում. ոչ «Այսօր»-ում, ոչ «Հիշողություններ»-ում, ոչ օրացույցում, որոնման, վիջեթների, ֆիլմերի կամ հաշվարկների մեջ։ Պահուստային պատճենները դրանք պահպանում են։"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I momenti della cassaforte non compaiono da nessun'altra parte: né in Oggi, Ricordi, calendario, ricerca, widget, film o conteggi. I backup li conservano."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "金庫の瞬間はほかのどこにも表示されません。今日、思い出、カレンダー、検索、ウィジェット、映画、件数には一切表示されません。バックアップには保持されます。"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "სეიფის მომენტები სხვაგან არსად ჩანს: არც «დღეს»-ში, არც «მოგონებები»-ში, არც კალენდარში, ძიებაში, ვიჯეტებში, ფილმებში თუ მთვლელებში. სარეზერვო ასლები მათ ინახავს."
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сейф сәттері басқа еш жерде көрінбейді: «Бүгін», «Естеліктер», күнтізбе, іздеу, виджеттер, фильмдер немесе есептегіштерде жоқ. Резервтік көшірмелер оларды сақтайды."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "금고의 순간은 다른 어디에도 나타나지 않아요. 오늘, 추억, 달력, 검색, 위젯, 영화, 개수 어디에도요. 백업에는 보관돼요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Momenten in de kluis verschijnen nergens anders: niet in Vandaag, Herinneringen, de agenda, zoeken, widgets, films of aantallen. Back-ups bewaren ze."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Momenty z sejfu nie pojawiają się nigdzie indziej: ani w „Dziś”, ani we „Wspomnienia”, ani w kalendarzu, wyszukiwaniu, widgetach, filmach czy licznikach. Kopie zapasowe je przechowują."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Momentos do cofre não aparecem em nenhum outro lugar: nem em Hoje, Memórias, calendário, busca, widgets, filmes ou contagens. Backups os mantêm."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Моменты из тайника больше нигде не видны: ни в «Сегодня», ни в «Воспоминаниях», ни в календаре, поиске, виджетах, фильмах и счётчиках. Резервные копии их сохраняют."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ögonblick i kassaskåpet visas ingen annanstans: inte i Idag, Minnen, kalendern, sökningen, widgetar, filmer eller antal. Säkerhetskopior bevarar dem."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kasa anları başka hiçbir yerde görünmez: Bugün'de, Anılar'da, takvimde, aramada, widget'larda, filmlerde ya da sayılarda değil. Yedeklemeler onları korur."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Моменти схованки більше ніде не відображаються: ні в «Сьогодні», ні в «Спогади», ні в календарі, ні в пошуку, ні у віджетах, ні у фільмах, ні в лічильниках. Резервні копії їх зберігають."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保险箱中的瞬间不会出现在其他任何地方：今天、回忆、日历、搜索、小组件、影片或计数中都不会。备份会保留它们。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保險箱中的瞬間不會出現在其他任何地方：今天、回憶、行事曆、搜尋、小工具、影片或計數中都不會。備份會保留它們。"
           }
         }
       }

@@ -170,7 +170,7 @@ final class NewMovieModel {
             let all = try library.context.fetch(FetchDescriptor<MomentCollection>(sortBy: [SortDescriptor(\.sortOrder)]))
             collections = all.map { collection in
                 // Each moment once, as the wizard takes them.
-                Choice(id: collection.id, title: collection.title, count: Set(visibility.visible(collection.orderedMoments.filter { $0.deletedAt == nil }).map(\.id)).count)
+                Choice(id: collection.id, title: collection.title, count: Set(visibility.visible(collection.orderedMoments.filter { $0.deletedAt == nil && !$0.isInVault }).map(\.id)).count)
             }
         } catch {
             logger.error("Reading collections failed: \(error.localizedDescription, privacy: .public)")
@@ -200,11 +200,9 @@ final class NewMovieModel {
         oneSecondDays = days
         let ids = days.flatMap(\.choices)
         let moments = try library.context.fetch(FetchDescriptor<Moment>(predicate: #Predicate { ids.contains($0.id) }))
+        let locks = MomentLocks(context: library.context)
         items = moments.sorted { $0.capturedAt < $1.capturedAt }.map {
-            MemoryItem(
-                id: $0.id, localDay: $0.localDay, capturedAt: $0.capturedAt, timeZoneID: $0.timeZoneID,
-                mediaType: $0.mediaType, origin: $0.origin, isFavorite: $0.isFavorite, paperFace: $0.paperFace
-            )
+            MemoryItem($0, locks: locks)
         }
     }
 
@@ -234,11 +232,9 @@ final class NewMovieModel {
             let ids = candidates.map(\.id)
             let moments = try library.context.fetch(FetchDescriptor<Moment>(predicate: #Predicate { ids.contains($0.id) }))
             let order = Dictionary(ids.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
+            let locks = MomentLocks(context: library.context)
             items = moments.sorted { (order[$0.id] ?? 0) < (order[$1.id] ?? 0) }.map {
-                MemoryItem(
-                    id: $0.id, localDay: $0.localDay, capturedAt: $0.capturedAt, timeZoneID: $0.timeZoneID,
-                    mediaType: $0.mediaType, origin: $0.origin, isFavorite: $0.isFavorite, paperFace: $0.paperFace
-                )
+                MemoryItem($0, locks: locks)
             }
         } catch {
             logger.error("Reading the movie's moments failed: \(error.localizedDescription, privacy: .public)")
@@ -274,7 +270,7 @@ final class NewMovieModel {
     private static func candidates(_ moments: [Moment]) -> [MovieSelection.Candidate] {
         // Once each: a collection restored by an older build can list a moment twice.
         var seen = Set<UUID>()
-        return moments.filter { $0.deletedAt == nil && seen.insert($0.id).inserted }
+        return moments.filter { $0.deletedAt == nil && !$0.isInVault && seen.insert($0.id).inserted }
             .sorted { $0.capturedAt < $1.capturedAt }
             .map { moment in
                 MovieSelection.Candidate(

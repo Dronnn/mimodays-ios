@@ -201,13 +201,11 @@ struct AddMomentsSheet: View {
     }
 
     private func fetch() {
-        var descriptor = FetchDescriptor<Moment>(predicate: #Predicate { $0.deletedAt == nil }, sortBy: [SortDescriptor(\.capturedAt, order: .reverse)])
-        descriptor.propertiesToFetch = [\.id, \.localDay, \.capturedAt, \.timeZoneID, \.mediaTypeRaw, \.originRaw, \.isFavorite]
+        var descriptor = FetchDescriptor<Moment>(predicate: #Predicate { $0.deletedAt == nil && !$0.isInVault }, sortBy: [SortDescriptor(\.capturedAt, order: .reverse)])
+        descriptor.propertiesToFetch = [\.id, \.localDay, \.capturedAt, \.timeZoneID, \.mediaTypeRaw, \.originRaw, \.isFavorite, \.isLocked]
+        let locks = MomentLocks(context: library.context)
         items = ((try? library.context.fetch(descriptor)) ?? []).filter { !excluded.contains($0.id) }.map {
-            MemoryItem(
-                id: $0.id, localDay: $0.localDay, capturedAt: $0.capturedAt, timeZoneID: $0.timeZoneID,
-                mediaType: $0.mediaType, origin: $0.origin, isFavorite: $0.isFavorite, paperFace: $0.paperFace
-            )
+            MemoryItem($0, locks: locks)
         }
     }
 

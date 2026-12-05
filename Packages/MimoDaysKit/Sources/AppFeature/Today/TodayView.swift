@@ -15,6 +15,7 @@ struct TodayView: View {
     @State private var width: CGFloat = 0
     @State private var height: CGFloat = 0
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.locksOpen) private var locksOpen
     @Environment(\.layoutDirection) private var readingDirection
     @Environment(\.typefaces) private var typefaces
     @Environment(\.openURL) private var openURL
@@ -340,7 +341,15 @@ struct TodayView: View {
 
     @ViewBuilder
     private var hero: some View {
-        if let latest = model.latest {
+        if let latest = model.latest, latest.isLocked, !locksOpen {
+            // N27 PL07: the latest moment is locked: its cover, its time.
+            MomentTileLink(MemoriesRoute.moment(pager(from: latest.id))) {
+                MomentHero(photo: .view(AnyView(LockedCover(discSize: 72))), selfie: nil, caption: model.timeText(latest.captured), isPaper: true)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("Locked moment", bundle: .module))
+            .accessibilityIdentifier("today.hero")
+        } else if let latest = model.latest {
             MomentTileLink(MemoriesRoute.moment(pager(from: latest.id))) {
                 MomentHero(
                     photo: heroPicture(latest),
@@ -459,7 +468,8 @@ struct TodayView: View {
                         StripTile(
                             image: model.image(moment.thumbnailPath, TodayModel.tilePixels), style: style,
                             id: moment.id, isVideo: moment.mediaType == .video,
-                            paper: moment.mediaType == .text ? .some(moment.excerpt) : nil, paperFace: moment.paperFace
+                            paper: moment.mediaType == .text ? .some(moment.excerpt) : nil, paperFace: moment.paperFace,
+                            isCovered: moment.isLocked && !locksOpen
                         )
                     }
                     .buttonStyle(.plain)
@@ -484,14 +494,16 @@ struct TodayView: View {
                     Color(hex: 0xC9B8AA)
                         .aspectRatio(1, contentMode: .fit)
                         .overlay {
-                            if moment.mediaType == .text {
+                            if moment.isLocked, !locksOpen {
+                                LockedCover(discSize: 34)
+                            } else if moment.mediaType == .text {
                                 PaperTileFace(excerpt: moment.excerpt.map { String($0.prefix(TextMoment.tileExcerptLimit)) }, face: moment.paperFace)
                             } else if let image {
                                 Image(uiImage: image).filling()
                             }
                         }
                         // The hero already plays this one: one slot, one player (rev-app 20).
-                        .tileMotion(moment.id, isVideo: moment.mediaType == .video, still: image, plays: moment.id != heroPlaying)
+                        .tileMotion(moment.id, isVideo: moment.mediaType == .video && !(moment.isLocked && !locksOpen), still: image, plays: moment.id != heroPlaying)
                         .clipShape(StripTile.shape(moment.captured.instant))
                         .background(StripTile.shadow(StripTile.shape(moment.captured.instant)))
                 }

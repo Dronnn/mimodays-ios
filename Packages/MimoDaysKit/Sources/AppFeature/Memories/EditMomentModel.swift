@@ -27,6 +27,8 @@ final class EditMomentModel: Identifiable, PlaceChoosing {
 
     let id: UUID
     let library: MediaLibrary
+    /// N27: a vault moment is deleted from its card only (for good, with its own question).
+    let isInVault: Bool
     let captured: CaptureTime
     let mediaType: MediaType
     /// What it has as saved, for the delete sheet (M15).
@@ -81,6 +83,7 @@ final class EditMomentModel: Identifiable, PlaceChoosing {
         guard let moment = try? library.context.fetch(descriptor).first, moment.deletedAt == nil else { return nil }
         self.id = id
         self.library = library
+        isInVault = moment.isInVault
         voiceServices = voice
         self.places = places
         captured = MomentSummary(moment).captured

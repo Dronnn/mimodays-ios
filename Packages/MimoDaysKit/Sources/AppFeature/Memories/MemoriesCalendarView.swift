@@ -8,6 +8,8 @@ struct MemoriesCalendarView: View {
     @Bindable var model: MemoriesModel
     @Environment(\.calendar) private var calendar
     @Environment(\.locale) private var locale
+    @Environment(\.locksOpen) private var locksOpen
+    @Environment(PatternLock.self) private var pattern: PatternLock?
     /// P8.5: the empty day Find moments in Photos is open for.
     @State private var photosDay: Int?
 
@@ -98,7 +100,10 @@ struct MemoriesCalendarView: View {
             if let cover {
                 Color(hex: 0xC9B8AA)
                     .overlay {
-                        if cover.mediaType == .text {
+                        // N27 PL09: a locked day's cover keeps only its number.
+                        if cover.isLocked, !locksOpen {
+                            LockedCover(discSize: 20)
+                        } else if cover.mediaType == .text {
                             PaperTileFace(face: cover.paperFace, glyphSize: 12)
                         } else if let image = model.images[cover.id] {
                             Image(uiImage: image).filling()
@@ -144,6 +149,25 @@ struct MemoriesCalendarView: View {
         }
         .buttonStyle(.plain)
         .disabled(isFuture)
+        .contextMenu {
+            // N27 PL09: with a pattern, a day with moments locks as a whole, the ones added later too.
+            if pattern?.isSet == true, !items.isEmpty, !isFuture {
+                if model.isDayLocked(key) {
+                    if locksOpen {
+                        Button { model.setDayLocked(false, key) } label: {
+                            Label { Text("Unlock this day", bundle: .module, comment: "N27 PL09: calendar day's menu") } icon: { Icon.glyphLock.image }
+                        }
+                    }
+                } else {
+                    Button { model.setDayLocked(true, key) } label: {
+                        Label { Text("Lock this day", bundle: .module, comment: "N27 PL09: calendar day's menu; locks every moment of the day, the ones added later too") } icon: { Icon.glyphLock.image }
+                    }
+                }
+                Button { model.moveToVault(Set(items.map(\.id))) } label: {
+                    Label { Text("Move the day to the vault", bundle: .module, comment: "N27 PL09: calendar day's menu") } icon: { VaultGlyph.image }
+                }
+            }
+        }
         .environment(\.layoutDirection, .leftToRight)
         .accessibilityLabel(Text("Calendar day: \(Text(MemoriesView.dayDate(key), format: Date.FormatStyle(timeZone: .gmt).weekday(.wide).month(.wide).day())) · \(count(items.count))", bundle: .module))
         // P4.2: Voice Control by the number shown, or the date.

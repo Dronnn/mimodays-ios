@@ -193,7 +193,7 @@ struct MovieStore {
 
     /// The clips a movie is made of: in order, without moments deleted since (they're skipped, never padded).
     static func liveClips(of project: MovieProject) -> [MovieClip] {
-        project.orderedClips.filter { $0.moment.map { $0.deletedAt == nil } ?? false }
+        project.orderedClips.filter { $0.moment.map { $0.deletedAt == nil && !$0.isInVault } ?? false }
     }
 
     static func project(_ id: UUID, in context: ModelContext) -> MovieProject? {
@@ -206,7 +206,7 @@ struct MovieStore {
 
     private func moments(_ ids: [UUID]) throws -> [UUID: Moment] {
         let list = Array(Set(ids))
-        let found = try context.fetch(FetchDescriptor<Moment>(predicate: #Predicate { list.contains($0.id) && $0.deletedAt == nil }))
+        let found = try context.fetch(FetchDescriptor<Moment>(predicate: #Predicate { list.contains($0.id) && $0.deletedAt == nil && !$0.isInVault }))
         return Dictionary(found.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
     }
 

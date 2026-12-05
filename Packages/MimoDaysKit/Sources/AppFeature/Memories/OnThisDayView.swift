@@ -48,7 +48,7 @@ final class OnThisDayModel {
         let year = today / 10_000
         let keys = (1...100).map { (year - $0) * 10_000 + monthDay }
         let descriptor = FetchDescriptor<Moment>(
-            predicate: #Predicate { $0.deletedAt == nil && keys.contains($0.localDay) },
+            predicate: #Predicate { $0.deletedAt == nil && !$0.isInVault && keys.contains($0.localDay) },
             sortBy: [SortDescriptor(\.localDay, order: .reverse), SortDescriptor(\.capturedAt)]
         )
         do {

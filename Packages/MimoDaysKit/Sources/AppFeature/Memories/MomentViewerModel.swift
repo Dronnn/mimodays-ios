@@ -32,6 +32,8 @@ struct MomentPager: Hashable {
         case day
         case today
         case mosaic
+        /// N27 PL11.
+        case vault
         case onThisDay
         case favorites
         case search
@@ -97,6 +99,11 @@ struct ViewerMoment: Equatable, Identifiable {
     /// P8.3: hidden from memories on its own, and hidden because its whole day is.
     var isHidden: Bool
     var isHiddenWithDay = false
+    /// N27: in the vault.
+    var isInVault = false
+    /// N27: locked on its own, and locked because its whole day is.
+    var isLocked = false
+    var isLockedWithDay = false
     var mainPath: String?
     var selfiePath: String?
     /// The decoded pictures the card shows.
@@ -139,6 +146,8 @@ struct ViewerMoment: Equatable, Identifiable {
         note = moment.note.flatMap { $0.isEmpty ? nil : $0 }
         isFavorite = moment.isFavorite
         isHidden = moment.isHiddenFromMemories
+        isLocked = moment.isLocked
+        isInVault = moment.isInVault
         mainPath = summary.mainPath
         selfiePath = summary.selfiePath
         composedPath = moment.media.first { $0.role == .composedPreview }?.relativePath
@@ -231,6 +240,7 @@ final class MomentViewerModel {
         }
         var viewed = ViewerMoment(moment)
         viewed.isHiddenWithDay = MemoryVisibility(context: library.context).isDayHidden(moment.localDay)
+        viewed.isLockedWithDay = MomentLocks(context: library.context).isDayLocked(moment.localDay)
         viewed.thenNowRepeats = ThenNow.comparison(for: moment, in: library.context)?.repeats.count ?? 0
         moments[id] = viewed
         // rev-library: decoded pictures stay for the pages around the one on screen only; a page further away
@@ -294,6 +304,29 @@ final class MomentViewerModel {
         }
     }
 
+    /// N27 PL06: Move to the vault, or out of it. True when it was saved.
+    func moveToVault(_ intoVault: Bool, _ id: UUID) -> Bool {
+        do {
+            try MomentVault.move([id], intoVault: intoVault, in: library.context)
+            moments[id]?.isInVault = intoVault
+            return true
+        } catch {
+            logger.error("Moving to the vault failed: \(error.localizedDescription, privacy: .public)")
+            return false
+        }
+    }
+
+    /// N27 PL06: Lock this moment, or Unlock this moment.
+    func setLocked(_ locked: Bool, _ id: UUID) {
+        guard let moment = fetch(id) else { return }
+        do {
+            try MomentLocks.setLocked(locked, moment, in: library.context)
+            moments[id]?.isLocked = locked
+        } catch {
+            logger.error("Locking the moment failed: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
     /// After the alert's own dismissal, which clears the failure: a second one brings a fresh alert.
     func retryVisibility() {
         guard let failed = failedVisibility else { return }
@@ -313,7 +346,12 @@ final class MomentViewerModel {
     func delete(_ id: UUID) {
         stopVoice()
         do {
-            try deletionStore.moveToRecentlyDeleted([id])
+            // N27: a vault moment is gone for good; Recently deleted would show it outside the vault.
+            if moments[id]?.isInVault == true {
+                try MomentVault.deleteForever([id], in: library.context, store: library.store)
+            } else {
+                try deletionStore.moveToRecentlyDeleted([id])
+            }
         } catch {
             logger.error("Deleting the moment failed: \(error.localizedDescription, privacy: .public)")
             return

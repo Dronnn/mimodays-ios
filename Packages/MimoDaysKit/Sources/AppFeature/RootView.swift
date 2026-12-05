@@ -37,6 +37,10 @@ public struct RootView: View {
     @State private var memories: MemoriesModel
     /// Memories' Mosaic (N28): its own tiles, the main picture and the selfie apart.
     @State private var mosaic: MemoriesModel
+    /// N27 PL11: the vault's own Mosaic.
+    @State private var vault: MemoriesModel
+    /// N27: the vault's window, while it's up.
+    @State private var vaultStage: VaultStage?
     /// U40: Mosaic pieces grow into their Memory Card; the stack's destinations need it too.
     @Namespace private var mosaicZoom
     /// C12 toast after a save.
@@ -102,6 +106,12 @@ public struct RootView: View {
         )
         mosaic.newestFirst = memoriesPreferences.value.newestFirst
         _mosaic = State(initialValue: mosaic)
+        let vault = MemoriesModel(
+            context: dependencies.modelContainer.mainContext, store: dependencies.momentSaver.store, thumbnails: dependencies.thumbnails,
+            separatesWindow: true
+        )
+        vault.showsVault = true
+        _vault = State(initialValue: vault)
         let flow = Self.onboardingFlow(context: dependencies.modelContainer.mainContext, permissions: dependencies.permissions, surprises: surprises, celebrations: dependencies.celebrations)
         let showsOnboarding = !dependencies.skipsOnboarding && !flow.isCompleted
         _onboarding = State(initialValue: showsOnboarding ? flow : nil)
@@ -111,6 +121,49 @@ public struct RootView: View {
         // A new install (or an onboarding not finished before the update) meets the new pages instead.
         if showsOnboarding { whatsNew.markSeen() }
         _showsWhatsNew = State(initialValue: !showsOnboarding && whatsNew.value.isDue)
+    }
+
+    /// Everything a screen may read, for the app's window and the vault's.
+    private var appEnvironment: AppEnvironment {
+        AppEnvironment(apply: { [self] content in AnyView(applyEnvironment(content)) })
+    }
+
+    private func applyEnvironment(_ content: some View) -> some View {
+        content
+            .environment(\.statusBarOnTop, statusBarOnTop)
+            .environment(router)
+            .environment(\.permissions, permissions)
+            .environment(\.camera, camera)
+            .environment(\.momentSaver, momentSaver)
+            .environment(memoriesPreferences)
+            .environment(moviePreferences)
+            .environment(movieExports)
+            .environment(shrinks)
+            .environment(privacyPreferences)
+            .environment(appearancePreferences)
+            .environment(appLock)
+            .environment(appLock.pattern)
+            .environment(appLock.session)
+            // Without a pattern (a backup restored on a new iPhone) nothing could open them: open.
+        .environment(\.locksOpen, appLock.session.isOpen || appLock.pattern?.isSet != true)
+            .environment(\.appEraser, eraser)
+            .environment(\.tipStore, tipStore)
+            .environment(\.celebrations, celebrations)
+            .environment(\.didEraseEverything, startOver)
+            .environment(\.replayOnboarding, replayOnboarding)
+            .environment(\.mediaLibrary, memories.library)
+    }
+
+    /// N27: what the vault's window shows.
+    private var vaultContent: AnyView {
+        guard let stage = vaultStage, let pattern = appLock.pattern else { return AnyView(EmptyView()) }
+        let thisYear = Calendar.current.component(.year, from: Date())
+        return AnyView(
+            applyEnvironment(
+                VaultRoot(stage: stage, pattern: pattern, model: vault, thisYear: thisYear, opened: { vaultStage = .open }, close: { vaultStage = nil })
+            )
+            .appLanguage()
+        )
     }
 
     public var body: some View {
@@ -132,25 +185,9 @@ public struct RootView: View {
             }
         }
         .onGeometryChange(for: Bool.self, of: { $0.safeAreaInsets.top > 0 }) { statusBarOnTop = $0 }
-        .environment(\.statusBarOnTop, statusBarOnTop)
-        .environment(router)
-        .environment(\.permissions, permissions)
-        .environment(\.camera, camera)
-        .environment(\.momentSaver, momentSaver)
-        .environment(memoriesPreferences)
-        .environment(moviePreferences)
-        .environment(movieExports)
-        .environment(shrinks)
-        .environment(privacyPreferences)
-        .environment(appearancePreferences)
-        .environment(appLock)
-        .environment(appLock.pattern)
-        .environment(\.appEraser, eraser)
-        .environment(\.tipStore, tipStore)
-        .environment(\.celebrations, celebrations)
-        .environment(\.didEraseEverything, startOver)
-        .environment(\.replayOnboarding, replayOnboarding)
-        .environment(\.mediaLibrary, memories.library)
+        .modifier(appEnvironment)
+        // N27 PL10/PL11: the vault in its own window over everything, sheets too, under the lock screen.
+        .background(VaultWindow(isShown: vaultStage != nil, content: vaultContent))
         // S05: the lock screen sits in its own window, over sheets too.
         .background(AppLockWindow(lock: appLock, isLocked: appLock.isLocked || appLock.isCovered))
         // The language chosen in Settings › Appearance, at once, for every screen and sheet.
@@ -187,6 +224,9 @@ public struct RootView: View {
             Task { await surprises.languageChanged() }
             publishWidgets()
         }
+        // N27 PL10: a shake anywhere opens the vault; shake-to-undo makes way for it.
+        .onReceive(NotificationCenter.default.publisher(for: .mimoDaysShake)) { _ in openVault() }
+        .onChange(of: shakeOpensVault, initial: true) { _, opens in UIApplication.shared.applicationSupportsShakeToEdit = !opens }
         // P8.2: App Lock and Show photos in widgets reach the widgets at once.
         .onChange(of: privacyPreferences.value.appLock) { publishWidgets() }
         .onChange(of: privacyPreferences.value.widgetPhotos) { publishWidgets() }
@@ -207,6 +247,8 @@ public struct RootView: View {
         .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .background {
                 appLock.didEnterBackground()
+                // N27: the vault locks when MimoDays leaves.
+                vaultStage = nil
                 // rev-app 10: iOS may wake the app to plan surprises ahead while it isn't opened.
                 SurpriseBackgroundRefresh.schedule()
                 // What changed while open (new, deleted, hidden moments) reaches the widgets.
@@ -435,9 +477,31 @@ public struct RootView: View {
         }
     }
 
+    /// N27: there's a vault to open by shaking.
+    private var shakeOpensVault: Bool {
+        privacyPreferences.value.shakeOpensVault && appLock.pattern?.isSet == true
+    }
+
+    /// N27 PL10a/b: "Face ID, then pattern" asks Face ID over the blur first; otherwise the pad at once.
+    private func openVault() {
+        guard shakeOpensVault, onboarding == nil, vaultStage == nil, !appLock.isLocked, !appLock.isCovered else { return }
+        guard appLock.unlockWith == .faceIDThenPattern else {
+            vaultStage = .pattern
+            return
+        }
+        vaultStage = .faceID
+        Task {
+            let reason = String(appLocalized: "Open the vault", bundle: .module, comment: "Why Face ID is asked for: to open the vault (N27)")
+            let confirmed = await appLock.confirm(reason)
+            // Closed meanwhile (MimoDays went to the background): stays closed.
+            guard vaultStage == .faceID else { return }
+            vaultStage = confirmed ? .pattern : nil
+        }
+    }
+
     private func isShowable(_ id: UUID) -> Bool {
         let context = memories.library.context
-        guard let moment = try? context.fetch(FetchDescriptor<Moment>(predicate: #Predicate { $0.id == id && $0.deletedAt == nil })).first
+        guard let moment = try? context.fetch(FetchDescriptor<Moment>(predicate: #Predicate { $0.id == id && $0.deletedAt == nil && !$0.isInVault })).first
         else { return false }
         return !MemoryVisibility(context: context).isHidden(moment)
     }

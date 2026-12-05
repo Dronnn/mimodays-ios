@@ -138,7 +138,7 @@ final class SearchModel {
     /// Every moment, newest first, with its words and collections. Flat reads instead of a fault per moment.
     func refresh() {
         var descriptor = FetchDescriptor<Moment>(
-            predicate: #Predicate { $0.deletedAt == nil },
+            predicate: #Predicate { $0.deletedAt == nil && !$0.isInVault },
             sortBy: [SortDescriptor(\.capturedAt, order: .reverse)]
         )
         descriptor.propertiesToFetch = [
@@ -162,12 +162,10 @@ final class SearchModel {
             for voice in try library.context.fetch(FetchDescriptor<MomentVoiceNote>()) {
                 if let id = voice.moment?.id { voices[id] = voice.transcript ?? "" }
             }
+            let locks = MomentLocks(context: library.context)
             entries = moments.map { moment in
                 SearchEntry(
-                    item: MemoryItem(
-                        id: moment.id, localDay: moment.localDay, capturedAt: moment.capturedAt, timeZoneID: moment.timeZoneID,
-                        mediaType: moment.mediaType, origin: moment.origin, isFavorite: moment.isFavorite, paperFace: moment.paperFace
-                    ),
+                    item: MemoryItem(moment, locks: locks),
                     caption: moment.title, note: moment.note,
                     transcript: voices[moment.id].flatMap { $0.isEmpty ? nil : $0 },
                     place: places[moment.id], hasVoiceNote: voices[moment.id] != nil,

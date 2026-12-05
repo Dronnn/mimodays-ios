@@ -49,14 +49,14 @@ final class DayModel {
     func refresh() async {
         let day = day
         let descriptor = FetchDescriptor<Moment>(
-            predicate: #Predicate { $0.deletedAt == nil && $0.localDay == day },
+            predicate: #Predicate { $0.deletedAt == nil && !$0.isInVault && $0.localDay == day },
             sortBy: [SortDescriptor(\.capturedAt)]
         )
         let visibility = MemoryVisibility(context: context)
         isHidden = visibility.isDayHidden(day)
         do {
             let fetched = try context.fetch(descriptor)
-            moments = fetched.map(MomentSummary.init)
+            moments = fetched.map { MomentSummary($0, locks: visibility.locks) }
             movieMoments = visibility.visible(fetched).count
         } catch {
             logger.error("Reading the day failed: \(error.localizedDescription, privacy: .public)")
@@ -129,6 +129,7 @@ struct DayView: View {
     /// The title leaves the year out within this one.
     let thisYear: Int
     @Environment(AppRouter.self) private var router: AppRouter?
+    @Environment(\.locksOpen) private var locksOpen
     /// BB04: "Hide this day from memories?".
     @State private var confirmsHiding = false
 
@@ -249,14 +250,22 @@ struct DayView: View {
 
     private func card(_ moment: MomentSummary) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            picture(moment)
-                .padding(.horizontal, 16)
+            if moment.isLocked, !locksOpen {
+                // N27 PL07: its cover and its time, nothing more.
+                LockedCover(discSize: 56)
+                    .aspectRatio(370 / 250, contentMode: .fit)
+                    .clipShape(DayCardBlob())
+                    .padding(.horizontal, 16)
+            } else {
+                picture(moment)
+                    .padding(.horizontal, 16)
+            }
             OriginLabel(origin: moment.origin, time: time(moment.captured))
                 .textStyle(.dayTime)
                 .foregroundStyle(ColorToken.textSecondary.color)
                 .padding(.horizontal, 18)
                 .padding(.top, 8)
-            if let title = moment.title {
+            if let title = moment.title, !moment.isLocked || locksOpen {
                 Text(title)
                     .textStyle(.dayCaption)
                     .foregroundStyle(ColorToken.textPrimary.color)

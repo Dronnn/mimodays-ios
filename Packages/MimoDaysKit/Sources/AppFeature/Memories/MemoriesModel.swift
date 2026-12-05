@@ -19,8 +19,20 @@ struct MemoryItem: Equatable, Identifiable {
     var isFavorite: Bool
     /// P3c: a mood alone shows its face where the words would be.
     var paperFace: PaperFace? = nil
+    /// N27: locked on its own or with its day; shown as a cover until the pattern is drawn.
+    var isLocked = false
 
     var captured: CaptureTime { CaptureTime(instant: capturedAt, timeZoneID: timeZoneID) }
+}
+
+extension MemoryItem {
+    init(_ moment: Moment, locks: MomentLocks) {
+        self.init(
+            id: moment.id, localDay: moment.localDay, capturedAt: moment.capturedAt, timeZoneID: moment.timeZoneID,
+            mediaType: moment.mediaType, origin: moment.origin, isFavorite: moment.isFavorite, paperFace: moment.paperFace,
+            isLocked: locks.isLocked(moment)
+        )
+    }
 }
 
 /// What a tile shows beyond the item, read when the tile first appears.
@@ -82,6 +94,8 @@ final class MemoriesModel {
     var mode = MemoriesMode.timeline
     /// S09 "Newest first"; off shows the oldest month and day at the top.
     var newestFirst = true
+    /// N27 PL11: the vault's moments, and only them.
+    var showsVault = false
     var scale = CalendarScale.month
     /// The month (yyyymm) or, at year scale, the year the calendar shows.
     private(set) var shownMonth: Int
@@ -172,6 +186,24 @@ final class MemoriesModel {
         }
     }
 
+    /// N27: some of them are locked (their own lock or their day's).
+    func hasLocked(_ ids: Set<UUID>) -> Bool {
+        days.values.contains { $0.contains { ids.contains($0.id) && $0.isLocked } }
+    }
+
+    /// N27: into the vault (from a selection or a day), or out of it. False when it couldn't be saved.
+    @discardableResult
+    func moveToVault(_ ids: Set<UUID>, _ intoVault: Bool = true) -> Bool {
+        do {
+            try MomentVault.move(Array(ids), intoVault: intoVault, in: context)
+            refresh()
+            return true
+        } catch {
+            logger.error("Moving to the vault failed: \(error.localizedDescription, privacy: .public)")
+            return false
+        }
+    }
+
     /// Adds them, in timeline order, to each chosen collection.
     func collect(_ ids: Set<UUID>, into collections: Set<UUID>) {
         let ordered = allIDs.filter(ids.contains)
@@ -228,20 +260,37 @@ final class MemoriesModel {
         return (index / 12) * 100 + index % 12 + 1
     }
 
+    /// N27 PL09: Lock this day, or Unlock this day, from the calendar.
+    func setDayLocked(_ locked: Bool, _ day: Int) {
+        do {
+            try MomentLocks.setDayLocked(locked, day, in: context)
+        } catch {
+            logger.error("Locking the day failed: \(error.localizedDescription, privacy: .public)")
+        }
+        refresh()
+    }
+
+    func isDayLocked(_ day: Int) -> Bool {
+        MomentLocks(context: context).isDayLocked(day)
+    }
+
     func refresh() {
+        let vault = showsVault
         var descriptor = FetchDescriptor<Moment>(
-            predicate: #Predicate { $0.deletedAt == nil },
+            predicate: #Predicate { $0.deletedAt == nil && $0.isInVault == vault },
             sortBy: [
                 SortDescriptor(\.localDay, order: newestFirst ? .reverse : .forward),
                 SortDescriptor(\.capturedAt, order: newestFirst ? .reverse : .forward),
             ]
         )
-        descriptor.propertiesToFetch = [\.id, \.localDay, \.capturedAt, \.timeZoneID, \.mediaTypeRaw, \.originRaw, \.isFavorite]
+        descriptor.propertiesToFetch = [\.id, \.localDay, \.capturedAt, \.timeZoneID, \.mediaTypeRaw, \.originRaw, \.isFavorite, \.isLocked]
         do {
+            let locks = MomentLocks(context: context)
             let items = try context.fetch(descriptor).map {
                 MemoryItem(
                     id: $0.id, localDay: $0.localDay, capturedAt: $0.capturedAt, timeZoneID: $0.timeZoneID,
-                    mediaType: $0.mediaType, origin: $0.origin, isFavorite: $0.isFavorite, paperFace: $0.paperFace
+                    mediaType: $0.mediaType, origin: $0.origin, isFavorite: $0.isFavorite, paperFace: $0.paperFace,
+                    isLocked: locks.isLocked($0)
                 )
             }
             rows = Self.rows(items)

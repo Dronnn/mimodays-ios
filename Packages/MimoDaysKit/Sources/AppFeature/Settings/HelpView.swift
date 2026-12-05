@@ -48,7 +48,7 @@ enum StorePage {
     }
 }
 
-private extension UIViewController {
+extension UIViewController {
     var topmostPresented: UIViewController {
         presentedViewController?.topmostPresented ?? self
     }
@@ -87,6 +87,8 @@ enum HelpArticle: String, CaseIterable, Hashable {
     case journalingSuggestions
     case voiceControl
     case fallbackReminder
+    case patternLock
+    case vault
 
     var title: Text {
         switch self {
@@ -108,6 +110,8 @@ enum HelpArticle: String, CaseIterable, Hashable {
         case .journalingSuggestions: Text("Journaling Suggestions", bundle: .module)
         case .voiceControl: Text("Voice Control", bundle: .module, comment: "Help topic title: the iOS feature, by its name in Settings")
         case .fallbackReminder: Text("Fallback reminder", bundle: .module)
+        case .patternLock: Text("Pattern lock", bundle: .module, comment: "Help topic title (N27)")
+        case .vault: Text("The vault", bundle: .module, comment: "Help topic title (N27): the hidden place opened by shaking")
         }
     }
 
@@ -209,6 +213,19 @@ enum HelpArticle: String, CaseIterable, Hashable {
         case .fallbackReminder: [
             Text("In Settings › Surprises, turn on Fallback reminder and choose a time.", bundle: .module),
             Text("On days with no surprise planned, MimoDays reminds you at that time. It stays off unless you turn it on.", bundle: .module),
+        ]
+        // N27: a lock on the screen, never called encryption.
+        case .patternLock: [
+            Text("In Settings › Privacy & App Lock, tap Set pattern, choose 3 × 3, 4 × 4 or 5 × 5, and draw a line through at least 4 dots, twice.", bundle: .module),
+            Text("Unlock with chooses what opens MimoDays: Face ID, the pattern, or Face ID and then the pattern.", bundle: .module, comment: "Help (N27); Face ID is the system's name"),
+            Text("To lock a moment, open it, tap •••, then Lock this moment. To lock a day, touch and hold it in the calendar. Locked moments stay covered until you draw your pattern.", bundle: .module),
+            Text("A forgotten pattern can't be recovered. The pattern locks the screen; it doesn't encrypt the files on your iPhone.", bundle: .module),
+        ]
+        case .vault: [
+            Text("Open a moment, tap •••, then Move to the vault. A whole day goes from its menu in the calendar, several moments from Select in Memories.", bundle: .module),
+            Text("To open the vault, shake your iPhone anywhere in MimoDays and draw your pattern. It needs a pattern and Shake to open the vault in Settings › Privacy & App Lock.", bundle: .module),
+            Text("Vault moments show nowhere else: not in Today, Memories, the calendar, search, widgets, movies or the counts. Backups keep them.", bundle: .module),
+            Text("The vault locks when you leave MimoDays or after a minute untouched. To bring moments back, tap Select in the vault, then Move out.", bundle: .module),
         ]
         }
     }

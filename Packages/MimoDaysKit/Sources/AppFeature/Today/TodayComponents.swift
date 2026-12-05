@@ -153,18 +153,22 @@ struct StripTile: View {
     var paper: String??
     /// P3c: a mood alone shows its face.
     var paperFace: PaperFace?
+    /// N27 PL07: locked, the pattern not drawn yet.
+    var isCovered = false
 
     var body: some View {
         Color(hex: 0xC9B8AA)
             .overlay {
-                if let paper {
+                if isCovered {
+                    LockedCover(discSize: 30)
+                } else if let paper {
                     PaperTileFace(excerpt: paper.map { String($0.prefix(TextMoment.tileExcerptLimit)) }, face: paperFace)
                 } else if let image {
                     Image(uiImage: image).filling()
                 }
             }
             .frame(width: style.size.width, height: style.size.height)
-            .tileMotion(id ?? UUID(), isVideo: isVideo && id != nil, still: image)
+            .tileMotion(id ?? UUID(), isVideo: isVideo && id != nil && !isCovered, still: isCovered ? nil : image)
             .clipShape(style.shape)
             .background(Self.shadow(style.shape))
             .offset(y: -style.lift)

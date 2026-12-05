@@ -196,12 +196,14 @@ final class MoviesModel {
         in context: ModelContext, from first: Int, through last: Int, includingHidden: Bool = false
     ) throws -> [MovieSelection.Candidate] {
         var descriptor = FetchDescriptor<Moment>(
-            predicate: #Predicate { $0.deletedAt == nil && $0.localDay >= first && $0.localDay <= last },
+            predicate: #Predicate { $0.deletedAt == nil && !$0.isInVault && $0.localDay >= first && $0.localDay <= last },
             sortBy: [SortDescriptor(\.capturedAt)]
         )
         descriptor.relationshipKeyPathsForPrefetching = [\.media]
         let moments = try context.fetch(descriptor)
-        return (includingHidden ? moments : MemoryVisibility(context: context).visible(moments)).map { moment in
+        let visibility = MemoryVisibility(context: context)
+        // N27: "with hidden" still leaves locked moments out.
+        return (includingHidden ? moments.filter { !visibility.locks.isLocked($0) } : visibility.visible(moments)).map { moment in
             MovieSelection.Candidate(
                 id: moment.id, capturedAt: moment.capturedAt, day: moment.localDay,
                 videoDuration: moment.movieVideoDuration, isPicked: !moment.isVoiceOnly
@@ -214,7 +216,7 @@ final class MoviesModel {
     static func oneSecondDays(in context: ModelContext, store: MediaStore, days: ClosedRange<Int>) throws -> [OneSecondPerDay.Day] {
         let first = days.lowerBound
         let last = days.upperBound
-        var descriptor = FetchDescriptor<Moment>(predicate: #Predicate { $0.deletedAt == nil && $0.localDay >= first && $0.localDay <= last })
+        var descriptor = FetchDescriptor<Moment>(predicate: #Predicate { $0.deletedAt == nil && !$0.isInVault && $0.localDay >= first && $0.localDay <= last })
         descriptor.relationshipKeyPathsForPrefetching = [\.media]
         let moments = MemoryVisibility(context: context).visible(try context.fetch(descriptor))
         return OneSecondPerDay.days(moments.map { moment in

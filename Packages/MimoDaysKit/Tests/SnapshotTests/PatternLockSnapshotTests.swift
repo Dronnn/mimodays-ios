@@ -1,6 +1,9 @@
 @testable import AppFeature
 import DesignSystem
+import Core
 import Foundation
+import Persistence
+import SwiftData
 import SwiftUI
 import Testing
 import TestSupport
@@ -56,6 +59,76 @@ struct PatternLockSnapshotTests {
         let lock = pattern()
         for _ in 0..<PatternLock.freeTries { _ = lock.check([8, 7, 6, 3]) }
         assertScreenSnapshots(of: AppLockView(biometry: .faceID, pattern: lock, afterFaceID: false) {}, variants: [SnapshotVariant(.iPhone, .light)])
+    }
+
+    /// PL07: locked moments as the Mosaic, the square tiles and Today's strip show them.
+    @Test func lockedCovers() {
+        let item = MemoryItem(
+            id: UUID(), localDay: 2026_11_11, capturedAt: Date(timeIntervalSince1970: 1_794_456_000), timeZoneID: "UTC",
+            mediaType: .photo, origin: .manual, isFavorite: true, isLocked: true
+        )
+        let covers = VStack(spacing: 24) {
+            MosaicPiece(item: item, detail: TileDetail(duration: 3, hasVoiceNote: true), image: nil)
+                .frame(width: 220, height: 300)
+            HStack(spacing: 16) {
+                MemoryTile(item: item, detail: nil, image: nil).frame(width: 110)
+                StripTile(image: nil, style: StripTile.styles[0], isCovered: true)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(ColorToken.canvas.color.ignoresSafeArea())
+        assertScreenSnapshots(of: covers, variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .dark)])
+    }
+
+    /// PL08: a locked moment opened, Face ID allowed.
+    @Test func lockedMoment() {
+        var settings = PrivacySettings()
+        settings.lockedOpenWithFaceID = true
+        let preferences = PrivacyPreferences.privacy(nil)
+        preferences.value = settings
+        let lock = AppLock(settings: { settings }, pattern: pattern(), biometry: .faceID, authenticate: { _ in false })
+        assertScreenSnapshots(
+            of: LockedMomentPage().environment(lock).environment(preferences).background(ColorToken.canvas.color.ignoresSafeArea()),
+            variants: variants + SnapshotVariant.languages
+        )
+    }
+
+    private func vaultModel() throws -> (MemoriesModel, MediaLibrary) {
+        let container = try TestStore.container()
+        Self.containers.append(container)
+        let store = try MediaStore(root: FileManager.default.temporaryDirectory.appending(path: "VaultSnapshots-\(UUID().uuidString)"))
+        let model = MemoriesModel(context: container.mainContext, store: store, thumbnails: ThumbnailPipeline())
+        model.showsVault = true
+        return (model, MediaLibrary(context: container.mainContext, store: store, thumbnails: ThumbnailPipeline()))
+    }
+
+    private static var containers: [ModelContainer] = []
+
+    /// PL12: the empty vault.
+    @Test func vaultEmpty() throws {
+        let (model, library) = try vaultModel()
+        assertScreenSnapshots(
+            of: VaultScreen(model: model, thisYear: 2026) {}.environment(\.mediaLibrary, library),
+            variants: variants + SnapshotVariant.languages
+        )
+    }
+
+    /// PL10b: the pad grown over the blurred app.
+    @Test func vaultPad() throws {
+        let (model, _) = try vaultModel()
+        let app = VStack(spacing: 12) {
+            ForEach(0..<6) { index in
+                RoundedRectangle(cornerRadius: 18).fill(index.isMultiple(of: 2) ? ColorToken.actionCoral.color : ColorToken.accentMint.color)
+                    .frame(height: 110)
+            }
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(ColorToken.canvas.color.ignoresSafeArea())
+        assertScreenSnapshots(
+            of: app.overlay { VaultRoot(stage: .pattern, pattern: pattern(), model: model, thisYear: 2026, grown: true, opened: {}, close: {}) },
+            variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .dark)]
+        )
     }
 
     /// The pad with a line through it on each grid: dots and line a hair off true.

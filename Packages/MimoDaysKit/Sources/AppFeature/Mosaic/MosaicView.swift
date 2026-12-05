@@ -163,7 +163,7 @@ struct MosaicMonths: View {
                     pieceFace(item, tile, isLive: false)
                 }
             } else {
-                MomentTileLink(MemoriesRoute.moment(MomentPager(ids: model.allIDs, start: item.id, origin: .mosaic))) {
+                MomentTileLink(MemoriesRoute.moment(MomentPager(ids: model.allIDs, start: item.id, origin: model.showsVault ? .vault : .mosaic))) {
                     pieceFace(item, tile, isLive: isLive)
                         .modifier(ZoomSource(id: item.id, namespace: zoom))
                 }
@@ -196,10 +196,30 @@ struct MosaicPiece: View {
     var isLive = false
     @State private var isOnScreen = false
     @State private var drifts = false
+    @Environment(\.locksOpen) private var locksOpen
 
-    private var moves: Bool { isLive && isOnScreen }
+    private var moves: Bool { isLive && isOnScreen && !isCovered }
+    /// N27 PL07: locked, and the pattern not drawn yet.
+    private var isCovered: Bool { item.isLocked && !locksOpen }
 
     var body: some View {
+        if isCovered {
+            LockedCover()
+                .clipShape(MemoryCardOutline())
+                .overlay { MemoryCardOutline().strokeBorder(ColorToken.mosaicFrame.color, lineWidth: 4) }
+                .background {
+                    MemoryCardOutline()
+                        .fill(ColorToken.mosaicFrame.color)
+                        .shadow(color: ColorToken.textPrimary.color.opacity(0.14), radius: 4, y: 3)
+                }
+                .contentShape(MemoryCardOutline())
+                .accessibilityAddTraits(.isButton)
+        } else {
+            piece
+        }
+    }
+
+    private var piece: some View {
         Color(hex: 0xC9B8AA)
             .overlay {
                 // II06: a written moment is paper with its first words.

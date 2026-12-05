@@ -124,7 +124,8 @@ struct AppLockWindow: UIViewRepresentable {
                 }
                 (window_.rootViewController as? UIHostingController<AnyView>)?.rootView = lockScreen()
                 window_.makeKeyAndVisible()
-            } else {
+            } else if !window_.isHidden {
+                // Only when the lock goes: the vault's window may be the key one.
                 window_.isHidden = true
                 window?.makeKey()
             }

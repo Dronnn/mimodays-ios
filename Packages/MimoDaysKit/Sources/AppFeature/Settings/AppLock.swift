@@ -41,6 +41,8 @@ final class AppLock {
 
     /// N27: the pattern, for "Pattern" and "Face ID, then pattern".
     @ObservationIgnored let pattern: PatternLock?
+    /// N27: locked moments opened since MimoDays came forward.
+    @ObservationIgnored let session = LockSession()
     @ObservationIgnored private let settings: @MainActor () -> PrivacySettings
     @ObservationIgnored private let authenticate: Authenticate
     @ObservationIgnored private let now: () -> Date
@@ -79,6 +81,8 @@ final class AppLock {
 
     /// MimoDays went to the background. "Leaving the app" covers it at once, so the app switcher shows nothing.
     func didEnterBackground() {
+        // Locked moments close whatever App Lock does.
+        session.close()
         guard isEnabled else { return }
         leftAt = now()
         asksOnActive = true

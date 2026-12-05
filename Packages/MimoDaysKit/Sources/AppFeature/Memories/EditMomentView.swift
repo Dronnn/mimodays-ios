@@ -37,13 +37,15 @@ struct EditMomentView: View {
                     .padding(.top, 10)
                 rows
                     .padding(.top, 20)
-                Button { confirmsDelete = true } label: {
-                    Text("Delete moment", bundle: .module)
+                if !model.isInVault {
+                    Button { confirmsDelete = true } label: {
+                        Text("Delete moment", bundle: .module)
+                    }
+                    .buttonStyle(.destructive)
+                    .padding(.horizontal, 4)
+                    .padding(.top, 74)
+                    .accessibilityIdentifier("edit.delete")
                 }
-                .buttonStyle(.destructive)
-                .padding(.horizontal, 4)
-                .padding(.top, 74)
-                .accessibilityIdentifier("edit.delete")
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 24)

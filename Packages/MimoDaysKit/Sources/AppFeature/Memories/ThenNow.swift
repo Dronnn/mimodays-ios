@@ -29,7 +29,7 @@ enum ThenNow {
     static func comparison(for moment: Moment, in context: ModelContext) -> Comparison? {
         let thenID = moment.repeatOfMomentID ?? moment.id
         let repeats = (try? context.fetch(FetchDescriptor<Moment>(
-            predicate: #Predicate { $0.repeatOfMomentID == thenID && $0.deletedAt == nil },
+            predicate: #Predicate { $0.repeatOfMomentID == thenID && $0.deletedAt == nil && !$0.isInVault },
             sortBy: [SortDescriptor(\.capturedAt, order: .reverse)]
         ))) ?? []
         guard let newest = repeats.first else { return nil }
@@ -60,7 +60,7 @@ enum ThenNow {
     }
 
     private static func active(_ id: UUID, in context: ModelContext) -> Moment? {
-        var descriptor = FetchDescriptor<Moment>(predicate: #Predicate { $0.id == id && $0.deletedAt == nil })
+        var descriptor = FetchDescriptor<Moment>(predicate: #Predicate { $0.id == id && $0.deletedAt == nil && !$0.isInVault })
         descriptor.fetchLimit = 1
         return try? context.fetch(descriptor).first
     }

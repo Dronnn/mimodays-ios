@@ -119,6 +119,7 @@ struct SearchChips: View {
 /// M08/M09 in Memories' list: matching places and moments, or nothing found.
 struct SearchResults: View {
     @Bindable var model: SearchModel
+    @Environment(\.locksOpen) private var locksOpen
 
     var body: some View {
         if model.findsNothing {
@@ -213,22 +214,24 @@ struct SearchResults: View {
         HStack(alignment: .top, spacing: 16) {
             Color(hex: 0xC9B8AA)
                 .overlay {
-                    // P8.11: the words are beside it already; the paper and its "T" say it's written.
-                    if hit.entry.item.mediaType == .text {
+                    // N27: locked, its cover alone.
+                    if hit.entry.item.isLocked, !locksOpen {
+                        LockedCover(discSize: 28)
+                    } else if hit.entry.item.mediaType == .text {
                         PaperTileFace(face: hit.entry.item.paperFace, glyphSize: 18)
                     } else if let image = model.images[hit.id] {
                         Image(uiImage: image).filling()
                     }
                 }
                 .frame(width: 76, height: 72)
-                .tileMotion(hit.id, isVideo: hit.entry.item.mediaType == .video, still: model.images[hit.id])
+                .tileMotion(hit.id, isVideo: hit.entry.item.mediaType == .video && !(hit.entry.item.isLocked && !locksOpen), still: model.images[hit.id])
                 .clipShape(NoteThumbnailBlob())
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 dayLabel(hit.entry.item.localDay)
                     .textStyle(.labelCaps)
                     .foregroundStyle(ColorToken.textSecondary.color)
-                if let text = hit.text {
+                if let text = hit.text, !hit.entry.item.isLocked || locksOpen {
                     Text(text)
                         .textStyle(.reviewField)
                         .foregroundStyle(ColorToken.textPrimary.color)

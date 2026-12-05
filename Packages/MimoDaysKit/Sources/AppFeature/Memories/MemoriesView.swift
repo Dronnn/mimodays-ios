@@ -426,8 +426,22 @@ struct MemoryTile: View {
     var showsLivePhoto = false
     /// The tile badges' deliberate offset of their glyph from the disc's centre (design: 5 pt right and down).
     static let badgeOffset: CGFloat = 5
+    @Environment(\.locksOpen) private var locksOpen
 
     var body: some View {
+        // N27 PL07: locked, and the pattern not drawn yet.
+        if item.isLocked, !locksOpen {
+            LockedCover(discSize: 34)
+                .aspectRatio(1, contentMode: .fit)
+                .clipShape(StripTile.shape(item.capturedAt))
+                .background(StripTile.shadow(StripTile.shape(item.capturedAt)))
+                .accessibilityIdentifier("memories.tile")
+        } else {
+            tile
+        }
+    }
+
+    private var tile: some View {
         Color(hex: 0xC9B8AA)
             .aspectRatio(1, contentMode: .fit)
             .overlay {

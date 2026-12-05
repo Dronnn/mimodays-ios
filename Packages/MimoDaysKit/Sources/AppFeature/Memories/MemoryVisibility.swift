@@ -9,14 +9,18 @@ import SwiftData
 struct MemoryVisibility {
     /// Days hidden as a whole (`Moment.localDay` keys); a moment added to one later is hidden too.
     let hiddenDays: Set<Int>
+    /// N27: locked moments never come back on their own either.
+    let locks: MomentLocks
 
-    init(hiddenDays: Set<Int> = []) {
+    init(hiddenDays: Set<Int> = [], locks: MomentLocks = MomentLocks()) {
         self.hiddenDays = hiddenDays
+        self.locks = locks
     }
 
     init(context: ModelContext) {
         let days = (try? context.fetch(FetchDescriptor<HiddenDay>())) ?? []
         hiddenDays = Set(days.map(\.localDay))
+        locks = MomentLocks(context: context)
     }
 
     func isHidden(_ moment: Moment) -> Bool {
@@ -32,9 +36,9 @@ struct MemoryVisibility {
         hiddenDays.contains(day)
     }
 
-    /// The moments that may come back on their own, in the same order.
+    /// The moments that may come back on their own, in the same order: not hidden, not locked.
     func visible(_ moments: [Moment]) -> [Moment] {
-        moments.filter { !isHidden($0) }
+        moments.filter { !isHidden($0) && !locks.isLocked($0) && !$0.isInVault }
     }
 
     // MARK: Changes

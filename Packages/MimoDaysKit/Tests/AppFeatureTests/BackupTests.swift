@@ -400,6 +400,23 @@ struct BackupTests {
         #expect(kept.isLocked && kept.isInVault)
     }
 
+    /// R13: a kept moment that's in Recently deleted here never gets the vault flag: it would show in neither.
+    @Test func aKeptDeletedMomentStaysInRecentlyDeleted() async throws {
+        let phone = try library()
+        let ids = try await fill(phone)
+        let moment = try #require(try phone.context.fetch(FetchDescriptor<Moment>()).first { $0.id == ids[1] })
+        moment.isInVault = true
+        try phone.context.save()
+        let (url, document) = try backUp(phone)
+        moment.isInVault = false
+        moment.deletedAt = clock.now()
+        try phone.context.save()
+        let hurt = try #require(document.moments.first { $0.id == ids[1] })
+        _ = try restore(url, into: phone, mode: .replaceEverything, damaging: [try #require(hurt.paths.first)])
+        let kept = try #require(try phone.context.fetch(FetchDescriptor<Moment>()).first { $0.id == ids[1] })
+        #expect(kept.deletedAt == nil || !kept.isInVault)
+    }
+
     /// N27 S15: adding into a collection that's here but in the vault in the backup takes all its moments there.
     @Test func addingAVaultCollectionTakesItsMomentsHereThere() async throws {
         let phone = try library()

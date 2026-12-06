@@ -120,6 +120,7 @@ final class AppLock {
             guard await confirm(String(appLocalized: "Unlock MimoDays", bundle: .module, comment: "Why Face ID is asked for: to open the locked app"), orNoPasscode: true) else { return }
         }
         // Read again: a pattern that came from iCloud Keychain during Face ID is asked for (R5).
+        pattern?.refresh()
         if unlockWith.usesPattern {
             waitsForPattern = true
         } else {

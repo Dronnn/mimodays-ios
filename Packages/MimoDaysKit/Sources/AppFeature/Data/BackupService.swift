@@ -461,7 +461,7 @@ struct BackupService {
         for collection in collections where collection.isLocked || collection.isInVault {
             for moment in collection.memberships.compactMap(\.moment) where kept[moment.id] != nil {
                 if collection.isLocked { moment.isLocked = true }
-                if collection.isInVault { moment.isInVault = true }
+                if collection.isInVault, moment.deletedAt == nil { moment.isInVault = true }
             }
         }
         for project in projects { context.delete(project) }

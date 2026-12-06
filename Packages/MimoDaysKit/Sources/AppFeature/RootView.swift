@@ -552,6 +552,7 @@ public struct RootView: View {
             // Closed meanwhile (MimoDays went to the background): stays closed.
             guard vaultStage == .faceID else { return }
             // A pattern that came from iCloud Keychain during Face ID is drawn now (R5).
+            appLock.pattern?.refresh()
             vaultStage = confirmed ? (appLock.pattern?.isSet != true ? .open : .pattern) : nil
         }
     }

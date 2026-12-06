@@ -113,6 +113,9 @@ struct PatternLockTests {
         let early = PatternLock(keeper: MemoryPatternKeeper(), defaults: defaults, now: { time }, protectedDataAvailable: { false })
         #expect(early.isSet)
         #expect(makeLock(at: time).check([0, 1, 2, 5]) == .right)
+        // R6: even when the settings can't be read yet, it counts as set until they can.
+        let unread = PatternLock(keeper: MemoryPatternKeeper(), defaults: UserDefaults(suiteName: UUID().uuidString)!, now: { time }, protectedDataAvailable: { false })
+        #expect(unread.isSet)
     }
 
     /// R1, R4: with no pattern on this device nothing is opened or changed; Memories says so once per launch.

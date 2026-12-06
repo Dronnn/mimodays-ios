@@ -114,7 +114,8 @@ final class PatternLock {
         let grid = Self.read(keeper)?.grid
         storedGrid = grid
         // Without defaults (tests, UI tests) the Keychain alone says.
-        isKept = defaults.map { $0.bool(forKey: Self.keptKey) } ?? (grid != nil)
+        // R6: before the first unlock nothing can be read; counted as set until it can (refresh on coming forward).
+        isKept = !protectedDataAvailable() || (defaults.map { $0.bool(forKey: Self.keptKey) } ?? (grid != nil))
         failures = defaults?.integer(forKey: Self.failuresKey) ?? 0
         let wait = defaults?.double(forKey: Self.waitKey) ?? 0
         waitUntil = wait > 0 ? Date(timeIntervalSinceReferenceDate: wait) : nil

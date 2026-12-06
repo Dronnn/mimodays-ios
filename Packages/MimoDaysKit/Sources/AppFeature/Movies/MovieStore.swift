@@ -211,8 +211,10 @@ struct MovieStore {
     }
 
     /// A locked moment is in it: playing, editing or exporting it asks for the pattern while the locks are closed.
+    /// A render holds every clip it was made of, Recently deleted's and the vault's too.
     static func hasLocked(_ project: MovieProject, locks: MomentLocks) -> Bool {
-        liveClips(of: project).compactMap(\.moment).contains { locks.isLocked($0) }
+        let clips = project.render == nil ? liveClips(of: project) : project.orderedClips
+        return clips.compactMap(\.moment).contains { locks.isLocked($0) || (project.render != nil && $0.isInVault) }
     }
 
     static func project(_ id: UUID, in context: ModelContext) -> MovieProject? {

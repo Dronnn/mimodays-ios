@@ -197,6 +197,16 @@ final class MomentViewerModel {
     /// The moment on screen.
     var current: UUID?
     private(set) var moments: [UUID: ViewerMoment] = [:]
+    /// N27 R12: Then & Now counts only what shows; set by the viewer from the session.
+    var locksOpen = false {
+        didSet {
+            guard locksOpen != oldValue else { return }
+            for id in moments.keys {
+                guard let moment = try? library.context.fetch(FetchDescriptor<Moment>(predicate: #Predicate { $0.id == id })).first else { continue }
+                moments[id]?.thenNowRepeats = ThenNow.comparison(for: moment, in: library.context, locksOpen: locksOpen)?.repeats.count ?? 0
+            }
+        }
+    }
     private(set) var images: [String: UIImage] = [:]
     private(set) var voiceLevels: [UUID: [Float]] = [:]
     /// The moment whose voice note is playing.
@@ -251,7 +261,7 @@ final class MomentViewerModel {
         let locks = MomentLocks(context: library.context)
         viewed.isLockedWithDay = locks.isDayLocked(moment.localDay) || locks.isLockedWithItsCollection(moment)
         // Shown only on a card that's open; Then & Now leaves out what's locked while the locks are closed.
-        viewed.thenNowRepeats = ThenNow.comparison(for: moment, in: library.context, locksOpen: true)?.repeats.count ?? 0
+        viewed.thenNowRepeats = ThenNow.comparison(for: moment, in: library.context, locksOpen: locksOpen)?.repeats.count ?? 0
         moments[id] = viewed
         // rev-library: decoded pictures stay for the pages around the one on screen only; a page further away
         // reads them again when it comes back into view.

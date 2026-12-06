@@ -28,7 +28,8 @@ enum MomentVault {
     /// goes into the vault with its collection. Saved at once.
     static func move(_ collection: MomentCollection, intoVault: Bool, in context: ModelContext) throws {
         collection.isInVault = intoVault
-        let moments = collection.memberships.compactMap(\.moment).filter { $0.deletedAt == nil }
+        // Out: every member, a Recently deleted one that got the flag some other way too.
+        let moments = collection.memberships.compactMap(\.moment).filter { !intoVault || $0.deletedAt == nil }
         for moment in moments {
             let keptByAnother = moment.memberships.contains { $0.collection !== collection && $0.collection?.isInVault == true }
             moment.isInVault = intoVault || keptByAnother

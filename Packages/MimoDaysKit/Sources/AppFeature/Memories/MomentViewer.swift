@@ -183,6 +183,7 @@ struct MomentViewer: View {
         }
         .onChange(of: model.ids.isEmpty) { _, isEmpty in if isEmpty { dismiss() } }
         .onChange(of: model.current) { model.stopVoice() }
+        .onChange(of: locksOpen, initial: true) { _, open in model.locksOpen = open }
         .onDisappear { model.stopVoice() }
         .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { _ in
             Task { await model.reload() }

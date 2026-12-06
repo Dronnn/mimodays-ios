@@ -186,4 +186,17 @@ struct MovieStoreTests {
         #expect(MovieStore.coverID(of: project, locks: locks) == nil)
     }
 
+    /// N27 R12: a render still holds a locked moment that's since in Recently deleted: it still asks for the pattern.
+    @Test func aRenderKeepsAskingForADeletedLockedMoment() async throws {
+        let ids = try await save(2)
+        let project = try movies.create(title: "December", source: rule, length: .quick, aspectRatio: .portrait9x16, fit: .fill, momentIDs: ids)
+        let first = try #require(project.orderedClips.first?.moment)
+        first.isLocked = true
+        try DeletionStore(context: context, store: store, now: { now }).moveToRecentlyDeleted([ids[0]])
+        let locks = MomentLocks(context: context)
+        #expect(!MovieStore.hasLocked(project, locks: locks), "a draft shows only what's live")
+        try movies.attach(try render("movie"), to: project)
+        #expect(MovieStore.hasLocked(project, locks: locks))
+    }
+
 }

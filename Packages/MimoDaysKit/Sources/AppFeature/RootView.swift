@@ -547,7 +547,8 @@ public struct RootView: View {
         vaultStage = .faceID
         Task {
             let reason = String(appLocalized: "Open the vault", bundle: .module, comment: "Why Face ID is asked for: to open the vault (N27)")
-            let confirmed = await appLock.confirm(reason, orNoPasscode: noPattern)
+            // R2: no passcode passes this step; the pattern (when there is one) still follows.
+            let confirmed = await appLock.confirm(reason, orNoPasscode: true)
             // Closed meanwhile (MimoDays went to the background): stays closed.
             guard vaultStage == .faceID else { return }
             vaultStage = confirmed ? (noPattern ? .open : .pattern) : nil

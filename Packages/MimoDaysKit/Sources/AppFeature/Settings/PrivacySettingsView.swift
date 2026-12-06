@@ -230,9 +230,8 @@ struct PrivacySettingsView: View {
         sectionLabel(Text("Vault", bundle: .module, comment: "N27 PL01: section title in Privacy"))
             .padding(.top, 26)
         DataCard {
+            // R4: open with no pattern too, or a vault from another device couldn't be reached with shaking off.
             DataToggleRow(title: Text("Shake to open the vault", bundle: .module, comment: "N27 PL01: switch"), isOn: $settings.shakeOpensVault)
-                .disabled(patternGrid == nil)
-                .opacity(patternGrid == nil ? 0.5 : 1)
                 .accessibilityIdentifier("privacySettings.shakeOpensVault")
         }
         .padding(.horizontal, 16)

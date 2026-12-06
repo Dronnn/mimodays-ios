@@ -349,10 +349,22 @@ public struct RootView: View {
         let next = journalingNext
         journalingNext = nil
         switch next {
-        case let .importPhoto(photo):
-            let model = PhotoImportModel(library: memories.library, saver: momentSaver, lookup: camera.places.lookup)
-            model.start([JournalingPhotoItem(photo: photo)])
-            journalingImport = model
+        case let .add(media, facts):
+            // P5.1 DD05: each fact a moment in words (a mood a mood moment) at once; the photos and videos through
+            // the import review.
+            let privacy = camera.places.privacy()
+            let saved = facts.reduce(0) { count, fact in
+                let draft = fact.draft(now: .now, privacy: privacy)
+                return (try? momentSaver.saveText(draft)) == nil ? count : count + 1
+            }
+            if !media.isEmpty {
+                let model = PhotoImportModel(library: memories.library, saver: momentSaver, lookup: camera.places.lookup)
+                model.start(media.map(JournalingMediaItem.init))
+                journalingImport = model
+            } else if saved > 0 {
+                savedKind = .today
+                showsSavedToast = true
+            }
         case let .write(prompt):
             router.writing = WriteRequest(prompt: prompt)
         case .chooseAgain:
@@ -604,7 +616,7 @@ public struct RootView: View {
                 }
             }
         }
-        // P8.12: Apple's picker, DD04, then the photo's import review or Write a moment; closing returns to Today.
+        // P8.12, P5.1: Apple's picker, DD04, then the moments, the import review or Write a moment; closing returns to Today.
         .journalingPicker(isPresented: $router.isPickingJournaling, fixture: journalingFixture) { load in
             journaling = JournalingModel(load: load)
         }

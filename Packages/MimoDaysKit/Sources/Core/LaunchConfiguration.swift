@@ -63,8 +63,10 @@ public struct LaunchConfiguration: Equatable, Sendable {
         case prompt
         /// Two photos and a prompt.
         case both
-        /// A workout only: nothing MimoDays takes.
+        /// Nothing in it at all.
         case nothing
+        /// P5.1 DD04 v2: three photos, the facts of the day and a prompt.
+        case everything
     }
 
     public init(

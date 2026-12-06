@@ -203,7 +203,7 @@ enum HelpArticle: String, CaseIterable, Hashable {
         ]
         case .journalingSuggestions: [
             Text("On Today, tap Add a moment, then Add from Journaling Suggestions, and pick a suggestion.", bundle: .module, comment: "Help topic: Journaling Suggestions (P8.12)"),
-            Text("iOS makes the suggestions on your iPhone. MimoDays sees only the one you pick: its photo becomes a moment, or its question is a hint for writing one.", bundle: .module, comment: "Help topic: Journaling Suggestions (P8.12)"),
+            Text("iOS makes the suggestions on your iPhone. MimoDays sees only the one you pick: its photos, videos, workouts, songs, places and moods each become a moment of their own, and its question is a hint for writing one.", bundle: .module, comment: "Help topic: Journaling Suggestions (P8.12, P5.1)"),
             Text("You choose what iOS may suggest in Settings › Privacy & Security › Journaling Suggestions.", bundle: .module, comment: "Help topic: Journaling Suggestions (P8.12)"),
         ]
         case .voiceControl: [

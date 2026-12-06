@@ -25,17 +25,28 @@ final class JournalingUITests: XCTestCase {
         item.tap()
     }
 
-    /// DD04: Continue waits for a photo; the chosen one goes to the import review with Import 1.
+    /// P5.1 DD04 v2: everything kept at first, a tap leaves one out; Add saves the facts and opens the import review
+    /// for the photos.
     @MainActor
-    func testAPhotoGoesToTheImportReview() {
-        launch(.photos)
-        let continueButton = app.buttons["journaling.continue"]
-        XCTAssertTrue(continueButton.waitForExistence(timeout: 5))
-        XCTAssertFalse(continueButton.isEnabled)
+    func testEverythingKeptGoesInAsItsOwnMoments() {
+        launch(.everything)
+        let add = app.buttons["journaling.add"]
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        XCTAssertTrue(add.isEnabled)
         app.buttons.matching(identifier: "journaling.asset").element(boundBy: 1).tap()
-        XCTAssertTrue(continueButton.isEnabled)
-        continueButton.tap()
+        XCTAssertFalse(app.buttons.matching(identifier: "journaling.asset").element(boundBy: 1).isSelected)
+        add.tap()
         XCTAssertTrue(app.buttons["import.start"].waitForExistence(timeout: 10))
+    }
+
+    /// Write from its prompt: Write a moment with the prompt as the hint.
+    @MainActor
+    func testWriteFromItsPrompt() {
+        launch(.everything)
+        let prompt = app.buttons["journaling.prompt"]
+        XCTAssertTrue(prompt.waitForExistence(timeout: 5))
+        prompt.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["textMoment.prompt"].waitForExistence(timeout: 5))
     }
 
     /// DD05: a prompt opens Write a moment with it as the hint.

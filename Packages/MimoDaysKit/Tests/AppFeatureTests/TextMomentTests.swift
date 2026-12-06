@@ -79,6 +79,18 @@ struct TextMomentTests {
         #expect(SearchModel.hits([photo, text], query: "dawn", filters: SearchFilters()).map(\.id) == [text.item.id])
     }
 
+    /// P5.1 DD05: a Journaling Suggestion's facts saved as moments in words, its State of Mind as a mood moment, a place
+    /// with its spot.
+    @Test func journalingFactsBecomeMoments() throws {
+        let pick = try LaunchConfiguration.JournalingFixture.everything.pick()
+        let now = Date(timeIntervalSince1970: 1_795_300_000)
+        let moments = try pick.facts.map { try saver.saveText($0.draft(now: now, privacy: PrivacySettings())) }
+        #expect(moments.map(\.note) == ["Run · 5.2 km · 32 min", "Golden Hour · JVKE", "Republic Square, Yerevan", nil, pick.facts[4].line])
+        #expect(moments[3].isMoodOnly && moments[3].mood == .calm)
+        #expect(moments[2].location?.placeLabel == "Republic Square, Yerevan" && moments[2].location?.source == .imported)
+        #expect(moments.allSatisfy { $0.capturedAt == pick.date })
+    }
+
     /// One second per day counts a written moment as the day's.
     @Test func oneSecondPerDayCountsIt() throws {
         let moment = try saver.saveText(draft("Rain all day"))

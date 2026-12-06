@@ -614,6 +614,12 @@ final class MovieCompositor: NSObject, AVVideoCompositing, @unchecked Sendable {
             selfie = look.selfie
         }
 
+        // N25: the look on the cameras; captions, stickers and effects keep their colours.
+        if let filter = instruction.clip.look {
+            picture = picture.map { LookFilter.apply(filter, to: $0, at: seconds) }
+            selfie = selfie.map { LookFilter.apply(filter, to: $0, at: seconds) }
+        }
+
         // U52: which camera is the picture and which goes in the window.
         switch instruction.clip.layout {
         case .swapped:

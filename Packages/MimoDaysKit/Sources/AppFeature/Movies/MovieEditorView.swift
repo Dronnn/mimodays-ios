@@ -512,6 +512,7 @@ struct MovieEditorView: View {
         switch model.tool {
         case .clips: ClipsPanel(model: model, open: { sheet = $0 })
         case .shape: ShapePanel(model: model)
+        case .look: LookPanel(model: model)
         case .text: CaptionsPanel(model: model, title: { sheet = .title }, addCard: {
                 model.addCard()
                 sheet = .card
@@ -559,6 +560,7 @@ extension MovieEditorModel.Tool {
         switch self {
         case .clips: .glyphScissors
         case .shape: .glyphCrop
+        case .look: .glyphLook
         case .text: .glyphText
         case .effects: .glyphSparkle
         case .audio: .glyphMusic
@@ -569,6 +571,7 @@ extension MovieEditorModel.Tool {
         switch self {
         case .clips: Text("Clips", bundle: .module)
         case .shape: Text("Shape", bundle: .module)
+        case .look: Text("Look", bundle: .module)
         case .text: Text("Text", bundle: .module, comment: "Editor tool: captions and text cards")
         case .effects: Text("Effects", bundle: .module, comment: "Editor tool: words, stickers, confetti and fireworks over the movie")
         case .audio: Text("Audio", bundle: .module)
@@ -752,6 +755,49 @@ struct ShapePanel: View {
                     .padding(.horizontal, 16)
                     .padding(.top, 10)
             }
+        }
+    }
+}
+
+/// FX01: the whole movie's look or the picked clip's own, its strength, and what wins.
+struct LookPanel: View {
+    let model: MovieEditorModel
+    @State private var forClip = false
+    @State private var dragging = false
+    @State private var picture: UIImage?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SegmentedControl(selection: $forClip, options: [false, true], labelSize: 15) { clip in
+                clip ? Text("This clip", bundle: .module) : Text("Whole movie", bundle: .module)
+            }
+            .padding(.horizontal, 20)
+            .accessibilityIdentifier("editor.lookScope")
+            LookPicker(
+                look: Binding(
+                    get: { forClip ? model.clipLook : model.movieLook },
+                    set: { model.setLook($0, forClip: forClip, dragging: dragging) }
+                ),
+                picture: picture, compact: true
+            ) { began in
+                dragging = began
+                if began { model.beginLevelChange() } else { model.endLevelChange() }
+            }
+            .padding(.top, 10)
+            .disabled(forClip && model.selectedClip == nil)
+            Text("A clip's own look wins over the whole movie's. Captions, stickers and effects keep their colours.", bundle: .module)
+                .textStyle(.rowCaption)
+                .foregroundStyle(ColorToken.textSecondary.color)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 20)
+                .padding(.top, 14)
+        }
+        // The tiles show the picked clip.
+        .task(id: model.selectedPlan?.mainURL) {
+            guard let plan = model.selectedPlan, let url = plan.mainURL else { return }
+            var at = 0.0
+            if case let .video(start, _, _) = plan.media { at = start }
+            picture = await ReviewModel.still(url, maxPixelSize: 400, at: at)
         }
     }
 }

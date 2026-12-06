@@ -44,6 +44,8 @@ struct MoviePlan: Sendable, Equatable {
         var shown: Double? = nil
         /// N13 (TR03): the selfie's own seconds, in the main video's; nil: all along.
         var selfieSpan: TimeSpan? = nil
+        /// N25: drawn over the clip's cameras, under its captions and pieces.
+        var look: VideoLook? = nil
         /// How this clip comes in after the one before.
         var transition: MovieTransition
         /// U53, with `.atmosphere`: how long the sound leads and which.
@@ -319,6 +321,9 @@ struct MoviePlan: Sendable, Equatable {
             format: moment.captureFormat
         )
         if motion == nil, selfieURL != nil { planned.selfieSpan = moment.edits.selfieSpan }
+        // N25: the clip's own look, else the movie's, else the moment's own; None on the clip wins.
+        let look = clip.videoLook ?? clip.project?.videoLook ?? moment.edits.look
+        planned.look = look?.isNone == false ? look : nil
         return planned
     }
 

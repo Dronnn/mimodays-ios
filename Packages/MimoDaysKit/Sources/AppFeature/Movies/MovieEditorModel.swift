@@ -13,6 +13,8 @@ final class MovieEditorModel {
     enum Tool: Hashable, CaseIterable {
         case clips
         case shape
+        /// N25 (FX01): the whole movie's look, or a clip's own.
+        case look
         /// F08's captions and U51's text cards ("Captions" became "Text").
         case text
         /// N20/N26 (§X7): words, stickers, confetti and fireworks over the picture.
@@ -65,6 +67,7 @@ final class MovieEditorModel {
         var atmosphere: MovieAtmosphere?
         var voiceNoteVolume: Double
         var trackVolume: Double
+        var videoLook: VideoLook? = nil
     }
 
     /// One text card, as Undo puts it back.
@@ -107,6 +110,7 @@ final class MovieEditorModel {
         var showsTitle: Bool
         var clipSoundLevel: Double
         var voiceNoteLevel: Double
+        var videoLook: VideoLook? = nil
         var tracks: [Track]
         /// The piece picked then: Undo picks it again.
         var selectedTrackID: UUID?
@@ -417,6 +421,36 @@ final class MovieEditorModel {
     func setPlacement(_ placement: MovieSelfiePlacement) {
         guard let clip = selectedClip, clip.selfiePlacement != placement else { return }
         edit { clip.selfiePlacement = placement }
+    }
+
+    // MARK: Look (N25, FX01)
+
+    /// The whole movie's look; nil: none.
+    var movieLook: VideoLook? { project.videoLook }
+
+    /// The picked clip's look as it plays: its own, else the movie's, else its moment's.
+    var clipLook: VideoLook? {
+        guard let clip = selectedClip else { return nil }
+        let look = clip.videoLook ?? project.videoLook ?? clip.moment?.edits.look
+        return look?.isNone == false ? look : nil
+    }
+
+    /// A tile is one Undo step; a strength drag, between `beginLevelChange` and `endLevelChange`, is too.
+    func setLook(_ look: VideoLook?, forClip: Bool, dragging: Bool) {
+        let change = { [self] () -> Void in
+            if forClip {
+                // None on a clip is kept: it wins over the movie's look.
+                selectedClip?.videoLook = look ?? VideoLook(kind: .none)
+            } else {
+                project.videoLook = look
+            }
+        }
+        if dragging {
+            // Saved, and shown on the stage, when the drag ends.
+            change()
+        } else {
+            edit(change)
+        }
     }
 
     // MARK: Cameras and sound (U52)
@@ -956,7 +990,7 @@ final class MovieEditorModel {
         Snapshot(
             title: project.title, aspectRatio: project.aspectRatio, fit: project.fit, showsDates: project.showsDates,
             showsPlaces: project.showsPlaces, showsTitle: project.showsTitle, clipSoundLevel: project.clipSoundLevel,
-            voiceNoteLevel: project.voiceNoteLevel, tracks: tracks.map(Track.init), selectedTrackID: selectedTrackID,
+            voiceNoteLevel: project.voiceNoteLevel, videoLook: project.videoLook, tracks: tracks.map(Track.init), selectedTrackID: selectedTrackID,
             clips: project.orderedClips.compactMap { clip in
                 clip.moment.map {
                     ClipState(
@@ -964,7 +998,7 @@ final class MovieEditorModel {
                         selfiePlacement: clip.selfiePlacement, transition: clip.transition, clipAudio: clip.clipAudio,
                         clipVolume: clip.clipVolume, includesVoiceNote: clip.includesVoiceNote, cameraLayout: clip.cameraLayout,
                         pipFrame: clip.pipFrame, atmosphere: clip.atmosphere, voiceNoteVolume: clip.voiceNoteVolume,
-                        trackVolume: clip.trackVolume
+                        trackVolume: clip.trackVolume, videoLook: clip.videoLook
                     )
                 }
             },
@@ -988,6 +1022,7 @@ final class MovieEditorModel {
         project.showsTitle = snapshot.showsTitle
         project.clipSoundLevel = snapshot.clipSoundLevel
         project.voiceNoteLevel = snapshot.voiceNoteLevel
+        project.videoLook = snapshot.videoLook
         if tracks.map(Track.init) != snapshot.tracks {
             for track in project.audioTracks { library.context.delete(track) }
             snapshot.tracks.forEach(insert)
@@ -1010,6 +1045,7 @@ final class MovieEditorModel {
                 clip.clipVolume = state.clipVolume
                 clip.voiceNoteVolume = state.voiceNoteVolume
                 clip.trackVolume = state.trackVolume
+                clip.videoLook = state.videoLook
                 clip.includesVoiceNote = state.includesVoiceNote
                 clip.cameraLayout = state.cameraLayout
                 clip.pipFrame = state.pipFrame

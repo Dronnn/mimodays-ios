@@ -24,6 +24,10 @@ struct LookPicker: View {
     @Binding var look: VideoLook?
     /// A frame of what the look goes on; the tiles show it in each look.
     let picture: UIImage?
+    /// The movie editor's panel: smaller tiles, the strength on one line.
+    var compact = false
+    /// True when a strength drag starts, false when it ends.
+    var changing: (Bool) -> Void = { _ in }
     @State private var tiles: [VideoLookKind: UIImage] = [:]
 
     private var kind: VideoLookKind { look?.kind ?? .none }
@@ -37,7 +41,20 @@ struct LookPicker: View {
                 .padding(.horizontal, 20)
             }
             .accessibilityIdentifier("look.tiles")
-            if kind != .none {
+            if kind != .none, compact {
+                HStack(spacing: 12) {
+                    Text("Strength", bundle: .module)
+                        .textStyle(.rowCaption)
+                    strengthSlider
+                    Text((look?.strength ?? VideoLook.defaultStrength), format: .percent.precision(.fractionLength(0)))
+                        .textStyle(.rowCaption)
+                        .monospacedDigit()
+                        .frame(minWidth: 36, alignment: .trailing)
+                }
+                .foregroundStyle(ColorToken.textPrimary.color)
+                .padding(.horizontal, 20)
+                .padding(.top, 12)
+            } else if kind != .none {
                 HStack {
                     Text("Strength", bundle: .module, comment: "Look (FX01): how strong the look is")
                         .textStyle(.rowTitle)
@@ -49,17 +66,21 @@ struct LookPicker: View {
                 .foregroundStyle(ColorToken.textPrimary.color)
                 .padding(.horizontal, 20)
                 .padding(.top, 20)
-                LevelSlider(value: Binding(
-                    get: { look?.strength ?? VideoLook.defaultStrength },
-                    set: { look = VideoLook(kind: kind, strength: $0) }
-                )) { _ in }
-                .accessibilityLabel(Text("Strength", bundle: .module))
-                .accessibilityIdentifier("look.strength")
-                .padding(.horizontal, 20)
+                strengthSlider
+                    .padding(.horizontal, 20)
                 .padding(.top, 10)
             }
         }
         .task(id: picture.map(ObjectIdentifier.init)) { await makeTiles() }
+    }
+
+    private var strengthSlider: some View {
+        LevelSlider(value: Binding(
+            get: { look?.strength ?? VideoLook.defaultStrength },
+            set: { look = VideoLook(kind: kind, strength: $0) }
+        ), changing: changing)
+        .accessibilityLabel(Text("Strength", bundle: .module))
+        .accessibilityIdentifier("look.strength")
     }
 
     private func tile(_ tileKind: VideoLookKind) -> some View {
@@ -67,7 +88,7 @@ struct LookPicker: View {
         return Button {
             look = tileKind == .none ? nil : VideoLook(kind: tileKind, strength: look?.strength ?? VideoLook.defaultStrength)
         } label: {
-            VStack(spacing: 8) {
+            VStack(spacing: compact ? 4 : 8) {
                 Group {
                     if let image = tiles[tileKind] {
                         Image(uiImage: image).resizable().scaledToFill()
@@ -75,13 +96,13 @@ struct LookPicker: View {
                         ColorToken.surfaceChip.color
                     }
                 }
-                .frame(width: 66, height: 80)
+                .frame(width: compact ? 50 : 66, height: compact ? 56 : 80)
                 .clipShape(HandCutCard(cornerRadius: 12, wobble: 1.5))
                 .overlay {
                     if isOn { HandCutCard(cornerRadius: 12, wobble: 1.5).stroke(ColorToken.actionCoral.color, lineWidth: 3) }
                 }
                 tileKind.name
-                    .textStyle(isOn ? .reviewChipOn : .reviewChip)
+                    .textStyle(compact ? (isOn ? .cardBackSmall : .rowCaption) : isOn ? .reviewChipOn : .reviewChip)
                     .foregroundStyle(isOn ? ColorToken.actionCoral.color : ColorToken.textPrimary.color)
                     .lineLimit(1)
                     .fixedSize()

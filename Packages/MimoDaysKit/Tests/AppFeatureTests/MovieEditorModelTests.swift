@@ -77,6 +77,27 @@ struct MovieEditorModelTests {
         #expect(!model.canUndo)
     }
 
+    // MARK: N25 (FX01)
+
+    @Test func aClipsOwnLookWinsOverTheMoviesWhichWinsOverTheMoments() async throws {
+        let ids = try await save(3)
+        let model = try editor(ids)
+        let moment = try #require(model.clips[2].moment)
+        moment.edits = MomentEdits(look: VideoLook(kind: .warm))
+        model.setLook(VideoLook(kind: .cold), forClip: false, dragging: false)
+        #expect(model.plan.clips.map(\.look?.kind) == [.cold, .cold, .cold])
+        model.select(1)
+        model.setLook(nil, forClip: true, dragging: false)
+        model.select(0)
+        model.setLook(VideoLook(kind: .oldFilm, strength: 0.4), forClip: true, dragging: false)
+        #expect(model.plan.clips.map(\.look?.kind) == [.oldFilm, nil, .cold])
+        #expect(model.plan.clips[0].look?.strength == 0.4)
+        model.undo()
+        model.undo()
+        model.undo()
+        #expect(model.project.videoLook == nil && model.plan.clips.map(\.look?.kind) == [nil, nil, .warm], "the moment's own look when the movie has none")
+    }
+
     // MARK: N20/N26 (§X7)
 
     @Test func aStickerLandsAtThePlayheadForThreeSecondsAndUndoTakesItAway() async throws {

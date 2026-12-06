@@ -37,6 +37,8 @@ struct JournalingPick: Equatable, Sendable {
         var date: Date?
         /// A place's spot, kept with the moment.
         var point: GeoPoint?
+        /// A place's city: its name when Privacy keeps places to the city.
+        var city: String?
     }
 
     var title: String
@@ -108,8 +110,12 @@ final class JournalingModel: Identifiable {
             usable.append(media)
         }
         var pick = loaded
-        pick.media = usable
-        // A fact without a time of its own happened when its suggestion did.
+        // A photo or fact without a time of its own happened when its suggestion did.
+        pick.media = usable.map { media in
+            var media = media
+            media.date = media.date ?? loaded.date
+            return media
+        }
         pick.facts = loaded.facts.filter { !$0.line.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }.map { fact in
             var fact = fact
             fact.date = fact.date ?? loaded.date
@@ -164,7 +170,8 @@ extension JournalingPick.Fact {
             draft.body = line
         }
         if let point, privacy.savesPlace {
-            var place = ReviewPlace.current(city: line, at: point, precision: privacy.precision)
+            // At the city's precision the venue isn't kept either.
+            var place = ReviewPlace.current(city: privacy.precision == .city ? city : line, at: point, precision: privacy.precision)
             place.source = .imported
             draft.place = place
         }
@@ -285,7 +292,7 @@ extension LaunchConfiguration.JournalingFixture {
             return JournalingPick(title: "Republic Square", date: date, media: try photos(3), facts: [
                 .init(kind: .workout, line: "Run · 5.2 km · 32 min", date: date),
                 .init(kind: .song, line: "Golden Hour · JVKE", date: date),
-                .init(kind: .place, line: "Republic Square, Yerevan", date: date, point: GeoPoint(latitude: 40.1777, longitude: 44.5126, horizontalAccuracy: 0)),
+                .init(kind: .place, line: "Republic Square, Yerevan", date: date, point: GeoPoint(latitude: 40.1777, longitude: 44.5126, horizontalAccuracy: 0), city: "Yerevan"),
                 .init(kind: .mood(.calm), line: JournalingPick.Fact.feeling(.calm), date: date),
                 .init(kind: .steps, line: JournalingPick.Fact.steps(8412), date: date),
             ], prompts: ["What made you smile today?"])

@@ -228,6 +228,7 @@ final class SurpriseCoordinator {
             guard await self.notifications.pending().contains(where: { $0.promptID == id.uuidString }) else {
                 self.fetchPrompt(id)?.outcome = .cancelled
                 self.save()
+                await self.syncActivity(now: now)
                 return
             }
             sent = true
@@ -407,6 +408,7 @@ final class SurpriseCoordinator {
             // The surprise stays as it came, still open.
             (prompt.plannedAt, prompt.expiresAt, prompt.notificationRequestID) = original
             save()
+            await syncActivity(now: now)
             noteRetryFailure(.failed, now: now)
             return .failed(.failed)
         }

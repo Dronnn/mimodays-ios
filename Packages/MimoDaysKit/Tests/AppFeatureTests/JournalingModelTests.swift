@@ -44,8 +44,9 @@ struct JournalingModelTests {
         #expect(model.phase == .ready && !model.onlyPrompt && model.thumbnails.count == 3)
         #expect(model.count == 8 && model.prompt == "What made you smile today?")
         guard case let .add(media, facts) = model.next else { Issue.record("no Add"); return }
-        #expect(media == pick.media && facts.count == 5)
-        #expect(facts[1].date == pick.date)
+        #expect(media.map(\.url) == pick.media.map(\.url) && facts.count == 5)
+        // A photo with no date of its own is dated by its suggestion too; one with a date keeps it.
+        #expect(facts[1].date == pick.date && media.map(\.date) == [pick.media[0].date, pick.date, pick.date])
     }
 
     /// A tap leaves one out, another brings it back; with nothing kept, Add does nothing.
@@ -58,7 +59,7 @@ struct JournalingModelTests {
         model.toggleFact(3)
         #expect(model.count == 6)
         guard case let .add(media, facts) = model.next else { Issue.record("no Add"); return }
-        #expect(media == [pick.media[0], pick.media[2]] && facts.map(\.line) == pick.facts.dropFirst().map(\.line))
+        #expect(media.map(\.url) == [pick.media[0].url, pick.media[2].url] && facts.map(\.line) == pick.facts.dropFirst().map(\.line))
         model.keptMedia = []
         model.keptFacts = []
         #expect(model.count == 0 && model.next == nil)
@@ -68,7 +69,7 @@ struct JournalingModelTests {
         var pick = try LaunchConfiguration.JournalingFixture.photos.pick()
         pick.media[1].url = FileManager.default.temporaryDirectory.appending(path: "missing-\(UUID().uuidString).jpg")
         let model = await model { pick }
-        #expect(model.pick?.media == [pick.media[0], pick.media[2]] && model.count == 2)
+        #expect(model.pick?.media.map(\.url) == [pick.media[0].url, pick.media[2].url] && model.count == 2)
     }
 
     @Test func photosThatDontOpenCantBeAdded() async {
@@ -92,7 +93,11 @@ struct JournalingModelTests {
         let mood = pick.facts[3].draft(now: now, privacy: PrivacySettings())
         #expect(mood.mood == .calm && mood.body.isEmpty)
         let place = try #require(pick.facts[2].draft(now: now, privacy: PrivacySettings()).place)
-        #expect(place.label == "Republic Square, Yerevan" && place.source == .imported && place.precision == .city && place.latitude == 40.18)
+        // At the city's precision the square isn't kept, only the city.
+        #expect(place.label == "Yerevan" && place.source == .imported && place.precision == .city && place.latitude == 40.18)
+        var exact = PrivacySettings()
+        exact.precision = .exact
+        #expect(pick.facts[2].draft(now: now, privacy: exact).place?.label == "Republic Square, Yerevan")
         var noPlaces = PrivacySettings()
         noPlaces.savesPlace = false
         #expect(pick.facts[2].draft(now: now, privacy: noPlaces).place == nil)

@@ -370,6 +370,8 @@ final class CameraModel {
         showsSingleCameraNote = false
         // N23: Slow-mo films with the other camera, at the most it has up to the rate chosen.
         if mode == .slowMo {
+            // A camera that can't film slowly isn't switched to: Slow-mo would film at normal speed.
+            guard await !engine.slowMotionRates(for: slowPosition.other).isEmpty else { return }
             slowPosition = slowPosition.other
             await applySlowMotion()
             focusMark = nil

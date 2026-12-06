@@ -102,7 +102,7 @@ extension JournalingPick {
         let point = location.location.map {
             GeoPoint(latitude: $0.coordinate.latitude, longitude: $0.coordinate.longitude, horizontalAccuracy: $0.horizontalAccuracy)
         }
-        return Fact(kind: .place, line: Fact.joined(location.place, location.city), date: location.date, point: point)
+        return Fact(kind: .place, line: Fact.joined(location.place, location.city), date: location.date, point: point, city: location.city)
     }
 }
 #endif

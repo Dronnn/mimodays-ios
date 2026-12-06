@@ -103,10 +103,10 @@ public final class AppDependencies {
         // UI tests keep notification requests in memory so nothing is left on the simulator.
         let notifications: any NotificationScheduler = configuration.isUITesting
             ? InMemoryNotificationScheduler() : SystemNotificationScheduler()
+        let activities: LiveSurpriseActivities? = configuration.isUITesting ? nil : LiveSurpriseActivities()
         surprises = SurpriseCoordinator(
             context: modelContainer.mainContext, notifications: notifications, permissions: permissions,
-            defaults: configuration.isUITesting ? nil : .standard,
-            activities: configuration.isUITesting ? nil : LiveSurpriseActivities()
+            defaults: configuration.isUITesting ? nil : .standard, activities: activities
         )
         // The simulator has no cameras; UI tests can ask for the simulated one on devices too.
         #if targetEnvironment(simulator)
@@ -146,7 +146,8 @@ public final class AppDependencies {
             : PatternLock()
         self.patternLock = patternLock
         eraser = AppEraser(
-            context: modelContainer.mainContext, store: momentSaver.store, notifications: notifications, drafts: camera.drafts,
+            context: modelContainer.mainContext, store: momentSaver.store, notifications: notifications, activities: activities,
+            drafts: camera.drafts,
             resetSettings: {
                 memoriesPreferences.reset()
                 moviePreferences.reset()

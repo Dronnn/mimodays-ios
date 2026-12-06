@@ -291,12 +291,16 @@ struct DeleteAllTests {
             memories.reset()
         }
         eraser.temporaryDirectory = temporary
+        let activities = SurpriseCoordinatorTests.FakeActivities()
+        eraser.activities = activities
         context.insert(HiddenDay(localDay: 2026_11_11))
         try context.save()
         #expect(eraser.counts() == AppEraser.Counts(moments: 1, collections: 1, movies: 1))
         try await eraser.eraseEverything()
 
         #expect(eraser.counts() == AppEraser.Counts())
+        // The surprise on the Lock Screen goes with its prompt.
+        #expect(activities.booked == [nil])
         #expect(try context.fetchCount(FetchDescriptor<MomentLocation>()) == 0)
         #expect(try context.fetchCount(FetchDescriptor<HiddenDay>()) == 0)
         #expect(!store.fileExists(file.relativePath))

@@ -452,6 +452,24 @@ struct SurpriseCoordinatorTests {
         #expect(try prompts(.pending).count { $0.plannedAt <= soon } == 0)
     }
 
+    /// The prompt iOS turned down isn't on the Lock Screen either.
+    @Test func aRefusedSendIsntBookedAsALiveActivity() async throws {
+        clock.set(date("2026-11-11 23:30"))
+        let activities = FakeActivities()
+        let device = device
+        let coordinator = SurpriseCoordinator(
+            context: context, notifications: notifications, permissions: PresetPermissionService(status: .granted),
+            clock: clock, calendar: { device.calendar }, generator: SeededRandomNumberGenerator(seed: 1), defaults: nil,
+            activities: activities, language: { "en" }
+        )
+        await coordinator.refresh()
+        await notifications.setScheduleError(.unavailable)
+        #expect(await !coordinator.sendNow())
+        let refused = Set(try prompts(.cancelled).map(\.id))
+        #expect(!refused.isEmpty)
+        #expect(!refused.contains { $0 == activities.booked.last??.promptID })
+    }
+
     @Test func sendingOneNowNeedsNotifications() async throws {
         #expect(await coordinator(.denied).sendNow() == false)
         #expect(try prompts().isEmpty)

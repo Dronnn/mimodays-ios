@@ -52,6 +52,8 @@ public struct RootView: View {
     @State private var resumedLaunch = false
     /// P8.2: a widget's memory was gone or hidden by the time it opened.
     @State private var memoryGone = false
+    /// P5.1: Journaling Suggestions' facts that didn't save, offered again.
+    @State private var unsavedFacts: [JournalingPick.Fact] = []
     /// A notification tap or link that came while App Lock was on: opened once unlocked.
     @State private var heldRoute: Route?
     /// N14.2: the held camera came from a surprise's or a control's opening, so it may still start by itself.
@@ -231,6 +233,17 @@ public struct RootView: View {
         .onChange(of: privacyPreferences.value.appLock) { publishWidgets() }
         .onChange(of: privacyPreferences.value.widgetPhotos) { publishWidgets() }
         .alert(Text("This memory is no longer available.", bundle: .module), isPresented: $memoryGone) {}
+        .alert(Text("This moment didn't save", bundle: .module), isPresented: Binding(get: { !unsavedFacts.isEmpty }, set: { if !$0 { unsavedFacts = [] } })) {
+            Button(role: .cancel) {} label: { Text("Not now", bundle: .module) }
+            Button {
+                let facts = unsavedFacts
+                Task { @MainActor in
+                    // After the alert has gone, so a second one can come.
+                    if saveFacts(facts) { savedKind = .today; showsSavedToast = true }
+                }
+            } label: { Text("Try again", bundle: .module) }
+                .keyboardShortcut(.defaultAction)
+        }
         // S09: Memories follows a change at once.
         .onChange(of: memoriesPreferences.value.opensIn) { _, mode in memories.mode = mode.memoriesMode }
         .onChange(of: memoriesPreferences.value.newestFirst) { _, newestFirst in
@@ -344,6 +357,14 @@ public struct RootView: View {
         onboarding = Self.onboardingFlow(context: memories.library.context, permissions: permissions, surprises: surprises, celebrations: celebrations)
     }
 
+    /// Journaling Suggestions' facts as moments; true when any saved. One that didn't is offered again.
+    private func saveFacts(_ facts: [JournalingPick.Fact]) -> Bool {
+        let privacy = camera.places.privacy()
+        let unsaved = facts.filter { (try? momentSaver.saveText($0.draft(now: .now, privacy: privacy))) == nil }
+        unsavedFacts = unsaved
+        return unsaved.count < facts.count
+    }
+
     /// DD04 has gone: what its Continue chose opens now.
     private func journalingDismissed() {
         let next = journalingNext
@@ -352,16 +373,12 @@ public struct RootView: View {
         case let .add(media, facts):
             // P5.1 DD05: each fact a moment in words (a mood a mood moment) at once; the photos and videos through
             // the import review.
-            let privacy = camera.places.privacy()
-            let saved = facts.reduce(0) { count, fact in
-                let draft = fact.draft(now: .now, privacy: privacy)
-                return (try? momentSaver.saveText(draft)) == nil ? count : count + 1
-            }
+            let saved = saveFacts(facts)
             if !media.isEmpty {
                 let model = PhotoImportModel(library: memories.library, saver: momentSaver, lookup: camera.places.lookup)
                 model.start(media.map(JournalingMediaItem.init))
                 journalingImport = model
-            } else if saved > 0 {
+            } else if saved {
                 savedKind = .today
                 showsSavedToast = true
             }

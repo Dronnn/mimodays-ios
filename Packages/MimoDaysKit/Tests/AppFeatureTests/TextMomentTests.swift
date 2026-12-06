@@ -87,7 +87,7 @@ struct TextMomentTests {
         let moments = try pick.facts.map { try saver.saveText($0.draft(now: now, privacy: PrivacySettings())) }
         #expect(moments.map(\.note) == ["Run · 5.2 km · 32 min", "Golden Hour · JVKE", "Republic Square, Yerevan", nil, pick.facts[4].line])
         #expect(moments[3].isMoodOnly && moments[3].mood == .calm)
-        #expect(moments[2].location?.placeLabel == "Republic Square, Yerevan" && moments[2].location?.source == .imported)
+        #expect(moments[2].location?.placeLabel == "Yerevan" && moments[2].location?.source == .imported)
         #expect(moments.allSatisfy { $0.capturedAt == pick.date })
     }
 

@@ -27,6 +27,7 @@ struct UnlockWithScreen: View {
     @Environment(PrivacyPreferences.self) private var preferences: PrivacyPreferences?
     @Environment(AppLock.self) private var lock: AppLock?
     @Environment(PatternLock.self) private var pattern: PatternLock?
+    @Environment(\.mediaLibrary) private var library
     @Environment(\.dismiss) private var dismiss
     @State private var settingUp: PrivacySettings.UnlockMethod?
 
@@ -59,7 +60,8 @@ struct UnlockWithScreen: View {
         .background(ColorToken.canvas.color.ignoresSafeArea())
         .fullScreenCover(item: $settingUp) { method in
             PatternSetupView { new in
-                if let new, pattern?.set(new) == true {
+                // One that came from iCloud Keychain meanwhile stays, and is asked for from now on.
+                if let new, pattern?.setFirst(new) == true || pattern?.isSet == true {
                     preferences?.value.unlockWith = method
                 }
                 settingUp = nil
@@ -70,7 +72,10 @@ struct UnlockWithScreen: View {
 
     private func choose(_ method: PrivacySettings.UnlockMethod) {
         if method.usesPattern, pattern?.isSet != true {
-            settingUp = method
+            Task {
+                guard let lock, let library, await lock.confirmsNewPattern(pattern, in: library.context) else { return }
+                settingUp = method
+            }
         } else {
             preferences?.value.unlockWith = method
         }

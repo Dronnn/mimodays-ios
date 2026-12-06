@@ -20,7 +20,9 @@ struct PrivacySettingsScreen: View {
                 biometry: lock.biometry,
                 unlockWith: lock.unlockWith,
                 patternGrid: pattern?.grid,
-                setPattern: { setsPattern = true },
+                setPattern: {
+                    Task { if await lock.confirmsNewPattern(pattern, in: library.context) { setsPattern = true } }
+                },
                 turnOnFaceIDForLocked: { confirmsFaceIDForLocked = true },
                 placeCount: placeCount,
                 turnOnLock: {
@@ -48,7 +50,7 @@ struct PrivacySettingsScreen: View {
             }
             .fullScreenCover(isPresented: $setsPattern) {
                 PatternSetupView { new in
-                    if let new { pattern?.set(new) }
+                    if let new { pattern?.setFirst(new) }
                     setsPattern = false
                 }
                 .appLanguage()

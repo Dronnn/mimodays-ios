@@ -37,7 +37,10 @@ struct DeletionStore {
             moment.splitFromMomentID = nil
             moment.splitLayout = nil
             // R13: one whose collection went into the vault meanwhile goes there too.
-            if moment.memberships.contains(where: { $0.collection?.isInVault == true }) { moment.isInVault = true }
+            if moment.memberships.contains(where: { $0.collection?.isInVault == true }) {
+                moment.isInVault = true
+                MomentVault.forgetRenders(with: [moment])
+            }
             moment.modifiedAt = date
             recovered.insert(moment.id)
         }

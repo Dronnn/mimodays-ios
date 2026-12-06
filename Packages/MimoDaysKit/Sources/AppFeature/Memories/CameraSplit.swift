@@ -37,8 +37,8 @@ struct CameraSplit {
         part.deletedAt = date
         part.splitFromMomentID = moment.id
         part.splitLayout = moment.pipLayout
-        // Covered and kept out of memories as the moment was.
-        part.isLocked = moment.isLocked
+        // Covered and kept out of memories as the moment was, its day's or collection's lock included.
+        part.isLocked = MomentLocks(context: library.context).isLocked(moment)
         part.isHiddenFromMemories = moment.isHiddenFromMemories
         library.context.insert(part)
         moment.media.removeAll { $0.id == gone.id }

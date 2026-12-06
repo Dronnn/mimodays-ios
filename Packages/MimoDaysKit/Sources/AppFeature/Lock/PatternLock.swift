@@ -136,7 +136,9 @@ final class PatternLock {
 
     /// Back in the foreground, or a pattern that couldn't be read: the pattern may have come or gone meanwhile (R5, R11).
     func refresh() {
-        Self.reconcile(keeper, defaults, readable: protectedDataAvailable())
+        // R6: before the first unlock nothing can be read; what was known stays.
+        guard protectedDataAvailable() else { return }
+        Self.reconcile(keeper, defaults, readable: true)
         let stored = Self.read(keeper)
         isKept = defaults.map { $0.bool(forKey: Self.keptKey) } ?? (stored != nil)
         storedGrid = stored?.grid
@@ -148,13 +150,24 @@ final class PatternLock {
 
     /// R4: says once per launch when nothing guards what's locked or in the vault here.
     func noteIfUnguarded(in context: ModelContext) {
-        guard !isSet, !noticeGiven else { return }
+        guard !isSet, !noticeGiven, Self.guardsAnything(in: context) else { return }
+        noticeGiven = true
+        showsNoPatternNotice = true
+    }
+
+    /// Something is locked or in the vault: with no pattern here, Face ID or the passcode stands in for it (R4).
+    static func guardsAnything(in context: ModelContext) -> Bool {
         let moments = (try? context.fetchCount(FetchDescriptor<Moment>(predicate: #Predicate { $0.isLocked || $0.isInVault }))) ?? 0
         let days = (try? context.fetchCount(FetchDescriptor<LockedDay>())) ?? 0
         let collections = (try? context.fetchCount(FetchDescriptor<MomentCollection>(predicate: #Predicate { $0.isLocked || $0.isInVault }))) ?? 0
-        guard moments + days + collections > 0 else { return }
-        noticeGiven = true
-        showsNoPatternNotice = true
+        return moments + days + collections > 0
+    }
+
+    /// A first pattern, set with no old one to draw: not over one that came from iCloud Keychain meanwhile (R5).
+    @discardableResult
+    func setFirst(_ pattern: Pattern) -> Bool {
+        refresh()
+        return !isSet && set(pattern)
     }
 
     /// Keeps a new pattern in place of the old one; the wrong tries start over. False when it couldn't be kept: the
@@ -210,7 +223,9 @@ final class PatternLock {
 
     /// The pad's wait ran out: draw again.
     func waitEnded() {
-        guard let waitUntil, now() >= waitUntil else { return }
+        guard let waitUntil else { return }
+        // R11: a pattern turned off elsewhere ends the wait at once, not when it runs out.
+        guard now() >= waitUntil else { return refresh() }
         self.waitUntil = nil
         defaults?.removeObject(forKey: Self.waitKey)
     }

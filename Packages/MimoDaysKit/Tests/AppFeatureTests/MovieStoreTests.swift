@@ -199,4 +199,21 @@ struct MovieStoreTests {
         #expect(MovieStore.hasLocked(project, locks: locks))
     }
 
+    /// R12: put back from Recently deleted into a collection in the vault, a movie made with it is a draft again.
+    @Test func aMomentPutBackIntoTheVaultTakesTheRender() async throws {
+        let ids = try await save(2)
+        let project = try movies.create(title: "December", source: rule, length: .quick, aspectRatio: .portrait9x16, fit: .fill, momentIDs: ids)
+        try movies.attach(try render("movie"), to: project)
+        let first = try #require(project.orderedClips.first?.moment)
+        let collection = MomentCollection(title: "Italy", sortOrder: 0)
+        context.insert(collection)
+        context.insert(CollectionMembership(collection: collection, moment: first, position: 0))
+        let deletion = DeletionStore(context: context, store: store, now: { now })
+        try deletion.moveToRecentlyDeleted([first.id])
+        try MomentVault.move(collection, intoVault: true, in: context)
+        #expect(project.render != nil)
+        try deletion.recover([first.id])
+        #expect(first.isInVault && project.render == nil)
+    }
+
 }

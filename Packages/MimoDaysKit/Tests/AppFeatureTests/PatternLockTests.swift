@@ -182,6 +182,38 @@ struct PatternLockTests {
         #expect(lock.check([0, 1, 2, 5]) == .right)
     }
 
+    /// R6: coming forward before the first unlock (nothing readable) keeps the pattern as set.
+    @Test func aRefreshBeforeTheFirstUnlockKeepsThePattern() {
+        var readable = true
+        let lock = PatternLock(keeper: keeper, defaults: defaults, now: { self.time }, protectedDataAvailable: { readable })
+        lock.set(Pattern(grid: 3, dots: [0, 1, 2, 5]))
+        readable = false
+        keeper.unreadable = true
+        lock.refresh()
+        #expect(lock.isSet)
+    }
+
+    /// R11: the pattern turned off elsewhere during a wait ends the wait at the pad's next tick.
+    @Test func aWaitEndsWhenThePatternGoes() {
+        let lock = makeLock(at: time)
+        lock.set(Pattern(grid: 3, dots: [0, 1, 2, 5]))
+        for _ in 0..<5 { _ = lock.check([0, 1, 2, 3]) }
+        #expect(lock.waitUntil != nil)
+        keeper.save(nil)
+        lock.waitEnded()
+        #expect(!lock.isSet && lock.waitUntil == nil)
+    }
+
+    /// R5: a pattern that came from iCloud Keychain while a first one was being drawn stays.
+    @Test func aFirstPatternDoesntReplaceOneThatCame() {
+        let lock = makeLock(at: time)
+        #expect(!lock.isSet)
+        let other = PatternLock(keeper: keeper, defaults: UserDefaults(suiteName: UUID().uuidString)!, now: { self.time })
+        other.set(Pattern(grid: 3, dots: [0, 1, 2, 5]))
+        #expect(!lock.setFirst(Pattern(grid: 3, dots: [6, 7, 8, 5])))
+        #expect(lock.isSet && lock.check([0, 1, 2, 5]) == .right)
+    }
+
     /// S7/R8: Delete All keeps the pattern (theirs on every device) and drops this device's wrong tries.
     @Test func deleteAllKeepsThePattern() {
         let lock = makeLock(at: time)

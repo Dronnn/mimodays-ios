@@ -283,7 +283,8 @@ struct BackupService {
         for record in document.moments {
             guard let moment = kept[record.id] else { continue }
             if record.isLocked == true { moment.isLocked = true }
-            if record.isInVault == true { moment.isInVault = true }
+            // Not a Recently deleted one: the vault has no Recently deleted, it would be hidden until it's purged.
+            if record.isInVault == true, moment.deletedAt == nil { moment.isInVault = true }
         }
         let present = replacing ? moments.merging(kept) { new, _ in new } : try existingMoments(adding: moments)
 

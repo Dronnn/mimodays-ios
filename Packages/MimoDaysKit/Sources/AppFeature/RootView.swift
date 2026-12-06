@@ -536,7 +536,7 @@ public struct RootView: View {
     /// N27 PL10a/b: "Face ID, then pattern" asks Face ID over the blur first; otherwise the pad at once. R4: with no
     /// pattern on this device, a vault with moments in it opens with Face ID or the passcode.
     private func openVault() {
-        let noPattern = appLock.pattern?.isSet != true && privacyPreferences.value.shakeOpensVault && vaultHasMoments
+        let noPattern = appLock.pattern?.isSet != true && privacyPreferences.value.shakeOpensVault && vaultHasAnything
         guard shakeOpensVault || noPattern, onboarding == nil, vaultStage == nil, !appLock.isLocked, !appLock.isCovered else { return }
         // Its pad has no countdown of its own: a wait that's over ends here.
         appLock.pattern?.waitEnded()
@@ -551,12 +551,16 @@ public struct RootView: View {
             let confirmed = await appLock.confirm(reason, orNoPasscode: true)
             // Closed meanwhile (MimoDays went to the background): stays closed.
             guard vaultStage == .faceID else { return }
-            vaultStage = confirmed ? (noPattern ? .open : .pattern) : nil
+            // A pattern that came from iCloud Keychain during Face ID is drawn now (R5).
+            vaultStage = confirmed ? (appLock.pattern?.isSet != true ? .open : .pattern) : nil
         }
     }
 
-    private var vaultHasMoments: Bool {
-        ((try? memories.library.context.fetchCount(FetchDescriptor<Moment>(predicate: #Predicate { $0.isInVault && $0.deletedAt == nil }))) ?? 0) > 0
+    private var vaultHasAnything: Bool {
+        let context = memories.library.context
+        let moments = (try? context.fetchCount(FetchDescriptor<Moment>(predicate: #Predicate { $0.isInVault && $0.deletedAt == nil }))) ?? 0
+        let collections = (try? context.fetchCount(FetchDescriptor<MomentCollection>(predicate: #Predicate { $0.isInVault }))) ?? 0
+        return moments + collections > 0
     }
 
     private func isShowable(_ id: UUID) -> Bool {
@@ -579,7 +583,9 @@ public struct RootView: View {
     /// DG.1: the latest moment for the camera's thumbnail; a tap closes the camera and opens it on Today.
     private var lastCapture: LastCapture? {
         guard let latest = today.latest else { return nil }
-        let image = today.image(latest.thumbnailPath, TodayModel.tilePixels) ?? today.image(latest.picturePath, TodayModel.heroPixels)
+        // R12: a locked one shows no picture while the locks are closed.
+        let hidden = latest.isLocked && !appLock.session.isOpen && appLock.pattern?.isSet == true
+        let image = hidden ? nil : today.image(latest.thumbnailPath, TodayModel.tilePixels) ?? today.image(latest.picturePath, TodayModel.heroPixels)
         return LastCapture(image: image) { [router, today] in
             // A tap on the last capture wins over a link that waited for the camera to close.
             router.held = nil

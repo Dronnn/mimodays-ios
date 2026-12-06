@@ -157,6 +157,25 @@ struct AppLockTests {
         #expect(!none.isLocked && !none.waitsForPattern, "no pattern here: Face ID alone opens")
     }
 
+    /// R5: a pattern that came from iCloud Keychain during Face ID is asked for, in "Pattern" too.
+    @Test func aPatternThatComesDuringFaceIDIsAskedFor() async {
+        var settings = on
+        settings.unlockWith = .pattern
+        let keeper = MemoryPatternKeeper()
+        let pattern = PatternLock(keeper: keeper, defaults: nil)
+        let appLock = AppLock(
+            settings: { settings }, pattern: pattern, biometry: .faceID,
+            authenticate: { _ in
+                PatternLock(keeper: keeper, defaults: nil).set(Pattern(grid: 3, dots: [0, 1, 2, 5]))
+                pattern.refresh()
+                return true
+            },
+            now: { Clock().now }
+        )
+        await appLock.didBecomeActive()
+        #expect(appLock.isLocked && appLock.waitsForPattern)
+    }
+
     /// R2, R10: an iPhone with no passcode opens the app, never what the pattern guards.
     @Test func noPasscodeOpensTheAppButNotThePatternsMoments() async {
         let strict = Owner([false, false])

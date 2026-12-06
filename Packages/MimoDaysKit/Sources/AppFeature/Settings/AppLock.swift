@@ -1,6 +1,7 @@
 import Foundation
 import LocalAuthentication
 import Observation
+import SwiftData
 
 /// S05 App Lock: MimoDays asks for Face ID (or the passcode) at launch and after being away for the chosen time.
 @MainActor
@@ -115,11 +116,11 @@ final class AppLock {
     /// With the pattern, Face ID (when asked for) leads to the pad rather than into the app.
     func unlock() async {
         guard isLocked, !isAuthenticating, !waitsForPattern else { return }
-        let method = unlockWith
-        if method.usesFaceID {
+        if unlockWith.usesFaceID {
             guard await confirm(String(appLocalized: "Unlock MimoDays", bundle: .module, comment: "Why Face ID is asked for: to open the locked app"), orNoPasscode: true) else { return }
         }
-        if method.usesPattern {
+        // Read again: a pattern that came from iCloud Keychain during Face ID is asked for (R5).
+        if unlockWith.usesPattern {
             waitsForPattern = true
         } else {
             isLocked = false
@@ -158,6 +159,13 @@ final class AppLock {
         isAuthenticating = true
         defer { isAuthenticating = false }
         return await (orNoPasscode ? authenticateOrNoPasscode : authenticate)(reason)
+    }
+
+    /// R4: with no pattern here, a new one would open what's locked and the vault: Face ID or the passcode first,
+    /// as they stand in for the pattern meanwhile. Nothing guarded: no question.
+    func confirmsNewPattern(_ pattern: PatternLock?, in context: ModelContext) async -> Bool {
+        guard pattern?.isSet != true, PatternLock.guardsAnything(in: context) else { return true }
+        return await confirm(String(appLocalized: "Set pattern", bundle: .module, comment: "N27 PL01: the row setting a pattern when there's none"), orNoPasscode: true)
     }
 
     /// Time that only goes forward, sleep included: setting the iPhone's clock back doesn't shorten the time away.

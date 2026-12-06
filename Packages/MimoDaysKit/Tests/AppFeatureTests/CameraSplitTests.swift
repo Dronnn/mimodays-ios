@@ -66,6 +66,19 @@ struct CameraSplitTests {
         #expect(ViewerMoment(part).mainPath == selfiePath)
     }
 
+    /// R12: a moment locked only by its collection gives the deleted camera the lock too.
+    @Test func aCollectionsLockGoesWithTheDeletedCamera() async throws {
+        let moment = try await moment(video: false)
+        let context = container.mainContext
+        let collection = MomentCollection(title: "Italy", sortOrder: 0)
+        collection.isLocked = true
+        context.insert(collection)
+        context.insert(CollectionMembership(collection: collection, moment: moment, position: 0))
+        try context.save()
+        let partID = try await split.delete(.selfie, of: moment)
+        #expect(try #require(try fetch(partID)).isLocked)
+    }
+
     @Test func theMainDeletedLeavesTheSelfieFillingTheCard() async throws {
         let moment = try await moment(video: true)
         let (_, selfie) = try #require(CameraSplit.cameras(of: moment))

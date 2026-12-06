@@ -251,7 +251,8 @@ final class MomentViewerModel {
 
     /// The moment, its pictures and its voice note's waveform. Gone moments stay out.
     func load(_ id: UUID) async {
-        guard let moment = fetch(id), moment.deletedAt == nil else {
+        // One moved into the vault meanwhile (its collection, from another viewer) shows only in the vault.
+        guard let moment = fetch(id), moment.deletedAt == nil, !moment.isInVault || origin == .vault else {
             moments[id] = nil
             return
         }

@@ -32,7 +32,8 @@ enum MomentVault {
         let moments = collection.memberships.compactMap(\.moment).filter { !intoVault || $0.deletedAt == nil }
         for moment in moments {
             let keptByAnother = moment.memberships.contains { $0.collection !== collection && $0.collection?.isInVault == true }
-            moment.isInVault = intoVault || keptByAnother
+            // A Recently deleted one stays there, seen; put back, it goes into the vault (R13).
+            moment.isInVault = moment.deletedAt == nil && (intoVault || keptByAnother)
         }
         if intoVault { forgetRenders(with: moments) }
         do {
@@ -45,7 +46,7 @@ enum MomentVault {
 
     /// R12: a movie made with a moment now in the vault is a draft again; its file, no longer kept, goes with the
     /// next clean-up of unused files.
-    private static func forgetRenders(with moments: [Moment]) {
+    static func forgetRenders(with moments: [Moment]) {
         for project in Set(moments.flatMap { $0.movieClips.compactMap(\.project) }) where project.render != nil {
             project.render = nil
             project.status = .draft

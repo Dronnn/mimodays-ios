@@ -131,6 +131,32 @@ struct AppLockTests {
         #expect(!lock.isLocked && !lock.waitsForPattern)
     }
 
+    /// R4, R11 in each of the three ways: no pattern on this device, App Lock asks Face ID or the passcode; the pattern
+    /// going while the pad waits opens "Face ID, then pattern" (Face ID done) and asks Face ID for "Pattern".
+    @Test(arguments: PrivacySettings.UnlockMethod.allCases)
+    func everyWayOpensWhenThePatternGoes(_ method: PrivacySettings.UnlockMethod) async {
+        var settings = on
+        settings.unlockWith = method
+        let keeper = MemoryPatternKeeper()
+        let pattern = PatternLock(keeper: keeper, defaults: nil)
+        pattern.set(Pattern(grid: 3, dots: [0, 1, 2, 5]))
+        let owner = Owner([true, true, true])
+        let appLock = lock(settings, owner: owner, clock: Clock(), pattern: pattern)
+        await appLock.didBecomeActive()
+        #expect(appLock.isLocked == method.usesPattern && appLock.waitsForPattern == method.usesPattern)
+        #expect(owner.asked == (method.usesFaceID ? 1 : 0))
+        keeper.save(nil)
+        pattern.refresh()
+        #expect(appLock.unlockWith == .faceID)
+        await appLock.patternWent()
+        #expect(!appLock.isLocked && !appLock.waitsForPattern)
+        #expect(owner.asked == 1, "Face ID once in every way")
+
+        let none = lock(settings, owner: Owner([true]), clock: Clock(), pattern: PatternLock(keeper: MemoryPatternKeeper(), defaults: nil))
+        await none.didBecomeActive()
+        #expect(!none.isLocked && !none.waitsForPattern, "no pattern here: Face ID alone opens")
+    }
+
     /// R2, R10: an iPhone with no passcode opens the app, never what the pattern guards.
     @Test func noPasscodeOpensTheAppButNotThePatternsMoments() async {
         let strict = Owner([false, false])

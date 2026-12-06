@@ -162,7 +162,10 @@ public struct RootView: View {
         let thisYear = Calendar.current.component(.year, from: Date())
         return AnyView(
             applyEnvironment(
-                VaultRoot(stage: stage, pattern: pattern, model: vault, thisYear: thisYear, opened: { vaultStage = .open }, close: { vaultStage = nil })
+                VaultRoot(
+                    stage: stage, faceIDPassed: privacyPreferences.value.unlockWith == .faceIDThenPattern, pattern: pattern, model: vault,
+                    thisYear: thisYear, opened: { vaultStage = .open }, close: { vaultStage = nil }
+                )
             )
             .appLanguage()
         )

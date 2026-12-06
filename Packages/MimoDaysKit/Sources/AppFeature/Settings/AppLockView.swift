@@ -10,6 +10,7 @@ struct AppLockView: View {
     /// Face ID came first ("Face ID, then pattern").
     var afterFaceID = false
     var patternOpened: () -> Void = {}
+    var patternGone: () -> Void = {}
     let unlock: () -> Void
 
     var body: some View {
@@ -22,6 +23,7 @@ struct AppLockView: View {
                     prompt: afterFaceID && biometry != .passcode
                         ? Text("\(biometry.name) ✓  Now draw your pattern.", bundle: .module, comment: "N27 PL04: Face ID passed, the pattern is next, e.g. 'Face ID ✓  Now draw your pattern.'")
                         : Text("Draw your pattern.", bundle: .module, comment: "N27 PL04: under the title over the dots"),
+                    gone: patternGone,
                     opened: patternOpened
                 )
                 .padding(.horizontal, 20)
@@ -143,7 +145,12 @@ private struct AppLockScreen: View {
             pattern: lock.waitsForPattern ? lock.pattern : nil,
             afterFaceID: lock.unlockWith.usesFaceID,
             patternOpened: { lock.patternOpened() },
+            patternGone: { Task { await lock.patternWent() } },
             unlock: { Task { await lock.unlock() } }
         )
+        // R11: gone while away (picked up on coming back), not only at a draw.
+        .onChange(of: lock.pattern?.isSet) { _, isSet in
+            if isSet != true { Task { await lock.patternWent() } }
+        }
     }
 }

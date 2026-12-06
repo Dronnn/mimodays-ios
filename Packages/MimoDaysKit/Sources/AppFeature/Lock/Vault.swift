@@ -123,6 +123,8 @@ enum VaultStage: Equatable {
 /// A tap outside or a wrong pattern closes it with no word. Then PL11: the vault.
 struct VaultRoot: View {
     let stage: VaultStage
+    /// Face ID came first ("Face ID, then pattern").
+    var faceIDPassed = false
     let pattern: PatternLock
     let model: MemoriesModel
     let thisYear: Int
@@ -132,8 +134,12 @@ struct VaultRoot: View {
     @State private var grown: Bool
 
     /// `grown`: the pad already full size, for snapshots.
-    init(stage: VaultStage, pattern: PatternLock, model: MemoriesModel, thisYear: Int, grown: Bool = false, opened: @escaping () -> Void, close: @escaping () -> Void) {
+    init(
+        stage: VaultStage, faceIDPassed: Bool = false, pattern: PatternLock, model: MemoriesModel, thisYear: Int, grown: Bool = false,
+        opened: @escaping () -> Void, close: @escaping () -> Void
+    ) {
         self.stage = stage
+        self.faceIDPassed = faceIDPassed
         self.pattern = pattern
         self.model = model
         self.thisYear = thisYear
@@ -163,7 +169,11 @@ struct VaultRoot: View {
                             opened()
                             return .accepted
                         case .gone:
-                            // R11: no pattern here any more: Face ID or the passcode opens it.
+                            // R11: no pattern here any more. "Face ID, then pattern" had Face ID already.
+                            if faceIDPassed {
+                                opened()
+                                return .accepted
+                            }
                             Task {
                                 if await AppLock.deviceOwner(String(appLocalized: "Open the vault", bundle: .module, comment: "Why Face ID is asked for: to open the vault (N27)"), orNoPasscode: true) {
                                     opened()

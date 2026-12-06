@@ -224,6 +224,9 @@ struct PatternCheckView: View {
     var prompt: Text = Text("Draw your pattern.", bundle: .module, comment: "N27 PL04: under the title over the dots")
     var faceID: (() -> Void)?
     var faceIDName = "Face ID"
+    /// R11: the pattern went from this device (turned off on another) while the pad was up. Nil: there's nothing left
+    /// to check, so it's open (locked moments show open with no pattern, R4).
+    var gone: (() -> Void)?
     let opened: () -> Void
 
     @State private var isWrong = false
@@ -253,13 +256,9 @@ struct PatternCheckView: View {
                     isWrong = true
                     return .rejected
                 case .gone:
-                    // R11: the pattern was turned off on another device; the owner opens with Face ID or the passcode.
-                    Task {
-                        if await AppLock.deviceOwner(String(appLocalized: "Unlock MimoDays", bundle: .module, comment: "Why Face ID is asked for: to open the locked app"), orNoPasscode: true) {
-                            opened()
-                        }
-                    }
-                    return .rejected
+                    isWrong = false
+                    (gone ?? opened)()
+                    return .accepted
                 }
             }
             .frame(maxWidth: 320)

@@ -126,6 +126,18 @@ final class AppLock {
         }
     }
 
+    /// R11: the pattern went from this device while the lock screen waited for it. "Face ID, then pattern" had Face ID
+    /// already: open. "Pattern" alone: Face ID or the passcode now, as with no pattern (R4).
+    func patternWent() async {
+        guard waitsForPattern, pattern?.isSet != true else { return }
+        waitsForPattern = false
+        if settings().unlockWith.usesFaceID {
+            isLocked = false
+        } else {
+            await unlock()
+        }
+    }
+
     /// N27 PL04: the right pattern was drawn on the lock screen.
     func patternOpened() {
         guard waitsForPattern else { return }

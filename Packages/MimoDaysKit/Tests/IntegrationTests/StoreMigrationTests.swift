@@ -134,6 +134,41 @@ struct StoreMigrationTests {
         #expect(try Self.one(context, MovieOverlay.self).project?.id == project.id)
     }
 
+    /// N13/N25: a store from before the edits opens with every moment whole and no look anywhere.
+    @Test func aVersionSevenStoreMovesToEight() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appending(path: "MimoDays.store")
+        do {
+            let schema = Schema(versionedSchema: SchemaV7.self)
+            let container = try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, url: url))
+            let context = ModelContext(container)
+            let moment = SchemaV7.Moment(
+                capturedAt: StoreFixture.date(0), timeZoneID: "Asia/Yerevan", localDay: 2026_12_06, origin: .manual, mediaType: .video
+            )
+            moment.piecesData = Data("[]".utf8)
+            context.insert(moment)
+            let project = SchemaV7.MovieProject(title: "December", sourceRule: MovieSourceRule(kind: .selection), aspectRatio: .portrait9x16, length: .short)
+            context.insert(project)
+            let clip = SchemaV7.MovieClip(project: project, moment: moment, position: 0)
+            clip.trimStart = 1
+            context.insert(clip)
+            try context.save()
+        }
+        let context = ModelContext(try MimoDaysStore.makeContainer(url: url))
+        let moment = try Self.one(context, Moment.self)
+        #expect(moment.edits.isEmpty && moment.piecesData == Data("[]".utf8))
+        let clip = try Self.one(context, MovieClip.self)
+        #expect(clip.trimStart == 1 && clip.videoLook == nil && clip.effectiveLook == nil)
+        #expect(try Self.one(context, MovieProject.self).videoLook == nil)
+        moment.edits = MomentEdits(trim: TimeSpan(start: 1, end: 4), look: VideoLook(kind: .oldFilm))
+        clip.project?.videoLook = VideoLook(kind: .warm, strength: 0.5)
+        try context.save()
+        #expect(try Self.one(context, Moment.self).edits.trim == TimeSpan(start: 1, end: 4))
+        #expect(try Self.one(context, MovieClip.self).effectiveLook == VideoLook(kind: .warm, strength: 0.5))
+    }
+
     /// Writes the fixtures; run once per new schema version with TEST_RUNNER_WRITE_STORE_FIXTURES=<folder>, then
     /// fold each store's journal into it (sqlite3 MimoDays.store "PRAGMA wal_checkpoint(TRUNCATE)") and never again.
     @Test(.enabled(if: ProcessInfo.processInfo.environment["WRITE_STORE_FIXTURES"] != nil))

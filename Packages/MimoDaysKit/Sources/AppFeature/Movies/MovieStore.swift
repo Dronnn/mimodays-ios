@@ -98,6 +98,7 @@ struct MovieStore {
         copy.voiceNoteLevel = project.voiceNoteLevel
         copy.showsTitle = project.showsTitle
         copy.selectionSeed = project.selectionSeed
+        copy.videoLook = project.videoLook
         context.insert(copy)
         for clip in project.orderedClips {
             guard let moment = clip.moment else { continue }
@@ -115,6 +116,7 @@ struct MovieStore {
             new.cameraLayout = clip.cameraLayout
             new.pipFrame = clip.pipFrame
             new.atmosphere = clip.atmosphere
+            new.videoLook = clip.videoLook
             context.insert(new)
         }
         for card in project.textCards {

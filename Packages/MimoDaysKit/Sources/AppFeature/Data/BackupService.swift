@@ -316,6 +316,7 @@ struct BackupService {
             project.clipSoundLevel = record.clipSoundLevel
             project.voiceNoteLevel = record.voiceNoteLevel
             project.selectionSeed = record.selectionSeed
+            project.videoLook = record.videoLook
             project.updatedAt = record.updatedAt
             if var render = record.render, !check.damaged.contains(render.relativePath), move(render.relativePath), let path = paths[render.relativePath] {
                 render.relativePath = path
@@ -341,6 +342,7 @@ struct BackupService {
                 new.cameraLayoutRaw = clip.cameraLayout
                 new.pipFrame = clip.pipFrame
                 new.atmosphere = clip.atmosphere
+                new.videoLook = clip.videoLook
                 context.insert(new)
             }
             for card in record.textCards ?? [] {

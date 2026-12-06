@@ -91,6 +91,10 @@ struct BackupTests {
             id: UUID(), kind: .sticker, text: "", sticker: .heart, font: .bold, color: .cream, backing: .outline, start: 0.4, duration: 2,
             centerX: 0.6, centerY: 0.3, scale: 1.1, rotation: 20
         )]
+        // N13/N25: a trimmed moment with a look; the movie's look and one clip's own.
+        moments[1].edits = MomentEdits(trim: TimeSpan(start: 0.5, end: 2), look: VideoLook(kind: .oldFilm, strength: 0.4))
+        project.videoLook = VideoLook(kind: .warm)
+        project.orderedClips.first?.videoLook = VideoLook(kind: VideoLookKind.none)
         let song = try library.store.store(Data(repeating: 3, count: 2_000), in: .originals, fileExtension: "m4a")
         let track = MovieAudioTrack(kind: .soundtrack, relativePath: song.relativePath, gain: 0.8)
         track.name = "Song"
@@ -212,6 +216,9 @@ struct BackupTests {
         #expect(project.overlays.count == 2 && project.overlays.contains { $0.text == "Hooray" && $0.rotation == -12 && $0.backing == .plate })
         #expect(project.overlays.contains { $0.kind == .confetti && $0.momentID != nil })
         #expect(try newPhone.context.fetch(FetchDescriptor<Moment>()).flatMap(\.pieces).map(\.sticker) == [.heart])
+        #expect(try newPhone.context.fetch(FetchDescriptor<Moment>()).compactMap(\.edits.look) == [VideoLook(kind: .oldFilm, strength: 0.4)])
+        #expect(project.videoLook == VideoLook(kind: .warm) && project.orderedClips.first?.videoLook?.kind == VideoLookKind.none)
+        #expect(project.orderedClips.first?.effectiveLook == nil && project.orderedClips.last?.effectiveLook == VideoLook(kind: .warm))
         #expect(try newPhone.context.fetch(FetchDescriptor<Moment>()).filter { $0.captureFormat == .square }.count == 1)
         #expect(project.status == .rendered)
         #expect(newPhone.store.fileExists(try #require(project.render).relativePath))

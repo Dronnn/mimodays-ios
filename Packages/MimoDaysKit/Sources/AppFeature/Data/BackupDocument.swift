@@ -23,7 +23,7 @@ struct BackupDocument: Codable, Equatable {
     var formatVersion = Self.currentVersion
     var archiveID = UUID()
     var createdAt: Date
-    var schemaVersion = SchemaV7.versionIdentifier.description
+    var schemaVersion = SchemaV8.versionIdentifier.description
     /// Store-relative path -> checksum and size.
     var files: [String: FileEntry] = [:]
     var moments: [MomentRecord] = []
@@ -81,6 +81,8 @@ struct BackupDocument: Codable, Equatable {
         var mood: String?
         /// N20/N26 (TX04): the pieces placed on the camera, as the moment keeps them; missing when none.
         var pieces: Data?
+        /// N13/N23/N25: trimmed ends, look, slow part, as the moment keeps them; missing when none.
+        var edits: Data?
 
         /// Every file the moment needs.
         var paths: [String] { media.map(\.path) + voiceNotes.map(\.path) }
@@ -185,6 +187,8 @@ struct BackupDocument: Codable, Equatable {
         var textCards: [TextCardRecord]?
         /// N20/N26; missing in archives from before 1.0.9.
         var overlays: [OverlayRecord]?
+        /// N25; missing in archives from before 1.0.9.
+        var videoLook: VideoLook?
     }
 
     struct ClipRecord: Codable, Equatable {
@@ -204,6 +208,8 @@ struct BackupDocument: Codable, Equatable {
         /// N29; nil in backups from before 1.0.9.
         var voiceNoteVolume: Double?
         var trackVolume: Double?
+        /// N25; missing in archives from before 1.0.9.
+        var videoLook: VideoLook?
     }
 
     struct TextCardRecord: Codable, Equatable {
@@ -286,6 +292,7 @@ extension BackupDocument.MomentRecord {
         repeatOf = moment.repeatOfMomentID
         mood = moment.moodRaw
         pieces = moment.piecesData
+        edits = moment.editsData
         createdAt = moment.createdAt
         modifiedAt = moment.modifiedAt
         media = moment.media.sorted { $0.roleRaw < $1.roleRaw }.map {
@@ -324,6 +331,7 @@ extension BackupDocument.MomentRecord {
         moment.isInVault = isInVault ?? false
         moment.repeatOfMomentID = repeatOf
         moment.piecesData = pieces
+        moment.editsData = edits
         moment.moodRaw = mood
         moment.modifiedAt = modifiedAt
         moment.media = media.map {
@@ -383,6 +391,7 @@ extension BackupDocument.MovieRecord {
         clipSoundLevel = project.clipSoundLevel
         voiceNoteLevel = project.voiceNoteLevel
         selectionSeed = project.selectionSeed
+        videoLook = project.videoLook
         render = includesRender ? project.render : nil
         createdAt = project.createdAt
         updatedAt = project.updatedAt
@@ -393,7 +402,7 @@ extension BackupDocument.MovieRecord {
                 selfiePlacement: clip.selfiePlacementRaw, transition: clip.transitionRaw, clipAudio: clip.clipAudioRaw,
                 clipVolume: clip.clipVolume, includesVoiceNote: clip.includesVoiceNote, cameraLayout: clip.cameraLayoutRaw,
                 pipFrame: clip.pipFrame, atmosphere: clip.atmosphere, voiceNoteVolume: clip.voiceNoteVolume,
-                trackVolume: clip.trackVolume
+                trackVolume: clip.trackVolume, videoLook: clip.videoLook
             )
         }
         textCards = project.textCards.sorted { $0.position < $1.position }.map {

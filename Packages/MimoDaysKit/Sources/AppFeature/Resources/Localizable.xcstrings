@@ -7399,6 +7399,143 @@
         }
       }
     },
+    "Show on the Lock Screen" : {
+      "comment" : "Surprises settings (N14.5): the open surprise as a Live Activity",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إظهار على شاشة القفل"
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Паказваць на экране блакіроўкі"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf dem Sperrbildschirm zeigen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show on the Lock Screen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar en la pantalla bloqueada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher sur l'écran verrouillé"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "להציג במסך הנעילה"
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ցույց տալ կողպէկրանին"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra nella schermata di blocco"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ロック画面に表示"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ჩაკეტილ ეკრანზე ჩვენება"
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Құлып экранында көрсету"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "잠금 화면에 표시"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toon op het toegangsscherm"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pokazuj na ekranie blokady"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar na Tela Bloqueada"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показывать на экране блокировки"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visa på låsskärmen"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kilitli Ekranda göster"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показувати на екрані блокування"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在锁定屏幕上显示"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在鎖定畫面上顯示"
+          }
+        }
+      }
+    },
     "Slow-mo" : {
       "comment" : "Camera mode (SM01): slow motion, one camera at 120 or 240 frames a second",
       "localizations" : {
@@ -11779,6 +11916,143 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "暖色"
+          }
+        }
+      }
+    },
+    "While a surprise is open, the Lock Screen and the Dynamic Island show how long is left." : {
+      "comment" : "Surprises settings (N14.5): under Show on the Lock Screen",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ما دامت المفاجأة مفتوحة، تُظهر شاشة القفل والجزيرة التفاعلية الوقت المتبقي."
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пакуль сюрпрыз адкрыты, экран блакіроўкі і Dynamic Island паказваюць, колькі часу засталося."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solange eine Überraschung offen ist, zeigen Sperrbildschirm und Dynamic Island, wie viel Zeit bleibt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "While a surprise is open, the Lock Screen and the Dynamic Island show how long is left."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mientras una sorpresa está abierta, la pantalla bloqueada y la Dynamic Island muestran cuánto tiempo queda."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tant qu'une surprise est ouverte, l'écran verrouillé et la Dynamic Island montrent le temps restant."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "כל עוד הפתעה פתוחה, מסך הנעילה וה-Dynamic Island מראים כמה זמן נשאר."
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Քանի դեռ անակնկալը բաց է, կողպէկրանը և Dynamic Island-ը ցույց են տալիս, թե որքան ժամանակ է մնացել։"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finché una sorpresa è aperta, la schermata di blocco e la Dynamic Island mostrano quanto tempo resta."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サプライズが開いている間、ロック画面とDynamic Islandに残り時間が表示されます。"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "სანამ სიურპრიზი ღიაა, ჩაკეტილი ეკრანი და Dynamic Island აჩვენებს, რამდენი დრო დარჩა."
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Тосынсый ашық тұрғанда құлып экраны мен Dynamic Island қанша уақыт қалғанын көрсетеді."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "서프라이즈가 열려 있는 동안 잠금 화면과 Dynamic Island에 남은 시간이 표시돼요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zolang een verrassing open is, tonen het toegangsscherm en het Dynamic Island hoeveel tijd er nog is."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gdy niespodzianka jest otwarta, ekran blokady i Dynamic Island pokazują, ile czasu zostało."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enquanto uma surpresa está aberta, a Tela Bloqueada e a Dynamic Island mostram quanto tempo falta."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пока сюрприз открыт, экран блокировки и Dynamic Island показывают, сколько осталось времени."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Medan en överraskning är öppen visar låsskärmen och Dynamic Island hur lång tid som är kvar."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir sürpriz açıkken Kilitli Ekran ve Dynamic Island ne kadar süre kaldığını gösterir."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Поки сюрприз відкритий, екран блокування і Dynamic Island показують, скільки залишилося часу."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "惊喜开启期间，锁定屏幕和灵动岛会显示剩余时间。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "驚喜開啟期間，鎖定畫面和動態島會顯示剩餘時間。"
           }
         }
       }

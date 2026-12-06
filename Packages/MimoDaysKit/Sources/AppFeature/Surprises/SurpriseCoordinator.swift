@@ -32,6 +32,9 @@ final class SurpriseCoordinator {
     private var fallbackInMemory: FallbackReminder?
     private var focusInMemory: Date?
     private let logger = Logger(subsystem: "MimoDays", category: "Surprises")
+    private let activities: (any SurpriseActivityBooking)?
+    private let language: @MainActor () -> String
+    private var liveActivityInMemory: Bool?
 
     init(
         context: ModelContext,
@@ -40,9 +43,13 @@ final class SurpriseCoordinator {
         clock: any DateProvider = SystemDateProvider(),
         calendar: @escaping () -> Calendar = { Calendar.current },
         generator: any RandomNumberGenerator = SystemRandomNumberGenerator(),
-        defaults: UserDefaults? = .standard
+        defaults: UserDefaults? = .standard,
+        activities: (any SurpriseActivityBooking)? = nil,
+        language: @escaping @MainActor () -> String = { AppLanguage.shared.current }
     ) {
         self.defaults = defaults
+        self.activities = activities
+        self.language = language
         self.context = context
         self.notifications = notifications
         self.permissions = permissions
@@ -327,6 +334,9 @@ final class SurpriseCoordinator {
         // Answered while it was coming back (P8.7): its notification goes.
         if prompt.notificationRequestID.hasPrefix(Self.retryPrefix) {
             Task { await serially { await self.syncNotifications(now: self.clock.now()) } }
+        } else {
+            // LA04: caught, its Live Activity goes at once; the next surprise's is booked.
+            Task { await serially { await self.syncActivity(now: self.clock.now()) } }
         }
     }
 
@@ -560,6 +570,45 @@ final class SurpriseCoordinator {
             }
         }
         self.fallbackFailed = fallbackFailed
+        await syncActivity(now: now)
+    }
+
+    // MARK: Live Activity (N14.5, §X9)
+
+    private static let liveActivityKey = "surpriseLiveActivity"
+
+    /// Settings › Surprises › Show on the Lock Screen; on at first, device-local.
+    var showsLiveActivity: Bool {
+        if let defaults { return defaults.object(forKey: Self.liveActivityKey) as? Bool ?? true }
+        return liveActivityInMemory ?? true
+    }
+
+    func setShowsLiveActivity(_ isOn: Bool) async {
+        if let defaults {
+            defaults.set(isOn, forKey: Self.liveActivityKey)
+        } else {
+            liveActivityInMemory = isOn
+        }
+        await serially { await self.syncActivity(now: self.clock.now()) }
+    }
+
+    /// The surprise open now, else the next one that will notify: only that one is booked, so the system's limit on
+    /// Live Activities is never reached. A paused, answered or missed surprise has none.
+    private func syncActivity(now: Date) async {
+        guard let activities else { return }
+        let remindersOn = fetchSchedule()?.isEnabled == true
+        let inFocus = focusSince != nil
+        let pending = PromptOutcome.pending.rawValue
+        var descriptor = FetchDescriptor<SurprisePrompt>(
+            predicate: #Predicate { $0.outcomeRaw == pending && $0.expiresAt > now },
+            sortBy: [SortDescriptor(\.plannedAt)]
+        )
+        descriptor.fetchLimit = 8
+        let next = showsLiveActivity ? fetch(descriptor).first {
+            (remindersOn || !$0.notificationRequestID.hasPrefix(Self.firstPrefix))
+                && (!inFocus || !Self.isQuietInFocus($0.notificationRequestID))
+        } : nil
+        await activities.book(next.map { SurpriseActivityPlan(promptID: $0.id, start: $0.plannedAt, end: $0.expiresAt) }, language: language())
     }
 
     // MARK: Fallback reminder (P8.14)

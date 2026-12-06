@@ -80,6 +80,32 @@ import WidgetFeature
         assertScreenSnapshots(of: board, variants: [SnapshotVariant(.iPhone, .dark)] + SnapshotVariant.languages)
     }
 
+    private static let surpriseStart = Date(timeIntervalSince1970: 1_796_000_000)
+    private static let surpriseState = SurpriseActivityAttributes.ContentState(start: surpriseStart, end: surpriseStart.addingTimeInterval(15 * 60))
+
+    /// 12:47 left.
+    private func surprise(_ language: String, stale: Bool = false, onDark: Bool = false) -> some View {
+        SurpriseActivityView(
+            attributes: SurpriseActivityAttributes(promptID: UUID(), language: language), state: Self.surpriseState, isStale: stale,
+            onDark: onDark, frozenLeft: 767
+        )
+        .padding(onDark ? 22 : 16)
+        .background(onDark ? Color.black : SurpriseActivityView.background, in: RoundedRectangle(cornerRadius: onDark ? 44 : 24))
+        .padding(.horizontal, onDark ? 8 : 12)
+    }
+
+    /// N14.5 LA01/LA03: an open surprise on the Lock Screen and in the Dynamic Island held open; out of time, its name.
+    @Test func surpriseLiveActivity() {
+        assertScreenSnapshots(
+            of: LockScreen { surprise("en"); surprise("en", onDark: true); surprise("en", stale: true) },
+            variants: [SnapshotVariant(.iPhone, .light)]
+        )
+    }
+
+    @Test func surpriseLiveActivityLanguages() {
+        assertScreenSnapshots(of: LockScreen { surprise("ru"); surprise("ar"); surprise("ja") }, variants: [SnapshotVariant(.iPhone, .light)])
+    }
+
     @Test func wordsEmptyAndLocked() {
         let board = HomeScreen {
             HStack(spacing: 14) {

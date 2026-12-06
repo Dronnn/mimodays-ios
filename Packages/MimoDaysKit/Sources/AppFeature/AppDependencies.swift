@@ -105,7 +105,8 @@ public final class AppDependencies {
             ? InMemoryNotificationScheduler() : SystemNotificationScheduler()
         surprises = SurpriseCoordinator(
             context: modelContainer.mainContext, notifications: notifications, permissions: permissions,
-            defaults: configuration.isUITesting ? nil : .standard
+            defaults: configuration.isUITesting ? nil : .standard,
+            activities: configuration.isUITesting ? nil : LiveSurpriseActivities()
         )
         // The simulator has no cameras; UI tests can ask for the simulated one on devices too.
         #if targetEnvironment(simulator)

@@ -65,6 +65,7 @@ final class SettingsModel {
         if let surprises {
             fallback = surprises.fallback
             fallbackFailed = surprises.fallbackFailed
+            showsLiveActivity = surprises.showsLiveActivity
         }
         let backups = (try? context.fetch(FetchDescriptor<BackupManifest>(predicate: #Predicate { $0.restoredAt == nil }))) ?? []
         lastBackup = backups.map(\.createdAt).max()
@@ -123,6 +124,14 @@ final class SettingsModel {
     }
 
     /// Turned off, the time stays for the next time it's on.
+    /// N14.5: an open surprise on the Lock Screen and in the Dynamic Island.
+    private(set) var showsLiveActivity = true
+
+    func setShowsLiveActivity(_ isOn: Bool) async {
+        showsLiveActivity = isOn
+        await surprises?.setShowsLiveActivity(isOn)
+    }
+
     func setFallback(isOn: Bool) async {
         var value = fallback
         value.isOn = isOn

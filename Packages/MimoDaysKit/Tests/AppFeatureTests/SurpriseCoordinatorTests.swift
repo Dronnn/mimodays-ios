@@ -226,6 +226,37 @@ struct SurpriseCoordinatorTests {
         #expect(prompt.outcome != .captured)
     }
 
+    // MARK: Live Activity (N14.5)
+
+    @MainActor
+    final class FakeActivities: SurpriseActivityBooking {
+        var booked: [SurpriseActivityPlan?] = []
+        func book(_ plan: SurpriseActivityPlan?, language: String) async { booked.append(plan) }
+    }
+
+    /// LA04: only the next surprise is booked; caught, it goes and the one after is booked; turned off, none.
+    @Test func theNextSurpriseIsBookedAsALiveActivity() async throws {
+        let activities = FakeActivities()
+        let device = device
+        let coordinator = SurpriseCoordinator(
+            context: context, notifications: notifications, permissions: PresetPermissionService(status: .granted),
+            clock: clock, calendar: { device.calendar }, generator: SeededRandomNumberGenerator(seed: 1), defaults: nil,
+            activities: activities, language: { "en" }
+        )
+        await coordinator.refresh()
+        let planned = try prompts(.pending)
+        let first = try #require(planned.first), second = planned[1]
+        #expect(activities.booked.last == SurpriseActivityPlan(promptID: first.id, start: first.plannedAt, end: first.expiresAt))
+        clock.set(first.plannedAt.addingTimeInterval(60))
+        #expect(coordinator.open(promptID: first.id))
+        coordinator.captured(promptID: first.id, momentID: shot(at: clock.now()))
+        for _ in 0..<50 where activities.booked.last??.promptID != second.id { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(activities.booked.last == SurpriseActivityPlan(promptID: second.id, start: second.plannedAt, end: second.expiresAt))
+        await coordinator.setShowsLiveActivity(false)
+        #expect(activities.booked.last == .some(nil))
+        #expect(!coordinator.showsLiveActivity)
+    }
+
     @Test func aLaterSurpriseDoesntOpenEarly() async throws {
         let coordinator = coordinator()
         await coordinator.refresh()

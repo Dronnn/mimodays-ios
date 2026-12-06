@@ -48,7 +48,9 @@ struct MomentSummary: Equatable, Identifiable {
         mainPath = sources.first { $0.role != windowRole }?.relativePath
         thumbnailPath = moment.media.first { $0.role == .thumbnail }?.relativePath
         isHalves = selfiePath != nil && moment.pipLayout?.isHalves == true && moment.captureFormat != .square
-        if isHalves {
+        // N25: a look is in the composed pictures only (the selfie window drawn in), not in the camera files.
+        let hasLook = moment.edits.look?.isNone == false
+        if isHalves || hasLook {
             picturePath = moment.media.first { $0.role == .composedPreview }?.relativePath ?? thumbnailPath ?? mainPath
         } else {
             picturePath = mainPath

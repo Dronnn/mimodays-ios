@@ -149,7 +149,8 @@ struct MemoryCardPage: View {
                         if let path = moment.motionPath {
                             LivePhotoPlayback(
                                 url: model.url(path).flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil },
-                                isCurrent: isCurrent && !showsBack
+                                isCurrent: isCurrent && !showsBack,
+                                look: moment.look
                             )
                         }
                     }

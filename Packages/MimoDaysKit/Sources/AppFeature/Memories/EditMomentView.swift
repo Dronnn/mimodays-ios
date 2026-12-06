@@ -31,6 +31,8 @@ struct EditMomentView: View {
     @State private var trimming: TrimSession?
     /// N25.
     @State private var lookPicture: UIImage?
+    /// The picture in the look being chosen, before Save.
+    @State private var lookPreview: UIImage?
     @State private var choosesLook = false
 
     var body: some View {
@@ -163,6 +165,21 @@ struct EditMomentView: View {
         .background(ColorToken.canvas.color)
     }
 
+    /// N25: the header in the look chosen, at once. With no saved look the thumbnail itself is drawn in it (its
+    /// window too); over a saved one, the camera as taken.
+    private func previewLook() async {
+        guard model.look != model.originalLook else {
+            lookPreview = nil
+            return
+        }
+        let base = model.originalLook == nil ? model.thumbnail : lookPicture
+        guard let image = base?.cgImage else { return }
+        let look = model.look
+        let filtered = await Task.detached(priority: .userInitiated) { LookFilter.image(image, look: look) }.value
+        guard !Task.isCancelled else { return }
+        lookPreview = UIImage(cgImage: filtered)
+    }
+
     /// The picture and when it was taken, which stay as they are.
     private var header: some View {
         HStack(alignment: .top, spacing: 18) {
@@ -171,12 +188,13 @@ struct EditMomentView: View {
                 NoteThumbnailBlob()
                     .fill(CameraPalette.thumbnailPlaceholder)
                     .overlay {
-                        if let thumbnail = model.thumbnail {
+                        if let thumbnail = lookPreview ?? model.thumbnail {
                             Image(uiImage: thumbnail).filling().clipShape(NoteThumbnailBlob())
                         }
                     }
                     .frame(width: 94, height: 118)
                     .accessibilityHidden(true)
+                    .task(id: model.look) { await previewLook() }
             }
             VStack(alignment: .leading, spacing: 6) {
                 MomentViewer.time(model.captured, date: true)

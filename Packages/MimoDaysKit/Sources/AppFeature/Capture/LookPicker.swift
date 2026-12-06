@@ -77,7 +77,8 @@ struct LookPicker: View {
     private var strengthSlider: some View {
         LevelSlider(value: Binding(
             get: { look?.strength ?? VideoLook.defaultStrength },
-            set: { look = VideoLook(kind: kind, strength: $0) }
+            // At zero the look would go and the slider with it, mid-drag.
+            set: { look = VideoLook(kind: kind, strength: max($0, 0.05)) }
         ), changing: changing)
         .accessibilityLabel(Text("Strength", bundle: .module))
         .accessibilityIdentifier("look.strength")

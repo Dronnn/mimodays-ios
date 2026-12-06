@@ -94,6 +94,10 @@ final class ReviewModel {
         liveLook.current = look
         // A paused video draws its frame again in the new look.
         if let playback, !playback.isPlaying {
+            // A fresh composition: the player can't keep the frame it drew in the old look.
+            for item in [playback.main.currentItem, playback.selfie.currentItem].compactMap(\.self) {
+                item.videoComposition = item.videoComposition?.mutableCopy() as? AVVideoComposition
+            }
             playback.main.seek(to: playback.main.currentTime(), toleranceBefore: .zero, toleranceAfter: .zero)
             playback.selfie.seek(to: playback.selfie.currentTime(), toleranceBefore: .zero, toleranceAfter: .zero)
         }

@@ -111,22 +111,21 @@ final class EditMomentModel: Identifiable, PlaceChoosing {
         collectionIDs = originalCollections
         originalLook = moment.edits.look.flatMap { $0.isNone ? nil : $0 }
         look = originalLook
-        mainPath = MomentSummary(moment).mainPath
     }
 
     // MARK: Look (N25)
 
     /// FX02: drawn over the pictures from Save on; the files stay as they are.
     var look: VideoLook?
-    private var originalLook: VideoLook?
-    private var mainPath: String?
+    private(set) var originalLook: VideoLook?
     /// Photos and videos have a look; written moments don't.
     var hasLook: Bool { mediaType == .photo || mediaType == .video }
 
-    /// The main camera as taken, for the Look tiles.
+    /// The main camera as it is now (Trim may have cut it), at its first kept second, for the Look tiles.
     func lookPicture() async -> UIImage? {
-        guard let path = mainPath, let url = try? library.store.url(for: path) else { return nil }
-        return await ReviewModel.still(url, maxPixelSize: 600, at: 0)
+        guard let moment = fetchMoment(), let main = MomentTrimmer.main(of: moment),
+              let url = try? library.store.url(for: main.relativePath) else { return nil }
+        return await ReviewModel.still(url, maxPixelSize: 600, at: moment.mediaType == .video ? moment.edits.trim?.start ?? 0 : 0)
     }
 
     var hasChanges: Bool {

@@ -48,5 +48,8 @@ struct LookTests {
         #expect(Set(moment.media.filter { $0.role == .rearSource || $0.role == .frontSource }.map(\.checksum)) == sources)
         #expect(moment.media.first { $0.role == .composedPreview }?.checksum != composed)
         #expect(ViewerMoment(moment).look == VideoLook(kind: .oldFilm))
+        // Today, Day and Then/Now show the composed picture, its window drawn in.
+        let summary = MomentSummary(moment)
+        #expect(summary.picturePath == moment.media.first { $0.role == .composedPreview }?.relativePath && summary.windowPath == nil)
     }
 }

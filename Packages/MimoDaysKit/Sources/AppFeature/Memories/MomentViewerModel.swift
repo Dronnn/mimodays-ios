@@ -264,6 +264,8 @@ final class MomentViewerModel {
                   let image = try? await library.thumbnails.thumbnail(for: url, maxPixelSize: size) else { continue }
             let look = viewed.look
             let looked = look == nil ? image : await Task.detached(priority: .userInitiated) { LookFilter.image(image, look: look) }.value
+            // A newer look may have been read while this one was drawn: it stays.
+            guard moments[id]?.look == look else { continue }
             images[path] = UIImage(cgImage: looked)
             imageLooks[path] = look
         }

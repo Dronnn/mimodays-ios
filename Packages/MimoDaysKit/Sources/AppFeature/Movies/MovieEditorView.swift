@@ -781,10 +781,11 @@ struct LookPanel: View {
                 picture: picture, compact: true
             ) { began in
                 dragging = began
-                if began { model.beginLevelChange() } else { model.endLevelChange() }
+                if began { model.beginLookChange() } else { model.endLookChange() }
             }
             .padding(.top, 10)
-            .disabled(forClip && model.selectedClip == nil)
+            // A written moment or a text card is paper: no look on it.
+            .disabled(forClip && model.selectedPlan?.isCard != false)
             Text("A clip's own look wins over the whole movie's. Captions, stickers and effects keep their colours.", bundle: .module)
                 .textStyle(.rowCaption)
                 .foregroundStyle(ColorToken.textSecondary.color)
@@ -793,12 +794,21 @@ struct LookPanel: View {
                 .padding(.top, 14)
         }
         // The tiles show the picked clip.
-        .task(id: model.selectedPlan?.mainURL) {
-            guard let plan = model.selectedPlan, let url = plan.mainURL else { return }
+        .task(id: pictureKey) {
+            guard let plan = model.selectedPlan, !plan.isCard, let url = plan.mainURL else { return picture = nil }
             var at = 0.0
             if case let .video(start, _, _) = plan.media { at = start }
-            picture = await ReviewModel.still(url, maxPixelSize: 400, at: at)
+            let still = await ReviewModel.still(url, maxPixelSize: 400, at: at)
+            if !Task.isCancelled { picture = still }
         }
+    }
+
+    /// The picked clip's file and where it starts: a new trim shows a new frame.
+    private var pictureKey: String {
+        guard let plan = model.selectedPlan else { return "" }
+        var at = 0.0
+        if case let .video(start, _, _) = plan.media { at = start }
+        return "\(plan.mainURL?.path ?? "")@\(at)"
     }
 }
 

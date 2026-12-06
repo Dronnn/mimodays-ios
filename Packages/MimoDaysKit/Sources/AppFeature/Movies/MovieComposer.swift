@@ -293,6 +293,7 @@ enum MovieComposer {
     private static func firstFrame(after index: Int, in plan: MoviePlan, canvas: CGSize) async -> CGImage? {
         guard let clip = plan.clips.dropFirst(index + 1).first(where: { !$0.isCard }), let url = clip.mainURL else { return nil }
         let pixels = Int(max(canvas.width, canvas.height))
+        let frame: CGImage?
         switch clip.media {
         case let .video(start, _, _):
             let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
@@ -300,10 +301,12 @@ enum MovieComposer {
             generator.maximumSize = CGSize(width: pixels, height: pixels)
             generator.requestedTimeToleranceBefore = .zero
             generator.requestedTimeToleranceAfter = time(0.1)
-            return try? await generator.image(at: time(start)).image
+            frame = try? await generator.image(at: time(start)).image
         case .photo, .card:
-            return ImageDecoding.thumbnailNow(url, maxPixelSize: pixels)
+            frame = ImageDecoding.thumbnailNow(url, maxPixelSize: pixels)
         }
+        // N25: in the next clip's look, as it plays right after.
+        return frame.map { LookFilter.image($0, look: clip.look) }
     }
 
     /// `Editor / Text card`: the words in the heading face, centred, on paper, on plum, or on the next clip's first frame

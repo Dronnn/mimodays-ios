@@ -435,13 +435,29 @@ final class MovieEditorModel {
         return look?.isNone == false ? look : nil
     }
 
-    /// A tile is one Undo step; a strength drag, between `beginLevelChange` and `endLevelChange`, is too.
+    /// The clip a strength drag started on: playing on, the picked clip moves to the next.
+    private var lookClip: MovieClip?
+
+    /// A strength drag starts: one Undo step, on the clip picked now.
+    func beginLookChange() {
+        lookClip = selectedClip
+        beginLevelChange()
+    }
+
+    func endLookChange() {
+        lookClip = nil
+        endLevelChange()
+    }
+
+    /// A tile is one Undo step; a strength drag, between `beginLookChange` and `endLookChange`, is too.
     func setLook(_ look: VideoLook?, forClip: Bool, dragging: Bool) {
+        let target = dragging ? lookClip ?? selectedClip : selectedClip
         let change = { [self] () -> Void in
-            if forClip {
-                // None on a clip is kept: it wins over the movie's look.
-                selectedClip?.videoLook = look ?? VideoLook(kind: .none)
-            } else {
+            if forClip, let clip = target {
+                // The look it would have anyway: it follows the movie's again. Any other, None too, is its own and wins.
+                let inherited = (project.videoLook ?? clip.moment?.edits.look).flatMap { $0.isNone ? nil : $0 }
+                clip.videoLook = look == inherited ? nil : look ?? VideoLook(kind: .none)
+            } else if !forClip {
                 project.videoLook = look
             }
         }

@@ -92,6 +92,11 @@ struct MovieEditorModelTests {
         model.setLook(VideoLook(kind: .oldFilm, strength: 0.4), forClip: true, dragging: false)
         #expect(model.plan.clips.map(\.look?.kind) == [.oldFilm, nil, .cold])
         #expect(model.plan.clips[0].look?.strength == 0.4)
+        // Picking the movie's own look on a clip makes it follow the movie again.
+        model.select(1)
+        model.setLook(VideoLook(kind: .cold), forClip: true, dragging: false)
+        #expect(model.selectedClip?.videoLook == nil)
+        model.undo()
         model.undo()
         model.undo()
         model.undo()

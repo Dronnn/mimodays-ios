@@ -41,7 +41,7 @@ protocol PatternKeeper: AnyObject {
 }
 
 /// N27: the pattern for App Lock, locked moments and the vault. Set by drawing it twice; checked against a salted
-/// SHA-256 kept in the Keychain on this iPhone only. There is no way back from a forgotten pattern (Andrew,
+/// SHA-256 kept in iCloud Keychain, the same on all their devices. There is no way back from a forgotten pattern (Andrew,
 /// 2026-12-04): no account, no reset, no Face ID around it. After five wrong tries each next try waits longer:
 /// 30 seconds, 1, 5, then 15 minutes; nothing is ever erased. A screen lock, not encryption.
 @MainActor
@@ -85,11 +85,11 @@ final class PatternLock {
 
     private static let failuresKey = "patternFailures"
     private static let waitKey = "patternWaitUntil"
-    /// Written with the pattern. A Keychain item outlives the app; without this mark it's from an earlier install
-    /// whose moments are gone, so it goes.
+    /// Written with the pattern, and when one comes from iCloud Keychain. Kept apart from the Keychain so one that
+    /// can't be read for a moment still counts as set.
     private static let keptKey = "patternKept"
-    /// The pattern was rewritten to go with this iPhone's encrypted backup and Quick Start (1.0.9).
-    private static let movesKey = "patternMovesWithPhone"
+    /// The pattern was written into iCloud Keychain (1.0.9).
+    private static let syncedKey = "patternSynced"
 
     /// What was locked and the vault's moments were opened, there being no pattern to open them with: Memories says
     /// so once and offers a new pattern.
@@ -103,14 +103,17 @@ final class PatternLock {
         self.keeper = keeper
         self.defaults = defaults
         self.now = now
-        if protectedDataAvailable, defaults?.bool(forKey: Self.keptKey) != true, defaults != nil, keeper.load() != nil { keeper.save(nil) }
-        // Set on another iPhone whose settings came here without the pattern: there's none to draw, so none is set.
-        if protectedDataAvailable, let defaults, defaults.bool(forKey: Self.keptKey), keeper.isGone {
-            for key in [Self.keptKey, Self.failuresKey, Self.waitKey] { defaults.removeObject(forKey: key) }
-        }
-        // Kept from before 1.0.9 for this iPhone only: written again so it goes with the phone to the next one.
-        if let defaults, defaults.bool(forKey: Self.keptKey), !defaults.bool(forKey: Self.movesKey), let data = keeper.load(), keeper.save(data) {
-            defaults.set(true, forKey: Self.movesKey)
+        if protectedDataAvailable, let defaults {
+            let present = keeper.load()
+            if present != nil, !defaults.bool(forKey: Self.keptKey) {
+                // Set on another iPhone or iPad of theirs, or before MimoDays was installed again: it's their pattern.
+                defaults.set(true, forKey: Self.keptKey)
+            } else if defaults.bool(forKey: Self.keptKey), keeper.isGone {
+                // Turned off on another device, or a phone moved here without it: there's none to draw, so none is set.
+                for key in [Self.keptKey, Self.failuresKey, Self.waitKey] { defaults.removeObject(forKey: key) }
+            }
+            // Kept on this iPhone only before 1.0.9: written again into iCloud Keychain.
+            if let present, !defaults.bool(forKey: Self.syncedKey), keeper.save(present) { defaults.set(true, forKey: Self.syncedKey) }
         }
         let grid = Self.read(keeper)?.grid
         storedGrid = grid
@@ -132,14 +135,14 @@ final class PatternLock {
               keeper.save(data)
         else { return false }
         defaults?.set(true, forKey: Self.keptKey)
-        defaults?.set(true, forKey: Self.movesKey)
+        defaults?.set(true, forKey: Self.syncedKey)
         isKept = true
         storedGrid = pattern.grid
         resetTries()
         return true
     }
 
-    /// Turns the pattern off. False when the Keychain kept it.
+    /// Turns the pattern off, on every device of theirs. False when the Keychain kept it.
     @discardableResult
     func remove() -> Bool {
         guard keeper.save(nil) else { return false }
@@ -188,6 +191,9 @@ final class PatternLock {
         defaults?.removeObject(forKey: Self.waitKey)
     }
 
+    /// Delete All: this iPhone's wrong tries go; the pattern stays, being theirs on every device.
+    func forgetTries() { resetTries() }
+
     private func resetTries() {
         failures = 0
         waitUntil = nil
@@ -206,42 +212,54 @@ final class PatternLock {
     }
 }
 
-/// The pattern's record in the Keychain, readable once the iPhone has been unlocked after a restart. It goes with the
-/// phone's encrypted backup and Quick Start to a new iPhone, as the settings that say it's set do; never to iCloud
-/// Keychain.
+/// The pattern's record in iCloud Keychain: the same pattern on every iPhone and iPad of the person's, readable once
+/// the device has been unlocked after a restart. A pattern kept on this iPhone only (before 1.0.9) is still read, and
+/// is moved into iCloud Keychain the next time it's written.
 final class KeychainPatternKeeper: PatternKeeper {
-    private let query: [String: Any] = [
-        kSecClass as String: kSecClassGenericPassword,
-        kSecAttrService as String: "MimoDays.pattern",
-        kSecAttrAccount as String: "pattern",
-    ]
-
-    func load() -> Data? {
-        var query = query
-        query[kSecReturnData as String] = true
-        query[kSecMatchLimit as String] = kSecMatchLimitOne
-        var result: AnyObject?
-        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess else { return nil }
-        return result as? Data
+    private func query(synced: CFTypeRef) -> [String: Any] {
+        [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: "MimoDays.pattern",
+            kSecAttrAccount as String: "pattern",
+            kSecAttrSynchronizable as String: synced,
+        ]
     }
 
-    var isGone: Bool { SecItemCopyMatching(query as CFDictionary, nil) == errSecItemNotFound }
+    func load() -> Data? {
+        // The synced one first.
+        for synced in [kCFBooleanTrue!, kCFBooleanFalse!] {
+            var query = query(synced: synced)
+            query[kSecReturnData as String] = true
+            query[kSecMatchLimit as String] = kSecMatchLimitOne
+            var result: AnyObject?
+            if SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess, let data = result as? Data { return data }
+        }
+        return nil
+    }
 
-    /// Updates the item in place, so a failed write never leaves no pattern at all.
+    var isGone: Bool { SecItemCopyMatching(query(synced: kSecAttrSynchronizableAny) as CFDictionary, nil) == errSecItemNotFound }
+
+    /// Updates the synced item in place (or adds it), so a failed write never leaves no pattern at all; then the one
+    /// kept on this iPhone only goes. Nil removes the pattern everywhere.
     func save(_ data: Data?) -> Bool {
         guard let data else {
-            let status = SecItemDelete(query as CFDictionary)
+            let status = SecItemDelete(query(synced: kSecAttrSynchronizableAny) as CFDictionary)
             return status == errSecSuccess || status == errSecItemNotFound
         }
         let update: [String: Any] = [
             kSecValueData as String: data,
             kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock,
         ]
-        let status = SecItemUpdate(query as CFDictionary, update as CFDictionary)
-        guard status == errSecItemNotFound else { return status == errSecSuccess }
-        var item = query
-        item.merge(update) { $1 }
-        return SecItemAdd(item as CFDictionary, nil) == errSecSuccess
+        let synced = query(synced: kCFBooleanTrue!)
+        var status = SecItemUpdate(synced as CFDictionary, update as CFDictionary)
+        if status == errSecItemNotFound {
+            var item = synced
+            item.merge(update) { $1 }
+            status = SecItemAdd(item as CFDictionary, nil)
+        }
+        guard status == errSecSuccess else { return false }
+        SecItemDelete(query(synced: kCFBooleanFalse!) as CFDictionary)
+        return true
     }
 }
 

@@ -71,11 +71,13 @@ struct PatternLockTests {
         #expect(lock.check([0, 6, 12, 18, 24]) == .wrong)
     }
 
-    @Test func aPatternLeftByAnEarlierInstallGoes() {
+    /// iCloud Keychain brings it from their other iPhone or iPad (or from before MimoDays was installed again): set here.
+    @Test func aPatternFromAnotherDeviceIsSetHere() {
         makeLock(at: time).set(Pattern(grid: 3, dots: [0, 1, 2, 5]))
         let fresh = UserDefaults(suiteName: UUID().uuidString)!
-        let reinstalled = PatternLock(keeper: keeper, defaults: fresh, now: { time })
-        #expect(!reinstalled.isSet && keeper.load() == nil)
+        let other = PatternLock(keeper: keeper, defaults: fresh, now: { time })
+        #expect(other.isSet && other.check([0, 1, 2, 5]) == .right)
+        #expect(PatternLock(keeper: keeper, defaults: fresh, now: { time }).isSet)
     }
 
     @Test func aPatternThatCantBeKeptLeavesTheOldOne() {

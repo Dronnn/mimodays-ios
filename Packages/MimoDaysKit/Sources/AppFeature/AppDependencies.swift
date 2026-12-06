@@ -165,7 +165,8 @@ public final class AppDependencies {
                 UserDefaults.standard.removeObject(forKey: BackupReminder.key)
                 UserDefaults.standard.removeObject(forKey: MoviesModel.dismissedKey)
                 surprises.resetSettings()
-                patternLock.remove()
+                // The pattern is theirs on every device (iCloud Keychain): only this iPhone's tries go.
+                patternLock.forgetTries()
             },
             writing: camera.writing,
             temporaryDirectory: FileManager.default.temporaryDirectory

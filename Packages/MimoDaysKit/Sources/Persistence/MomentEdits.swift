@@ -72,10 +72,13 @@ public struct MomentEdits: Codable, Equatable, Hashable, Sendable {
     /// The selfie camera's kept seconds.
     public var selfieSpan: TimeSpan? { selfieTrim ?? trim }
 
-    /// The slow part for a video `duration` long: the one chosen, or the middle half.
+    /// The slow part for a video `duration` long: the one chosen (within the video), or the middle half.
     public func slowSpan(duration: Double) -> TimeSpan? {
         guard isSlowMotion, duration > 0 else { return nil }
-        if let slowPart { return TimeSpan(start: max(0, slowPart.start), end: min(duration, slowPart.end)) }
+        if let slowPart {
+            let span = TimeSpan(start: min(max(0, slowPart.start), duration), end: min(max(0, slowPart.end), duration))
+            if span.duration > 0.1 { return span }
+        }
         return TimeSpan(start: duration / 4, end: duration * 3 / 4)
     }
 }
@@ -84,7 +87,9 @@ extension SchemaV8.Moment {
     /// Decoded from `editsData`; setting an empty one clears it.
     public var edits: MomentEdits {
         get { editsData.flatMap { try? JSONDecoder().decode(MomentEdits.self, from: $0) } ?? MomentEdits() }
-        set { editsData = newValue.isEmpty ? nil : try? JSONEncoder().encode(newValue) }
+        set {
+            if newValue.isEmpty { editsData = nil } else if let data = try? JSONEncoder().encode(newValue) { editsData = data }
+        }
     }
 }
 

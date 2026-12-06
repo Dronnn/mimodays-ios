@@ -609,6 +609,14 @@ struct MovieEditorModelTests {
         #expect(model.track == nil, "only the first recording was a step")
     }
 
+    private static func playerState(_ model: MovieEditorModel) -> String {
+        let player = model.player
+        let item = player.currentItem
+        return "time control \(player.timeControlStatus.rawValue), waiting for \(player.reasonForWaitingToPlay?.rawValue ?? "-"), "
+            + "item \(item.map { "\($0.status.rawValue) \($0.error.map(String.init(describing:)) ?? "")" } ?? "none"), "
+            + "at \(player.currentTime().seconds) of \(model.duration), audio \(AVAudioSession.sharedInstance().category.rawValue)"
+    }
+
     @Test func theMoviePlaysFromTheStartAndTheVoiceRecordsFromWhereItMoves() async throws {
         let ids = try await save(2, videos: [0])
         let recorderClock = TestDateProvider()
@@ -618,7 +626,10 @@ struct MovieEditorModelTests {
         let take = try #require(model.newVoiceover())
         #expect(model.player.isMuted && !model.isPlaying, "getting ready: silent, so its sound isn't recorded into the voice")
         #expect(model.newVoiceover() == nil, "one take at a time")
-        #expect(await model.startVoiceover(take))
+        let began = ContinuousClock.now
+        let started = await model.startVoiceover(take)
+        // Seen red on CI only (2026-12): what the player was doing, and how long it took to give up.
+        #expect(started, "after \(ContinuousClock.now - began): \(Self.playerState(model))")
         #expect(model.isPlaying && model.player.isMuted && model.player.timeControlStatus == .playing)
         // The microphone records what's left of the movie from where it was when it started.
         #expect(take.limit > 0 && take.limit <= model.duration)

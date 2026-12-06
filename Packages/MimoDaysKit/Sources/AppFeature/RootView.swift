@@ -271,6 +271,8 @@ public struct RootView: View {
             if memoriesPreferences.value.days == .thisIPhone { relabelDays(.thisIPhone) }
         }
         .onReceive(NotificationCenter.default.publisher(for: CameraShortcut.requested)) { _ in openCameraShortcut() }
+        // P6.1: what was taken on the Lock Screen comes in as moments.
+        .onAppear { LockedCaptureIntake.start(saver: momentSaver) }
         // A new, edited, deleted or hidden moment reaches the widgets at once, not only when the app leaves (a reload
         // asked for in the background waits for iOS); a burst of saves writes the shelf once.
         .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { _ in

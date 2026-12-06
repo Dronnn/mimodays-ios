@@ -2878,6 +2878,143 @@
         }
       }
     },
+    "Kept. It's in MimoDays once you unlock." : {
+      "comment" : "P6.1: after a photo or video on the Lock Screen camera; it becomes a moment when MimoDays opens",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم الحفظ. ستجده في MimoDays بعد فتح القفل."
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Захавана. Будзе ў MimoDays, калі разблакуеш."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behalten. Es ist in MimoDays, sobald du entsperrst."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kept. It's in MimoDays once you unlock."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardado. Estará en MimoDays cuando desbloquees."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gardé. Ce sera dans MimoDays dès que tu déverrouilles."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "נשמר. זה יהיה ב-MimoDays אחרי שתבטל את הנעילה."
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Պահվեց։ Ապակողպելուց հետո այն MimoDays-ում է։"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tenuto. Sarà in MimoDays appena sblocchi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存しました。ロックを解除するとMimoDaysに入ります。"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "შენახულია. განბლოკვის შემდეგ MimoDays-ში იქნება."
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сақталды. Құлыпты ашқанда MimoDays-те болады."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "저장했어요. 잠금을 해제하면 MimoDays에 들어가요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewaard. Het staat in MimoDays zodra je ontgrendelt."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zachowane. Będzie w MimoDays, gdy odblokujesz."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardado. Vai estar no MimoDays quando você desbloquear."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сохранено. Появится в MimoDays, когда разблокируешь."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sparat. Det finns i MimoDays när du låser upp."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saklandı. Kilidi açınca MimoDays'te olacak."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Збережено. З'явиться в MimoDays, коли розблокуєш."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已保存。解锁后就在 MimoDays 里。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已保存。解鎖後就在 MimoDays 裡。"
+          }
+        }
+      }
+    },
     "Lilac" : {
       "comment" : "colour name",
       "localizations" : {
@@ -3422,6 +3559,143 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "薄荷色"
+          }
+        }
+      }
+    },
+    "On a locked iPhone, the button on the Lock Screen or in Control Center opens the camera without unlocking. What you take there comes into MimoDays the next time you open it." : {
+      "comment" : "Help › Open the camera quickly (P6.1): the Lock Screen camera",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "على iPhone مقفل، يفتح الزر على شاشة القفل أو في مركز التحكم الكاميرا دون فتح القفل. ما تلتقطه هناك يدخل MimoDays في المرة التالية التي تفتحه فيها."
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "На заблакаваным iPhone кнопка на экране блакіроўкі ці ў Пункце кіравання адкрывае камеру без разблакіроўкі. Тое, што здымеш там, трапіць у MimoDays, калі наступны раз яго адкрыеш."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf einem gesperrten iPhone öffnet die Taste auf dem Sperrbildschirm oder im Kontrollzentrum die Kamera, ohne zu entsperren. Was du dort aufnimmst, kommt beim nächsten Öffnen in MimoDays."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On a locked iPhone, the button on the Lock Screen or in Control Center opens the camera without unlocking. What you take there comes into MimoDays the next time you open it."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con el iPhone bloqueado, el botón de la pantalla bloqueada o del Centro de control abre la cámara sin desbloquear. Lo que captes ahí entra en MimoDays la próxima vez que lo abras."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sur un iPhone verrouillé, le bouton de l'écran verrouillé ou du Centre de contrôle ouvre l'appareil photo sans déverrouiller. Ce que tu y prends arrive dans MimoDays la prochaine fois que tu l'ouvres."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ב-iPhone נעול, הכפתור במסך הנעילה או במרכז הבקרה פותח את המצלמה בלי לבטל את הנעילה. מה שתצלם שם ייכנס ל-MimoDays בפעם הבאה שתפתח אותו."
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Կողպված iPhone-ում կողպէկրանի կամ Կառավարման կենտրոնի կոճակը բացում է տեսախցիկը՝ առանց ապակողպելու։ Այնտեղ նկարածդ MimoDays կմտնի, երբ հաջորդ անգամ բացես այն։"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con l'iPhone bloccato, il pulsante sulla schermata di blocco o nel Centro di Controllo apre la fotocamera senza sbloccare. Quello che scatti lì entra in MimoDays la prossima volta che lo apri."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ロック中のiPhoneでは、ロック画面やコントロールセンターのボタンでロックを解除せずにカメラが開きます。そこで撮ったものは、次にMimoDaysを開いたときに入ります。"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "დაბლოკილ iPhone-ზე დაბლოკილი ეკრანის ან მართვის ცენტრის ღილაკი კამერას განბლოკვის გარეშე ხსნის. იქ გადაღებული MimoDays-ში მოხვდება, როცა მას შემდეგ ჯერზე გახსნი."
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Құлыпталған iPhone-да құлып экранындағы не Басқару орталығындағы түйме камераны құлыпты ашпай-ақ ашады. Онда түсіргенің MimoDays-ті келесі ашқанда соған түседі."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "잠긴 iPhone에서는 잠금 화면이나 제어 센터의 버튼으로 잠금을 풀지 않고 카메라를 열 수 있어요. 거기서 찍은 것은 다음에 MimoDays를 열 때 들어가요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Op een vergrendelde iPhone opent de knop op het toegangsscherm of in het bedieningspaneel de camera zonder te ontgrendelen. Wat je daar maakt, komt in MimoDays zodra je het weer opent."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Na zablokowanym iPhonie przycisk na ekranie blokady lub w centrum sterowania otwiera aparat bez odblokowania. To, co tam zrobisz, trafi do MimoDays, gdy następnym razem go otworzysz."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Com o iPhone bloqueado, o botão na Tela Bloqueada ou na Central de Controle abre a câmera sem desbloquear. O que você registrar ali entra no MimoDays na próxima vez que você abrir o app."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "На заблокированном iPhone кнопка на экране блокировки или в Пункте управления открывает камеру без разблокировки. Снятое там попадёт в MimoDays, когда в следующий раз его откроешь."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "På en låst iPhone öppnar knappen på låsskärmen eller i Kontrollcenter kameran utan att låsa upp. Det du tar där kommer in i MimoDays nästa gång du öppnar appen."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kilitli bir iPhone'da kilit ekranındaki ya da Denetim Merkezi'ndeki düğme kamerayı kilidi açmadan açar. Orada çektiğin, MimoDays'i bir sonraki açışında içine girer."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "На заблокованому iPhone кнопка на екрані блокування або в Пункті керування відкриває камеру без розблокування. Зняте там потрапить у MimoDays, коли наступного разу його відкриєш."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone 锁定时，锁定屏幕或控制中心里的按钮无需解锁就能打开相机。在那里拍的内容，会在你下次打开 MimoDays 时进入。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone 鎖定時，鎖定畫面或控制中心裡的按鈕不用解鎖就能打開相機。在那裡拍的內容，會在你下次打開 MimoDays 時進入。"
           }
         }
       }
@@ -87711,144 +87985,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "如果 MimoDays 讓你開心，可以給點小費。"
-          }
-        }
-      }
-    },
-    "If the iPhone or App Lock is locked, Face ID comes first." : {
-      "comment" : "Help › Open the camera quickly (P8.1): unlocking comes before the camera",
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "إذا كان iPhone أو قفل التطبيق مقفلًا، فسيأتي Face ID أولًا."
-          }
-        },
-        "be" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Калі iPhone або блакіроўка праграмы заблакіраваныя, спачатку будзе Face ID."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ist das iPhone oder die App-Sperre gesperrt, kommt zuerst Face ID."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "If the iPhone or App Lock is locked, Face ID comes first."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Si el iPhone o el bloqueo de la app están activos, primero aparece Face ID."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Si l’iPhone ou le verrouillage de l’app est actif, Face ID vient d’abord."
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "אם ה־iPhone או נעילת האפליקציה נעולים, Face ID יופיע קודם."
-          }
-        },
-        "hy" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Եթե iPhone-ը կամ հավելվածի կողպումը կողպված են, նախ կլինի Face ID-ն։"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Se l’iPhone o il blocco app sono bloccati, prima arriva Face ID."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iPhoneまたはアプリロックがロックされている場合は、先にFace IDが求められます。"
-          }
-        },
-        "ka" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "თუ iPhone ან აპის ჩაკეტვა ჩაკეტილია, ჯერ Face ID მოგთხოვთ."
-          }
-        },
-        "kk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iPhone немесе қолданба құлпы құлыпталған болса, алдымен Face ID сұралады."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iPhone이나 앱 잠금이 잠겨 있으면 먼저 Face ID가 나타납니다."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Als de iPhone of de app-vergrendeling vergrendeld is, komt Face ID eerst."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jeśli iPhone lub blokada aplikacji są zablokowane, najpierw pojawi się Face ID."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Se o iPhone ou o Bloqueio do App estiver bloqueado, o Face ID vem primeiro."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Если iPhone или блокировка приложения заблокированы, сначала будет Face ID."
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Om iPhone eller applåset är låst kommer Face ID först."
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iPhone veya Uygulama Kilidi kilitliyse önce Face ID gelir."
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Якщо iPhone або блокування застосунку заблоковані, спершу буде Face ID."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "如果 iPhone 或 App 锁已锁定，会先进行面容 ID 验证。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "如果 iPhone 或 App 鎖定已鎖定，會先進行 Face ID 驗證。"
           }
         }
       }

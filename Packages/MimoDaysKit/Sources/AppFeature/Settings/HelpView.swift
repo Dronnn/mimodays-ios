@@ -148,7 +148,7 @@ enum HelpArticle: String, CaseIterable, Hashable {
             Text("Control Center: swipe down from the top right, tap +, Add a Control, MimoDays Camera.", bundle: .module),
             Text("Lock Screen: touch and hold the Lock Screen, tap Customize, Lock Screen, tap a button at the bottom, then MimoDays Camera.", bundle: .module),
             Text("Action button (iPhone 15 Pro and later): Settings › Action Button › Shortcut › Open MimoDays Camera.", bundle: .module),
-            Text("If the iPhone or App Lock is locked, Face ID comes first.", bundle: .module),
+            Text("On a locked iPhone, the button on the Lock Screen or in Control Center opens the camera without unlocking. What you take there comes into MimoDays the next time you open it.", bundle: .module, comment: "Help › Open the camera quickly (P6.1): the Lock Screen camera"),
         ]
         // P8.2 (P8.15): the steps as iOS names them.
         case .widgets: [

@@ -1,4 +1,5 @@
 @preconcurrency import AVFoundation
+import AVKit
 import Core
 import DesignSystem
 import Persistence
@@ -9,6 +10,8 @@ import SwiftUI
 struct CameraView: View {
     @State var model: CameraModel
     let onClose: () -> Void
+    /// P6.1: the Lock Screen camera has no Close; a swipe up leaves it.
+    let closes: Bool
     /// U01: the latest moment, bottom left; nil before the first one.
     let lastCapture: LastCapture?
     @State private var showsSettings = false
@@ -36,8 +39,12 @@ struct CameraView: View {
     /// Snapshots set the window's turn; the app reads it from the scene.
     private let fixedWindowHold: DeviceHold?
 
-    init(model: CameraModel, adjustsSelfie: Bool = false, windowHold: DeviceHold? = nil, lastCapture: LastCapture? = nil, onClose: @escaping () -> Void) {
+    init(
+        model: CameraModel, adjustsSelfie: Bool = false, windowHold: DeviceHold? = nil, lastCapture: LastCapture? = nil, closes: Bool = true,
+        onClose: @escaping () -> Void
+    ) {
         _model = State(initialValue: model)
+        self.closes = closes
         self.lastCapture = lastCapture
         _adjustsSelfie = State(initialValue: adjustsSelfie)
         _windowHold = State(initialValue: windowHold ?? .upright)
@@ -81,6 +88,10 @@ struct CameraView: View {
         .statusBarHidden(model.layoutHold.isLandscape || followsWindow)
         .task { await model.start() }
         .onDisappear { model.close() }
+        // P6.1: the volume and Camera Control buttons are the shutter too; the Lock Screen camera needs them.
+        .onCameraCaptureEvent { event in
+            if event.phase == .ended { Task { await model.shutter() } }
+        }
         // P8.20: a minute's recording outlasts the auto-lock, which would stop it.
         .keepsScreenOn(model.isRecording)
         .sheet(isPresented: $showsSettings, onDismiss: explainMicrophone) {
@@ -272,8 +283,10 @@ struct CameraView: View {
 
     @ViewBuilder
     private func buttons(_ turn: CameraTurn, _ chrome: CameraChrome, _ direction: LayoutDirection) -> some View {
-        RoundButton(icon: .glyphClose, label: Text("Close", bundle: .module), id: "capture.close", action: onClose)
-            .turned(chrome.button(.close), turn, direction: direction)
+        if closes {
+            RoundButton(icon: .glyphClose, label: Text("Close", bundle: .module), id: "capture.close", action: onClose)
+                .turned(chrome.button(.close), turn, direction: direction)
+        }
         if placesPieces(turn) {
             effectsButton.turned(chrome.button(.effects), turn, direction: direction)
         }

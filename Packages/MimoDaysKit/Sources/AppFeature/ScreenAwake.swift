@@ -1,3 +1,4 @@
+import Core
 import SwiftUI
 import UIKit
 
@@ -6,7 +7,11 @@ import UIKit
 @MainActor
 enum ScreenAwake {
     /// Tests set it.
-    static var apply: (Bool) -> Void = { UIApplication.shared.isIdleTimerDisabled = $0 }
+    static var apply: (Bool) -> Void = { on in
+        // P6.1: the Lock Screen camera (an extension) has no app to keep awake; iOS looks after its screen.
+        guard !OrientationLock.isAppExtension else { return }
+        UIApplication.shared.isIdleTimerDisabled = on
+    }
     private static var holders = 0
 
     static func hold() {

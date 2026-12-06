@@ -318,6 +318,9 @@ final class CameraModel {
     }
 
     private var isClosed = false
+    /// P6.1: the Lock Screen camera keeps a photo or video that finishes as it's swiped away; the app's camera drops
+    /// it, as Close means not this one.
+    var keepsLateCaptures = false
 
     func stop() async {
         holds?.cancel()
@@ -510,7 +513,7 @@ final class CameraModel {
     }
 
     private func deliver(_ capture: CaptureResult) {
-        guard !isClosed else {
+        guard !isClosed || keepsLateCaptures else {
             capture.discardFiles()
             return
         }

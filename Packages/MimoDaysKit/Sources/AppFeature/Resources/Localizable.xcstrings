@@ -13472,6 +13472,143 @@
         }
       }
     },
+    "This iPhone has no pattern for them, so your locked moments and the vault's are back in Memories. Set a new pattern in Settings › Privacy & App Lock to lock them again." : {
+      "comment" : "N27: why the locked moments and the vault are open on this iPhone",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يوجد على هذا iPhone نمط يحميها، لذا عادت لحظاتك المقفلة ولحظات الخزنة إلى الذكريات. عيّن نمطًا جديدًا في الإعدادات › الخصوصية وقفل التطبيق لقفلها مرة أخرى."
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "На гэтым iPhone няма графічнага ключа для іх, таму твае заблакаваныя моманты і моманты тайніка вярнуліся ва Успаміны. Усталюй новы графічны ключ у раздзеле Налады › Прыватнасць і блакіроўка, каб зноў іх заблакаваць."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses iPhone hat kein Muster für sie, deshalb sind deine gesperrten Momente und die des Tresors wieder in Erinnerungen. Lege in Einstellungen › Datenschutz & App-Sperre ein neues Muster fest, um sie wieder zu sperren."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This iPhone has no pattern for them, so your locked moments and the vault's are back in Memories. Set a new pattern in Settings › Privacy & App Lock to lock them again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este iPhone no tiene un patrón para ellos, así que tus momentos bloqueados y los de la caja fuerte han vuelto a Recuerdos. Establece un patrón nuevo en Ajustes › Privacidad y bloqueo para volver a bloquearlos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cet iPhone n’a pas de schéma pour eux, donc tes moments verrouillés et ceux du coffre sont de retour dans Souvenirs. Définis un nouveau schéma dans Réglages › Confidentialité et verrouillage pour les verrouiller à nouveau."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ב-iPhone הזה אין תבנית עבורם, ולכן הרגעים הנעולים שלך ושל הכספת חזרו לזיכרונות. כדי לנעול אותם שוב, אפשר לקבוע תבנית חדשה בהגדרות › פרטיות ונעילת האפליקציה."
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Այս iPhone-ում նախշ չկա դրանց համար, ուստի քո կողպված պահերը և պահոցի պահերը վերադարձել են Հիշողություններ։ Դրանք նորից կողպելու համար նոր նախշ սահմանիր Կարգավորումներ › Գաղտնիություն և հավելվածի կողպում բաժնում։"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo iPhone non ha una sequenza per loro, quindi i tuoi momenti bloccati e quelli della cassaforte sono di nuovo in Ricordi. Imposta una nuova sequenza in Impostazioni › Privacy e Blocco app per bloccarli di nuovo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このiPhoneにはそれらのためのパターンがないため、ロックされた瞬間と金庫の瞬間が「思い出」に戻りました。もう一度ロックするには、設定 › プライバシーとアプリロックで新しいパターンを設定してください。"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ამ iPhone-ს მათთვის ნიმუში არ აქვს, ამიტომ შენი ჩაკეტილი მომენტები და სეიფის მომენტები მოგონებებში დაბრუნდა. ისინი კვლავ რომ ჩაკეტო, პარამეტრები › კონფიდენციალურობა და აპის ჩაკეტვა განყოფილებაში ახალი ნიმუში დააყენე."
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Бұл iPhone-да олар үшін үлгі жоқ, сондықтан құлыпталған сәттерің мен сейфтің сәттері Естеліктерге қайта оралды. Оларды қайта құлыптау үшін Параметрлер › Құпиялылық және қолданба құлпы бөлімінде жаңа үлгі орнат."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 iPhone에는 그 순간들을 위한 패턴이 없어서 잠긴 순간과 금고의 순간이 추억으로 돌아왔어요. 다시 잠그려면 설정 › 개인정보 보호 및 앱 잠금에서 새 패턴을 설정해 주세요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze iPhone heeft geen patroon voor ze, dus je vergrendelde momenten en die van de kluis staan weer in Herinneringen. Stel een nieuw patroon in bij Instellingen › Privacy en App-vergrendeling om ze weer te vergrendelen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ten iPhone nie ma dla nich wzoru, więc twoje zablokowane momenty i momenty z sejfu wróciły do Wspomnień. Ustaw nowy wzór w Ustawienia › Prywatność i Blokada aplikacji, aby zablokować je ponownie."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este iPhone não tem um padrão para eles, então seus momentos bloqueados e os do cofre voltaram para Memórias. Defina um novo padrão em Ajustes › Privacidade e Bloqueio do app para bloqueá-los de novo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "На этом iPhone нет графического ключа для них, поэтому твои заблокированные моменты и моменты из тайника вернулись в «Воспоминания». Установи новый графический ключ в разделе «Настройки › Конфиденциальность и блокировка», чтобы снова их заблокировать."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Den här iPhonen har inget mönster för dem, så dina låsta ögonblick och kassaskåpets är tillbaka i Minnen. Ställ in ett nytt mönster i Inställningar › Integritet och Applås för att låsa dem igen."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu iPhone'da onlar için bir desen yok, bu yüzden kilitli anların ve kasanın anları Anılar'a geri döndü. Tekrar kilitlemek için Ayarlar › Gizlilik ve Uygulama Kilidi bölümünde yeni bir desen belirle."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "На цьому iPhone немає графічного ключа для них, тож твої заблоковані моменти й моменти схованки повернулися у Спогади. Встанови новий графічний ключ у розділі «Налаштування › Конфіденційність і блокування застосунку», щоб знову їх заблокувати."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台 iPhone 没有用于它们的图案，所以你锁定的瞬间和保险箱中的瞬间已回到回忆。请在设置 › 隐私与应用锁中设置新图案，以重新锁定它们。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台 iPhone 沒有用於它們的圖形，所以你鎖定的瞬間和保險箱中的瞬間已回到回憶。請在設定 › 隱私權與 App 鎖定中設定新圖形，以重新鎖定它們。"
+          }
+        }
+      }
+    },
     "Trim again any time. Off: the cut seconds are deleted." : {
       "comment" : "Trim (TR02): under Keep the whole video",
       "localizations" : {
@@ -16208,6 +16345,143 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的日子，一天一天"
+          }
+        }
+      }
+    },
+    "Your locked moments are open" : {
+      "comment" : "N27: alert when no pattern came to this iPhone with locked moments or the vault (a new iPhone, or a backup restored)",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لحظاتك المقفلة مفتوحة"
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Твае заблакаваныя моманты адкрыты"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine gesperrten Momente sind offen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your locked moments are open"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tus momentos bloqueados están abiertos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tes moments verrouillés sont ouverts"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הרגעים הנעולים שלך פתוחים"
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Քո կողպված պահերը բաց են"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I tuoi momenti bloccati sono aperti"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ロックされた瞬間が開いています"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "შენი ჩაკეტილი მომენტები ღიაა"
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Құлыпталған сәттерің ашық"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "잠긴 순간이 열려 있어요"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je vergrendelde momenten staan open"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Twoje zablokowane momenty są otwarte"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seus momentos bloqueados estão abertos"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Твои заблокированные моменты открыты"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dina låsta ögonblick är öppna"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kilitli anların açık"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Твої заблоковані моменти відкриті"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你锁定的瞬间已打开"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你鎖定的瞬間已打開"
           }
         }
       }

@@ -8,6 +8,7 @@ struct RestoreScreen: View {
     let close: () -> Void
     @State private var model: RestoreModel?
     @Environment(MemoriesPreferences.self) private var memoriesPreferences: MemoriesPreferences?
+    @Environment(PatternLock.self) private var pattern: PatternLock?
 
     var body: some View {
         Group {
@@ -16,6 +17,7 @@ struct RestoreScreen: View {
         .onAppear {
             guard model == nil else { return }
             let model = RestoreModel(url: url, library: library, days: memoriesPreferences?.value.days ?? .whereTaken)
+            model.pattern = pattern
             self.model = model
             model.start()
         }

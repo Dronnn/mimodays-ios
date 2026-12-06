@@ -1,7 +1,9 @@
 import CryptoKit
 import Foundation
 import Observation
+import Persistence
 import Security
+import SwiftData
 
 /// N27: one line through the dots of a square grid. The dots are numbered row by row from the top leading one.
 struct Pattern: Equatable, Sendable {
@@ -32,6 +34,8 @@ struct Pattern: Equatable, Sendable {
 /// Keeps the pattern's salted hash. Only the hash, the salt and the grid size are kept, never the dots.
 protocol PatternKeeper: AnyObject {
     func load() -> Data?
+    /// Nothing is kept, for certain: not a Keychain that can't be read yet after a restart.
+    var isGone: Bool { get }
     /// False when it couldn't be kept (or removed).
     @discardableResult func save(_ data: Data?) -> Bool
 }
@@ -84,12 +88,30 @@ final class PatternLock {
     /// Written with the pattern. A Keychain item outlives the app; without this mark it's from an earlier install
     /// whose moments are gone, so it goes.
     private static let keptKey = "patternKept"
+    /// The pattern was rewritten to go with this iPhone's encrypted backup and Quick Start (1.0.9).
+    private static let movesKey = "patternMovesWithPhone"
 
-    init(keeper: PatternKeeper = KeychainPatternKeeper(), defaults: UserDefaults? = .standard, now: @escaping () -> Date = Date.init) {
+    /// What was locked and the vault's moments were opened, there being no pattern to open them with: Memories says
+    /// so once and offers a new pattern.
+    var showsOpenedNotice = false
+    /// `protectedDataAvailable`: false in a launch before the first unlock after a restart, when neither the settings
+    /// nor the Keychain can be read: nothing is cleared then.
+    init(
+        keeper: PatternKeeper = KeychainPatternKeeper(), defaults: UserDefaults? = .standard, now: @escaping () -> Date = Date.init,
+        protectedDataAvailable: Bool = true
+    ) {
         self.keeper = keeper
         self.defaults = defaults
         self.now = now
-        if defaults?.bool(forKey: Self.keptKey) != true, defaults != nil, keeper.load() != nil { keeper.save(nil) }
+        if protectedDataAvailable, defaults?.bool(forKey: Self.keptKey) != true, defaults != nil, keeper.load() != nil { keeper.save(nil) }
+        // Set on another iPhone whose settings came here without the pattern: there's none to draw, so none is set.
+        if protectedDataAvailable, let defaults, defaults.bool(forKey: Self.keptKey), keeper.isGone {
+            for key in [Self.keptKey, Self.failuresKey, Self.waitKey] { defaults.removeObject(forKey: key) }
+        }
+        // Kept from before 1.0.9 for this iPhone only: written again so it goes with the phone to the next one.
+        if let defaults, defaults.bool(forKey: Self.keptKey), !defaults.bool(forKey: Self.movesKey), let data = keeper.load(), keeper.save(data) {
+            defaults.set(true, forKey: Self.movesKey)
+        }
         let grid = Self.read(keeper)?.grid
         storedGrid = grid
         // Without defaults (tests, UI tests) the Keychain alone says.
@@ -110,6 +132,7 @@ final class PatternLock {
               keeper.save(data)
         else { return false }
         defaults?.set(true, forKey: Self.keptKey)
+        defaults?.set(true, forKey: Self.movesKey)
         isKept = true
         storedGrid = pattern.grid
         resetTries()
@@ -124,6 +147,19 @@ final class PatternLock {
         isKept = false
         storedGrid = nil
         resetTries()
+        return true
+    }
+
+    /// With no pattern set, every lock and the vault are opened (a phone moved here without its pattern, or a restore
+    /// that brought them): nothing stays where no pattern can reach it. True when something was opened.
+    @discardableResult
+    func openWhatNoPatternGuards(in context: ModelContext) -> Bool {
+        guard !isSet else { return false }
+        let moments = (try? context.fetchCount(FetchDescriptor<Moment>(predicate: #Predicate { $0.isLocked || $0.isInVault }))) ?? 0
+        let days = (try? context.fetchCount(FetchDescriptor<LockedDay>())) ?? 0
+        let collections = (try? context.fetchCount(FetchDescriptor<MomentCollection>(predicate: #Predicate { $0.isLocked || $0.isInVault }))) ?? 0
+        guard moments + days + collections > 0, (try? MomentLocks.openEverything(in: context)) != nil else { return false }
+        showsOpenedNotice = true
         return true
     }
 
@@ -170,8 +206,9 @@ final class PatternLock {
     }
 }
 
-/// The pattern's record in the Keychain: this iPhone only, readable once it's been unlocked after a restart; never
-/// in a backup or on another device.
+/// The pattern's record in the Keychain, readable once the iPhone has been unlocked after a restart. It goes with the
+/// phone's encrypted backup and Quick Start to a new iPhone, as the settings that say it's set do; never to iCloud
+/// Keychain.
 final class KeychainPatternKeeper: PatternKeeper {
     private let query: [String: Any] = [
         kSecClass as String: kSecClassGenericPassword,
@@ -188,6 +225,8 @@ final class KeychainPatternKeeper: PatternKeeper {
         return result as? Data
     }
 
+    var isGone: Bool { SecItemCopyMatching(query as CFDictionary, nil) == errSecItemNotFound }
+
     /// Updates the item in place, so a failed write never leaves no pattern at all.
     func save(_ data: Data?) -> Bool {
         guard let data else {
@@ -196,7 +235,7 @@ final class KeychainPatternKeeper: PatternKeeper {
         }
         let update: [String: Any] = [
             kSecValueData as String: data,
-            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock,
         ]
         let status = SecItemUpdate(query as CFDictionary, update as CFDictionary)
         guard status == errSecItemNotFound else { return status == errSecSuccess }
@@ -215,7 +254,11 @@ final class MemoryPatternKeeper: PatternKeeper {
     /// Set to make the next saves fail.
     var fails = false
 
-    func load() -> Data? { data }
+    /// Set to read as a Keychain that can't be read yet: nothing loads, but it isn't gone.
+    var unreadable = false
+
+    func load() -> Data? { unreadable ? nil : data }
+    var isGone: Bool { !unreadable && data == nil }
     func save(_ data: Data?) -> Bool {
         guard !fails else { return false }
         self.data = data

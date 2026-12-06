@@ -3,6 +3,7 @@ import Foundation
 import Persistence
 import ShareFeature
 import SwiftData
+import UIKit
 import UserNotifications
 
 /// Everything one launch shares, built once by the app and handed to `RootView`.
@@ -143,8 +144,13 @@ public final class AppDependencies {
         let surprises = self.surprises
         let patternLock = configuration.isUITesting
             ? PatternLock(keeper: MemoryPatternKeeper(), defaults: nil)
-            : PatternLock()
+            : PatternLock(protectedDataAvailable: UIApplication.shared.isProtectedDataAvailable)
         self.patternLock = patternLock
+        // N27: a phone moved here without its pattern, or a restore cut short before it opened them. Never in a launch
+        // before the first unlock, when the pattern can't be read.
+        if configuration.isUITesting || UIApplication.shared.isProtectedDataAvailable {
+            patternLock.openWhatNoPatternGuards(in: modelContainer.mainContext)
+        }
         eraser = AppEraser(
             context: modelContainer.mainContext, store: momentSaver.store, notifications: notifications, activities: activities,
             drafts: camera.drafts,

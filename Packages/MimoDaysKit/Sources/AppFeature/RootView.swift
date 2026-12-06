@@ -233,6 +233,20 @@ public struct RootView: View {
         .onChange(of: privacyPreferences.value.appLock) { publishWidgets() }
         .onChange(of: privacyPreferences.value.widgetPhotos) { publishWidgets() }
         .alert(Text("This memory is no longer available.", bundle: .module), isPresented: $memoryGone) {}
+        // N27: no pattern came with the moments: what was locked and the vault are in Memories again.
+        .alert(
+            Text("Your locked moments are open", bundle: .module, comment: "N27: alert when no pattern came to this iPhone with locked moments or the vault (a new iPhone, or a backup restored)"),
+            isPresented: Binding(get: { appLock.pattern?.showsOpenedNotice == true }, set: { if !$0 { appLock.pattern?.showsOpenedNotice = false } })
+        ) {
+            Button(role: .cancel) {} label: { Text("OK", bundle: .module) }
+            Button { router.open(.settings) } label: { Text("Set pattern", bundle: .module) }
+                .keyboardShortcut(.defaultAction)
+        } message: {
+            Text(
+                "This iPhone has no pattern for them, so your locked moments and the vault's are back in Memories. Set a new pattern in Settings › Privacy & App Lock to lock them again.",
+                bundle: .module, comment: "N27: why the locked moments and the vault are open on this iPhone"
+            )
+        }
         .alert(Text("This moment didn't save", bundle: .module), isPresented: Binding(get: { !unsavedFacts.isEmpty }, set: { if !$0 { unsavedFacts = [] } })) {
             Button(role: .cancel) {} label: { Text("Not now", bundle: .module) }
             Button {

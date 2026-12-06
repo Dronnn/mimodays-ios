@@ -1,6 +1,10 @@
 @testable import AppFeature
+import Core
 import Foundation
+import Persistence
+import SwiftData
 import Testing
+import TestSupport
 
 @MainActor
 struct PatternLockTests {
@@ -87,9 +91,51 @@ struct PatternLockTests {
     @Test func anUnreadableKeychainStillCountsAsSet() {
         makeLock(at: time).set(Pattern(grid: 3, dots: [0, 1, 2, 5]))
         let blank = MemoryPatternKeeper()
+        blank.unreadable = true
         let lock = PatternLock(keeper: blank, defaults: defaults, now: { time })
         #expect(lock.isSet && lock.grid == nil)
         #expect(lock.check([0, 1, 2, 5]) == .wrong)
+    }
+
+    /// Moved to a new iPhone whose Keychain has no pattern: none is set, so nothing waits for one that can't be drawn.
+    @Test func aPatternThatDidntComeAlongIsntSet() {
+        makeLock(at: time).set(Pattern(grid: 3, dots: [0, 1, 2, 5]))
+        let lock = PatternLock(keeper: MemoryPatternKeeper(), defaults: defaults, now: { time })
+        #expect(!lock.isSet && lock.check([0, 1, 2, 5]) == .wrong)
+        #expect(!PatternLock(keeper: MemoryPatternKeeper(), defaults: defaults, now: { time }).isSet)
+    }
+
+    /// Before the first unlock after a restart nothing can be read, so nothing is cleared.
+    @Test func nothingIsClearedBeforeTheFirstUnlock() {
+        makeLock(at: time).set(Pattern(grid: 3, dots: [0, 1, 2, 5]))
+        let early = PatternLock(keeper: MemoryPatternKeeper(), defaults: defaults, now: { time }, protectedDataAvailable: false)
+        #expect(early.isSet)
+        #expect(makeLock(at: time).check([0, 1, 2, 5]) == .right)
+    }
+
+    /// With no pattern, what was locked and the vault open, and Memories says so once; with one, nothing changes.
+    @Test func withNoPatternEverythingLockedOpens() throws {
+        let container = try TestStore.container()
+        let context = container.mainContext
+        let locked = Moment(captured: CaptureTime(instant: time, timeZone: .gmt), origin: .manual, mediaType: .photo, createdAt: time)
+        locked.isLocked = true
+        let hidden = Moment(captured: CaptureTime(instant: time, timeZone: .gmt), origin: .manual, mediaType: .photo, createdAt: time)
+        hidden.isInVault = true
+        context.insert(locked)
+        context.insert(hidden)
+        context.insert(LockedDay(localDay: locked.localDay))
+        try context.save()
+
+        let set = makeLock(at: time)
+        set.set(Pattern(grid: 3, dots: [0, 1, 2, 5]))
+        #expect(!set.openWhatNoPatternGuards(in: context) && locked.isLocked)
+
+        let none = PatternLock(keeper: MemoryPatternKeeper(), defaults: UserDefaults(suiteName: UUID().uuidString)!, now: { time })
+        #expect(none.openWhatNoPatternGuards(in: context) && none.showsOpenedNotice)
+        let days = try context.fetchCount(FetchDescriptor<LockedDay>())
+        #expect(!locked.isLocked && !hidden.isInVault && days == 0)
+        none.showsOpenedNotice = false
+        #expect(!none.openWhatNoPatternGuards(in: context) && !none.showsOpenedNotice)
     }
 
     @Test func aStraightMoveTakesTheDotsItPasses() {

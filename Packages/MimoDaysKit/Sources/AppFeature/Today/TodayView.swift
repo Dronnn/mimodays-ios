@@ -383,19 +383,25 @@ struct TodayView: View {
     /// `Capture / Button`: the 84 pt coral disk in a cream ring, half on the hero.
     private var captureRing: some View {
         Button(action: capture) {
-            Icon.cameraCapture.image
-                .resizable()
-                .frame(width: 40.4, height: 31.1)
-                .foregroundStyle(ColorToken.textOnCoral.color)
-                .frame(width: 84, height: 84)
-                .background(LinearGradient.actionCoral, in: Circle())
-                .padding(5)
-                .background(
-                    Circle()
-                        .fill(ColorToken.surfaceCard.color)
-                        .shadow(color: Color(hex: 0x4B2938).opacity(0.16), radius: 7, y: 4)
-                )
-                .contentShape(Circle())
+            // P4.2: the disk and the camera on it each move a little now and then, on their own.
+            ZStack {
+                Circle()
+                    .fill(LinearGradient.actionCoral)
+                    .padding(5)
+                    .background(
+                        Circle()
+                            .fill(ColorToken.surfaceCard.color)
+                            .shadow(color: Color(hex: 0x4B2938).opacity(0.16), radius: 7, y: 4)
+                    )
+                    .livingWobble(.button)
+                Icon.cameraCapture.image
+                    .resizable()
+                    .frame(width: 40.4, height: 31.1)
+                    .foregroundStyle(ColorToken.textOnCoral.color)
+                    .livingWobble(.icon)
+            }
+            .frame(width: 94, height: 94)
+            .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(captureTitle))

@@ -122,6 +122,7 @@ public func assertScreenSnapshots(
         let controller = UIHostingController(
             rootView: view
                 .environment(\.typefaces, typefaces)
+                .environment(\.livingMarks, false)
                 .environment(\.layoutDirection, variant.isRightToLeft ? .rightToLeft : .leftToRight)
                 .environment(\.locale, variant.language.map(Locale.init(identifier:)) ?? snapshotLocale)
                 .environment(\.calendar, snapshotCalendar)

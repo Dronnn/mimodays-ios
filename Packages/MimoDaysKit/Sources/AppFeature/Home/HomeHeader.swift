@@ -17,11 +17,8 @@ struct HomeHeader: View {
     }
 
     private var wordmark: some View {
-        ZStack {
-            Icon.brandWordmark.image.resizable().foregroundStyle(ColorToken.textPrimary.color)
-            Icon.brandWordmarkStar.image.resizable().foregroundStyle(ColorToken.actionCoral.color)
-        }
-        .frame(width: 103.7, height: 33)
+        // P4.2: now and then a small motion runs through it.
+        LivingWordmark()
         .environment(\.layoutDirection, .leftToRight)
         .accessibilityElement()
         .accessibilityLabel(Text(verbatim: "MimoDays"))

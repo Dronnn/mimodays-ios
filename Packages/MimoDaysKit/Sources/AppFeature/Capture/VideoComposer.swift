@@ -18,6 +18,10 @@ struct VideoTiming: Codable, Equatable, Sendable {
     var format: CaptureFormat?
     /// TX04: words, stickers, confetti and fireworks placed on the camera, from the video's start. Nil or empty: none.
     var pieces: [MoviePlan.Overlay]?
+    /// N13/N23/N25: the kept seconds, the slow part and the look. Nil: the whole video as filmed.
+    var edits: MomentEdits?
+
+    var timeline: EditTimeline { EditTimeline(edits: edits, duration: duration) }
 }
 
 /// Plays (and later exports) the two streams as one: the main video with the selfie video in the signature
@@ -53,31 +57,39 @@ enum VideoComposer {
         let mainTransform = try await mainVideo.load(.preferredTransform)
         mainTrack.preferredTransform = mainTransform
 
+        var audioTrack: AVMutableCompositionTrack?
         if timing.hasAudio, let audio = try await main.loadTracks(withMediaType: .audio).first,
-           let audioTrack = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) {
-            try audioTrack.insertTimeRange(range, of: audio, at: .zero)
+           let track = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) {
+            try track.insertTimeRange(range, of: audio, at: .zero)
+            audioTrack = track
         }
 
         let pieces = timing.pieces ?? []
+        let look = timing.edits?.look.flatMap { $0.isNone ? nil : $0 }
+        let timeline = EditTimeline(edits: timing.edits, duration: range.duration.seconds)
         let hasSelfie = selfieURL != nil && (timing.window != nil || timing.halves != nil)
-        guard hasSelfie || !pieces.isEmpty else {
+        guard hasSelfie || !pieces.isEmpty || look != nil else {
+            timeline.apply(to: composition, audio: audioTrack)
             return Composed(asset: composition, videoComposition: nil)
         }
         var selfieTrackID: CMPersistentTrackID?
+        var selfieTrack: AVMutableCompositionTrack?
         var selfieOrientation = CGImagePropertyOrientation.up
         if hasSelfie, let selfieURL {
             let selfie = AVURLAsset(url: selfieURL)
             guard let selfieVideo = try await selfie.loadTracks(withMediaType: .video).first,
-                  let selfieTrack = composition.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) else {
+                  let track = composition.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) else {
                 throw Failure.noVideo
             }
             let selfieRange = try await mediaRange(of: selfieVideo)
             if let (source, start) = placement(selfie: selfieRange, offset: timing.selfieOffset, main: range) {
-                try selfieTrack.insertTimeRange(source, of: selfieVideo, at: start)
+                try track.insertTimeRange(source, of: selfieVideo, at: start)
             }
-            selfieTrackID = selfieTrack.trackID
+            selfieTrackID = track.trackID
             selfieOrientation = .init(try await selfieVideo.load(.preferredTransform))
+            selfieTrack = track
         }
+        timeline.apply(to: composition, audio: audioTrack, selfie: selfieTrack.flatMap { track in timing.edits?.selfieSpan.map { (track, $0) } })
 
         let naturalSize = try await mainVideo.load(.naturalSize)
         let upright = naturalSize.applying(mainTransform)
@@ -90,8 +102,8 @@ enum VideoComposer {
             SelfieWindowArt(window: timing.window ?? SelfieWindowFrame(frame: .zero, preview: mainSize), canvas: mainSize)
         }
         let instruction = SelfieWindowInstruction(
-            timeRange: CMTimeRange(start: .zero, duration: range.duration), mainTrackID: mainTrack.trackID, selfieTrackID: selfieTrackID,
-            mainOrientation: .init(mainTransform), selfieOrientation: selfieOrientation, art: art, pieces: pieces
+            timeRange: CMTimeRange(start: .zero, duration: composition.duration), mainTrackID: mainTrack.trackID, selfieTrackID: selfieTrackID,
+            mainOrientation: .init(mainTransform), selfieOrientation: selfieOrientation, art: art, pieces: pieces, look: look, timeline: timeline
         )
         let videoComposition = AVMutableVideoComposition()
         videoComposition.customVideoCompositorClass = SelfieWindowCompositor.self
@@ -103,7 +115,7 @@ enum VideoComposer {
 
     /// The selfie stream alone on the main stream's timeline, silent: the player shows it in the live window
     /// over the main stream, so the two stay separate files until they are exported together.
-    static func selfieStream(_ selfieURL: URL, offset: TimeInterval, mainDuration: CMTime) async throws -> AVComposition {
+    static func selfieStream(_ selfieURL: URL, offset: TimeInterval, mainDuration: CMTime, edits: MomentEdits? = nil) async throws -> AVComposition {
         let composition = AVMutableComposition()
         let selfie = AVURLAsset(url: selfieURL)
         guard let video = try await selfie.loadTracks(withMediaType: .video).first,
@@ -115,7 +127,44 @@ enum VideoComposer {
         guard let (source, start) = placement(selfie: range, offset: offset, main: main) else { throw Failure.noVideo }
         try track.insertTimeRange(source, of: video, at: start)
         track.preferredTransform = try await video.load(.preferredTransform)
+        if let edits {
+            // Up to the main video's end, so cutting and stretching land where they land on the main stream.
+            if composition.duration < mainDuration { track.insertEmptyTimeRange(CMTimeRange(start: composition.duration, end: mainDuration)) }
+            EditTimeline(edits: edits, duration: mainDuration.seconds).apply(to: composition, audio: nil, selfie: edits.selfieSpan.map { (track, $0) })
+        }
         return composition
+    }
+
+    /// N13/N23: the main stream as it plays on the card - its kept seconds, the slow part stretched, with its sound.
+    static func mainStream(_ mainURL: URL, edits: MomentEdits?) async throws -> AVAsset {
+        let asset = AVURLAsset(url: mainURL)
+        guard let edits, edits.trim != nil || edits.isSlowMotion else { return asset }
+        let composition = AVMutableComposition()
+        guard let video = try await asset.loadTracks(withMediaType: .video).first,
+              let track = composition.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) else {
+            throw Failure.noVideo
+        }
+        let range = try await mediaRange(of: video)
+        try track.insertTimeRange(range, of: video, at: .zero)
+        track.preferredTransform = try await video.load(.preferredTransform)
+        var audioTrack: AVMutableCompositionTrack?
+        if let audio = try await asset.loadTracks(withMediaType: .audio).first,
+           let added = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) {
+            try added.insertTimeRange(range, of: audio, at: .zero)
+            audioTrack = added
+        }
+        EditTimeline(edits: edits, duration: range.duration.seconds).apply(to: composition, audio: audioTrack)
+        return composition
+    }
+
+    /// N25: a live stream drawn with the moment's look; nil without one.
+    static func lookComposition(for asset: AVAsset, edits: MomentEdits?, duration: Double) async -> AVVideoComposition? {
+        guard let look = edits?.look, !look.isNone else { return nil }
+        let timeline = EditTimeline(edits: edits, duration: duration)
+        return try? await AVVideoComposition.videoComposition(with: asset) { request in
+            let seconds = timeline.source(request.compositionTime.seconds)
+            request.finish(with: LookFilter.apply(look, to: request.sourceImage, at: seconds), context: nil)
+        }
     }
 
     /// Where a track's pictures really are in its file: from its first non-empty edit, which `timeRange` doesn't
@@ -169,11 +218,15 @@ final class SelfieWindowInstruction: NSObject, AVVideoCompositionInstructionProt
     let art: any FrameArt
     /// TX04: drawn over each frame in their seconds.
     let pieces: [MoviePlan.Overlay]
+    /// N25: drawn on each camera's picture, under the window's edge and the pieces.
+    let look: VideoLook?
+    /// N13/N23: the composition's seconds to the video's own, for the pieces and the look.
+    let timeline: EditTimeline?
 
     init(
         timeRange: CMTimeRange, mainTrackID: CMPersistentTrackID, selfieTrackID: CMPersistentTrackID?,
         mainOrientation: CGImagePropertyOrientation, selfieOrientation: CGImagePropertyOrientation, art: any FrameArt,
-        pieces: [MoviePlan.Overlay] = []
+        pieces: [MoviePlan.Overlay] = [], look: VideoLook? = nil, timeline: EditTimeline? = nil
     ) {
         self.timeRange = timeRange
         self.mainTrackID = mainTrackID
@@ -182,6 +235,8 @@ final class SelfieWindowInstruction: NSObject, AVVideoCompositionInstructionProt
         self.selfieOrientation = selfieOrientation
         self.art = art
         self.pieces = pieces
+        self.look = look
+        self.timeline = timeline
         requiredSourceTrackIDs = ([mainTrackID] + (selfieTrackID.map { [$0] } ?? [])).map { NSNumber(value: $0) }
     }
 }
@@ -203,10 +258,11 @@ final class SelfieWindowCompositor: NSObject, AVVideoCompositing, @unchecked Sen
             request.finish(with: VideoComposer.Failure.compositionFailed)
             return
         }
-        let main = Self.upright(mainBuffer, instruction.mainOrientation)
-        let selfie = instruction.selfieTrackID.flatMap { request.sourceFrame(byTrackID: $0) }.map { Self.upright($0, instruction.selfieOrientation) }
+        let now = instruction.timeline?.source(request.compositionTime.seconds) ?? request.compositionTime.seconds
+        let main = LookFilter.apply(instruction.look, to: Self.upright(mainBuffer, instruction.mainOrientation), at: now)
+        let selfie = instruction.selfieTrackID.flatMap { request.sourceFrame(byTrackID: $0) }
+            .map { LookFilter.apply(instruction.look, to: Self.upright($0, instruction.selfieOrientation), at: now) }
         var frame = instruction.art.compose(main: main, selfie: selfie)
-        let now = request.compositionTime.seconds
         for piece in instruction.pieces where piece.isShown(at: now) {
             frame = pieceRenderer.draw(piece, at: now, over: frame, canvas: instruction.art.canvas, typefaces: .current)
         }

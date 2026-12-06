@@ -94,7 +94,8 @@ struct MemoryCardPage: View {
             }
             // A swipe on while the streams load cancels this: the card left behind stays silent.
             guard moment.mediaType == .video, playback == nil, let items = await model.playerItems(moment.id), !Task.isCancelled else { return }
-            let player = ViewerVideoPlayer(duration: moment.video?.timing.duration ?? 0)
+            let player = ViewerVideoPlayer(duration: moment.video?.timing.timeline.duration ?? 0)
+            player.timeline = moment.video?.timing.timeline
             player.isOnBack = flip.showsBack
             playback = player
             await player.load(main: items.main, selfie: items.selfie)
@@ -125,7 +126,7 @@ struct MemoryCardPage: View {
                     MemoryCardFront(
                         pictures: MemoryCardFront.Pictures(
                             main: model.image(moment.mainPath), selfie: model.image(moment.selfiePath),
-                            isVideo: moment.mediaType == .video, duration: moment.video?.timing.duration ?? 0
+                            isVideo: moment.mediaType == .video, duration: moment.video?.timing.timeline.duration ?? 0
                         ),
                         playback: playback, size: card, window: window,
                         swapped: swapped, cornerOnRight: cornerOnRight, controlsShown: $controlsShown,

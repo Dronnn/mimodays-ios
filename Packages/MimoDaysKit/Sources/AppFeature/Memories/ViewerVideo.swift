@@ -17,6 +17,10 @@ final class ViewerVideoPlayer {
     private(set) var time: Double = 0
     private(set) var duration: Double
     private(set) var isPlaying = false
+    /// N13/N23: played seconds to the video's own, for what's timed by the video (its pieces).
+    var timeline: EditTimeline?
+    /// The video's own second on screen.
+    var sourceTime: Double { timeline?.source(time) ?? time }
     /// The sound button.
     var isMuted = false {
         didSet { applySound() }

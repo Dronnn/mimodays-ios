@@ -177,7 +177,7 @@ struct ViewerMoment: Equatable, Identifiable {
                     mainPosition: main.role == .frontSource ? .front : .back,
                     window: layout?.windowFrame(in: MomentComposition.formatCrop(pixelSize, moment.captureFormat).size),
                     halves: layout?.isHalves == true ? moment.captureFormat : nil, format: moment.captureFormat,
-                    pieces: moment.pieces
+                    pieces: moment.pieces, edits: moment.edits.isEmpty ? nil : moment.edits
                 ),
                 pixelSize: pixelSize, layout: layout
             )
@@ -460,18 +460,25 @@ final class MomentViewerModel {
     /// one's timeline (its start offset applied, silent) for the live window over it.
     func playerItems(_ id: UUID) async -> (main: AVPlayerItem, selfie: AVPlayerItem?)? {
         guard let source = moments[id]?.video, let mainURL = url(source.mainPath) else { return nil }
+        let edits = source.timing.edits
         let mainAsset = AVURLAsset(url: mainURL)
         var selfie: AVPlayerItem?
         if source.layout != nil, let selfieURL = url(source.selfiePath) {
             do {
                 let duration = try await mainAsset.load(.duration)
-                let stream = try await VideoComposer.selfieStream(selfieURL, offset: source.timing.selfieOffset, mainDuration: duration)
-                selfie = AVPlayerItem(asset: stream)
+                let stream = try await VideoComposer.selfieStream(selfieURL, offset: source.timing.selfieOffset, mainDuration: duration, edits: edits)
+                let item = AVPlayerItem(asset: stream)
+                item.videoComposition = await VideoComposer.lookComposition(for: stream, edits: edits, duration: duration.seconds)
+                selfie = item
             } catch {
                 logger.error("Reading the selfie stream failed: \(error.localizedDescription, privacy: .public)")
             }
         }
-        return (AVPlayerItem(asset: mainAsset), selfie)
+        // N13/N23/N25: the kept seconds, the slow part stretched, the look.
+        let played = (try? await VideoComposer.mainStream(mainURL, edits: edits)) ?? mainAsset
+        let main = AVPlayerItem(asset: played)
+        main.videoComposition = await VideoComposer.lookComposition(for: played, edits: edits, duration: source.timing.duration)
+        return (main, selfie)
     }
 
     /// The player's window moved or changed size: kept on the moment, and used from now on for sharing.

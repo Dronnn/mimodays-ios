@@ -400,7 +400,7 @@ struct MomentPiecesLayer: View {
 
     var body: some View {
         let unit = min(size.width, size.height) / 402 * displayScale
-        let time = playback?.time ?? (isVideo ? 0 : nil)
+        let time = playback?.sourceTime ?? (isVideo ? 0 : nil)
         ZStack(alignment: .topLeading) {
             particles
             ForEach(pieces.filter { !$0.kind.fillsTheFrame && (time.map($0.isShown(at:)) ?? true) }) { piece in

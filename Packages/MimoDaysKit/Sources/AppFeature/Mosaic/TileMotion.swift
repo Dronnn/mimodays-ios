@@ -442,29 +442,40 @@ extension MediaLibrary {
         guard let moment = try? context.fetch(descriptor).first, moment.mediaType == .video,
               let video = ViewerMoment(moment).video, let mainURL = try? store.url(for: video.mainPath) else { return nil }
         if small, let preview = await LoopPreviews.shared.preview(of: video.mainPath, store: store) {
-            if let main = try? await Self.picture(of: preview) { return (video, AVPlayerItem(asset: main.stream), nil) }
+            if let main = try? await Self.picture(of: preview, edits: video.timing.edits) {
+                return (video, await Self.item(main.stream, edits: video.timing.edits, duration: main.duration), nil)
+            }
             // A damaged copy: the original plays, and the next ask makes a new one.
             await LoopPreviews.shared.discard(video.mainPath, store: store)
         }
         // A tile that left while its copy was made doesn't load the original.
         guard !Task.isCancelled else { return nil }
         do {
-            let (main, duration) = try await Self.picture(of: mainURL)
+            let edits = video.timing.edits
+            let (main, duration) = try await Self.picture(of: mainURL, edits: edits)
             var selfie: AVPlayerItem?
-            if withSelfie, let path = video.selfiePath, let selfieURL = try? store.url(for: path) {
+            if withSelfie, let path = video.selfiePath, let selfieURL = try? store.url(for: path),
+               let stream = try? await VideoComposer.selfieStream(selfieURL, offset: video.timing.selfieOffset, mainDuration: duration, edits: edits) {
                 // A selfie that can't be placed leaves the tile its main picture.
-                selfie = (try? await VideoComposer.selfieStream(selfieURL, offset: video.timing.selfieOffset, mainDuration: duration))
-                    .map { AVPlayerItem(asset: $0) }
+                selfie = await Self.item(stream, edits: edits, duration: duration)
             }
-            return (video, AVPlayerItem(asset: main), selfie)
+            return (video, await Self.item(main, edits: edits, duration: duration), selfie)
         } catch {
             return nil
         }
     }
 
-    /// A video's picture alone, and its length: the same as a selfie stream with no offset.
-    private static func picture(of url: URL) async throws -> (stream: AVComposition, duration: CMTime) {
+    /// A video's picture alone, its kept seconds (N13/N23), and its whole length: the same as a selfie stream with no
+    /// offset.
+    private static func picture(of url: URL, edits: MomentEdits?) async throws -> (stream: AVComposition, duration: CMTime) {
         let duration = try await AVURLAsset(url: url).load(.duration)
-        return (try await VideoComposer.selfieStream(url, offset: 0, mainDuration: duration), duration)
+        return (try await VideoComposer.selfieStream(url, offset: 0, mainDuration: duration, edits: edits), duration)
+    }
+
+    /// N25: with the moment's look.
+    @MainActor private static func item(_ asset: AVAsset, edits: MomentEdits?, duration: CMTime) async -> AVPlayerItem {
+        let item = AVPlayerItem(asset: asset)
+        item.videoComposition = await VideoComposer.lookComposition(for: asset, edits: edits, duration: duration.seconds)
+        return item
     }
 }

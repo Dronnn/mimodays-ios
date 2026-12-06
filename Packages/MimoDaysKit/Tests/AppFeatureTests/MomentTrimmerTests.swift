@@ -120,9 +120,19 @@ struct MomentTrimmerTests {
         clip.trimStart = 1.5
         clip.trimEnd = 2.5
         container.mainContext.insert(clip)
+        // A day's second wholly before the cut keeps its second; a camera piece in the movie moves with the picture.
+        let early = MovieClip(project: project, moment: moment, position: 1)
+        early.trimStart = 0
+        early.trimEnd = 0.5
+        container.mainContext.insert(early)
+        let riding = MovieOverlay(project: project, kind: .sticker, start: 1.5, duration: 1)
+        riding.momentID = moment.id
+        container.mainContext.insert(riding)
         try container.mainContext.save()
 
         try await trimmer.cut(moment, to: MomentEdits(trim: TimeSpan(start: 1, end: 2.8), look: VideoLook(kind: .warm)))
+        #expect(early.trimStart == 0 && abs((early.trimEnd ?? 0) - 0.5) < 0.01)
+        #expect(abs(riding.start - 0.5) < 0.01 && abs(riding.duration - 1) < 0.01)
 
         #expect(main.relativePath != oldPath && !store.fileExists(oldPath) && store.fileExists(main.relativePath))
         #expect(try store.verify(main.relativePath, checksum: main.checksum))
@@ -136,5 +146,12 @@ struct MomentTrimmerTests {
         let selfie = try #require(moment.media.first { ($0.role == .rearSource || $0.role == .frontSource) && $0.id != main.id })
         #expect(abs(selfie.startOffset ?? -1) < 0.01 && store.fileExists(selfie.relativePath))
         #expect(moment.media.contains { $0.role == .thumbnail })
+    }
+
+    /// A slow part cut away whole doesn't come back as the middle half of what's left.
+    @Test func aSlowPartCutAwayLeavesTheVideoAtItsSpeed() async throws {
+        let moment = try await moment()
+        try await trimmer.cut(moment, to: MomentEdits(trim: TimeSpan(start: 1, end: 2.8), frameRate: 240, slowPart: TimeSpan(start: 0, end: 0.8)))
+        #expect(moment.edits.frameRate == nil && moment.edits.slowPart == nil)
     }
 }

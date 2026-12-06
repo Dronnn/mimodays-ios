@@ -131,10 +131,30 @@ struct MomentTrimmer {
             let span = TimeSpan(start: max(slow.start - shift, 0), end: min(slow.end - shift, length))
             return span.duration > 0.1 ? span : nil
         }
+        // Cut away whole, it doesn't come back as the middle half of what's left: the video plays at its speed.
+        if edits.isSlowMotion, left.slowPart == nil { left.frameRate = nil }
         moment.edits = left
         for clip in moment.movieClips {
+            let oldStart = clip.trimStart ?? 0
             if let start = clip.trimStart { clip.trimStart = max(start - shift, 0) }
-            if let end = clip.trimEnd { clip.trimEnd = min(max(end - shift, (clip.trimStart ?? 0) + 0.1), length) }
+            if let end = clip.trimEnd {
+                let start = clip.trimStart ?? 0
+                // A clip whose seconds were all cut away keeps its length from the new start (a day's second stays one).
+                let kept = end - shift - start
+                clip.trimEnd = min(kept >= 0.1 ? end - shift : start + max(end - oldStart, 0.1), length)
+            }
+        }
+        // Pieces placed on the camera ride with the moment in movies too, timed from its video's start.
+        let momentID = moment.id
+        let riding = (try? library.context.fetch(FetchDescriptor<MovieOverlay>(predicate: #Predicate { $0.momentID == momentID }))) ?? []
+        for overlay in riding {
+            let end = min(overlay.start + overlay.duration - shift, length)
+            overlay.start = max(overlay.start - shift, 0)
+            if end - overlay.start > 0.05 {
+                overlay.duration = end - overlay.start
+            } else {
+                library.context.delete(overlay)
+            }
         }
         // The pictures made of the whole video go with it.
         let composites = moment.media.filter { $0.role == .composedPreview || $0.role == .thumbnail }

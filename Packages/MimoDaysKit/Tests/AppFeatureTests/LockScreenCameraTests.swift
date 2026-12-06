@@ -30,6 +30,11 @@ struct LockScreenCameraTests {
 
         let found = LockedCaptures.read(content)
         #expect(found.isComplete)
+        // One whose files moved in but whose capture.json never came keeps the folder from being cleared.
+        let unfinished = content.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: unfinished, withIntermediateDirectories: true)
+        try Data("video".utf8).write(to: unfinished.appending(path: "main.mov"))
+        #expect(!LockedCaptures.read(content).isComplete && LockedCaptures.read(content).captures.count == 2)
         let kept = found.captures
         #expect(kept.count == 2)
         #expect(kept.map(\.capture.capturedAt) == [first.capturedAt, later.capturedAt])

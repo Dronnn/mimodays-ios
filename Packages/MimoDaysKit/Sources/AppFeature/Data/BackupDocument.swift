@@ -13,8 +13,8 @@ struct BackupDocument: Codable, Equatable {
     static let currentVersion = 3
     /// 1.0.5 reads version 1. A backup with nothing hidden, no mood and no Then & Now stays at 1 so it still restores
     /// there; with any of them it is 2, which 1.0.5 refuses rather than bring hidden moments back into memories.
-    /// N27 (1.0.9): with a locked moment, a locked day or anything in the vault it is 3, which 1.0.7-1.0.8 refuse rather
-    /// than show them open.
+    /// N27 (1.0.9): with a locked moment, day or collection, anything in the vault, or 1.0.9's edits it is 3, which
+    /// 1.0.7-1.0.8 refuse rather than show them open or lose them.
     static let firstVersion = 1
     static let manifestPath = "manifest.json"
     static let mediaFolder = "media"
@@ -41,8 +41,21 @@ struct BackupDocument: Codable, Equatable {
             || movies.contains { $0.sourceRule.kind == .oneSecondPerDay }
             || moments.contains { $0.media.contains { $0.role == MediaRole.livePhotoMotion.rawValue } }
             || moments.contains { $0.mediaType == MediaType.text.rawValue }
+        // 1.0.7-1.0.8 would show a locked collection open and drop 1.0.9's edits, pieces, looks and levels: they refuse it.
         let usesLock = !(lockedDays ?? []).isEmpty || moments.contains { $0.isLocked == true || $0.isInVault == true }
-        if usesLock { return 3 }
+            || collections.contains { $0.isLocked == true || $0.isInVault == true }
+        // A video's own 30 or 60 fps alone is nothing an older version loses.
+        let usesEdits = moments.contains { record in
+            guard record.pieces == nil else { return true }
+            guard var edits = record.edits.flatMap({ try? JSONDecoder().decode(MomentEdits.self, from: $0) }) else { return false }
+            if !edits.isSlowMotion { edits.frameRate = nil }
+            return !edits.isEmpty
+        }
+            || movies.contains { movie in
+                movie.videoLook != nil || !(movie.overlays ?? []).isEmpty
+                    || movie.clips.contains { $0.videoLook != nil || ($0.voiceNoteVolume ?? 1) != 1 || ($0.trackVolume ?? 1) != 1 }
+            }
+        if usesLock || usesEdits { return 3 }
         return usesNewFields ? 2 : Self.firstVersion
     }
 

@@ -108,8 +108,8 @@ enum LockedCaptures {
     }
 
     /// The app's side: every finished capture in `content`, oldest first, with its files where they are now and the
-    /// id its moment gets. Not complete when the folder or a capture couldn't be read: then nothing may be cleared. A
-    /// folder without `capture.json` was left before it was finished and holds nothing to bring in.
+    /// id its moment gets. Not complete when the folder or a capture couldn't be read, or files wait without
+    /// `capture.json`: then nothing may be cleared. An empty folder was left before anything moved in.
     static func read(_ content: URL) -> (captures: [(id: UUID, capture: CaptureResult)], isComplete: Bool) {
         guard let folders = try? FileManager.default.contentsOfDirectory(at: content, includingPropertiesForKeys: nil) else { return ([], false) }
         var isComplete = true
@@ -119,7 +119,12 @@ enum LockedCaptures {
                 isComplete = false
                 return nil
             }
-            guard names.contains(captureName) else { return nil }
+            // Files moved in but no capture.json (the camera stopped or couldn't write it): kept, so the folder isn't
+            // cleared with the only copies in it.
+            guard names.contains(captureName) else {
+                if !names.isEmpty { isComplete = false }
+                return nil
+            }
             guard let data = try? Data(contentsOf: folder.appending(path: captureName)), var capture = try? JSONDecoder().decode(CaptureResult.self, from: data),
                   (try? capture.mapFiles({ folder.appending(path: $0.lastPathComponent) })) != nil
             else {

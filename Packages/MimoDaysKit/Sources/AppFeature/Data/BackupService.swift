@@ -52,7 +52,9 @@ struct BackupService {
         document.movies = projects().map { BackupDocument.MovieRecord($0, includesRender: includesRenders) }
         let hiddenDays = ((try? context.fetch(FetchDescriptor<HiddenDay>())) ?? []).map(\.localDay).sorted()
         document.hiddenDays = hiddenDays.isEmpty ? nil : hiddenDays
-        let lockedDays = ((try? context.fetch(FetchDescriptor<LockedDay>())) ?? []).map(\.localDay).sorted()
+        // Locked days that can't be read lock every day in it, as MomentLocks does: none goes out open.
+        let lockedDays = ((try? context.fetch(FetchDescriptor<LockedDay>())).map { $0.map(\.localDay) } ?? document.moments.map(\.localDay))
+            .reduce(into: Set<Int>()) { $0.insert($1) }.sorted()
         document.lockedDays = lockedDays.isEmpty ? nil : lockedDays
         document.formatVersion = document.neededVersion
         let paths = document.moments.flatMap(\.paths) + document.movies.flatMap(\.paths)
@@ -289,6 +291,9 @@ struct BackupService {
                 context.insert(new)
                 return new
             }()
+            // Locked or in the vault in the backup: so it stays here too, or the moments it brings would come in open.
+            if record.isLocked == true { collection.isLocked = true }
+            if record.isInVault == true { collection.isInVault = true }
             var members = Set(collection.memberships.compactMap { $0.moment?.id })
             // Once each: a manifest listing a moment twice would give the collection two rows for it.
             for member in record.members where members.insert(member.momentID).inserted {
@@ -440,6 +445,13 @@ struct BackupService {
         let keptDays = Set(kept.values.map(\.localDay))
         let lockedDays = try context.fetch(FetchDescriptor<LockedDay>())
         for day in lockedDays where !keptDays.contains(day.localDay) { context.delete(day) }
+        // N31: a kept moment keeps a locked or vault collection's protection when the collection goes.
+        for collection in collections where collection.isLocked || collection.isInVault {
+            for moment in collection.memberships.compactMap(\.moment) where kept[moment.id] != nil {
+                if collection.isLocked { moment.isLocked = true }
+                if collection.isInVault { moment.isInVault = true }
+            }
+        }
         for project in projects { context.delete(project) }
         for collection in collections { context.delete(collection) }
         for day in hiddenDays { context.delete(day) }

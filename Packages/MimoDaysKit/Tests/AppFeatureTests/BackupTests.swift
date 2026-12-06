@@ -303,12 +303,37 @@ struct BackupTests {
         try library.context.fetch(FetchDescriptor<HiddenDay>()).map(\.localDay).sorted()
     }
 
-    /// P8.3, P8.8, P8.10 on 1.0.5: a backup using none of them stays version 1, so 1.0.5 can still restore it.
+    /// The fill without 1.0.9's pieces, edits, looks and levels: those alone make a backup version 3.
+    private static func before109(_ document: BackupDocument) -> BackupDocument {
+        var document = document
+        for index in document.moments.indices {
+            document.moments[index].pieces = nil
+            document.moments[index].edits = nil
+        }
+        for index in document.movies.indices {
+            document.movies[index].overlays = nil
+            document.movies[index].videoLook = nil
+            for clip in document.movies[index].clips.indices {
+                document.movies[index].clips[clip].videoLook = nil
+                document.movies[index].clips[clip].voiceNoteVolume = nil
+                document.movies[index].clips[clip].trackVolume = nil
+            }
+        }
+        return document
+    }
+
+    /// P8.3, P8.8, P8.10 on 1.0.5: a backup using none of them stays version 1, so 1.0.5 can still restore it; 1.0.9's
+    /// pieces and edits make it 3, which 1.0.7-1.0.8 refuse rather than lose them.
     @Test func aBackupWithNothingNewStaysVersionOne() async throws {
         let phone = try library()
         _ = try await fill(phone)
         let (_, document) = try backUp(phone)
-        #expect(document.formatVersion == 1 && document.hiddenDays == nil)
+        #expect(Self.before109(document).neededVersion == 1 && document.formatVersion == 3 && document.hiddenDays == nil)
+        // A locked collection alone is refused by 1.0.8 too, which would show it open.
+        var locked = Self.before109(document)
+        try #require(!locked.collections.isEmpty)
+        locked.collections[0].isLocked = true
+        #expect(locked.neededVersion == 3)
     }
 
     /// Hidden moments and days, moods and Then & Now links come back; the backup is version 2.
@@ -323,7 +348,7 @@ struct BackupTests {
         try MemoryVisibility.setDayHidden(true, 2026_11_13, in: phone.context)
         try MemoryVisibility.setDayHidden(true, 2025_01_01, in: phone.context)
         let (url, document) = try backUp(phone)
-        #expect(document.formatVersion == 2 && document.hiddenDays == [2025_01_01, 2026_11_13])
+        #expect(Self.before109(document).neededVersion == 2 && document.hiddenDays == [2025_01_01, 2026_11_13])
 
         let empty = try library()
         _ = try restore(url, into: empty)
@@ -364,7 +389,7 @@ struct BackupTests {
         let saver = MomentSaver(context: phone.context, store: phone.store, clock: clock, freeBytes: { nil })
         let written = try saver.saveText(TextMomentDraft(capturedAt: CaptureTime(instant: clock.now().addingTimeInterval(10 * 86_400), timeZone: .gmt), caption: "Rain", body: "Rain all day"))
         let (url, document) = try backUp(phone)
-        #expect(document.formatVersion == 2)
+        #expect(Self.before109(document).neededVersion == 2)
         let record = try #require(document.moments.first { $0.id == written.id })
         #expect(record.hasContent && record.paths.isEmpty)
         var blank = record

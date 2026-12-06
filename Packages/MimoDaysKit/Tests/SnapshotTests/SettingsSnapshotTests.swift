@@ -178,6 +178,15 @@ struct SettingsSnapshotTests {
         assertScreenSnapshots(of: page(HelpView(version: "1.0 (12)")), variants: variants)
     }
 
+    /// P9.3 WN02/WN03: every release's What's new, the newest first; the 1.0.7 page between the newer and the older.
+    @Test func whatsNewHistory() {
+        assertScreenSnapshots(of: page(WhatsNewHistoryView()), variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .dark)])
+        assertScreenSnapshots(
+            of: page(WhatsNewHistoryView(startingAt: "1.0.7")),
+            variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .light, .accessibilityExtraLarge)] + SnapshotVariant.languages, testName: "whatsNewHistoryOlder"
+        )
+    }
+
     /// S07's help pages.
     @Test func helpArticles() {
         for article in HelpArticle.allCases {

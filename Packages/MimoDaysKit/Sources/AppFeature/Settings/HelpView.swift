@@ -264,6 +264,25 @@ struct HelpView: View {
                             .foregroundStyle(ColorToken.textSecondary.color)
                     }
                     .frame(maxWidth: .infinity)
+                    // P9.3 WN01: the newest release's page, the earlier ones a swipe away.
+                    Text("What's new", bundle: .module, comment: "Help & about (WN01): section over the What's new row")
+                        .textStyle(.labelCaps)
+                        .foregroundStyle(ColorToken.textSecondary.color)
+                        .accessibilityAddTraits(.isHeader)
+                        .padding(.horizontal, 22)
+                        .padding(.top, 22)
+                    DataCard {
+                        NavigationLink(value: SettingsRoute.whatsNew) {
+                            DataIconRow(
+                                icon: .glyphSparkle,
+                                title: Text("What's new in \(WhatsNewSettings.release)", bundle: .module),
+                                detail: Text("And every version before", bundle: .module, comment: "Help & about (WN01): under What's new in 1.0.9")
+                            )
+                        }
+                        .accessibilityIdentifier("help.whatsNew")
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 6)
                     Text("How it works", bundle: .module)
                         .textStyle(.labelCaps)
                         .foregroundStyle(ColorToken.textSecondary.color)

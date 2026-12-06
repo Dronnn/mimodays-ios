@@ -18,6 +18,8 @@ enum SettingsRoute: Hashable {
     case donations
     case help
     case helpArticle(HelpArticle)
+    /// P9.3: every release's What's new.
+    case whatsNew
     /// S05 "How MimoDays uses your data", from Privacy or Help.
     case dataUse(back: SettingsBack)
     /// S08.
@@ -96,6 +98,7 @@ private struct SettingsHost: View {
                     case .donations: DonationsScreen().settingsPage()
                     case .help: HelpView().settingsPage()
                     case let .helpArticle(article): HelpArticleView(article: article).settingsPage()
+                    case .whatsNew: WhatsNewHistoryView().settingsPage()
                     case let .dataUse(back): DataUseView(back: back.label).settingsPage()
                     case .deleteAll: DeleteAllScreen().settingsPage()
                     case .language: LanguageSettingsView().settingsPage()

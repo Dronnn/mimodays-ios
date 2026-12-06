@@ -127,8 +127,9 @@ struct TrimSheet: View {
         case let .video(clipStart, _, _):
             guard let url = plan.mainURL else { return }
             start = clipStart
-            // N11: a day of "One second per day" shows its trim, not the second it holds for.
-            end = clipStart + (plan.shown ?? plan.duration)
+            // N11: a day of "One second per day" shows its trim, not the second it holds for; N23: the source seconds,
+            // not the slow part's played length.
+            end = clipStart + plan.sourceLength
             let asset = AVURLAsset(url: url)
             let total = (try? await asset.load(.duration).seconds) ?? end
             length = max(total, end)

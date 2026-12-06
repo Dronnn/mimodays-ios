@@ -21,6 +21,11 @@ protocol SurpriseActivityBooking: AnyObject {
 @MainActor
 final class LiveSurpriseActivities: SurpriseActivityBooking {
     private let logger = Logger(subsystem: "MimoDays", category: "Surprises")
+    /// Ended here: gone for a reason of ours, not swiped away.
+    private var endedHere: Set<String> = []
+    /// The surprise and time whose activity was swiped away: not booked again while they're the ones to show; Remind
+    /// me later's new time is.
+    private var swipedAway: (promptID: UUID, start: Date)?
 
     /// Booked or showing; not ended or gone.
     private static func isLive(_ state: ActivityState) -> Bool {
@@ -31,18 +36,24 @@ final class LiveSurpriseActivities: SurpriseActivityBooking {
 
     func book(_ plan: SurpriseActivityPlan?, language: String) async {
         let now = Date()
+        if let swiped = swipedAway, swiped.promptID != plan?.promptID || swiped.start != plan?.start { swipedAway = nil }
         var kept = false
         for activity in Activity<SurpriseActivityAttributes>.activities {
+            let isThis = plan?.promptID == activity.attributes.promptID
+            // Swiped off the Lock Screen: that surprise doesn't come back there; its notification still does.
+            if isThis, let plan, activity.content.state.start == plan.start, activity.activityState == .dismissed, !endedHere.contains(activity.id) {
+                swipedAway = (plan.promptID, plan.start)
+            }
             let state = SurpriseActivityAttributes.ContentState(start: plan?.start ?? now, end: plan?.end ?? now)
-            let same = plan?.promptID == activity.attributes.promptID && activity.attributes.language == language
-                && activity.content.state == state && Self.isLive(activity.activityState)
+            let same = isThis && activity.attributes.language == language && activity.content.state == state && Self.isLive(activity.activityState)
             if same, !kept {
                 kept = true
                 continue
             }
+            endedHere.insert(activity.id)
             await activity.end(nil, dismissalPolicy: .immediate)
         }
-        guard !kept, let plan, plan.end > now, ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        guard !kept, swipedAway == nil, let plan, plan.end > now, ActivityAuthorizationInfo().areActivitiesEnabled else { return }
         let attributes = SurpriseActivityAttributes(promptID: plan.promptID, language: language)
         let content = ActivityContent(state: SurpriseActivityAttributes.ContentState(start: plan.start, end: plan.end), staleDate: plan.end)
         do {

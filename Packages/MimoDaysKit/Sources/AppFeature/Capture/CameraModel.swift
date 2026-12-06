@@ -415,8 +415,8 @@ final class CameraModel {
             slowRate = nil
             cameraSlowRates = []
             if mode == .slowMo { mode = .video }
-            // The engine went back to normal video.
-            setup = (try? await engine.start()) ?? setup
+            // The engine went back to normal video; a camera closed meanwhile stays off.
+            if !isClosed { setup = (try? await engine.start()) ?? setup }
         }
         showsSingleCameraNote = false
         await refreshZoom()

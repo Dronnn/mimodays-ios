@@ -109,8 +109,11 @@ enum MovieComposer {
                 guard picture.duration > .zero else { throw Failure.compositionFailed }
                 try mainTrack.insertTimeRange(picture, of: source, at: cursor)
                 // N23: the slow part stretched on every track the clip has, in the movie's time.
-                let slowRange = clip.slow.map { CMTimeRange(start: cursor + time($0.start - start), duration: time($0.duration)) }
-                let stretched = clip.slow.map { time($0.duration * clip.slowFactor) } ?? .zero
+                // Only over frames the main track has: a file can run a frame past its video.
+                let slowRange = clip.slow
+                    .map { CMTimeRange(start: cursor + time($0.start) - picture.start, duration: time($0.duration)).intersection(CMTimeRange(start: cursor, duration: picture.duration)) }
+                    .flatMap { $0.duration > .zero ? $0 : nil }
+                let stretched = slowRange.map { CMTimeMultiplyByFloat64($0.duration, multiplier: clip.slowFactor) } ?? .zero
                 let stretch = slowRange.map { stretched - $0.duration } ?? .zero
                 if let slowRange { mainTrack.scaleTimeRange(slowRange, toDuration: stretched) }
                 // Video shorter than the clip's time (a short one in "One second per day", or a file whose length runs

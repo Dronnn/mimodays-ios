@@ -13472,139 +13472,139 @@
         }
       }
     },
-    "This iPhone has no pattern for them, so your locked moments and the vault's are back in Memories. Set a new pattern in Settings › Privacy & App Lock to lock them again." : {
-      "comment" : "N27: why the locked moments and the vault are open on this iPhone",
+    "Until iCloud Keychain brings it, your locked moments are open here and Face ID or your passcode stands in for the pattern. Nothing was changed. You can also set a new pattern in Settings › Privacy & App Lock." : {
+      "comment" : "N27 R4: what happens while this device has no pattern",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "لا يوجد على هذا iPhone نمط يحميها، لذا عادت لحظاتك المقفلة ولحظات الخزنة إلى الذكريات. عيّن نمطًا جديدًا في الإعدادات › الخصوصية وقفل التطبيق لقفلها مرة أخرى."
+            "value" : "إلى أن تجلبه سلسلة مفاتيح iCloud، فإن لحظاتك المقفلة مفتوحة هنا، ويقوم Face ID أو رمز الدخول مقام النمط. لم يتغيّر أي شيء. يمكنك أيضًا تعيين نمط جديد في الإعدادات › الخصوصية وقفل التطبيق."
           }
         },
         "be" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "На гэтым iPhone няма графічнага ключа для іх, таму твае заблакаваныя моманты і моманты тайніка вярнуліся ва Успаміны. Усталюй новы графічны ключ у раздзеле Налады › Прыватнасць і блакіроўка, каб зноў іх заблакаваць."
+            "value" : "Пакуль звязка ключоў iCloud не прынясе яго, твае заблакаваныя моманты тут адкрытыя, а Face ID ці код доступу замяняюць графічны ключ. Нічога не зменена. Новы графічны ключ можна таксама задаць у Наладах › Прыватнасць і блакіроўка."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dieses iPhone hat kein Muster für sie, deshalb sind deine gesperrten Momente und die des Tresors wieder in Erinnerungen. Lege in Einstellungen › Datenschutz & App-Sperre ein neues Muster fest, um sie wieder zu sperren."
+            "value" : "Bis der iCloud-Schlüsselbund es bringt, sind deine gesperrten Momente hier offen und Face ID oder dein Code stehen für das Muster ein. Es wurde nichts geändert. Du kannst auch ein neues Muster unter Einstellungen › Datenschutz & App-Sperre festlegen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This iPhone has no pattern for them, so your locked moments and the vault's are back in Memories. Set a new pattern in Settings › Privacy & App Lock to lock them again."
+            "value" : "Until iCloud Keychain brings it, your locked moments are open here and Face ID or your passcode stands in for the pattern. Nothing was changed. You can also set a new pattern in Settings › Privacy & App Lock."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este iPhone no tiene un patrón para ellos, así que tus momentos bloqueados y los de la caja fuerte han vuelto a Recuerdos. Establece un patrón nuevo en Ajustes › Privacidad y bloqueo para volver a bloquearlos."
+            "value" : "Hasta que Llavero de iCloud lo traiga, tus momentos bloqueados están abiertos aquí y Face ID o tu código hacen las veces del patrón. No se ha cambiado nada. También puedes establecer un nuevo patrón en Ajustes › Privacidad y bloqueo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cet iPhone n’a pas de schéma pour eux, donc tes moments verrouillés et ceux du coffre sont de retour dans Souvenirs. Définis un nouveau schéma dans Réglages › Confidentialité et verrouillage pour les verrouiller à nouveau."
+            "value" : "En attendant que Trousseau iCloud l’apporte, tes moments verrouillés sont ouverts ici et Face ID ou ton code remplacent le schéma. Rien n’a été modifié. Tu peux aussi définir un nouveau schéma dans Réglages › Confidentialité et verrouillage."
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ב-iPhone הזה אין תבנית עבורם, ולכן הרגעים הנעולים שלך ושל הכספת חזרו לזיכרונות. כדי לנעול אותם שוב, אפשר לקבוע תבנית חדשה בהגדרות › פרטיות ונעילת האפליקציה."
+            "value" : "עד שצרור המפתחות של iCloud יביא אותה, הרגעים הנעולים פתוחים כאן, ו-Face ID או קוד הגישה מחליפים את התבנית. שום דבר לא השתנה. אפשר גם להגדיר תבנית חדשה בהגדרות › פרטיות ונעילת האפליקציה."
           }
         },
         "hy" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Այս iPhone-ում նախշ չկա դրանց համար, ուստի քո կողպված պահերը և պահոցի պահերը վերադարձել են Հիշողություններ։ Դրանք նորից կողպելու համար նոր նախշ սահմանիր Կարգավորումներ › Գաղտնիություն և հավելվածի կողպում բաժնում։"
+            "value" : "Քանի դեռ iCloud-ի բանալիների կապոցը չի բերել այն, քո կողպված պահերն այստեղ բաց են, և Face ID-ն կամ մուտքի կոդը փոխարինում են նախշին։ Ոչինչ չի փոխվել։ Նոր նախշ կարող ես սահմանել նաև Կարգավորումներ › Գաղտնիություն և հավելվածի կողպում բաժնում։"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Questo iPhone non ha una sequenza per loro, quindi i tuoi momenti bloccati e quelli della cassaforte sono di nuovo in Ricordi. Imposta una nuova sequenza in Impostazioni › Privacy e Blocco app per bloccarli di nuovo."
+            "value" : "Finché Portachiavi iCloud non la porta, i tuoi momenti bloccati sono aperti qui e Face ID o il tuo codice sostituiscono la sequenza. Non è stato modificato nulla. Puoi anche impostare una nuova sequenza in Impostazioni › Privacy e Blocco app."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このiPhoneにはそれらのためのパターンがないため、ロックされた瞬間と金庫の瞬間が「思い出」に戻りました。もう一度ロックするには、設定 › プライバシーとアプリロックで新しいパターンを設定してください。"
+            "value" : "iCloudキーチェーンが届けるまでは、ロックされた瞬間がここで開いたままになり、Face IDまたはパスコードがパターンの代わりになります。何も変更されていません。設定 › プライバシーとアプリロックで新しいパターンを設定することもできます。"
           }
         },
         "ka" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ამ iPhone-ს მათთვის ნიმუში არ აქვს, ამიტომ შენი ჩაკეტილი მომენტები და სეიფის მომენტები მოგონებებში დაბრუნდა. ისინი კვლავ რომ ჩაკეტო, პარამეტრები › კონფიდენციალურობა და აპის ჩაკეტვა განყოფილებაში ახალი ნიმუში დააყენე."
+            "value" : "სანამ iCloud-ის გასაღებების კავშირი მოიტანს მას, შენი ჩაკეტილი მომენტები აქ ღიაა და Face ID ან პაროლი ნიმუშს ცვლის. არაფერი შეცვლილა. ახალი ნიმუშის დაყენება პარამეტრები › კონფიდენციალურობა და აპის ჩაკეტვა განყოფილებაშიც შეგიძლია."
           }
         },
         "kk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Бұл iPhone-да олар үшін үлгі жоқ, сондықтан құлыпталған сәттерің мен сейфтің сәттері Естеліктерге қайта оралды. Оларды қайта құлыптау үшін Параметрлер › Құпиялылық және қолданба құлпы бөлімінде жаңа үлгі орнат."
+            "value" : "iCloud кілттер шоғыры оны әкелмейінше, құлыпталған сәттерің осында ашық, ал Face ID немесе құрылғы коды үлгінің орнын басады. Ештеңе өзгертілген жоқ. Жаңа үлгіні Параметрлер › Құпиялылық және қолданба құлпы бөлімінде де орнатуға болады."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 iPhone에는 그 순간들을 위한 패턴이 없어서 잠긴 순간과 금고의 순간이 추억으로 돌아왔어요. 다시 잠그려면 설정 › 개인정보 보호 및 앱 잠금에서 새 패턴을 설정해 주세요."
+            "value" : "iCloud 키체인이 패턴을 가져올 때까지는 잠긴 순간이 여기서 열려 있고, Face ID나 암호가 패턴을 대신해요. 아무것도 바뀌지 않았어요. 설정 › 개인정보 보호 및 앱 잠금에서 새 패턴을 설정할 수도 있어요."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deze iPhone heeft geen patroon voor ze, dus je vergrendelde momenten en die van de kluis staan weer in Herinneringen. Stel een nieuw patroon in bij Instellingen › Privacy en App-vergrendeling om ze weer te vergrendelen."
+            "value" : "Tot iCloud-sleutelhanger hem brengt, staan je vergrendelde momenten hier open en nemen Face ID of je toegangscode de plaats van het patroon in. Er is niets gewijzigd. Je kunt ook een nieuw patroon instellen via Instellingen › Privacy en App-vergrendeling."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ten iPhone nie ma dla nich wzoru, więc twoje zablokowane momenty i momenty z sejfu wróciły do Wspomnień. Ustaw nowy wzór w Ustawienia › Prywatność i Blokada aplikacji, aby zablokować je ponownie."
+            "value" : "Dopóki Pęk kluczy iCloud go nie przyniesie, twoje zablokowane momenty są tutaj otwarte, a Face ID lub kod dostępu zastępują wzór. Nic nie zostało zmienione. Nowy wzór możesz też ustawić w Ustawienia › Prywatność i Blokada aplikacji."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este iPhone não tem um padrão para eles, então seus momentos bloqueados e os do cofre voltaram para Memórias. Defina um novo padrão em Ajustes › Privacidade e Bloqueio do app para bloqueá-los de novo."
+            "value" : "Até que as Chaves do iCloud tragam seu padrão, seus momentos bloqueados ficam abertos aqui e o Face ID ou seu código substituem o padrão. Nada foi alterado. Você também pode definir um novo padrão em Ajustes › Privacidade e Bloqueio do app."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "На этом iPhone нет графического ключа для них, поэтому твои заблокированные моменты и моменты из тайника вернулись в «Воспоминания». Установи новый графический ключ в разделе «Настройки › Конфиденциальность и блокировка», чтобы снова их заблокировать."
+            "value" : "Пока Связка ключей iCloud не принесёт его, твои заблокированные моменты открыты здесь, а Face ID или код-пароль заменяют графический ключ. Ничего не изменено. Новый графический ключ можно также задать в Настройках › Конфиденциальность и блокировка."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Den här iPhonen har inget mönster för dem, så dina låsta ögonblick och kassaskåpets är tillbaka i Minnen. Ställ in ett nytt mönster i Inställningar › Integritet och Applås för att låsa dem igen."
+            "value" : "Tills iCloud-nyckelringen tar hit det är dina låsta ögonblick öppna här och Face ID eller din lösenkod ersätter mönstret. Inget har ändrats. Du kan också ställa in ett nytt mönster i Inställningar › Integritet och Applås."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bu iPhone'da onlar için bir desen yok, bu yüzden kilitli anların ve kasanın anları Anılar'a geri döndü. Tekrar kilitlemek için Ayarlar › Gizlilik ve Uygulama Kilidi bölümünde yeni bir desen belirle."
+            "value" : "iCloud Anahtar Zinciri onu getirene kadar kilitli anların burada açık kalır ve Face ID ya da cihaz parolan desenin yerini alır. Hiçbir şey değiştirilmedi. Ayarlar › Gizlilik ve Uygulama Kilidi bölümünde yeni bir desen de ayarlayabilirsin."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "На цьому iPhone немає графічного ключа для них, тож твої заблоковані моменти й моменти схованки повернулися у Спогади. Встанови новий графічний ключ у розділі «Налаштування › Конфіденційність і блокування застосунку», щоб знову їх заблокувати."
+            "value" : "Доки Зв'язка ключів iCloud не принесе його, твої заблоковані моменти відкриті тут, а Face ID або код-пароль замінюють графічний ключ. Нічого не змінено. Новий графічний ключ також можна задати в Налаштуваннях › Конфіденційність і блокування застосунку."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这台 iPhone 没有用于它们的图案，所以你锁定的瞬间和保险箱中的瞬间已回到回忆。请在设置 › 隐私与应用锁中设置新图案，以重新锁定它们。"
+            "value" : "在 iCloud 钥匙串将其带到这里之前，你锁定的瞬间会在这里保持打开，面容 ID 或你的密码会代替图案。没有更改任何内容。你也可以在设置 › 隐私与应用锁中设置新图案。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這台 iPhone 沒有用於它們的圖形，所以你鎖定的瞬間和保險箱中的瞬間已回到回憶。請在設定 › 隱私權與 App 鎖定中設定新圖形，以重新鎖定它們。"
+            "value" : "在 iCloud 鑰匙圈將它帶來之前，你鎖定的瞬間會在這裡保持打開，Face ID 或你的密碼會代替圖形。沒有更改任何內容。你也可以在設定 › 隱私權與 App 鎖定中設定新的圖形。"
           }
         }
       }
@@ -16349,139 +16349,139 @@
         }
       }
     },
-    "Your locked moments are open" : {
-      "comment" : "N27: alert when no pattern came to this iPhone with locked moments or the vault (a new iPhone, or a backup restored)",
+    "Your pattern isn't on this iPhone yet" : {
+      "comment" : "N27 R4: alert when this device has no pattern but locked moments or the vault (a new iPhone before iCloud Keychain brings it, or a backup restored)",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "لحظاتك المقفلة مفتوحة"
+            "value" : "نمطك غير موجود على هذا الـ iPhone بعد"
           }
         },
         "be" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Твае заблакаваныя моманты адкрыты"
+            "value" : "Твайго графічнага ключа яшчэ няма на гэтым iPhone"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deine gesperrten Momente sind offen"
+            "value" : "Dein Muster ist noch nicht auf diesem iPhone"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your locked moments are open"
+            "value" : "Your pattern isn't on this iPhone yet"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tus momentos bloqueados están abiertos"
+            "value" : "Tu patrón aún no está en este iPhone"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tes moments verrouillés sont ouverts"
+            "value" : "Ton schéma n’est pas encore sur cet iPhone"
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "הרגעים הנעולים שלך פתוחים"
+            "value" : "התבנית עדיין לא נמצאת ב-iPhone הזה"
           }
         },
         "hy" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Քո կողպված պահերը բաց են"
+            "value" : "Քո նախշը դեռ այս iPhone-ում չէ"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I tuoi momenti bloccati sono aperti"
+            "value" : "La tua sequenza non è ancora su questo iPhone"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ロックされた瞬間が開いています"
+            "value" : "あなたのパターンはまだこのiPhoneにありません"
           }
         },
         "ka" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "შენი ჩაკეტილი მომენტები ღიაა"
+            "value" : "შენი ნიმუში ჯერ ამ iPhone-ზე არ არის"
           }
         },
         "kk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Құлыпталған сәттерің ашық"
+            "value" : "Сенің үлгің бұл iPhone-да әлі жоқ"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "잠긴 순간이 열려 있어요"
+            "value" : "네 패턴이 아직 이 iPhone에 없어요"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Je vergrendelde momenten staan open"
+            "value" : "Je patroon staat nog niet op deze iPhone"
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Twoje zablokowane momenty są otwarte"
+            "value" : "Twojego wzoru nie ma jeszcze na tym iPhonie"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Seus momentos bloqueados estão abertos"
+            "value" : "Seu padrão ainda não está neste iPhone"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Твои заблокированные моменты открыты"
+            "value" : "Твоего графического ключа ещё нет на этом iPhone"
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dina låsta ögonblick är öppna"
+            "value" : "Ditt mönster finns inte på den här iPhone-en än"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kilitli anların açık"
+            "value" : "Desenin henüz bu iPhone'da değil"
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Твої заблоковані моменти відкриті"
+            "value" : "Твого графічного ключа ще немає на цьому iPhone"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你锁定的瞬间已打开"
+            "value" : "此 iPhone 上还没有你的图案"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你鎖定的瞬間已打開"
+            "value" : "此 iPhone 上還沒有你的圖形"
           }
         }
       }

@@ -160,6 +160,8 @@ struct PatternSettingsScreen: View {
 
     /// The locks go first: if they can't, the pattern stays, so nothing is left locked with no way in.
     private func turnOff() {
+        // R1: no pattern on this device (it went meanwhile): nothing to turn off, every flag stays.
+        guard pattern?.isSet == true else { return dismiss() }
         guard let library, (try? MomentLocks.openEverything(in: library.context)) != nil, pattern?.remove() == true else { return }
         preferences?.value.unlockWith = .faceID
         preferences?.value.lockedOpenWithFaceID = false

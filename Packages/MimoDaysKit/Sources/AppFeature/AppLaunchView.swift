@@ -28,6 +28,9 @@ public struct AppLaunchView: View {
                         NavigationStack {
                             RestoreScreen(url: restoring, library: dependencies.library) { self.restoring = nil }
                         }
+                        // R4: a restore that brings locks says so when this device has no pattern.
+                        .environment(dependencies.patternLock)
+                        .environment(dependencies.memoriesPreferences)
                     }
                 }
         } else {

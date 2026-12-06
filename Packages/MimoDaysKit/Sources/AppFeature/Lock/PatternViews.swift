@@ -252,6 +252,14 @@ struct PatternCheckView: View {
                 case .wrong, .waiting:
                     isWrong = true
                     return .rejected
+                case .gone:
+                    // R11: the pattern was turned off on another device; the owner opens with Face ID or the passcode.
+                    Task {
+                        if await AppLock.deviceOwner(String(appLocalized: "Unlock MimoDays", bundle: .module, comment: "Why Face ID is asked for: to open the locked app"), orNoPasscode: true) {
+                            opened()
+                        }
+                    }
+                    return .rejected
                 }
             }
             .frame(maxWidth: 320)

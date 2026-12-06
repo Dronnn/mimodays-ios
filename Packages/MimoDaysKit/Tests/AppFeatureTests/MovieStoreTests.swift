@@ -171,4 +171,19 @@ struct MovieStoreTests {
         try DeletionStore(context: context, store: store, now: { now }).deleteForever([ids[1]])
         #expect(project.orderedClips.count == 2)
     }
+
+    /// N27 R12: a locked moment never makes the cover, and one moved into the vault takes the movie's render with it.
+    @Test func lockedMomentsAreNoCoverAndTheVaultTakesTheRender() async throws {
+        let ids = try await save(2)
+        let project = try movies.create(title: "November", source: rule, length: .quick, aspectRatio: .portrait9x16, fit: .fill, momentIDs: ids)
+        try movies.attach(try render("movie"), to: project)
+        let first = try #require(project.orderedClips.first?.moment)
+        first.isLocked = true
+        let locks = MomentLocks(context: context)
+        #expect(MovieStore.coverID(of: project, locks: locks) == ids[1] && MovieStore.hasLocked(project, locks: locks))
+        try MomentVault.move([ids[1]], intoVault: true, in: context)
+        #expect(project.render == nil && project.status == .draft)
+        #expect(MovieStore.coverID(of: project, locks: locks) == nil)
+    }
+
 }

@@ -131,6 +131,19 @@ struct AppLockTests {
         #expect(!lock.isLocked && !lock.waitsForPattern)
     }
 
+    /// R2, R10: an iPhone with no passcode opens the app, never what the pattern guards.
+    @Test func noPasscodeOpensTheAppButNotThePatternsMoments() async {
+        let strict = Owner([false, false])
+        let lenient = Owner([true, true])
+        let lock = AppLock(
+            settings: { on }, pattern: pattern(), biometry: .faceID, authenticate: { await strict.authenticate($0) },
+            authenticateOrNoPasscode: { await lenient.authenticate($0) }, now: { Clock().now }
+        )
+        await lock.didBecomeActive()
+        #expect(!lock.isLocked && lenient.asked == 1 && strict.asked == 0)
+        #expect(await lock.confirm("Open locked moments") == false && strict.asked == 1)
+    }
+
     /// N27: "Pattern" alone goes straight to the pad; a failed Face ID never reaches it with both.
     @Test func patternAloneSkipsFaceID() async {
         var settings = on

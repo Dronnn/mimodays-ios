@@ -44,6 +44,7 @@ final class MoviesModel {
     private(set) var renderedShapes: [String: MovieAspectRatio] = [:]
     let tiles: MemoriesModel
     private let library: MediaLibrary
+    var locks: MomentLocks { MomentLocks(context: library.context) }
     private let clock: any DateProvider
     private let calendar: () -> Calendar
     private let defaults: UserDefaults
@@ -90,8 +91,9 @@ final class MoviesModel {
     func refresh() {
         do {
             try store.forgetMissingRenders()
-            drafts = try store.drafts().map(Self.card)
-            movies = try store.movies().map(Self.card)
+            let locks = MomentLocks(context: library.context)
+            drafts = try store.drafts().map { Self.card($0, locks: locks) }
+            movies = try store.movies().map { Self.card($0, locks: locks) }
             suggestion = try findSuggestion()
             yearSuggestion = try findYearSuggestion()
         } catch {
@@ -247,9 +249,9 @@ final class MoviesModel {
         return calendar.range(of: .day, in: .month, for: MemoriesView.monthDate(month))?.count ?? 31
     }
 
-    private static func card(_ project: MovieProject) -> MovieCard {
+    private static func card(_ project: MovieProject, locks: MomentLocks) -> MovieCard {
         MovieCard(
-            id: project.id, title: project.title, coverID: MovieStore.liveClips(of: project).first?.moment?.id,
+            id: project.id, title: project.title, coverID: MovieStore.coverID(of: project, locks: locks),
             updatedAt: project.updatedAt, aspectRatio: project.aspectRatio, render: project.render
         )
     }

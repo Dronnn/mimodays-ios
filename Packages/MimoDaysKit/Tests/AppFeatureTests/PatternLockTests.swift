@@ -68,7 +68,7 @@ struct PatternLockTests {
         lock.set(Pattern(grid: 5, dots: [0, 6, 12, 18, 24]))
         lock.remove()
         #expect(!lock.isSet && keeper.load() == nil)
-        #expect(lock.check([0, 6, 12, 18, 24]) == .wrong)
+        #expect(lock.check([0, 6, 12, 18, 24]) == .gone)
     }
 
     /// iCloud Keychain brings it from their other iPhone or iPad (or from before MimoDays was installed again): set here.
@@ -103,20 +103,20 @@ struct PatternLockTests {
     @Test func aPatternThatDidntComeAlongIsntSet() {
         makeLock(at: time).set(Pattern(grid: 3, dots: [0, 1, 2, 5]))
         let lock = PatternLock(keeper: MemoryPatternKeeper(), defaults: defaults, now: { time })
-        #expect(!lock.isSet && lock.check([0, 1, 2, 5]) == .wrong)
+        #expect(!lock.isSet && lock.check([0, 1, 2, 5]) == .gone)
         #expect(!PatternLock(keeper: MemoryPatternKeeper(), defaults: defaults, now: { time }).isSet)
     }
 
     /// Before the first unlock after a restart nothing can be read, so nothing is cleared.
     @Test func nothingIsClearedBeforeTheFirstUnlock() {
         makeLock(at: time).set(Pattern(grid: 3, dots: [0, 1, 2, 5]))
-        let early = PatternLock(keeper: MemoryPatternKeeper(), defaults: defaults, now: { time }, protectedDataAvailable: false)
+        let early = PatternLock(keeper: MemoryPatternKeeper(), defaults: defaults, now: { time }, protectedDataAvailable: { false })
         #expect(early.isSet)
         #expect(makeLock(at: time).check([0, 1, 2, 5]) == .right)
     }
 
-    /// With no pattern, what was locked and the vault open, and Memories says so once; with one, nothing changes.
-    @Test func withNoPatternEverythingLockedOpens() throws {
+    /// R1, R4: with no pattern on this device nothing is opened or changed; Memories says so once per launch.
+    @Test func noPatternChangesNothingAndSaysSoOnce() throws {
         let container = try TestStore.container()
         let context = container.mainContext
         let locked = Moment(captured: CaptureTime(instant: time, timeZone: .gmt), origin: .manual, mediaType: .photo, createdAt: time)
@@ -130,14 +130,62 @@ struct PatternLockTests {
 
         let set = makeLock(at: time)
         set.set(Pattern(grid: 3, dots: [0, 1, 2, 5]))
-        #expect(!set.openWhatNoPatternGuards(in: context) && locked.isLocked)
+        set.noteIfUnguarded(in: context)
+        #expect(!set.showsNoPatternNotice)
 
         let none = PatternLock(keeper: MemoryPatternKeeper(), defaults: UserDefaults(suiteName: UUID().uuidString)!, now: { time })
-        #expect(none.openWhatNoPatternGuards(in: context) && none.showsOpenedNotice)
+        none.noteIfUnguarded(in: context)
+        #expect(none.showsNoPatternNotice)
         let days = try context.fetchCount(FetchDescriptor<LockedDay>())
-        #expect(!locked.isLocked && !hidden.isInVault && days == 0)
-        none.showsOpenedNotice = false
-        #expect(!none.openWhatNoPatternGuards(in: context) && !none.showsOpenedNotice)
+        #expect(locked.isLocked && hidden.isInVault && days == 1, "R1: nothing changed")
+        none.showsNoPatternNotice = false
+        none.noteIfUnguarded(in: context)
+        #expect(!none.showsNoPatternNotice, "once per launch")
+    }
+
+    /// S2/R5: the pattern comes from iCloud Keychain later; back in the foreground it guards again, nothing to redo.
+    @Test func aPatternThatComesLaterIsPickedUp() {
+        let earlier = makeLock(at: time)
+        earlier.set(Pattern(grid: 3, dots: [0, 1, 2, 5]))
+        let stored = keeper.load()
+        let newPhone = MemoryPatternKeeper()
+        let phoneDefaults = UserDefaults(suiteName: UUID().uuidString)!
+        phoneDefaults.set(true, forKey: "patternKept")
+        let lock = PatternLock(keeper: newPhone, defaults: phoneDefaults, now: { time })
+        #expect(!lock.isSet)
+        newPhone.save(stored)
+        lock.refresh()
+        #expect(lock.isSet && lock.check([0, 1, 2, 5]) == .right)
+    }
+
+    /// S12/R11: turned off on another device while this one runs: no wrong try, no wait; Face ID or the passcode opens.
+    @Test func aPatternTurnedOffElsewhereIsGoneNotWrong() {
+        let lock = makeLock(at: time)
+        lock.set(Pattern(grid: 3, dots: [0, 1, 2, 5]))
+        for _ in 0..<3 { _ = lock.check([0, 1, 2, 3]) }
+        keeper.save(nil)
+        for _ in 0..<10 { #expect(lock.check([0, 1, 2, 5]) == .gone) }
+        #expect(!lock.isSet && lock.waitUntil == nil)
+    }
+
+    /// R6 in a running app: a Keychain that can't be read for a moment isn't "gone" and counts no wrong try.
+    @Test func anUnreadableKeychainCountsNoTry() {
+        let lock = makeLock(at: time)
+        lock.set(Pattern(grid: 3, dots: [0, 1, 2, 5]))
+        keeper.unreadable = true
+        for _ in 0..<10 { #expect(lock.check([0, 1, 2, 5]) == .wrong) }
+        #expect(lock.isSet && lock.waitUntil == nil)
+        keeper.unreadable = false
+        #expect(lock.check([0, 1, 2, 5]) == .right)
+    }
+
+    /// S7/R8: Delete All keeps the pattern (theirs on every device) and drops this device's wrong tries.
+    @Test func deleteAllKeepsThePattern() {
+        let lock = makeLock(at: time)
+        lock.set(Pattern(grid: 3, dots: [0, 1, 2, 5]))
+        for _ in 0..<6 { _ = lock.check([0, 1, 2, 3]) }
+        lock.forgetTries()
+        #expect(lock.isSet && lock.waitUntil == nil && lock.check([0, 1, 2, 5]) == .right)
     }
 
     @Test func aStraightMoveTakesTheDotsItPasses() {

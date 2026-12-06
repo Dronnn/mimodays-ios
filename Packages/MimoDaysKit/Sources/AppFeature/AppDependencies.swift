@@ -144,13 +144,10 @@ public final class AppDependencies {
         let surprises = self.surprises
         let patternLock = configuration.isUITesting
             ? PatternLock(keeper: MemoryPatternKeeper(), defaults: nil)
-            : PatternLock(protectedDataAvailable: UIApplication.shared.isProtectedDataAvailable)
+            : PatternLock(protectedDataAvailable: { UIApplication.shared.isProtectedDataAvailable })
         self.patternLock = patternLock
-        // N27: a phone moved here without its pattern, or a restore cut short before it opened them. Never in a launch
-        // before the first unlock, when the pattern can't be read.
-        if configuration.isUITesting || UIApplication.shared.isProtectedDataAvailable {
-            patternLock.openWhatNoPatternGuards(in: modelContainer.mainContext)
-        }
+        // R4: nothing guards what's locked here (a new phone before its pattern came, a restore): say so, change nothing.
+        patternLock.noteIfUnguarded(in: modelContainer.mainContext)
         eraser = AppEraser(
             context: modelContainer.mainContext, store: momentSaver.store, notifications: notifications, activities: activities,
             drafts: camera.drafts,
@@ -210,7 +207,10 @@ public final class AppDependencies {
         )
         // After the sweep above: a run iOS ended goes on from the video it stopped at.
         shrinks.resumeIfNeeded()
-        appLock = AppLock(settings: { privacyPreferences.value }, pattern: patternLock)
+        appLock = AppLock(
+            settings: { privacyPreferences.value }, pattern: patternLock,
+            authenticateOrNoPasscode: { await AppLock.deviceOwner($0, orNoPasscode: true) }
+        )
         if configuration.isUITesting {
             tipStore = SampleTipStore()
             tipTransactions = nil

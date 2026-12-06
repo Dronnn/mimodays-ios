@@ -181,8 +181,8 @@ struct VaultTests {
         #expect(!inside.isInVault && collections.collections.map(\.id) == [collection.id])
     }
 
-    /// N31: a moment in two collections in the vault stays there when one comes out; one in Recently deleted goes in
-    /// with its collection, so putting it back can't show it.
+    /// N31: a moment in two collections in the vault stays there when one comes out. R13: one in Recently deleted
+    /// stays there, seen; put back, it goes into the vault with its collection.
     @Test func aSharedMomentStaysWithTheCollectionStillInTheVault() throws {
         let shared = insert()
         let deleted = insert(Self.lateInNewYork.addingTimeInterval(-60))
@@ -197,7 +197,10 @@ struct VaultTests {
         try context.save()
         try MomentVault.move(italy, intoVault: true, in: context)
         try MomentVault.move(rome, intoVault: true, in: context)
-        #expect(deleted.isInVault)
+        #expect(!deleted.isInVault)
+        let store = try MediaStore(root: FileManager.default.temporaryDirectory.appending(path: "Vault-\(UUID().uuidString)"))
+        try DeletionStore(context: context, store: store).recover([deleted.id])
+        #expect(deleted.deletedAt == nil && deleted.isInVault)
         try MomentVault.move(italy, intoVault: false, in: context)
         #expect(shared.isInVault && !deleted.isInVault)
         try MomentVault.move(rome, intoVault: false, in: context)

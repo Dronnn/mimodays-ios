@@ -279,6 +279,12 @@ struct BackupService {
             moments[record.id] = moment
             restored += 1
         }
+        // N27 S14: a moment kept from this iPhone that the backup has locked or in the vault stays so.
+        for record in document.moments {
+            guard let moment = kept[record.id] else { continue }
+            if record.isLocked == true { moment.isLocked = true }
+            if record.isInVault == true { moment.isInVault = true }
+        }
         let present = replacing ? moments.merging(kept) { new, _ in new } : try existingMoments(adding: moments)
 
         let collections = replacing ? [:] : Dictionary(((try? context.fetch(FetchDescriptor<MomentCollection>())) ?? []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -301,6 +307,10 @@ struct BackupService {
                 context.insert(CollectionMembership(collection: collection, moment: moment, position: member.position, addedAt: member.addedAt))
                 // N31: a collection in the vault takes its moments there, ones already on this phone too.
                 if collection.isInVault { moment.isInVault = true }
+            }
+            // S15: and the ones it already had here, Recently deleted's aside (R13).
+            if collection.isInVault {
+                for moment in collection.memberships.compactMap(\.moment) where moment.deletedAt == nil { moment.isInVault = true }
             }
         }
 

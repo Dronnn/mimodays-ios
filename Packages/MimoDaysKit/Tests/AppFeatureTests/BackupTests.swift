@@ -382,6 +382,36 @@ struct BackupTests {
         #expect(records(empty) == records(phone))
     }
 
+    /// N27 S14: replacing keeps a moment whose backup copy is damaged; in the vault and locked in the backup, so it stays.
+    @Test func aKeptMomentTakesTheBackupsLockAndVault() async throws {
+        let phone = try library()
+        let ids = try await fill(phone)
+        let moment = try #require(try phone.context.fetch(FetchDescriptor<Moment>()).first { $0.id == ids[1] })
+        moment.isLocked = true
+        moment.isInVault = true
+        try phone.context.save()
+        let (url, document) = try backUp(phone)
+        moment.isLocked = false
+        moment.isInVault = false
+        try phone.context.save()
+        let hurt = try #require(document.moments.first { $0.id == ids[1] })
+        _ = try restore(url, into: phone, mode: .replaceEverything, damaging: [try #require(hurt.paths.first)])
+        let kept = try #require(try phone.context.fetch(FetchDescriptor<Moment>()).first { $0.id == ids[1] })
+        #expect(kept.isLocked && kept.isInVault)
+    }
+
+    /// N27 S15: adding into a collection that's here but in the vault in the backup takes all its moments there.
+    @Test func addingAVaultCollectionTakesItsMomentsHereThere() async throws {
+        let phone = try library()
+        _ = try await fill(phone)
+        let trip = try #require(try phone.context.fetch(FetchDescriptor<MomentCollection>()).first)
+        try MomentVault.move(trip, intoVault: true, in: phone.context)
+        let (url, _) = try backUp(phone)
+        try MomentVault.move(trip, intoVault: false, in: phone.context)
+        _ = try restore(url, into: phone)
+        #expect(trip.isInVault && trip.memberships.compactMap(\.moment).allSatisfy(\.isInVault))
+    }
+
     /// P8.11: a written moment comes back with its words and no files; the backup is version 2. Without words it's no moment.
     @Test func aWrittenMomentComesBack() async throws {
         let phone = try library()

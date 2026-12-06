@@ -31,11 +31,11 @@ final class ThenNowModel {
 
     var now: MomentSummary? { repeats.first { $0.id == selected } ?? repeats.first }
 
-    func refresh() async {
+    func refresh(locksOpen: Bool = false) async {
         var descriptor = FetchDescriptor<Moment>(predicate: #Predicate { $0.id == momentID })
         descriptor.fetchLimit = 1
         guard let moment = try? library.context.fetch(descriptor).first,
-              let comparison = ThenNow.comparison(for: moment, in: library.context) else {
+              let comparison = ThenNow.comparison(for: moment, in: library.context, locksOpen: locksOpen) else {
             then = nil
             repeats = []
             isLoaded = true
@@ -85,6 +85,7 @@ struct ThenNowScreen: View {
 struct ThenNowView: View {
     @Bindable var model: ThenNowModel
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.locksOpen) private var locksOpen
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
@@ -113,8 +114,8 @@ struct ThenNowView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(removing: .title)
         .toolbarBackground(.hidden, for: .navigationBar)
-        .task { await model.refresh() }
-        .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { _ in Task { await model.refresh() } }
+        .task(id: locksOpen) { await model.refresh(locksOpen: locksOpen) }
+        .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { _ in Task { await model.refresh(locksOpen: locksOpen) } }
     }
 
     /// The repeat's date, a menu of every repeat's date.

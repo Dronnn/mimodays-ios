@@ -233,18 +233,18 @@ public struct RootView: View {
         .onChange(of: privacyPreferences.value.appLock) { publishWidgets() }
         .onChange(of: privacyPreferences.value.widgetPhotos) { publishWidgets() }
         .alert(Text("This memory is no longer available.", bundle: .module), isPresented: $memoryGone) {}
-        // N27: no pattern came with the moments: what was locked and the vault are in Memories again.
+        // R4: no pattern on this device for what's locked or in the vault: nothing changed, said once per launch.
         .alert(
-            Text("Your locked moments are open", bundle: .module, comment: "N27: alert when no pattern came to this iPhone with locked moments or the vault (a new iPhone, or a backup restored)"),
-            isPresented: Binding(get: { appLock.pattern?.showsOpenedNotice == true }, set: { if !$0 { appLock.pattern?.showsOpenedNotice = false } })
+            Text("Your pattern isn't on this iPhone yet", bundle: .module, comment: "N27 R4: alert when this device has no pattern but locked moments or the vault (a new iPhone before iCloud Keychain brings it, or a backup restored)"),
+            isPresented: Binding(get: { appLock.pattern?.showsNoPatternNotice == true }, set: { if !$0 { appLock.pattern?.showsNoPatternNotice = false } })
         ) {
             Button(role: .cancel) {} label: { Text("OK", bundle: .module) }
             Button { router.open(.settings) } label: { Text("Set pattern", bundle: .module) }
                 .keyboardShortcut(.defaultAction)
         } message: {
             Text(
-                "This iPhone has no pattern for them, so your locked moments and the vault's are back in Memories. Set a new pattern in Settings › Privacy & App Lock to lock them again.",
-                bundle: .module, comment: "N27: why the locked moments and the vault are open on this iPhone"
+                "Until iCloud Keychain brings it, your locked moments are open here and Face ID or your passcode stands in for the pattern. Nothing was changed. You can also set a new pattern in Settings › Privacy & App Lock.",
+                bundle: .module, comment: "N27 R4: what happens while this device has no pattern"
             )
         }
         .alert(Text("This moment didn't save", bundle: .module), isPresented: Binding(get: { !unsavedFacts.isEmpty }, set: { if !$0 { unsavedFacts = [] } })) {
@@ -282,6 +282,9 @@ public struct RootView: View {
                 publishWidgets()
             }
             guard phase == .active else { return }
+            // R5, R11: the pattern may have come from iCloud Keychain, or gone, while MimoDays was away.
+            appLock.pattern?.refresh()
+            appLock.pattern?.noteIfUnguarded(in: memories.library.context)
             Task {
                 await appLock.didBecomeActive()
                 // Held for a lock that didn't come after all.
@@ -527,21 +530,29 @@ public struct RootView: View {
         privacyPreferences.value.shakeOpensVault && appLock.pattern?.isSet == true
     }
 
-    /// N27 PL10a/b: "Face ID, then pattern" asks Face ID over the blur first; otherwise the pad at once.
+    /// N27 PL10a/b: "Face ID, then pattern" asks Face ID over the blur first; otherwise the pad at once. R4: with no
+    /// pattern on this device, a vault with moments in it opens with Face ID or the passcode.
     private func openVault() {
-        guard shakeOpensVault, onboarding == nil, vaultStage == nil, !appLock.isLocked, !appLock.isCovered else { return }
-        guard appLock.unlockWith == .faceIDThenPattern else {
+        let noPattern = appLock.pattern?.isSet != true && privacyPreferences.value.shakeOpensVault && vaultHasMoments
+        guard shakeOpensVault || noPattern, onboarding == nil, vaultStage == nil, !appLock.isLocked, !appLock.isCovered else { return }
+        // Its pad has no countdown of its own: a wait that's over ends here.
+        appLock.pattern?.waitEnded()
+        guard noPattern || appLock.unlockWith == .faceIDThenPattern else {
             vaultStage = .pattern
             return
         }
         vaultStage = .faceID
         Task {
             let reason = String(appLocalized: "Open the vault", bundle: .module, comment: "Why Face ID is asked for: to open the vault (N27)")
-            let confirmed = await appLock.confirm(reason)
+            let confirmed = await appLock.confirm(reason, orNoPasscode: noPattern)
             // Closed meanwhile (MimoDays went to the background): stays closed.
             guard vaultStage == .faceID else { return }
-            vaultStage = confirmed ? .pattern : nil
+            vaultStage = confirmed ? (noPattern ? .open : .pattern) : nil
         }
+    }
+
+    private var vaultHasMoments: Bool {
+        ((try? memories.library.context.fetchCount(FetchDescriptor<Moment>(predicate: #Predicate { $0.isInVault && $0.deletedAt == nil }))) ?? 0) > 0
     }
 
     private func isShowable(_ id: UUID) -> Bool {

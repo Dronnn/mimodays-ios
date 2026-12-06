@@ -250,7 +250,8 @@ final class MomentViewerModel {
         // A locked collection it's in covers it the same way (N31).
         let locks = MomentLocks(context: library.context)
         viewed.isLockedWithDay = locks.isDayLocked(moment.localDay) || locks.isLockedWithItsCollection(moment)
-        viewed.thenNowRepeats = ThenNow.comparison(for: moment, in: library.context)?.repeats.count ?? 0
+        // Shown only on a card that's open; Then & Now leaves out what's locked while the locks are closed.
+        viewed.thenNowRepeats = ThenNow.comparison(for: moment, in: library.context, locksOpen: true)?.repeats.count ?? 0
         moments[id] = viewed
         // rev-library: decoded pictures stay for the pages around the one on screen only; a page further away
         // reads them again when it comes back into view.

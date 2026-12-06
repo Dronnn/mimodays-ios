@@ -24,6 +24,7 @@ struct MoviesView: View {
     @Environment(AppRouter.self) private var router
     @Environment(\.scenePhase) private var scenePhase
     @Environment(MovieExportCenter.self) private var exports: MovieExportCenter?
+    @Environment(\.locksOpen) private var locksOpen
 
     var body: some View {
         ScrollView {
@@ -76,9 +77,9 @@ struct MoviesView: View {
         }
         .navigationDestination(for: MovieRoute.self) { route in
             switch route {
-            case let .editor(id): MovieEditorScreen(projectID: id)
-            case let .movie(id): MoviePageScreen(projectID: id)
-            case let .export(id): MovieExportScreen(projectID: id)
+            case let .editor(id): LockedMovieGate(projectID: id) { MovieEditorScreen(projectID: id) }
+            case let .movie(id): LockedMovieGate(projectID: id) { MoviePageScreen(projectID: id) }
+            case let .export(id): LockedMovieGate(projectID: id) { MovieExportScreen(projectID: id) }
             }
         }
         .task { model.refresh() }
@@ -189,7 +190,10 @@ struct MoviesView: View {
 
     /// P8.13 JJ03: the export under way, or finished or stopped away from its screen; View export reopens it.
     private func exportRow(_ export: MovieExportModel) -> some View {
-        let coverID = export.plan.clips.first { if case .card = $0.media { false } else { true } }?.momentID
+        // N27 R12: never a locked moment's picture while the locks are closed.
+        let coverID = locksOpen
+            ? export.plan.clips.first { if case .card = $0.media { false } else { true } }?.momentID
+            : MovieStore.coverID(of: export.project, locks: model.locks)
         return Button { router.moviesPath.append(.export(export.project.id)) } label: {
             ExportRow(export: export, image: coverID.flatMap { model.tiles.images[$0] })
         }

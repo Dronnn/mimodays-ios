@@ -45,6 +45,8 @@ final class AppLock {
     @ObservationIgnored let session = LockSession()
     @ObservationIgnored private let settings: @MainActor () -> PrivacySettings
     @ObservationIgnored private let authenticate: Authenticate
+    /// The same, but an iPhone with no passcode lets the person in (R2): for what nothing stronger guards.
+    @ObservationIgnored private let authenticateOrNoPasscode: Authenticate
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private var leftAt: Date?
     /// Set at launch and on leaving; Face ID's own sheet also makes the app inactive, and coming back from it mustn't ask again.
@@ -54,13 +56,15 @@ final class AppLock {
         settings: @escaping @MainActor () -> PrivacySettings,
         pattern: PatternLock? = nil,
         biometry: Biometry = .current,
-        authenticate: @escaping Authenticate = AppLock.deviceOwner,
+        authenticate: @escaping Authenticate = { await AppLock.deviceOwner($0) },
+        authenticateOrNoPasscode: Authenticate? = nil,
         now: @escaping () -> Date = AppLock.uptime
     ) {
         self.settings = settings
         self.pattern = pattern
         self.biometry = biometry
         self.authenticate = authenticate
+        self.authenticateOrNoPasscode = authenticateOrNoPasscode ?? authenticate
         self.now = now
         isLocked = settings().appLock
     }
@@ -113,7 +117,7 @@ final class AppLock {
         guard isLocked, !isAuthenticating, !waitsForPattern else { return }
         let method = unlockWith
         if method.usesFaceID {
-            guard await confirm(String(appLocalized: "Unlock MimoDays", bundle: .module, comment: "Why Face ID is asked for: to open the locked app")) else { return }
+            guard await confirm(String(appLocalized: "Unlock MimoDays", bundle: .module, comment: "Why Face ID is asked for: to open the locked app"), orNoPasscode: true) else { return }
         }
         if method.usesPattern {
             waitsForPattern = true
@@ -135,12 +139,13 @@ final class AppLock {
         waitsForPattern = false
     }
 
-    /// Face ID for one thing: turning App Lock on, opening Recently deleted, deleting everything.
-    func confirm(_ reason: String) async -> Bool {
+    /// Face ID for one thing: turning App Lock on, opening Recently deleted, deleting everything. `orNoPasscode`: for
+    /// what no pattern guards (the app, the vault with no pattern here), an iPhone without a passcode lets them in (R2).
+    func confirm(_ reason: String, orNoPasscode: Bool = false) async -> Bool {
         guard !isAuthenticating else { return false }
         isAuthenticating = true
         defer { isAuthenticating = false }
-        return await authenticate(reason)
+        return await (orNoPasscode ? authenticateOrNoPasscode : authenticate)(reason)
     }
 
     /// Time that only goes forward, sleep included: setting the iPhone's clock back doesn't shorten the time away.
@@ -149,9 +154,14 @@ final class AppLock {
     }
 
     /// Face ID, Touch ID or Optic ID, falling back to the passcode.
-    static func deviceOwner(_ reason: String) async -> Bool {
+    /// `orNoPasscode`: an iPhone with no passcode has nothing stronger to ask, so it lets the person in (R2). Never for
+    /// what the pattern guards while it's set.
+    static func deviceOwner(_ reason: String, orNoPasscode: Bool = false) async -> Bool {
         let context = LAContext()
-        guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) else { return false }
+        var error: NSError?
+        guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) else {
+            return orNoPasscode && (error as? LAError)?.code == .passcodeNotSet
+        }
         return (try? await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)) ?? false
     }
 }

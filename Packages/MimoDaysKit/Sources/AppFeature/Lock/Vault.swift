@@ -14,6 +14,7 @@ enum MomentVault {
     static func move(_ ids: [UUID], intoVault: Bool, in context: ModelContext) throws {
         let moments = try context.fetch(FetchDescriptor<Moment>(predicate: #Predicate { ids.contains($0.id) }))
         for moment in moments { moment.isInVault = intoVault }
+        if intoVault { forgetRenders(with: moments) }
         do {
             try context.save()
         } catch {
@@ -22,19 +23,31 @@ enum MomentVault {
         }
     }
 
-    /// N31: a whole collection moves in with every moment in it (Recently deleted's too, so putting one back can't
-    /// show it), or out with them; a moment that's also in another collection in the vault stays there. Saved at once.
+    /// N31: a whole collection moves in with every moment in it, or out with them; a moment that's also in another
+    /// collection in the vault stays there. Recently deleted's stay there, seen and recoverable (R13): put back, one
+    /// goes into the vault with its collection. Saved at once.
     static func move(_ collection: MomentCollection, intoVault: Bool, in context: ModelContext) throws {
         collection.isInVault = intoVault
-        for moment in collection.memberships.compactMap(\.moment) {
+        let moments = collection.memberships.compactMap(\.moment).filter { $0.deletedAt == nil }
+        for moment in moments {
             let keptByAnother = moment.memberships.contains { $0.collection !== collection && $0.collection?.isInVault == true }
             moment.isInVault = intoVault || keptByAnother
         }
+        if intoVault { forgetRenders(with: moments) }
         do {
             try context.save()
         } catch {
             context.rollback()
             throw error
+        }
+    }
+
+    /// R12: a movie made with a moment now in the vault is a draft again; its file, no longer kept, goes with the
+    /// next clean-up of unused files.
+    private static func forgetRenders(with moments: [Moment]) {
+        for project in Set(moments.flatMap { $0.movieClips.compactMap(\.project) }) where project.render != nil {
+            project.render = nil
+            project.status = .draft
         }
     }
 
@@ -145,9 +158,22 @@ struct VaultRoot: View {
                     .accessibilityAddTraits(.isButton)
                 if stage == .pattern {
                     PatternPad(grid: pattern.grid ?? 3, isEnabled: pattern.waitUntil == nil) { dots in
-                        if pattern.check(dots) == .right {
+                        switch pattern.check(dots) {
+                        case .right:
                             opened()
                             return .accepted
+                        case .gone:
+                            // R11: no pattern here any more: Face ID or the passcode opens it.
+                            Task {
+                                if await AppLock.deviceOwner(String(appLocalized: "Open the vault", bundle: .module, comment: "Why Face ID is asked for: to open the vault (N27)"), orNoPasscode: true) {
+                                    opened()
+                                } else {
+                                    close()
+                                }
+                            }
+                            return .accepted
+                        case .wrong, .waiting:
+                            break
                         }
                         // Quietly: no message, no shake to show there's anything here.
                         close()

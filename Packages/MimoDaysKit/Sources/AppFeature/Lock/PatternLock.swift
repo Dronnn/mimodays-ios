@@ -52,6 +52,8 @@ final class PatternLock {
         case wrong
         /// Too many wrong tries: the pad waits until then.
         case waiting(until: Date)
+        /// There's no pattern on this device any more (turned off on another): Face ID or the passcode opens (R11).
+        case gone
     }
 
     /// The grid of the pattern that's set; nil when there's none (or it couldn't be read yet).
@@ -91,30 +93,24 @@ final class PatternLock {
     /// The pattern was written into iCloud Keychain (1.0.9).
     private static let syncedKey = "patternSynced"
 
-    /// What was locked and the vault's moments were opened, there being no pattern to open them with: Memories says
-    /// so once and offers a new pattern.
-    var showsOpenedNotice = false
+    /// No pattern on this device while something is locked or in the vault (a new iPhone before iCloud Keychain brings
+    /// it, iCloud Keychain off, turned off on another device, a backup restored): Memories says so once per launch
+    /// and offers a new one. Nothing is opened or changed (docs/pattern-requirements.md R1, R4).
+    var showsNoPatternNotice = false
+    @ObservationIgnored private var noticeGiven = false
+    @ObservationIgnored private let protectedDataAvailable: () -> Bool
+
     /// `protectedDataAvailable`: false in a launch before the first unlock after a restart, when neither the settings
-    /// nor the Keychain can be read: nothing is cleared then.
+    /// nor the Keychain can be read: nothing is cleared then (R6).
     init(
         keeper: PatternKeeper = KeychainPatternKeeper(), defaults: UserDefaults? = .standard, now: @escaping () -> Date = Date.init,
-        protectedDataAvailable: Bool = true
+        protectedDataAvailable: @escaping () -> Bool = { true }
     ) {
         self.keeper = keeper
         self.defaults = defaults
         self.now = now
-        if protectedDataAvailable, let defaults {
-            let present = keeper.load()
-            if present != nil, !defaults.bool(forKey: Self.keptKey) {
-                // Set on another iPhone or iPad of theirs, or before MimoDays was installed again: it's their pattern.
-                defaults.set(true, forKey: Self.keptKey)
-            } else if defaults.bool(forKey: Self.keptKey), keeper.isGone {
-                // Turned off on another device, or a phone moved here without it: there's none to draw, so none is set.
-                for key in [Self.keptKey, Self.failuresKey, Self.waitKey] { defaults.removeObject(forKey: key) }
-            }
-            // Kept on this iPhone only before 1.0.9: written again into iCloud Keychain.
-            if let present, !defaults.bool(forKey: Self.syncedKey), keeper.save(present) { defaults.set(true, forKey: Self.syncedKey) }
-        }
+        self.protectedDataAvailable = protectedDataAvailable
+        Self.reconcile(keeper, defaults, readable: protectedDataAvailable())
         let grid = Self.read(keeper)?.grid
         storedGrid = grid
         // Without defaults (tests, UI tests) the Keychain alone says.
@@ -122,6 +118,42 @@ final class PatternLock {
         failures = defaults?.integer(forKey: Self.failuresKey) ?? 0
         let wait = defaults?.double(forKey: Self.waitKey) ?? 0
         waitUntil = wait > 0 ? Date(timeIntervalSinceReferenceDate: wait) : nil
+    }
+
+    /// The kept mark follows the Keychain: a pattern that came from another device counts as set; one certainly gone
+    /// (turned off elsewhere, never brought) doesn't, and its wrong tries go with it. A pre-1.0.9 one moves to iCloud.
+    private static func reconcile(_ keeper: PatternKeeper, _ defaults: UserDefaults?, readable: Bool) {
+        guard readable, let defaults else { return }
+        let present = keeper.load()
+        if present != nil, !defaults.bool(forKey: keptKey) {
+            defaults.set(true, forKey: keptKey)
+        } else if present == nil, defaults.bool(forKey: keptKey), keeper.isGone {
+            for key in [keptKey, failuresKey, waitKey] { defaults.removeObject(forKey: key) }
+        }
+        if let present, !defaults.bool(forKey: syncedKey), keeper.save(present) { defaults.set(true, forKey: syncedKey) }
+    }
+
+    /// Back in the foreground, or a pattern that couldn't be read: the pattern may have come or gone meanwhile (R5, R11).
+    func refresh() {
+        Self.reconcile(keeper, defaults, readable: protectedDataAvailable())
+        let stored = Self.read(keeper)
+        isKept = defaults.map { $0.bool(forKey: Self.keptKey) } ?? (stored != nil)
+        storedGrid = stored?.grid
+        if !isKept {
+            failures = 0
+            waitUntil = nil
+        }
+    }
+
+    /// R4: says once per launch when nothing guards what's locked or in the vault here.
+    func noteIfUnguarded(in context: ModelContext) {
+        guard !isSet, !noticeGiven else { return }
+        let moments = (try? context.fetchCount(FetchDescriptor<Moment>(predicate: #Predicate { $0.isLocked || $0.isInVault }))) ?? 0
+        let days = (try? context.fetchCount(FetchDescriptor<LockedDay>())) ?? 0
+        let collections = (try? context.fetchCount(FetchDescriptor<MomentCollection>(predicate: #Predicate { $0.isLocked || $0.isInVault }))) ?? 0
+        guard moments + days + collections > 0 else { return }
+        noticeGiven = true
+        showsNoPatternNotice = true
     }
 
     /// Keeps a new pattern in place of the old one; the wrong tries start over. False when it couldn't be kept: the
@@ -153,23 +185,14 @@ final class PatternLock {
         return true
     }
 
-    /// With no pattern set, every lock and the vault are opened (a phone moved here without its pattern, or a restore
-    /// that brought them): nothing stays where no pattern can reach it. True when something was opened.
-    @discardableResult
-    func openWhatNoPatternGuards(in context: ModelContext) -> Bool {
-        guard !isSet else { return false }
-        let moments = (try? context.fetchCount(FetchDescriptor<Moment>(predicate: #Predicate { $0.isLocked || $0.isInVault }))) ?? 0
-        let days = (try? context.fetchCount(FetchDescriptor<LockedDay>())) ?? 0
-        let collections = (try? context.fetchCount(FetchDescriptor<MomentCollection>(predicate: #Predicate { $0.isLocked || $0.isInVault }))) ?? 0
-        guard moments + days + collections > 0, (try? MomentLocks.openEverything(in: context)) != nil else { return false }
-        showsOpenedNotice = true
-        return true
-    }
-
     /// Checks a drawn pattern, counting the wrong ones.
     func check(_ dots: [Int]) -> Check {
         if let waitUntil, now() < waitUntil { return .waiting(until: waitUntil) }
-        guard let stored = Self.read(keeper) else { return .wrong }
+        guard let stored = Self.read(keeper) else {
+            // Not counted: it couldn't be checked.
+            refresh()
+            return isSet ? .wrong : .gone
+        }
         if Self.hash(Pattern(grid: stored.grid, dots: dots), salt: stored.salt) == stored.hash {
             resetTries()
             return .right

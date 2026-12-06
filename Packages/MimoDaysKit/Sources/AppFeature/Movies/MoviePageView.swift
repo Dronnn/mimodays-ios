@@ -15,6 +15,32 @@ struct MoviePageScreen: View {
     }
 }
 
+/// N27 R12: a movie with a locked moment in it plays, edits and exports only with the pattern while the locks are
+/// closed; its own title says which.
+struct LockedMovieGate<Content: View>: View {
+    let projectID: UUID
+    @ViewBuilder let content: () -> Content
+    @Environment(\.mediaLibrary) private var library
+    @Environment(\.locksOpen) private var locksOpen
+    @Environment(AppRouter.self) private var router
+
+    var body: some View {
+        if !locksOpen, let library, let project = MovieStore.project(projectID, in: library.context),
+           MovieStore.hasLocked(project, locks: MomentLocks(context: library.context)) {
+            VStack(spacing: 0) {
+                BackTitleBar(back: Text("Movies", bundle: .module)) {
+                    if !router.moviesPath.isEmpty { router.moviesPath.removeLast() }
+                }
+                LockedMomentPage(title: Text(verbatim: project.title))
+            }
+            .background(ColorToken.canvas.color)
+            .toolbar(.hidden, for: .navigationBar)
+        } else {
+            content()
+        }
+    }
+}
+
 private struct MoviePageHost: View {
     let project: MovieProject
     let library: MediaLibrary
@@ -48,7 +74,7 @@ struct MoviePageView: View {
     @Environment(\.permissions) private var permissions
 
     private var store: MovieStore { MovieStore(context: library.context, store: library.store) }
-    private var coverID: UUID? { MovieStore.liveClips(of: project).first?.moment?.id }
+    private var coverID: UUID? { MovieStore.coverID(of: project, locks: MomentLocks(context: library.context)) }
     private var url: URL? { project.render.flatMap { try? library.store.url(for: $0.relativePath) } }
 
     var body: some View {

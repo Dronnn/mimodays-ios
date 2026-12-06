@@ -204,6 +204,17 @@ struct MovieStore {
         project.orderedClips.filter { $0.moment.map { $0.deletedAt == nil && !$0.isInVault } ?? false }
     }
 
+    /// The picture a movie shows on its card and page: the first of a moment that isn't locked (N27 R12); none when
+    /// every one is.
+    static func coverID(of project: MovieProject, locks: MomentLocks) -> UUID? {
+        liveClips(of: project).compactMap(\.moment).first { !locks.isLocked($0) }?.id
+    }
+
+    /// A locked moment is in it: playing, editing or exporting it asks for the pattern while the locks are closed.
+    static func hasLocked(_ project: MovieProject, locks: MomentLocks) -> Bool {
+        liveClips(of: project).compactMap(\.moment).contains { locks.isLocked($0) }
+    }
+
     static func project(_ id: UUID, in context: ModelContext) -> MovieProject? {
         try? context.fetch(FetchDescriptor<MovieProject>(predicate: #Predicate { $0.id == id })).first
     }

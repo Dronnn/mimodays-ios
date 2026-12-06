@@ -115,6 +115,8 @@ struct ViewerMoment: Equatable, Identifiable {
     var voice: Voice?
     var video: VideoSource?
     var photo: PhotoSource?
+    /// N25 (FX02): drawn over the pictures; nil: as taken.
+    var look: VideoLook?
     /// The collections it's in, by name (M05 chips).
     var collections: [CollectionLink]
 
@@ -153,6 +155,7 @@ struct ViewerMoment: Equatable, Identifiable {
         mainPath = summary.mainPath
         selfiePath = summary.selfiePath
         composedPath = moment.media.first { $0.role == .composedPreview }?.relativePath
+        look = moment.edits.look.flatMap { $0.isNone ? nil : $0 }
         motionPath = moment.mediaType == .photo ? moment.livePhotoMotion?.relativePath : nil
         collections = moment.memberships.compactMap { $0.collection.map { CollectionLink(id: $0.id, title: $0.title) } }
             .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
@@ -256,9 +259,13 @@ final class MomentViewerModel {
         guard near.contains(id) else { return loadVoiceLevels(id, viewed) }
         // The selfie as big as the main picture: swapped, it fills the card (U23).
         for (path, size) in [(viewed.mainPath, Self.photoPixels), (viewed.selfiePath, Self.photoPixels)] {
-            guard let path, images[path] == nil, let url = url(path),
+            // N25: read again when the look changed.
+            guard let path, images[path] == nil || imageLooks[path] != viewed.look, let url = url(path),
                   let image = try? await library.thumbnails.thumbnail(for: url, maxPixelSize: size) else { continue }
-            images[path] = UIImage(cgImage: image)
+            let look = viewed.look
+            let looked = look == nil ? image : await Task.detached(priority: .userInitiated) { LookFilter.image(image, look: look) }.value
+            images[path] = UIImage(cgImage: looked)
+            imageLooks[path] = look
         }
         loadVoiceLevels(id, viewed)
     }
@@ -280,6 +287,9 @@ final class MomentViewerModel {
         guard !trimming.contains(id) else { return nil }
         return moments[id].flatMap { TrimSession($0, store: library.store) }
     }
+
+    /// N25: the look each decoded picture was drawn in.
+    private var imageLooks: [String: VideoLook] = [:]
 
     /// Moments whose trim is still being kept: Trim waits for it, so a second one counts from the new seconds.
     private(set) var trimming: Set<UUID> = []

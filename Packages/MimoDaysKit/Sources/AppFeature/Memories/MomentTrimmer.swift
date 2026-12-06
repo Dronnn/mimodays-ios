@@ -148,7 +148,10 @@ struct MomentTrimmer {
             for path in written { try? library.store.remove(path) }
             throw error
         }
-        for path in stale { try? library.store.remove(path) }
+        for path in stale {
+            try? library.store.remove(path)
+            try? library.store.remove(LoopPreviews.path(for: path))
+        }
         // A whole original moved to the person's folder can't come back over the cut: it stays there as their file.
         if let archive = library.archive, cutIDs.contains(where: { archive.isMoved(mediaID: $0) }) {
             try? await archive.forget(cutIDs, in: try? archive.folder())

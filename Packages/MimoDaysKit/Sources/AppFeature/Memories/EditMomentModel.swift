@@ -109,12 +109,30 @@ final class EditMomentModel: Identifiable, PlaceChoosing {
         mood = originalMood
         originalCollections = Set(moment.memberships.compactMap(\.collection?.id))
         collectionIDs = originalCollections
+        originalLook = moment.edits.look.flatMap { $0.isNone ? nil : $0 }
+        look = originalLook
+        mainPath = MomentSummary(moment).mainPath
+    }
+
+    // MARK: Look (N25)
+
+    /// FX02: drawn over the pictures from Save on; the files stay as they are.
+    var look: VideoLook?
+    private var originalLook: VideoLook?
+    private var mainPath: String?
+    /// Photos and videos have a look; written moments don't.
+    var hasLook: Bool { mediaType == .photo || mediaType == .video }
+
+    /// The main camera as taken, for the Look tiles.
+    func lookPicture() async -> UIImage? {
+        guard let path = mainPath, let url = try? library.store.url(for: path) else { return nil }
+        return await ReviewModel.still(url, maxPixelSize: 600, at: 0)
     }
 
     var hasChanges: Bool {
         caption != original.caption || note != original.note || isFavorite != original.isFavorite
             || (placeWasChosen && place != original.place) || voice != original.voice || collectionIDs != originalCollections
-            || tags != originalTags || mood != originalMood
+            || tags != originalTags || mood != originalMood || look != originalLook
     }
 
     /// P8.11: a written moment keeps words in the body, or its mood (P3c: a mood alone).
@@ -349,6 +367,11 @@ final class EditMomentModel: Identifiable, PlaceChoosing {
             moment.isFavorite = isFavorite
             moment.tags = tags
             moment.mood = mood
+            if look != originalLook {
+                var edits = moment.edits
+                edits.look = look
+                moment.edits = edits
+            }
             if placeWasChosen, place != original.place {
                 if let location = moment.location { library.context.delete(location) }
                 moment.location = place.map {
@@ -383,6 +406,11 @@ final class EditMomentModel: Identifiable, PlaceChoosing {
         for path in replaced {
             try? library.store.remove(path)
             try? library.store.remove(LoopPreviews.path(for: path))
+        }
+        // N25: grids and sharing show the new look.
+        if look != originalLook {
+            originalLook = look
+            await MomentPictures(library: library).refresh(ViewerMoment(moment))
         }
         if case let .recorded(recorded) = voice {
             try? FileManager.default.removeItem(at: recorded.url)

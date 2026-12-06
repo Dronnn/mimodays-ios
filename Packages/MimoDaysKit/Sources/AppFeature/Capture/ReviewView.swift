@@ -24,6 +24,8 @@ struct ReviewView: View {
     @State private var choosesMood = false
     /// N13 (TR01).
     @State private var trimming: TrimSession?
+    /// N25 (FX02).
+    @State private var choosesLook = false
     @Environment(\.mediaLibrary) private var library
     /// GG03: when the moment captured again was taken; read once.
     @State private var repeating: CaptureTime?
@@ -95,6 +97,9 @@ struct ReviewView: View {
         .sheet(isPresented: $choosesMood) {
             MoodPickerSheet(mood: $model.mood)
         }
+        .sheet(isPresented: $choosesLook) {
+            LookSheet(look: $model.look, picture: model.main)
+        }
         .fullScreenCover(item: $trimming) { session in
             MomentTrimView(model: session.model, video: session.video) { trim, cut in model.trim(with: trim, cut: cut) }
         }
@@ -150,7 +155,7 @@ struct ReviewView: View {
                     .frame(height: Self.retakeRow)
                 MemoryCardFront(
                     pictures: MemoryCardFront.Pictures(
-                        main: model.main, selfie: model.selfie, isVideo: model.video != nil,
+                        main: model.shownMain, selfie: model.shownSelfie, isVideo: model.video != nil,
                         duration: model.video?.duration ?? 0, id: "review.media"
                     ),
                     playback: model.playback, size: card,
@@ -268,7 +273,7 @@ struct ReviewView: View {
         }
     }
 
-    /// Trim on a video (TR01), Place, Voice note (until there is one: then its card shows above), Note, then Tags
+    /// Trim on a video (TR01), Look (FX02), Place, Voice note (until there is one: then its card shows above), Note, then Tags
     /// (each tag once there are some) and Mood (CC01, CC02).
     @ViewBuilder
     private var chips: some View {
@@ -278,6 +283,12 @@ struct ReviewView: View {
             }
             .accessibilityIdentifier("review.trim")
         }
+        ReviewChip(icon: .glyphLook, title: model.look?.kind.name ?? Text("Look", bundle: .module), isFilled: model.look != nil) {
+            choosesLook = true
+        }
+        .accessibilityLabel(Text("Look", bundle: .module))
+        .accessibilityValue(model.look?.kind.name ?? Text("None", bundle: .module))
+        .accessibilityIdentifier("review.look")
         ReviewChip(icon: .glyphPin, title: placeTitle, action: choosePlace)
             .accessibilityLabel(Text("Place", bundle: .module))
             .accessibilityValue(model.place.map { $0.label.map { Text($0) } ?? Text("Current location", bundle: .module) } ?? Text("None", bundle: .module))

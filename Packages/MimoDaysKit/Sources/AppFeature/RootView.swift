@@ -747,7 +747,11 @@ struct CaptureFlowView: View {
                 try await MomentTrimmer(library: library).cut(moment, to: edits)
             } catch {
                 Logger(subsystem: "MimoDays", category: "Trim").error("Cutting on save failed: \(error.localizedDescription, privacy: .public)")
+                if review.look != nil { await MomentPictures(library: library).refresh(ViewerMoment(moment)) }
             }
+        } else if review.look != nil, let library {
+            // N25: the pictures grids and sharing show, in the look.
+            await MomentPictures(library: library).refresh(ViewerMoment(moment))
         }
         if moment.voiceNotes.first?.transcript == nil, !moment.voiceNotes.isEmpty {
             let id = moment.id, transcriber = (services ?? .simulated).voice.transcriber

@@ -236,12 +236,13 @@ struct MomentSaver {
     /// the window. `start` (N13): the first second kept.
     static func videoThumbnail(
         mainURL: URL, selfieURL: URL?, selfieOffset: TimeInterval, window: SelfieWindowFrame?, halves: CaptureFormat? = nil,
-        pieces: [MoviePlan.Overlay] = [], format: CaptureFormat = .portrait, start: Double = 0
+        pieces: [MoviePlan.Overlay] = [], format: CaptureFormat = .portrait, start: Double = 0, look: VideoLook? = nil
     ) async -> CGImage? {
         let size = thumbnailSize
-        guard let main = await ReviewModel.still(mainURL, maxPixelSize: size, at: start)?.cgImage else { return nil }
+        // N25: the look under the pieces, which keep their colours.
+        guard let main = await ReviewModel.still(mainURL, maxPixelSize: size, at: start)?.cgImage.map({ LookFilter.image($0, look: look) }) else { return nil }
         guard let selfieURL, window != nil || halves != nil,
-              let selfie = await ReviewModel.still(selfieURL, maxPixelSize: size, at: max(0, start - selfieOffset))?.cgImage else {
+              let selfie = await ReviewModel.still(selfieURL, maxPixelSize: size, at: max(0, start - selfieOffset))?.cgImage.map({ LookFilter.image($0, look: look) }) else {
             return withPieces(main, pieces, format: format)
         }
         if let halves { return withPieces(PhotoComposer.compose(main: main, selfie: selfie, halves: halves), pieces, format: format) }

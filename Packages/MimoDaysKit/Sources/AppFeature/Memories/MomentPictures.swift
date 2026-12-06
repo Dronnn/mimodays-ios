@@ -23,9 +23,16 @@ struct MomentPictures {
                       let image = await MomentSaver.videoThumbnail(
                           mainURL: main, selfieURL: url(video.selfiePath), selfieOffset: video.timing.selfieOffset,
                           window: video.timing.window, halves: video.timing.halves, pieces: video.timing.pieces ?? [], format: viewed.format,
-                          start: video.timing.timeline.kept.start
+                          start: video.timing.timeline.kept.start, look: viewed.look
                       ) else { return nil }
                 try replace(.thumbnail, of: viewed.id, with: image)
+            } else if viewed.photo != nil, let look = viewed.look, let original = url(viewed.mainPath) {
+                // N25: the look on each camera first; then composed as without one, the pieces over it.
+                let main = try LookFilter.file(original, look: look)
+                defer { try? FileManager.default.removeItem(at: main) }
+                let selfie = try url(viewed.selfiePath).map { try LookFilter.file($0, look: look) }
+                defer { if let selfie { try? FileManager.default.removeItem(at: selfie) } }
+                return try await composePhoto(viewed, main: main, selfie: selfie, alone: main)
             } else if let photo = viewed.photo, let layout = photo.layout,
                       let main = url(viewed.mainPath), let selfie = url(viewed.selfiePath) {
                 let composed = layout.isHalves
@@ -58,6 +65,29 @@ struct MomentPictures {
             Self.logger.error("Making the pictures again failed: \(error.localizedDescription, privacy: .public)")
         }
         return nil
+    }
+
+    /// N25: a photo's cameras in its look, composed as they'd be without one; one camera alone is the picture.
+    private func composePhoto(_ viewed: ViewerMoment, main: URL, selfie: URL?, alone: URL) async throws -> String? {
+        guard let photo = viewed.photo else { return nil }
+        var made: URL?
+        if let layout = photo.layout, let selfie {
+            made = layout.isHalves
+                ? try await PhotoComposer.compose(mainURL: main, selfieURL: selfie, halves: viewed.format, pieces: photo.pieces)
+                : try await PhotoComposer.compose(
+                    mainURL: main, selfieURL: selfie,
+                    window: layout.windowFrame(in: MomentComposition.formatCrop(photo.pixelSize, viewed.format).size), format: viewed.format,
+                    pieces: photo.pieces
+                )
+        } else if !photo.pieces.isEmpty {
+            made = try await PhotoComposer.compose(mainURL: main, format: viewed.format, pieces: photo.pieces)
+        }
+        defer { if let made { try? FileManager.default.removeItem(at: made) } }
+        let composed = made ?? alone
+        let path = try replace(.composedPreview, of: viewed.id, with: composed)
+        guard let image = await ReviewModel.still(composed, maxPixelSize: MomentSaver.thumbnailSize, at: 0)?.cgImage else { return path }
+        try replace(.thumbnail, of: viewed.id, with: image)
+        return path
     }
 
     private func url(_ path: String?) -> URL? {

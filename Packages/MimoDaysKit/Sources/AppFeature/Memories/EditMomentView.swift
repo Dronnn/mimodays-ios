@@ -29,6 +29,9 @@ struct EditMomentView: View {
     @State private var keeping: KeepingImages?
     /// N13.
     @State private var trimming: TrimSession?
+    /// N25.
+    @State private var lookPicture: UIImage?
+    @State private var choosesLook = false
 
     var body: some View {
         ScrollView {
@@ -93,6 +96,9 @@ struct EditMomentView: View {
             KeepOneCameraSheet(main: images.main, selfie: images.selfie) { camera in
                 Task { await model.keepOneCamera(deleting: camera) }
             }
+        }
+        .sheet(isPresented: $choosesLook) {
+            LookSheet(look: $model.look, picture: lookPicture)
         }
         .fullScreenCover(item: $trimming) { session in
             MomentTrimView(model: session.model, video: session.video) { trim, cut in
@@ -258,6 +264,17 @@ struct EditMomentView: View {
                     EmptyView()
                 } action: {
                     trimming = model.trimSession()
+                }
+            }
+            // N25 (FX02): a photo's or video's look.
+            if model.hasLook {
+                row(icon: .glyphLook, title: Text("Look", bundle: .module), id: "edit.look") {
+                    (model.look?.kind ?? .none).name
+                } action: {
+                    Task {
+                        lookPicture = await model.lookPicture()
+                        choosesLook = true
+                    }
                 }
             }
             // N2: both cameras: keep one.

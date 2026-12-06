@@ -90,6 +90,16 @@ struct ReviewSnapshotTests {
         assertScreenSnapshots(of: screen(model))
     }
 
+    /// N25 (FX02): Old film on the take, its chip filled.
+    @Test func photoInOldFilm() async throws {
+        let model = try await review()
+        defer { model.discard() }
+        model.look = VideoLook(kind: .oldFilm)
+        for _ in 0..<100 where model.shownMain === model.main { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(model.shownMain !== model.main)
+        assertScreenSnapshots(of: screen(model), variants: [SnapshotVariant(.iPhone, .light)])
+    }
+
     @Test func photoWithACaptionAndTheWindowMoved() async throws {
         let model = try await review(window: .init(corner: .bottomLeft, scale: .large))
         defer { model.discard() }

@@ -62,6 +62,8 @@ public enum Icon: String, CaseIterable, Sendable {
     /// The movie editor's tools and actions (F06-F15).
     case glyphScissors
     case glyphCrop
+    /// FX01/FX02: a video's or photo's look.
+    case glyphLook
     case glyphText
     /// P3c §W7 MD01: the outline face, Log a mood and a mood chip before a mood is picked.
     case glyphMood

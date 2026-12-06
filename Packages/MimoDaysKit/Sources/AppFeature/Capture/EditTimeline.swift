@@ -1,5 +1,6 @@
 @preconcurrency import AVFoundation
 import CoreImage
+import ImageIO
 import Persistence
 
 /// N13/N23: a moment's video as it plays - only its kept seconds (§X8), the slow part stretched (§X13). Times are
@@ -92,6 +93,25 @@ struct EditTimeline: Equatable, Sendable {
 
 /// N25 (§X12): the looks, drawn with Core Image on photos and video frames alike.
 enum LookFilter {
+    /// A still in the look.
+    nonisolated static func image(_ image: CGImage, look: VideoLook?) -> CGImage {
+        guard let look, !look.isNone else { return image }
+        let filtered = apply(look, to: CIImage(cgImage: image), at: 0.5)
+        return CIContext().createCGImage(filtered, from: filtered.extent) ?? image
+    }
+
+    /// A photo file in the look, upright, as a new temporary JPEG.
+    nonisolated static func file(_ url: URL, look: VideoLook) throws -> URL {
+        guard let source = CIImage(contentsOf: url, options: [.applyOrientationProperty: true]) else { throw CocoaError(.fileReadCorruptFile) }
+        let filtered = apply(look, to: source.transformed(by: CGAffineTransform(translationX: -source.extent.minX, y: -source.extent.minY)), at: 0.5)
+        let output = FileManager.default.temporaryDirectory.appending(path: "look-\(UUID().uuidString).jpg")
+        try CIContext().writeJPEGRepresentation(
+            of: filtered, to: output, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!,
+            options: [kCGImageDestinationLossyCompressionQuality as CIImageRepresentationOption: 0.9]
+        )
+        return output
+    }
+
     static func apply(_ look: VideoLook?, to image: CIImage, at seconds: Double = 0) -> CIImage {
         guard let look, !look.isNone else { return image }
         let s = look.strength
@@ -114,6 +134,14 @@ enum LookFilter {
                 .cropped(to: extent)
             if let grain { out = grain.applyingFilter("CISoftLightBlendMode", parameters: [kCIInputBackgroundImageKey: out]) }
             out = out.applyingFilter("CIVignette", parameters: [kCIInputIntensityKey: 1.2 * s, kCIInputRadiusKey: 1.6])
+            // Two thin scratches, moving on a few times a second.
+            let step = Int(max(seconds, 0) * 4)
+            for index in 0..<2 {
+                let x = extent.minX + extent.width * CGFloat((step &* 7919 &+ index &* 104_729) % 1000) / 1000
+                let line = CIImage(color: CIColor(red: 1, green: 0.97, blue: 0.9, alpha: 0.22 * s))
+                    .cropped(to: CGRect(x: x, y: extent.minY, width: max(extent.width / 400, 1), height: extent.height))
+                out = line.composited(over: out)
+            }
         case .faded:
             out = out.applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 1 - 0.45 * s, kCIInputContrastKey: 1 - 0.2 * s])
             out = out.applyingFilter("CIColorMatrix", parameters: ["inputBiasVector": CIVector(x: 0.07 * s, y: 0.06 * s, z: 0.06 * s, w: 0)])

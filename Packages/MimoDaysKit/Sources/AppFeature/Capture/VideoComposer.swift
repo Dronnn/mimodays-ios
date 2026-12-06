@@ -2,6 +2,7 @@
 import Core
 import Persistence
 import CoreImage
+import Synchronization
 
 /// What a saved video needs besides its files to be played back composed, also after a relaunch.
 struct VideoTiming: Codable, Equatable, Sendable {
@@ -167,6 +168,16 @@ enum VideoComposer {
         }
     }
 
+    /// N25: a look that changes while it plays (Review's Look sheet): read on every frame, so the player needn't start
+    /// again.
+    static func liveLookComposition(for asset: AVAsset, edits: MomentEdits?, duration: Double, look: LiveLook) async -> AVVideoComposition? {
+        let timeline = EditTimeline(edits: edits, duration: duration)
+        return try? await AVVideoComposition.videoComposition(with: asset) { request in
+            let seconds = timeline.source(request.compositionTime.seconds)
+            request.finish(with: LookFilter.apply(look.current, to: request.sourceImage, at: seconds), context: nil)
+        }
+    }
+
     /// Where a track's pictures really are in its file: from its first non-empty edit, which `timeRange` doesn't
     /// tell when the file opens with an empty one.
     static func mediaRange(of track: AVAssetTrack) async throws -> CMTimeRange {
@@ -273,5 +284,15 @@ final class SelfieWindowCompositor: NSObject, AVVideoCompositing, @unchecked Sen
     private static func upright(_ buffer: CVPixelBuffer, _ orientation: CGImagePropertyOrientation) -> CIImage {
         let image = CIImage(cvPixelBuffer: buffer).oriented(orientation)
         return image.transformed(by: CGAffineTransform(translationX: -image.extent.minX, y: -image.extent.minY))
+    }
+}
+
+/// N25: the look a live composition draws, changed from the main actor while frames are drawn elsewhere.
+final class LiveLook: Sendable {
+    private let value = Mutex<VideoLook?>(nil)
+
+    var current: VideoLook? {
+        get { value.withLock { $0 } }
+        set { value.withLock { $0 = newValue } }
     }
 }

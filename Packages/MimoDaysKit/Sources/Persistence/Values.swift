@@ -366,9 +366,13 @@ public enum OverlayKind: String, Codable, CaseIterable, Sendable {
     case sticker
     case confetti
     case fireworks
+    /// N26 (FX03).
+    case sparklers
+    case snow
+    case hearts
 
-    /// Confetti and fireworks fill the frame; they have no place, size or turn of their own.
-    public var fillsTheFrame: Bool { self == .confetti || self == .fireworks }
+    /// Effects fill the frame; they have no place, size or turn of their own.
+    public var fillsTheFrame: Bool { self != .text && self != .sticker }
 }
 
 /// TX02's eight stickers.

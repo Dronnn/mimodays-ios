@@ -463,6 +463,9 @@ struct MovieTimeline: View {
         case .sticker: Text(verbatim: "♥ ") + (overlay.sticker?.title ?? Text(verbatim: ""))
         case .confetti: Text(verbatim: "★ ") + Text("Confetti", bundle: .module)
         case .fireworks: Text(verbatim: "✦ ") + Text("Fireworks", bundle: .module)
+        case .sparklers: Text(verbatim: "✺ ") + overlay.kind.effectName
+        case .snow: Text(verbatim: "❄ ") + overlay.kind.effectName
+        case .hearts: Text(verbatim: "♥ ") + overlay.kind.effectName
         }
     }
 
@@ -472,6 +475,9 @@ struct MovieTimeline: View {
         case .sticker: Color(hex: 0x7A5C93)
         case .confetti: Color(hex: 0xD9A23A)
         case .fireworks: Color(hex: 0x3E6E8E)
+        case .sparklers: Color(hex: 0xB8862B)
+        case .snow: Color(hex: 0x5A7A93)
+        case .hearts: Color(hex: 0xD9607A)
         }
     }
 

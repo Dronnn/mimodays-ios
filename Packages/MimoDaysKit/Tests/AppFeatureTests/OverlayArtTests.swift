@@ -29,11 +29,23 @@ struct OverlayArtTests {
 
     @Test func confettiAndFireworksOnlyInTheirSeconds() {
         let size = CGSize(width: 90, height: 160)
-        for kind in [OverlayKind.confetti, .fireworks] {
+        for kind in OverlayKind.allCases where kind.fillsTheFrame {
             #expect(OverlayArt.particles(kind, time: 1, length: 3, size: size, seed: 7) != nil)
             #expect(OverlayArt.particles(kind, time: 3.5, length: 3, size: size, seed: 7) == nil)
             #expect(OverlayArt.image(piece(kind), unit: 1) == nil, "they fill the frame instead")
         }
         #expect(OverlayArt.particles(.text, time: 1, length: 3, size: size, seed: 7) == nil)
+    }
+
+    /// N26 (FX03): the same frame every time it's drawn, and something in it.
+    @Test func sparklersSnowAndHeartsAreTheSameEveryTime() throws {
+        let size = CGSize(width: 90, height: 160)
+        for kind in [OverlayKind.sparklers, .snow, .hearts] {
+            let first = try #require(OverlayArt.particles(kind, time: 1.7, length: 3, size: size, seed: 7))
+            let second = try #require(OverlayArt.particles(kind, time: 1.7, length: 3, size: size, seed: 7))
+            let bytes = { (image: CGImage) in image.dataProvider?.data as Data? }
+            #expect(bytes(first) == bytes(second), "\(kind)")
+            #expect(bytes(first)?.contains { $0 != 0 } == true, "\(kind)")
+        }
     }
 }

@@ -22,7 +22,7 @@ enum OverlayArt {
         switch piece.kind {
         case .text: return word(piece, scale: scale, typefaces: typefaces)
         case .sticker: return piece.sticker.flatMap { sticker($0, side: stickerSide * scale) }
-        case .confetti, .fireworks: return nil
+        case .confetti, .fireworks, .sparklers, .snow, .hearts: return nil
         }
     }
 
@@ -239,10 +239,13 @@ enum OverlayArt {
         return UIGraphicsImageRenderer(size: size, format: format).image { context in
             let cg = context.cgContext
             cg.setAlpha(fade)
-            if kind == .confetti {
-                confetti(cg, time: time, size: size, seed: seed)
-            } else {
-                fireworks(cg, time: time, size: size, seed: seed)
+            switch kind {
+            case .confetti: confetti(cg, time: time, size: size, seed: seed)
+            case .fireworks: fireworks(cg, time: time, size: size, seed: seed)
+            case .sparklers: sparklers(cg, time: time, size: size, seed: seed)
+            case .snow: snow(cg, time: time, size: size, seed: seed)
+            case .hearts: hearts(cg, time: time, size: size, seed: seed)
+            case .text, .sticker: break
             }
         }.cgImage
     }
@@ -274,6 +277,112 @@ enum OverlayArt {
             }
             cg.restoreGState()
         }
+    }
+
+    /// Where an effect's tile and tray icon catch it: confetti in full fall, the others mid-way.
+    static func previewTime(_ kind: OverlayKind) -> Double {
+        switch kind {
+        case .confetti: 1.3
+        case .snow, .hearts: 1.6
+        default: 0.8
+        }
+    }
+
+    /// Three sparklers lit one after another across the frame: a white-hot core, golden rays flickering every frame,
+    /// sparks dropping away.
+    private static func sparklers(_ cg: CGContext, time: Double, size: CGSize, seed: UInt64) {
+        var random = Seeded(state: seed | 1)
+        let unit = min(size.width, size.height) / 402
+        let gold = [UIColor(red: 1, green: 0.86, blue: 0.45, alpha: 1), UIColor(red: 1, green: 0.96, blue: 0.78, alpha: 1), UIColor(red: 1, green: 0.68, blue: 0.3, alpha: 1)]
+        cg.setLineCap(.round)
+        for index in 0..<3 {
+            let centre = CGPoint(
+                x: (0.2 + 0.3 * Double(index) + (random.next() - 0.5) * 0.12) * size.width, y: (0.2 + random.next() * 0.38) * size.height
+            )
+            let start = Double(index) * 0.35
+            guard time >= start else { continue }
+            let age = time - start
+            var flicker = Seeded(state: (seed &+ UInt64(index) &* 977 &+ UInt64(age * 24) &* 7919) | 1)
+            cg.setFillColor(UIColor(red: 1, green: 0.9, blue: 0.6, alpha: 0.3).cgColor)
+            cg.fillEllipse(in: CGRect(x: centre.x - 16 * unit, y: centre.y - 16 * unit, width: 32 * unit, height: 32 * unit))
+            for _ in 0..<26 {
+                let angle = flicker.next() * 2 * .pi, length = (16 + flicker.next() * 46) * unit
+                let colour = gold[Int(flicker.next() * Double(gold.count)) % gold.count]
+                let tip = CGPoint(x: centre.x + cos(angle) * length, y: centre.y + sin(angle) * length)
+                cg.setStrokeColor(colour.cgColor)
+                cg.setLineWidth(1.6 * unit)
+                cg.move(to: CGPoint(x: centre.x + cos(angle) * 5 * unit, y: centre.y + sin(angle) * 5 * unit))
+                cg.addLine(to: tip)
+                cg.strokePath()
+                if flicker.next() < 0.3 {
+                    cg.setFillColor(colour.cgColor)
+                    cg.fillEllipse(in: CGRect(x: tip.x - 2.2 * unit, y: tip.y - 2.2 * unit, width: 4.4 * unit, height: 4.4 * unit))
+                }
+            }
+            cg.setFillColor(UIColor.white.cgColor)
+            cg.fillEllipse(in: CGRect(x: centre.x - 4.5 * unit, y: centre.y - 4.5 * unit, width: 9 * unit, height: 9 * unit))
+            // Sparks dropping away, each on its own path.
+            var drift = Seeded(state: (seed &+ UInt64(index) &* 31) | 1)
+            for spark in 0..<12 {
+                let dx = (drift.next() - 0.5) * 70 * unit
+                let fall = (age + Double(spark) * 0.11).truncatingRemainder(dividingBy: 1.3)
+                guard fall < age + 0.001 else { continue }
+                let alpha = 1 - fall / 1.3
+                cg.setFillColor(gold[spark % gold.count].withAlphaComponent(alpha).cgColor)
+                let point = CGPoint(x: centre.x + dx * fall, y: centre.y + 10 * unit + fall * fall * 140 * unit)
+                cg.fillEllipse(in: CGRect(x: point.x - 1.8 * unit, y: point.y - 1.8 * unit, width: 3.6 * unit, height: 3.6 * unit))
+            }
+        }
+    }
+
+    /// Flakes of every size drifting down and sideways over the whole frame, coming in softly.
+    private static func snow(_ cg: CGContext, time: Double, size: CGSize, seed: UInt64) {
+        var random = Seeded(state: seed | 1)
+        let unit = min(size.width, size.height) / 402
+        let fadeIn = min(time / 0.4, 1)
+        for _ in 0..<170 {
+            let x0 = random.next(), y0 = random.next(), speed = 0.07 + random.next() * 0.1, phase = random.next() * 6.28
+            let radius = (1.4 + random.next() * 3.4) * unit, alpha = (0.55 + random.next() * 0.45) * fadeIn
+            let y = ((y0 * 1.1 + speed * time).truncatingRemainder(dividingBy: 1.1) - 0.05) * size.height
+            let x = (x0 + 0.025 * sin(time * 1.3 + phase)) * size.width
+            cg.setFillColor(UIColor(white: 1, alpha: alpha).cgColor)
+            cg.fillEllipse(in: CGRect(x: x - radius, y: y - radius, width: radius * 2, height: radius * 2))
+        }
+    }
+
+    /// Hearts in pinks and coral falling slowly from above, swaying and turning a little.
+    private static func hearts(_ cg: CGContext, time: Double, size: CGSize, seed: UInt64) {
+        var random = Seeded(state: seed | 1)
+        let unit = min(size.width, size.height) / 402
+        let pinks = [UIColor(red: 0.93, green: 0.36, blue: 0.47, alpha: 1), UIColor(red: 1, green: 0.6, blue: 0.7, alpha: 1), color(.coral), UIColor(red: 0.98, green: 0.78, blue: 0.83, alpha: 1)]
+        // Over the whole frame from the start, coming in softly, as snow does.
+        let fadeIn = min(time / 0.4, 1)
+        for _ in 0..<34 {
+            let x0 = random.next(), y0 = random.next(), speed = 0.12 + random.next() * 0.1, phase = random.next() * 6.28
+            let side = (12 + random.next() * 14) * unit, colour = pinks[Int(random.next() * Double(pinks.count)) % pinks.count]
+            let t = time
+            let y = ((y0 * 1.15 + speed * t).truncatingRemainder(dividingBy: 1.15) - 0.08) * size.height
+            let x = (x0 + 0.04 * sin(t * 1.8 + phase)) * size.width
+            cg.saveGState()
+            cg.translateBy(x: x, y: y)
+            cg.rotate(by: 0.35 * sin(t * 1.5 + phase))
+            cg.setFillColor(colour.withAlphaComponent(fadeIn).cgColor)
+            cg.addPath(heart(side))
+            cg.fillPath()
+            cg.restoreGState()
+        }
+    }
+
+    /// A heart `side` wide about the origin, its point down.
+    private static func heart(_ side: CGFloat) -> CGPath {
+        let path = CGMutablePath()
+        path.move(to: CGPoint(x: 0, y: side * 0.38))
+        path.addCurve(to: CGPoint(x: -side * 0.5, y: -side * 0.08), control1: CGPoint(x: -side * 0.22, y: side * 0.2), control2: CGPoint(x: -side * 0.5, y: side * 0.08))
+        path.addArc(center: CGPoint(x: -side * 0.25, y: -side * 0.08), radius: side * 0.25, startAngle: .pi, endAngle: 2 * .pi, clockwise: false)
+        path.addArc(center: CGPoint(x: side * 0.25, y: -side * 0.08), radius: side * 0.25, startAngle: .pi, endAngle: 2 * .pi, clockwise: false)
+        path.addCurve(to: CGPoint(x: 0, y: side * 0.38), control1: CGPoint(x: side * 0.5, y: side * 0.08), control2: CGPoint(x: side * 0.22, y: side * 0.2))
+        path.closeSubpath()
+        return path
     }
 
     /// Bright colours for the sparks: sun, coral, pink, sky, cream, lilac, mint.
@@ -321,6 +430,20 @@ enum OverlayArt {
                 cg.setFillColor(colour.cgColor)
                 cg.fillEllipse(in: CGRect(x: tip.x - 3 * unit, y: tip.y - 3 * unit, width: 6 * unit, height: 6 * unit))
             }
+        }
+    }
+}
+
+extension OverlayKind {
+    /// N26 (FX03/FX04): the three newer effects' names, in the sheet, the camera's tray and on the lane.
+    var effectName: Text {
+        switch self {
+        case .sparklers: Text("Sparklers", bundle: .module, comment: "Effect (FX03): sparklers lit over the picture")
+        case .snow: Text("Snow", bundle: .module, comment: "Effect (FX03): snow falling over the picture")
+        case .hearts: Text("Hearts", bundle: .module, comment: "Effect (FX03): hearts falling over the picture")
+        case .confetti: Text("Confetti", bundle: .module)
+        case .fireworks: Text("Fireworks", bundle: .module)
+        case .text, .sticker: Text(verbatim: "")
         }
     }
 }

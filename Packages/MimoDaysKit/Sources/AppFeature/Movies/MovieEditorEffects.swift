@@ -305,6 +305,13 @@ struct AddOverSheet: View {
                     effect(.confetti, title: Text("Confetti", bundle: .module), sky: Color(hex: 0x2A1B21))
                     effect(.fireworks, title: Text("Fireworks", bundle: .module), sky: Color(hex: 0x1E2448))
                 }
+                // FX03: three more, smaller.
+                HStack(spacing: 10) {
+                    effect(.sparklers, title: OverlayKind.sparklers.effectName, sky: Color(hex: 0x2A1B21), height: 56)
+                    effect(.snow, title: OverlayKind.snow.effectName, sky: Color(hex: 0x3A4C63), height: 56)
+                    effect(.hearts, title: OverlayKind.hearts.effectName, sky: Color(hex: 0xF6D3DC), height: 56)
+                }
+                .padding(.top, 10)
                 Text("Each lands at the playhead for 3 seconds; drag its ends on the Effects lane to change that.", bundle: .module)
                     .textStyle(TextStyle(.body, size: 13, weight: 500, relativeTo: .footnote))
                     .foregroundStyle(ColorToken.textSecondary.color)
@@ -328,21 +335,23 @@ struct AddOverSheet: View {
             .padding(.bottom, 8)
     }
 
-    private func effect(_ kind: OverlayKind, title: Text, sky: Color) -> some View {
+    private func effect(_ kind: OverlayKind, title: Text, sky: Color, height: CGFloat = 76) -> some View {
         Button { add(kind) } label: {
             ZStack(alignment: .bottomLeading) {
                 sky
                 Canvas { context, size in
-                    guard let image = OverlayArt.particles(kind, time: kind == .confetti ? 1.4 : 0.8, length: 3, size: size, seed: 7) else { return }
+                    guard let image = OverlayArt.particles(kind, time: OverlayArt.previewTime(kind), length: 3, size: size, seed: 7) else { return }
                     context.draw(Image(decorative: image, scale: 1), in: CGRect(origin: .zero, size: size))
                 }
                 title
                     .textStyle(TextStyle(.body, size: 15, weight: 800, relativeTo: .subheadline))
-                    .foregroundStyle(ColorToken.mediaFrame.color)
+                    .foregroundStyle(kind == .hearts ? ColorToken.textPrimary.color : ColorToken.mediaFrame.color)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                     .padding(12)
             }
             .frame(maxWidth: .infinity)
-            .frame(height: 76)
+            .frame(height: height)
             .clipShape(HandCutCard(cornerRadius: 14))
             .contentShape(Rectangle())
         }

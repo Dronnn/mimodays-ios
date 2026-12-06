@@ -123,6 +123,13 @@ struct CameraPiecesTray: View {
                     } action: {
                         pieces.add(.fireworks, at: model.pieceSeconds)
                     }
+                    ForEach([OverlayKind.sparklers, .snow, .hearts], id: \.self) { kind in
+                        item(kind.effectName, id: "camera.pieces.\(kind)") {
+                            effectIcon(kind)
+                        } action: {
+                            pieces.add(kind, at: model.pieceSeconds)
+                        }
+                    }
                 }
                 .padding(.horizontal, 8)
             }
@@ -137,7 +144,7 @@ struct CameraPiecesTray: View {
 
     private func effectIcon(_ kind: OverlayKind) -> some View {
         Canvas { context, size in
-            guard let image = OverlayArt.particles(kind, time: kind == .confetti ? 1.2 : 0.7, length: 3, size: CGSize(width: 120, height: 120), seed: 3) else { return }
+            guard let image = OverlayArt.particles(kind, time: OverlayArt.previewTime(kind), length: 3, size: CGSize(width: 120, height: 120), seed: 3) else { return }
             context.draw(Image(decorative: image, scale: 1), in: CGRect(origin: .zero, size: size))
         }
         .frame(width: 30, height: 30)

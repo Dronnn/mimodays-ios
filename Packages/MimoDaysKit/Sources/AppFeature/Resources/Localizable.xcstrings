@@ -2878,6 +2878,143 @@
         }
       }
     },
+    "Hold the shutter to film, keep just your voice, or only one of the two cameras." : {
+      "comment" : "What's new 1.0.9 row: hold to record, voice moments, one camera",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اضغط مطولًا على زر الالتقاط للتصوير، أو احتفظ بصوتك فقط، أو بكاميرا واحدة من الاثنتين."
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Утрымлівай кнопку здымкі, каб здымаць відэа, захоўвай толькі свой голас або толькі адну з дзвюх камер."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Halte den Auslöser zum Filmen, behalte nur deine Stimme oder nur eine der beiden Kameras."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hold the shutter to film, keep just your voice, or only one of the two cameras."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantén pulsado el obturador para grabar, guarda solo tu voz o solo una de las dos cámaras."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maintiens le déclencheur pour filmer, garde juste ta voix, ou une seule des deux caméras."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "החזק את כפתור הצילום כדי לצלם וידאו, שמור רק את הקול שלך, או רק אחת משתי המצלמות."
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Պահիր նկարելու կոճակը՝ տեսանկարելու համար, պահիր միայն ձայնդ կամ երկու տեսախցիկից միայն մեկը։"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tieni premuto lo scatto per filmare, conserva solo la tua voce o solo una delle due fotocamere."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シャッターを長押しで撮影。声だけ、または2つのカメラの片方だけを残すこともできます。"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "გადასაღებად დააჭირე და გეჭიროს ჩამკეტი, შეინახე მხოლოდ შენი ხმა ან ორი კამერიდან მხოლოდ ერთი."
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Видео түсіру үшін түсіру түймесін басып тұр, тек дауысыңды не екі камераның біреуін ғана сақта."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "셔터를 길게 눌러 촬영하고, 목소리만 또는 두 카메라 중 하나만 남겨요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Houd de sluiterknop vast om te filmen, bewaar alleen je stem, of maar één van de twee camera's."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przytrzymaj migawkę, by nagrywać, zachowaj tylko swój głos albo tylko jeden z dwóch aparatów."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Segure o obturador para gravar, guarde só a sua voz ou só uma das duas câmeras."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удерживай кнопку съёмки, чтобы снимать видео, оставляй только голос или только одну из двух камер."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Håll in slutarknappen för att filma, spara bara din röst, eller bara en av de två kamerorna."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çekmek için deklanşöre basılı tut, yalnızca sesini ya da iki kameradan yalnızca birini sakla."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Утримуй кнопку зйомки, щоб знімати відео, залишай лише голос або лише одну з двох камер."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按住快门就能拍视频，也可以只留下你的声音，或只保留两个摄像头中的一个。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按住快門就能拍影片，也可以只留下你的聲音，或只保留兩個鏡頭中的一個。"
+          }
+        }
+      }
+    },
     "Kept. It's in MimoDays once you unlock." : {
       "comment" : "P6.1: after a photo or video on the Lock Screen camera; it becomes a moment when MimoDays opens",
       "localizations" : {
@@ -3152,6 +3289,143 @@
         }
       }
     },
+    "Lock moments, days and collections with a pattern or Face ID. The hidden vault shows nowhere until you open it." : {
+      "comment" : "What's new 1.0.9 row: locks and the hidden vault",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اقفل اللحظات والأيام والمجموعات بنمط أو Face ID. الخزنة المخفية لا تظهر في أي مكان حتى تفتحها."
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Замыкай моманты, дні і калекцыі ўзорам або Face ID. Схаваны сейф нідзе не відаць, пакуль ты яго не адкрыеш."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sperr Momente, Tage und Sammlungen mit einem Muster oder Face ID. Der versteckte Tresor zeigt sich nirgends, bis du ihn öffnest."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lock moments, days and collections with a pattern or Face ID. The hidden vault shows nowhere until you open it."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bloquea momentos, días y colecciones con un patrón o Face ID. La caja fuerte oculta no aparece en ningún sitio hasta que la abras."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verrouille des moments, des jours et des collections avec un schéma ou Face ID. Le coffre caché n'apparaît nulle part tant que tu ne l'ouvres pas."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "נעל רגעים, ימים ואוספים עם תבנית או Face ID. הכספת הנסתרת לא מופיעה בשום מקום עד שתפתח אותה."
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Կողպիր պահերը, օրերն ու հավաքածուները նախշով կամ Face ID-ով։ Թաքնված պահոցը ոչ մի տեղ չի երևում, մինչև չբացես այն։"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blocca momenti, giorni e raccolte con una sequenza o Face ID. La cassaforte nascosta non compare da nessuna parte finché non la apri."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "モーメント、日、コレクションをパターンやFace IDでロック。隠し金庫は開くまでどこにも表示されません。"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "დაბლოკე მომენტები, დღეები და კოლექციები ნიმუშით ან Face ID-ით. ფარული სეიფი არსად ჩანს, სანამ არ გახსნი."
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сәттерді, күндерді және жинақтарды өрнекпен не Face ID-пен құлыпта. Жасырын сейф ашқанша еш жерде көрінбейді."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "순간, 날짜, 컬렉션을 패턴이나 Face ID로 잠가요. 숨긴 금고는 열기 전까지 어디에도 보이지 않아요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vergrendel momenten, dagen en collecties met een patroon of Face ID. De verborgen kluis is nergens te zien tot je hem opent."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blokuj chwile, dni i kolekcje wzorem lub Face ID. Ukryty sejf nigdzie się nie pokazuje, dopóki go nie otworzysz."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bloqueie momentos, dias e coleções com um padrão ou Face ID. O cofre oculto não aparece em lugar nenhum até você abri-lo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Запирай моменты, дни и коллекции узором или Face ID. Скрытый сейф нигде не видно, пока ты его не откроешь."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lås ögonblick, dagar och samlingar med ett mönster eller Face ID. Det dolda valvet syns ingenstans förrän du öppnar det."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anları, günleri ve koleksiyonları desenle ya da Face ID ile kilitle. Gizli kasa, sen açana kadar hiçbir yerde görünmez."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Замикай моменти, дні й колекції візерунком або Face ID. Прихований сейф ніде не видно, доки ти його не відкриєш."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用图案或面容 ID 锁住瞬间、日子和合集。隐藏保险库在你打开之前不会出现在任何地方。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用圖形或 Face ID 鎖住瞬間、日子和收藏。隱藏保險庫在你打開之前不會出現在任何地方。"
+          }
+        }
+      }
+    },
     "Lock this collection" : {
       "comment" : "N31: collection ••• menu, its moments are covered everywhere and left off the map",
       "localizations" : {
@@ -3285,6 +3559,143 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "鎖定這個選集"
+          }
+        }
+      }
+    },
+    "Lock what's private" : {
+      "comment" : "What's new 1.0.9 row title",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اقفل ما هو خاص"
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Замкні асабістае"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sperr, was privat ist"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lock what's private"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bloquea lo privado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verrouille ce qui est privé"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "נעל את מה שפרטי"
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Կողպիր անձնականը"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blocca ciò che è privato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プライベートはロックして"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "დაბლოკე პირადი"
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Жекеңді құлыпта"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사적인 건 잠가 두세요"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vergrendel wat privé is"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zablokuj to, co prywatne"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bloqueie o que é privado"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Запри личное"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lås det som är privat"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Özel olanı kilitle"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Замкни особисте"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "锁住私密内容"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "鎖住私密內容"
           }
         }
       }
@@ -3559,6 +3970,280 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "薄荷色"
+          }
+        }
+      }
+    },
+    "More music, more voice" : {
+      "comment" : "What's new 1.0.9 row title",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "موسيقى أكثر، وصوت أكثر"
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Больш музыкі, больш голасу"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mehr Musik, mehr Stimme"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More music, more voice"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más música, más voz"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus de musique, plus de voix"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "יותר מוזיקה, יותר קול"
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ավելի շատ երաժշտություն, ավելի շատ ձայն"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Più musica, più voce"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音楽も声も、もっと"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "მეტი მუსიკა, მეტი ხმა"
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Көбірек музыка, көбірек дауыс"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "더 많은 음악, 더 많은 목소리"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meer muziek, meer stem"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Więcej muzyki, więcej głosu"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mais música, mais voz"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Больше музыки, больше голоса"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mer musik, mer röst"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daha çok müzik, daha çok ses"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Більше музики, більше голосу"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更多音乐，更多声音"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更多音樂，更多聲音"
+          }
+        }
+      }
+    },
+    "More ways to take a moment" : {
+      "comment" : "What's new 1.0.9 row title",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "طرق أكثر لالتقاط لحظة"
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Больш спосабаў зняць момант"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mehr Wege, einen Moment festzuhalten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More ways to take a moment"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más formas de captar un momento"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus de façons de prendre un moment"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "עוד דרכים לצלם רגע"
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Պահը նկարելու ավելի շատ եղանակներ"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Più modi per catturare un momento"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "モーメントの撮り方が増えました"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "მომენტის გადაღების მეტი გზა"
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сәтті түсірудің көбірек тәсілі"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "순간을 남기는 더 많은 방법"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meer manieren om een moment vast te leggen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Więcej sposobów na uchwycenie chwili"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mais jeitos de registrar um momento"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Больше способов снять момент"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fler sätt att fånga ett ögonblick"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir anı çekmenin daha çok yolu"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Більше способів зняти момент"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "记录瞬间的更多方式"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記錄瞬間的更多方式"
           }
         }
       }
@@ -4381,6 +5066,143 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "自拍相機"
+          }
+        }
+      }
+    },
+    "Several songs and voice-overs in one movie, and each clip's sound with smooth fades." : {
+      "comment" : "What's new 1.0.9 row: movie music, voice-overs and sound levels",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عدة أغانٍ وتعليقات صوتية في فيلم واحد، وصوت كل مقطع مع تلاشٍ سلس."
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Некалькі песень і агучак у адным фільме, а гук кожнага кліпа з плаўнымі пераходамі."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mehrere Songs und Voice-overs in einem Film, und der Ton jedes Clips mit sanften Übergängen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Several songs and voice-overs in one movie, and each clip's sound with smooth fades."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Varias canciones y voces en off en una película, y el sonido de cada clip con fundidos suaves."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plusieurs morceaux et voix off dans un film, et le son de chaque clip avec des fondus doux."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "כמה שירים וקריינויות בסרט אחד, והסאונד של כל קליפ עם מעברים חלקים."
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Մի քանի երգ և կադրից դուրս ձայն մեկ ֆիլմում, իսկ ամեն տեսահատվածի ձայնը՝ սահուն անցումներով։"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Più canzoni e voci fuori campo in un film, e l'audio di ogni clip con dissolvenze morbide."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1本のムービーに複数の曲とナレーション。クリップごとの音もなめらかにフェード。"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "რამდენიმე სიმღერა და გახმოვანება ერთ ფილმში, და ყოველი კლიპის ხმა რბილი გადასვლებით."
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Бір фильмде бірнеше ән мен дыбыстау, әр клиптің дыбысы бірқалыпты өтулермен."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "한 영화에 여러 곡과 내레이션을, 클립마다 소리는 부드러운 페이드로."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meerdere nummers en voice-overs in één film, en het geluid van elke clip met zachte overgangen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kilka piosenek i lektorów w jednym filmie, a dźwięk każdego klipu z płynnymi przejściami."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Várias músicas e narrações em um filme, e o som de cada clipe com transições suaves."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Несколько песен и озвучек в одном фильме, а звук каждого клипа с плавными переходами."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flera låtar och voice-overs i en film, och varje klipps ljud med mjuka övergångar."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir filmde birkaç şarkı ve seslendirme, her klibin sesi de yumuşak geçişlerle."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Кілька пісень і озвучок в одному фільмі, а звук кожного кліпу з плавними переходами."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一部影片里可以有多首歌和多段旁白，每个片段的声音都能平滑淡入淡出。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一部影片裡可以有多首歌和多段旁白，每個片段的聲音都能平滑淡入淡出。"
           }
         }
       }
@@ -5344,6 +6166,143 @@
         }
       }
     },
+    "Take a moment without unlocking. It comes into MimoDays when you open it." : {
+      "comment" : "What's new 1.0.9 row: the Lock Screen camera",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التقط لحظة دون فتح القفل. ستدخل MimoDays عندما تفتحه."
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Здымай момант без разблакіроўкі. Ён трапіць у MimoDays, калі ты яго адкрыеш."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Halte einen Moment fest, ohne zu entsperren. Er kommt in MimoDays, sobald du es öffnest."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Take a moment without unlocking. It comes into MimoDays when you open it."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capta un momento sin desbloquear. Entra en MimoDays cuando lo abras."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prends un moment sans déverrouiller. Il arrive dans MimoDays quand tu l'ouvres."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "צלם רגע בלי לבטל נעילה. הוא ייכנס ל-MimoDays כשתפתח אותו."
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Նկարիր պահը՝ առանց ապակողպելու։ Այն MimoDays կմտնի, երբ բացես այն։"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cattura un momento senza sbloccare. Entra in MimoDays quando lo apri."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ロックを解除せずにモーメントを撮影。MimoDaysを開くと入ります。"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "გადაიღე მომენტი განბლოკვის გარეშე. ის MimoDays-ში მოხვდება, როცა მას გახსნი."
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сәтті құлыпты ашпай-ақ түсір. MimoDays-ті ашқанда соған түседі."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "잠금을 풀지 않고 순간을 찍어요. MimoDays를 열면 들어가요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leg een moment vast zonder te ontgrendelen. Het komt in MimoDays zodra je het opent."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uchwyć chwilę bez odblokowywania. Trafi do MimoDays, gdy go otworzysz."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registre um momento sem desbloquear. Ele entra no MimoDays quando você abrir o app."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Снимай момент без разблокировки. Он попадёт в MimoDays, когда ты его откроешь."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fånga ett ögonblick utan att låsa upp. Det kommer in i MimoDays när du öppnar appen."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kilidi açmadan bir an çek. MimoDays'i açtığında içine girer."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Знімай момент без розблокування. Він потрапить у MimoDays, коли ти його відкриєш."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不用解锁就能记录瞬间。打开 MimoDays 时它就会进来。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不用解鎖就能記錄瞬間。打開 MimoDays 時它就會進來。"
+          }
+        }
+      }
+    },
     "Tap to add · drag, two fingers to turn and resize" : {
       "comment" : "camera hint over a tray of words, stickers and effects: tap an item to add it over the picture; drag it; two fingers turn and resize it. Keep the middle dot, keep it short (one line on a phone)",
       "localizations" : {
@@ -5614,6 +6573,280 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "文字 · 一兩個詞"
+          }
+        }
+      }
+    },
+    "Text, stickers, confetti and fireworks: in the movie editor, or right on the camera while you film." : {
+      "comment" : "What's new 1.0.9 row: overlays in the editor and on the camera",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نصوص وملصقات وقصاصات ملونة وألعاب نارية: في محرر الأفلام، أو مباشرة على الكاميرا أثناء التصوير."
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Тэкст, стыкеры, канфеці і феерверкі: у рэдактары фільмаў або проста на камеры, пакуль здымаеш."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Text, Sticker, Konfetti und Feuerwerk: im Film-Editor oder direkt auf der Kamera, während du filmst."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Text, stickers, confetti and fireworks: in the movie editor, or right on the camera while you film."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Texto, stickers, confeti y fuegos artificiales: en el editor de películas o directamente en la cámara mientras grabas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du texte, des stickers, des confettis et des feux d'artifice : dans l'éditeur de films, ou directement sur l'appareil photo pendant que tu filmes."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "טקסט, מדבקות, קונפטי וזיקוקים: בעורך הסרטים, או ישר על המצלמה בזמן שאתה מצלם."
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Տեքստ, սթիքերներ, կոնֆետի և հրավառություն՝ ֆիլմերի խմբագրիչում կամ հենց տեսախցիկում, երբ նկարում ես։"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Testo, sticker, coriandoli e fuochi d'artificio: nell'editor dei film o direttamente sulla fotocamera mentre giri."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文字、ステッカー、紙吹雪、花火。ムービーエディタでも、撮影中のカメラでも。"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ტექსტი, სტიკერები, კონფეტი და ფეიერვერკი: ფილმების რედაქტორში ან პირდაპირ კამერაზე, სანამ იღებ."
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Мәтін, стикерлер, конфетти мен отшашу: фильм редакторында не түсіріп жатқанда тура камерада."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "글자, 스티커, 꽃가루, 불꽃놀이: 영화 편집기에서, 또는 촬영하면서 카메라에서 바로."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tekst, stickers, confetti en vuurwerk: in de filmeditor, of meteen op de camera terwijl je filmt."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tekst, naklejki, konfetti i fajerwerki: w edytorze filmów albo od razu w aparacie, gdy nagrywasz."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Texto, figurinhas, confete e fogos de artifício: no editor de filmes ou direto na câmera enquanto você grava."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Текст, стикеры, конфетти и фейерверки: в редакторе фильмов или прямо на камере, пока снимаешь."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Text, klistermärken, konfetti och fyrverkerier: i filmredigeraren, eller direkt i kameran medan du filmar."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yazı, çıkartma, konfeti ve havai fişek: film düzenleyicide ya da çekerken doğrudan kamerada."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Текст, стікери, конфеті й феєрверки: у редакторі фільмів або просто на камері, поки знімаєш."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文字、贴纸、彩纸和烟花：可以在影片编辑器里加，也可以边拍边直接加在相机上。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文字、貼圖、彩帶和煙火：可以在影片編輯器裡加，也可以邊拍邊直接加在相機上。"
+          }
+        }
+      }
+    },
+    "The camera on the Lock Screen" : {
+      "comment" : "What's new 1.0.9 row title",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الكاميرا على شاشة القفل"
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Камера на экране блакіроўкі"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Kamera auf dem Sperrbildschirm"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The camera on the Lock Screen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La cámara en la pantalla bloqueada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'appareil photo sur l'écran verrouillé"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "המצלמה במסך הנעילה"
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Տեսախցիկը կողպէկրանին"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La fotocamera sulla schermata di blocco"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ロック画面からカメラ"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "კამერა დაბლოკილ ეკრანზე"
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Құлып экранындағы камера"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "잠금 화면의 카메라"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De camera op het toegangsscherm"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aparat na ekranie blokady"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A câmera na Tela Bloqueada"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Камера на экране блокировки"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kameran på låsskärmen"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kilit ekranında kamera"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Камера на екрані блокування"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "锁定屏幕上的相机"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "鎖定畫面上的相機"
           }
         }
       }
@@ -6162,6 +7395,143 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "解鎖這個選集"
+          }
+        }
+      }
+    },
+    "Words and stickers on your videos" : {
+      "comment" : "What's new 1.0.9 row title",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كلمات وملصقات على فيديوهاتك"
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Словы і стыкеры на тваіх відэа"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wörter und Sticker auf deinen Videos"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Words and stickers on your videos"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Palabras y stickers en tus vídeos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Des mots et des stickers sur tes vidéos"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מילים ומדבקות על הסרטונים שלך"
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Բառեր և սթիքերներ քո տեսանյութերին"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parole e sticker sui tuoi video"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "動画に文字とステッカー"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "სიტყვები და სტიკერები შენს ვიდეოებზე"
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Бейнелеріңе сөздер мен стикерлер"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "동영상에 글자와 스티커"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Woorden en stickers op je video's"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Słowa i naklejki na twoich filmach"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Palavras e figurinhas nos seus vídeos"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Слова и стикеры на твоих видео"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ord och klistermärken på dina videor"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Videolarına yazı ve çıkartma"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Слова й стікери на твоїх відео"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在视频上加文字和贴纸"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在影片上加文字和貼圖"
           }
         }
       }

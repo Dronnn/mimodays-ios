@@ -4,7 +4,7 @@ import SwiftUI
 
 /// §V17 LL03: whether this release's What's new is still to show. A new install meets the onboarding pages instead.
 struct WhatsNewSettings: Codable, Equatable, Sendable {
-    static let release = "1.0.8"
+    static let release = WhatsNewItem.releases[0].version
     /// The release whose What's new was shown, or wasn't needed.
     var seenRelease: String?
 
@@ -24,7 +24,7 @@ extension DevicePreference<WhatsNewSettings> {
     }
 }
 
-/// LL03/R03: once, over Today, for someone who used MimoDays before 1.0.8. Continue closes it for good.
+/// LL03/R03: once, over Today, for someone who used MimoDays before this release. Continue closes it for good.
 struct WhatsNewView: View {
     let onContinue: () -> Void
     @Environment(\.openURL) private var openURL
@@ -38,7 +38,7 @@ struct WhatsNewView: View {
                     .accessibilityAddTraits(.isHeader)
                     .padding(.top, 38)
                 VStack(alignment: .leading, spacing: 30) {
-                    ForEach(WhatsNewItem.allCases, id: \.self) { WhatsNewRow(item: $0) }
+                    ForEach(WhatsNewItem.releases[0].items, id: \.self) { WhatsNewRow(item: $0) }
                 }
                 .padding(.top, 36)
             }
@@ -81,12 +81,23 @@ struct WhatsNewView: View {
     }
 }
 
-/// R03: what 1.0.8 brings.
+/// R03: what each release brought, newest first; the newest is the one shown after an update.
 enum WhatsNewItem: CaseIterable {
+    case wordsOnVideos, movieSound, privateMoments, lockScreenCamera, moreWaysToTake
     case shortVideo, yearMovie, everyMoment, mosaicStill, celebrations
+
+    static let releases: [(version: String, items: [WhatsNewItem])] = [
+        ("1.0.9", [.wordsOnVideos, .movieSound, .privateMoments, .lockScreenCamera, .moreWaysToTake]),
+        ("1.0.8", [.shortVideo, .yearMovie, .everyMoment, .mosaicStill, .celebrations]),
+    ]
 
     var glyph: Icon {
         switch self {
+        case .wordsOnVideos: .glyphText
+        case .movieSound: .glyphMusic
+        case .privateMoments: .glyphLock
+        case .lockScreenCamera: .glyphCamera
+        case .moreWaysToTake: .glyphMic
         case .shortVideo: .glyphCamera
         case .yearMovie: .glyphFilm
         case .everyMoment: .glyphPhotos
@@ -97,6 +108,11 @@ enum WhatsNewItem: CaseIterable {
 
     var title: LocalizedStringResource {
         switch self {
+        case .wordsOnVideos: Self.words("Words and stickers on your videos", comment: "What's new 1.0.9 row title")
+        case .movieSound: Self.words("More music, more voice", comment: "What's new 1.0.9 row title")
+        case .privateMoments: Self.words("Lock what's private", comment: "What's new 1.0.9 row title")
+        case .lockScreenCamera: Self.words("The camera on the Lock Screen", comment: "What's new 1.0.9 row title")
+        case .moreWaysToTake: Self.words("More ways to take a moment", comment: "What's new 1.0.9 row title")
         case .shortVideo: Self.words("Even shorter videos", comment: "What's new 1.0.8 row title")
         case .yearMovie: Self.words("Your year as one movie", comment: "What's new 1.0.8 row title")
         case .everyMoment: Self.words("Every moment in movies", comment: "What's new 1.0.8 row title")
@@ -107,6 +123,11 @@ enum WhatsNewItem: CaseIterable {
 
     var line: LocalizedStringResource {
         switch self {
+        case .wordsOnVideos: Self.words("Text, stickers, confetti and fireworks: in the movie editor, or right on the camera while you film.", comment: "What's new 1.0.9 row: overlays in the editor and on the camera")
+        case .movieSound: Self.words("Several songs and voice-overs in one movie, and each clip's sound with smooth fades.", comment: "What's new 1.0.9 row: movie music, voice-overs and sound levels")
+        case .privateMoments: Self.words("Lock moments, days and collections with a pattern or Face ID. The hidden vault shows nowhere until you open it.", comment: "What's new 1.0.9 row: locks and the hidden vault")
+        case .lockScreenCamera: Self.words("Take a moment without unlocking. It comes into MimoDays when you open it.", comment: "What's new 1.0.9 row: the Lock Screen camera")
+        case .moreWaysToTake: Self.words("Hold the shutter to film, keep just your voice, or only one of the two cameras.", comment: "What's new 1.0.9 row: hold to record, voice moments, one camera")
         case .shortVideo: Self.words("A 1, 2, 3 or 5 second button next to 10 s. Pick it in Camera settings.", comment: "What's new 1.0.8 row: the short video button")
         case .yearMovie: Self.words("From New Year's Eve, MimoDays offers your year, one second a day.", comment: "What's new 1.0.8 row: the year movie")
         case .everyMoment: Self.words("Photos and moments in words join movies too.", comment: "What's new 1.0.8 row: movies take every kind of moment")

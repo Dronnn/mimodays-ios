@@ -66,7 +66,7 @@ struct CameraSettingsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     sectionLabel(Text("Opens in", bundle: .module))
-                    SegmentedControl(selection: $settings.opensIn, options: CameraSettings.Mode.allCases) { $0.label }
+                    SegmentedControl(selection: $settings.opensIn, options: CameraSettings.Mode.openings) { $0.label }
                         .padding(.top, 6)
                         .padding(.horizontal, 20)
                         .accessibilityIdentifier("cameraSettings.opensIn")
@@ -86,6 +86,11 @@ struct CameraSettingsView: View {
                     sectionLabel(Text("Video size", bundle: .module))
                         .padding(.top, 16)
                     VideoSizePicker(size: $settings.videoSize)
+                        .padding(.top, 6)
+                        .padding(.horizontal, 20)
+                    sectionLabel(frameRateTitle)
+                        .padding(.top, 16)
+                    FrameRatePicker(rate: $settings.videoFrameRate)
                         .padding(.top, 6)
                         .padding(.horizontal, 20)
                     DataCard {

@@ -10,6 +10,14 @@ struct CameraSettings: Codable, Equatable, Sendable {
     enum Mode: String, Codable, CaseIterable, Sendable {
         case photo
         case video
+        /// N23 (SM01): one camera at 120 or 240 fps; only on iPhones that film that fast. Never what the camera opens in.
+        case slowMo
+
+        /// Video and Slow-mo record; Photo takes pictures.
+        var records: Bool { self != .photo }
+
+        /// What the camera can open in.
+        static let openings: [Mode] = [.photo, .video]
     }
 
     /// N10: 10 / 30 / 60 and the short button left of them, 1, 2, 3 or 5 s as set in Settings; 10 stays the default.
@@ -83,6 +91,8 @@ struct CameraSettings: Codable, Equatable, Sendable {
     var lengths: [VideoLength] { [shortLength, .short, .medium, .long] }
     /// P3.4: High, Balanced or Compact, for both cameras.
     var videoSize = VideoSize.high
+    /// N23: normal video's frames a second, 30 or 60.
+    var videoFrameRate = 30
     var recordsSound = true
     var cameraSounds = false
     var selfieWindow = SelfieWindow()
@@ -119,6 +129,7 @@ struct CameraSettings: Codable, Equatable, Sendable {
             .flatMap { VideoLength.shortOnes.contains($0) ? $0 : nil } ?? shortLength
         if !lengths.contains(videoLength) { videoLength = shortLength }
         videoSize = (try? container.decodeIfPresent(VideoSize.self, forKey: .videoSize)) ?? videoSize
+        videoFrameRate = (try? container.decodeIfPresent(Int.self, forKey: .videoFrameRate)).flatMap { [30, 60].contains($0) ? $0 : nil } ?? videoFrameRate
         recordsSound = (try? container.decodeIfPresent(Bool.self, forKey: .recordsSound)) ?? recordsSound
         cameraSounds = (try? container.decodeIfPresent(Bool.self, forKey: .cameraSounds)) ?? cameraSounds
         selfieWindow = (try? container.decodeIfPresent(SelfieWindow.self, forKey: .selfieWindow)) ?? selfieWindow

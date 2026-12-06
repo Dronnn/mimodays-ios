@@ -46,6 +46,12 @@ struct MoviePlan: Sendable, Equatable {
         var selfieSpan: TimeSpan? = nil
         /// N25: drawn over the clip's cameras, under its captions and pieces.
         var look: VideoLook? = nil
+        /// N23 (SM03): the part of the video's seconds that plays slowly, and how many times slower; `duration` counts
+        /// it at its played length.
+        var slow: TimeSpan? = nil
+        var slowFactor: Double = 1
+        /// The video's own seconds the clip plays: its time less the slow part's stretch.
+        var sourceLength: Double { (shown ?? duration) - (slow.map { $0.duration * (slowFactor - 1) } ?? 0) }
         /// How this clip comes in after the one before.
         var transition: MovieTransition
         /// U53, with `.atmosphere`: how long the sound leads and which.
@@ -72,6 +78,15 @@ struct MoviePlan: Sendable, Equatable {
         /// Where in its moment's video the clip starts (a photo's or card's: 0).
         var mediaStart: Double {
             if case let .video(start, _, _) = media { start } else { 0 }
+        }
+
+        /// N23: when the video's second `mediaStart + seconds` shows, in seconds into the clip: later past a slow part.
+        func played(_ seconds: Double) -> Double {
+            guard let slow else { return seconds }
+            let from = slow.start - mediaStart, to = slow.end - mediaStart
+            if seconds <= from { return seconds }
+            if seconds <= to { return from + (seconds - from) * slowFactor }
+            return seconds + (to - from) * (slowFactor - 1)
         }
 
         /// U53: seconds of sound before the picture, never more than half the item.
@@ -165,8 +180,8 @@ struct MoviePlan: Sendable, Equatable {
         guard let momentID = overlay.momentID else { return overlay }
         for (start, clip) in starts[momentID] ?? [] {
             let plays = clip.shown ?? clip.duration
-            let from = max(overlay.start - clip.mediaStart, 0)
-            let end = overlay.end - clip.mediaStart
+            let from = clip.played(max(overlay.start - clip.mediaStart, 0))
+            let end = clip.played(overlay.end - clip.mediaStart)
             let to = end >= plays ? clip.duration : end
             guard from < plays, to - from > 0.05 else { continue }
             var placed = overlay
@@ -282,8 +297,9 @@ struct MoviePlan: Sendable, Equatable {
             selfieURL = nil
         }
         let media: Clip.Media
-        let duration: Double
+        var duration: Double
         var shown: Double?
+        var slow: (span: TimeSpan, factor: Double)?
         if moment.mediaType == .video || motion != nil {
             let main = moment.media.first { $0.relativePath == mainPath }
             let selfie = motion == nil ? moment.media.first { $0.relativePath == summary.selfiePath } : nil
@@ -298,6 +314,15 @@ struct MoviePlan: Sendable, Equatable {
             // N11: every day of "One second per day" is a second; a shorter video holds its last frame for the rest.
             duration = isOneSecond ? OneSecondPerDay.seconds : max(end - start, 0.1)
             if isOneSecond { shown = min(max(end - start, 0.1), duration) }
+            // N23: the slow part plays slowly here too and counts at its played length; a day's second doesn't.
+            let timeline = EditTimeline(edits: moment.edits, duration: length)
+            if !isOneSecond, motion == nil, let part = timeline.slow {
+                let from = max(part.start, start), to = min(part.end, end)
+                if to - from >= 0.05 {
+                    slow = (TimeSpan(start: from, end: to), timeline.factor)
+                    duration += (to - from) * (timeline.factor - 1)
+                }
+            }
         } else {
             media = .photo
             // A photo's trim is how long it shows (F06's Trim).
@@ -321,6 +346,10 @@ struct MoviePlan: Sendable, Equatable {
             format: moment.captureFormat
         )
         if motion == nil, selfieURL != nil { planned.selfieSpan = moment.edits.selfieSpan }
+        if let slow {
+            planned.slow = slow.span
+            planned.slowFactor = slow.factor
+        }
         // N25: the clip's own look, else the movie's, else the moment's own; None on the clip wins.
         let look = clip.videoLook ?? clip.project?.videoLook ?? moment.edits.look
         planned.look = look?.isNone == false ? look : nil

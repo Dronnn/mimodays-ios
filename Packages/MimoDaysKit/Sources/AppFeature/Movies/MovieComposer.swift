@@ -104,13 +104,18 @@ enum MovieComposer {
                 let asset = AVURLAsset(url: mainURL)
                 guard let source = try await asset.loadTracks(withMediaType: .video).first else { throw Failure.compositionFailed }
                 // N11: a trimmed or short day of "One second per day" plays its trim, sound too, then holds.
-                let sourceRange = CMTimeRange(start: time(start), duration: time(clip.shown ?? clip.duration))
+                let sourceRange = CMTimeRange(start: time(start), duration: time(clip.sourceLength))
                 let picture = sourceRange.intersection(try await source.load(.timeRange))
                 guard picture.duration > .zero else { throw Failure.compositionFailed }
                 try mainTrack.insertTimeRange(picture, of: source, at: cursor)
+                // N23: the slow part stretched on every track the clip has, in the movie's time.
+                let slowRange = clip.slow.map { CMTimeRange(start: cursor + time($0.start - start), duration: time($0.duration)) }
+                let stretched = clip.slow.map { time($0.duration * clip.slowFactor) } ?? .zero
+                let stretch = slowRange.map { stretched - $0.duration } ?? .zero
+                if let slowRange { mainTrack.scaleTimeRange(slowRange, toDuration: stretched) }
                 // Video shorter than the clip's time (a short one in "One second per day", or a file whose length runs
                 // a frame past its video) plays at its speed, then its last frame holds for the rest, not black.
-                try Self.holdLastFrame(of: picture, from: source, in: mainTrack, at: cursor + picture.duration, until: cursor + length)
+                try Self.holdLastFrame(of: picture, from: source, in: mainTrack, at: cursor + picture.duration + stretch, until: cursor + length)
                 var selfieOrientation = CGImagePropertyOrientation.up
                 var selfieTrackID: CMPersistentTrackID?
                 // Each asset stays in a local: a track holds its asset weakly, and inserting from a track whose
@@ -121,12 +126,18 @@ enum MovieComposer {
                 if let selfieAsset, let selfie = (try? await selfieAsset.loadTracks(withMediaType: .video))?.first,
                    let selfieRange = try? await selfie.load(.timeRange),
                    let (part, at) = selfiePart(
-                       mainStart: start, length: clip.shown ?? clip.duration, offset: selfieOffset, selfieLength: selfieRange.duration.seconds,
+                       mainStart: start, length: clip.sourceLength, offset: selfieOffset, selfieLength: selfieRange.duration.seconds,
                        span: clip.selfieSpan
                    ),
                    (try? selfieTrack.insertTimeRange(part, of: selfie, at: cursor + at)) != nil {
                     selfieOrientation = .init((try? await selfie.load(.preferredTransform)) ?? .identity)
                     selfieTrackID = selfieTrack.trackID
+                    // The selfie slows with the picture over the whole slow part, blank or not, so what follows stays in
+                    // step with it.
+                    if let slowRange {
+                        Self.reach(selfieTrack, to: slowRange.end)
+                        selfieTrack.scaleTimeRange(slowRange, toDuration: stretched)
+                    }
                     // N11: in a trimmed or short day the selfie holds with the main picture when it ran to the trim's end
                     // (within a frame); elsewhere it plays as recorded.
                     if let shown = clip.shown, at + part.duration >= time(shown - 1.0 / 30) {
@@ -137,6 +148,12 @@ enum MovieComposer {
                     let available = try await audio.load(.timeRange)
                     let part = sourceRange.intersection(available)
                     if part.duration > .zero { try soundTrack.insertTimeRange(part, of: audio, at: cursor + (part.start - sourceRange.start)) }
+                    // Silent while it plays slowly (SM02), then in step again.
+                    if let slowRange {
+                        Self.reach(soundTrack, to: slowRange.end)
+                        soundTrack.removeTimeRange(slowRange)
+                        soundTrack.insertEmptyTimeRange(CMTimeRange(start: slowRange.start, duration: stretched))
+                    }
                 }
                 // U52/U53: the clip's own level; silent while a voice comment leads, dipped while one plays.
                 let level = plan.clipSoundLevel * clip.volume
@@ -431,6 +448,12 @@ enum MovieComposer {
 
     private static func time(_ seconds: Double) -> CMTime {
         CMTime(seconds: seconds, preferredTimescale: timescale)
+    }
+
+    /// N23: a track that ends before `time` runs blank up to it, so a slow part can be stretched or silenced whole.
+    private static func reach(_ track: AVMutableCompositionTrack, to time: CMTime) {
+        let end = track.timeRange.end
+        if end < time { track.insertEmptyTimeRange(CMTimeRange(start: end, end: time)) }
     }
 
     /// The part of the selfie stream that plays with `length` seconds of the main stream from `mainStart`, and

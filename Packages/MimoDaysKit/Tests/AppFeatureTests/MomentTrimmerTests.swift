@@ -63,6 +63,27 @@ struct MomentTrimmerTests {
         #expect(start == 1 && abs(clip.duration - 1.5) < 0.01)
     }
 
+    /// N23 (SM03): a Slow-mo clip's slow part plays 4 times slower in a movie and counts at that length.
+    @Test func moviesPlayTheSlowPartSlowly() async throws {
+        let moment = try await moment()
+        try await trimmer.remember(MomentEdits(frameRate: 120, slowPart: TimeSpan(start: 1, end: 2)), on: moment)
+        let project = MovieProject(title: "Slow", sourceRule: MovieSourceRule(kind: .selection), aspectRatio: .portrait9x16, length: .short)
+        container.mainContext.insert(project)
+        container.mainContext.insert(MovieClip(project: project, moment: moment, position: 0))
+        MovieStore.adoptPieces(of: moment, into: project, in: container.mainContext)
+        try container.mainContext.save()
+        let plan = MoviePlan(project, store: store)
+        let clip = try #require(plan.clips.first)
+        #expect(clip.slow == TimeSpan(start: 1, end: 2) && clip.slowFactor == 4)
+        // The sticker from 0.5 s to 2.5 s lasts through the slowed second: 0.5 s, 4 s, 0.5 s.
+        let sticker = try #require(plan.placedOverlays.first)
+        #expect(abs(sticker.start - 0.5) < 0.01 && abs(sticker.duration - 5) < 0.01)
+        // The recording is a touch longer than its 3 s: the slow second adds 3 more.
+        #expect(abs(clip.duration - clip.sourceLength - 3) < 0.01)
+        let composed = try await MovieComposer.compose(plan, renderSize: CGSize(width: 360, height: 640))
+        #expect(abs(composed.asset.duration.seconds - clip.duration) < 0.05)
+    }
+
     @Test func aDayOfOneSecondKeepsItsSecondInsideTheKeptPart() async throws {
         let moment = try await moment()
         try await trimmer.remember(MomentEdits(trim: TimeSpan(start: 1.5, end: 3)), on: moment)

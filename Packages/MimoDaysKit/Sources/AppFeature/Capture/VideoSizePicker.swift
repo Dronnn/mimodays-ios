@@ -2,6 +2,16 @@ import Core
 import DesignSystem
 import SwiftUI
 
+/// N23: normal video at 30 or 60 frames a second.
+struct FrameRatePicker: View {
+    @Binding var rate: Int
+
+    var body: some View {
+        SegmentedControl(selection: $rate, options: [30, 60]) { Text("\($0) fps", bundle: .module) }
+            .accessibilityIdentifier("cameraSettings.frameRate")
+    }
+}
+
 /// X01/X02: the size picker and the line under it.
 struct VideoSizePicker: View {
     @Binding var size: VideoSize

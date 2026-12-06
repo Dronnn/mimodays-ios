@@ -160,6 +160,10 @@ struct TrimRange: View {
     let frames: [UIImage]
     /// Where the preview is, in seconds; nil: no line.
     var playhead: Double?
+    /// The kept part's outline (N23's slow part: sun).
+    var tint = ColorToken.actionCoral.color
+    /// A handle let go.
+    var ended: () -> Void = {}
 
     var body: some View {
         GeometryReader { proxy in
@@ -178,7 +182,7 @@ struct TrimRange: View {
                 ColorToken.mediaScrim.color.frame(width: max(width - x1, 0)).offset(x: x1)
                 // The kept part, cut like the strip.
                 HandCutCard(cornerRadius: 9, wobble: 1.5)
-                    .stroke(ColorToken.actionCoral.color, lineWidth: 6)
+                    .stroke(tint, lineWidth: 6)
                     .clipShape(HandCutCard(cornerRadius: 9, wobble: 1.5))
                     .frame(width: max(x1 - x0, 0))
                     .offset(x: x0)
@@ -191,20 +195,26 @@ struct TrimRange: View {
                     .gesture(DragGesture(coordinateSpace: .named(Self.strip)).onChanged {
                         // A video shorter than `shortest` (a day of "One second per day") never starts before 0.
                         start = max(min($0.location.x / width * length, end - shortest), 0)
-                    })
+                    }.onEnded { _ in ended() })
                     .accessibilityElement()
                     .accessibilityLabel(Text("Start", bundle: .module))
                     .accessibilityValue(Text(MovieEditorView.clock(start)))
-                    .accessibilityAdjustableAction { start = max(min(start + ($0 == .increment ? 0.5 : -0.5), end - shortest), 0) }
+                    .accessibilityAdjustableAction {
+                        start = max(min(start + ($0 == .increment ? 0.5 : -0.5), end - shortest), 0)
+                        ended()
+                    }
                     .accessibilityIdentifier("trim.start")
                 handle.offset(x: x1)
                     .gesture(DragGesture(coordinateSpace: .named(Self.strip)).onChanged {
                         end = max(min($0.location.x / width * length, length), start + shortest)
-                    })
+                    }.onEnded { _ in ended() })
                     .accessibilityElement()
                     .accessibilityLabel(Text("End", bundle: .module))
                     .accessibilityValue(Text(MovieEditorView.clock(end)))
-                    .accessibilityAdjustableAction { end = max(min(end + ($0 == .increment ? 0.5 : -0.5), length), start + shortest) }
+                    .accessibilityAdjustableAction {
+                        end = max(min(end + ($0 == .increment ? 0.5 : -0.5), length), start + shortest)
+                        ended()
+                    }
                     .accessibilityIdentifier("trim.end")
             }
             .coordinateSpace(.named(Self.strip))

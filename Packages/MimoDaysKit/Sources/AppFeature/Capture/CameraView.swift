@@ -112,7 +112,7 @@ struct CameraView: View {
         }
         // First time in Video with sound on and the microphone not asked yet (Andrew, 2026-11-13). Sound turned on in
         // the camera's sheet waits for it to close: the explainer can't be shown over it.
-        .onChange(of: model.mode == .video && model.settings.recordsSound, initial: true) { explainMicrophone() }
+        .onChange(of: model.mode.records && model.settings.recordsSound, initial: true) { explainMicrophone() }
         .permissionExplainers(asker)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("camera")
@@ -120,13 +120,13 @@ struct CameraView: View {
 
     /// Our explainer, then the system prompt, once Video wants sound and iOS hasn't asked yet.
     private func explainMicrophone() {
-        guard model.mode == .video, model.settings.recordsSound, !showsSettings, !adjustsSelfie else { return }
+        guard model.mode.records, model.settings.recordsSound, !showsSettings, !adjustsSelfie else { return }
         Task {
             guard await permissions.status(of: .microphone) == .notDetermined else { return }
             _ = await asker.request(.microphone, screen: .microphone, using: permissions)
             // Asked as the camera's cover was still coming in, the explainer can be dropped: once more, after it.
             if asker.wasDropped, await permissions.status(of: .microphone) == .notDetermined,
-               model.mode == .video, model.settings.recordsSound, !showsSettings, !adjustsSelfie {
+               model.mode.records, model.settings.recordsSound, !showsSettings, !adjustsSelfie {
                 _ = await asker.request(.microphone, screen: .microphone, using: permissions)
             }
             await model.refreshMicrophone()
@@ -177,7 +177,7 @@ struct CameraView: View {
                     .id(turnIdentity)
                     .transition(.opacity)
                 if let seconds = model.countdown {
-                    StartByItselfCountdown(seconds: seconds, total: model.countdownLength, isVideo: model.mode == .video, notNow: model.cancelStartByItself)
+                    StartByItselfCountdown(seconds: seconds, total: model.countdownLength, isVideo: model.mode.records, notNow: model.cancelStartByItself)
                         .transition(.opacity)
                 }
             }
@@ -254,7 +254,7 @@ struct CameraView: View {
     }
 
     /// The 10/30/60 s picker under the format picker: Video, no note.
-    private var showsDuration: Bool { model.notice == nil && !model.showsSingleCameraNote && model.mode == .video }
+    private var showsDuration: Bool { model.notice == nil && !model.showsSingleCameraNote && model.mode.records }
 
     /// TX04 is drawn upright: pieces are placed while the phone is held the format's way up.
     private func placesPieces(_ turn: CameraTurn) -> Bool { !turn.hold.isLandscape && !model.needsRotation }
@@ -296,7 +296,7 @@ struct CameraView: View {
         ) { model.nextFlash() }
             .turned(chrome.button(.flash), turn, direction: direction)
         Group {
-            if model.mode == .video {
+            if model.mode.records {
                 RoundButton(
                     icon: model.microphoneOn ? .glyphSpeaker : .glyphMute,
                     label: Text("Sound", bundle: .module), id: "camera.sound", isOn: model.microphoneOn
@@ -315,6 +315,13 @@ struct CameraView: View {
             showsSettings = true
         }
         .turned(chrome.button(.more), turn, direction: direction)
+        if model.mode == .slowMo, let rate = model.slowRate {
+            // SM01: the rate, under •••; it switches 120 ⇄ 240 where the camera has both.
+            let more = chrome.button(.more)
+            SlowRateChip(rate: rate, switches: model.cameraSlowRates.count > 1) { model.nextSlowRate() }
+                .disabled(model.isRecording)
+                .turned(CGRect(x: more.maxX - 96, y: more.maxY + 12, width: 96, height: 36), turn, direction: direction)
+        }
     }
 
     /// The notes stand on the format picker; the 10/30/60 s picker shows in Video when there's no note.
@@ -331,7 +338,10 @@ struct CameraView: View {
             tray(chrome, turn, direction)
         } else if let notice = model.notice {
             CameraNote(notice)
-                .turned(chrome.note(above: base, gap: model.mode == .video ? 17 : 20), turn, alignment: .bottom, direction: direction)
+                .turned(chrome.note(above: base, gap: model.mode.records ? 17 : 20), turn, alignment: .bottom, direction: direction)
+        } else if model.mode == .slowMo, !model.isRecording {
+            CameraNote(icon: .glyphInfo, text: Text("Slow-mo films with one camera", bundle: .module, comment: "Camera (SM01): note in Slow-mo mode"), id: "camera.slowMoNote")
+                .turned(chrome.note(above: base, gap: 17), turn, alignment: .bottom, direction: direction)
         } else if model.showsSingleCameraNote {
             CameraNote(icon: .glyphInfo, text: Text("This iPhone can use one camera at a time. Tap ↻ to switch between you and the world.", bundle: .module), id: "camera.singleNote")
                 .turned(chrome.note(above: base, gap: 20), turn, alignment: .bottom, direction: direction)
@@ -390,7 +400,7 @@ struct CameraView: View {
                     RecordButton(model: model)
                         .turned(bar.shutter(92), turn, direction: direction)
                 } else {
-                    ModeSwitch(mode: $model.mode, isVertical: sideways)
+                    ModeSwitch(mode: $model.mode, showsSlowMo: !model.slowRates.isEmpty, isVertical: sideways)
                         .turned(bar.modeSwitch, turn, alignment: sideways ? .center : .top, direction: direction)
                     if let lastCapture {
                         LastCaptureButton(capture: lastCapture)
@@ -649,6 +659,8 @@ private struct RecordingPill: View {
 /// PHOTO / VIDEO with a coral dot under the active one.
 private struct ModeSwitch: View {
     @Binding var mode: CameraSettings.Mode
+    /// N23 (SM01): Slow-mo third, on iPhones that film 120 fps or more.
+    var showsSlowMo = false
     /// Sideways (U04): one over the other in the shutter's column, without the dot.
     var isVertical = false
 
@@ -658,6 +670,7 @@ private struct ModeSwitch: View {
             VStack(spacing: 0) {
                 item(.photo, CameraSettings.Mode.photo.label, id: "camera.mode.photo")
                 item(.video, CameraSettings.Mode.video.label, id: "camera.mode.video")
+                if showsSlowMo { item(.slowMo, CameraSettings.Mode.slowMo.label, id: "camera.mode.slowMo") }
             }
         } else {
             HStack(alignment: .top, spacing: 0) {
@@ -666,6 +679,10 @@ private struct ModeSwitch: View {
                     .padding(.trailing, 16)
                     .frame(minWidth: 90, alignment: .leading)
                 item(.video, CameraSettings.Mode.video.label, id: "camera.mode.video")
+                if showsSlowMo {
+                    item(.slowMo, CameraSettings.Mode.slowMo.label, id: "camera.mode.slowMo")
+                        .padding(.leading, 28)
+                }
             }
             .frame(minWidth: 160, alignment: .leading)
         }
@@ -693,6 +710,33 @@ private struct ModeSwitch: View {
         .buttonStyle(.plain)
         .accessibilityAddTraits(mode == value ? .isSelected : [])
         .accessibilityIdentifier(id)
+    }
+}
+
+/// SM01: "240 fps" in sun on a dark pill; a tap switches to the camera's other rate.
+private struct SlowRateChip: View {
+    let rate: Int
+    let switches: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text("\(rate) fps", bundle: .module, comment: "Camera (SM01): the slow-motion rate chip, e.g. '240 fps'")
+                .textStyle(TextStyle(.body, size: 15, weight: 800, relativeTo: .subheadline, maximumScale: 1.3))
+                .monospacedDigit()
+                .foregroundStyle(Color(hex: 0xFFD166))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .frame(width: 96, height: 36)
+                .background(CameraPalette.background.opacity(0.7), in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .allowsHitTesting(switches)
+        .accessibilityLabel(Text("Slow-motion rate", bundle: .module))
+        .accessibilityValue(Text("\(rate) fps", bundle: .module))
+        .accessibilityHint(switches ? Text("Switches between 120 and 240 frames a second", bundle: .module) : Text(verbatim: ""))
+        .accessibilityIdentifier("camera.slowRate")
     }
 }
 

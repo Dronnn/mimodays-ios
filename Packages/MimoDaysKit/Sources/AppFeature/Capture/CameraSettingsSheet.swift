@@ -59,7 +59,7 @@ struct CameraSettingsSheet: View {
                     }
                     }
                     section(Text("Opens in", bundle: .module)) {
-                        SegmentedControl(selection: $settings.opensIn, options: CameraSettings.Mode.allCases) { $0.label }
+                        SegmentedControl(selection: $settings.opensIn, options: CameraSettings.Mode.openings) { $0.label }
                     }
                     section(Text("Video length", bundle: .module)) {
                         SegmentedControl(selection: $settings.videoLength, options: settings.lengths) {
@@ -74,6 +74,9 @@ struct CameraSettingsSheet: View {
                     // X02.
                     section(Text("Video size", bundle: .module, comment: "Section over High / Balanced / Compact (P3.4)")) {
                         VideoSizePicker(size: $settings.videoSize, reducedWidth: reducedWidth)
+                    }
+                    section(frameRateTitle) {
+                        FrameRatePicker(rate: $settings.videoFrameRate)
                     }
                     VStack(spacing: 0) {
                         toggle(Text("Record sound", bundle: .module), isOn: $settings.recordsSound, id: "cameraSettings.sound")
@@ -137,9 +140,13 @@ extension CameraSettings.Mode {
         switch self {
         case .photo: Text("Photo", bundle: .module)
         case .video: Text("Video", bundle: .module)
+        case .slowMo: Text("Slow-mo", bundle: .module, comment: "Camera mode (SM01): slow motion, one camera at 120 or 240 frames a second")
         }
     }
 }
+
+/// N23: the section over 30 fps / 60 fps.
+let frameRateTitle = Text("Frame rate", bundle: .module, comment: "Camera settings (N23): section over 30 fps / 60 fps for normal video")
 
 /// N10: the section over 1 / 2 / 3 / 5 s.
 let shortButtonTitle = Text("Short video button", bundle: .module, comment: "Camera settings (N10): section over 1 s / 2 s / 3 s / 5 s, the length of the camera's short video button left of 10 s")

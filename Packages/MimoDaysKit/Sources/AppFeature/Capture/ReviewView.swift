@@ -365,6 +365,15 @@ struct ReviewView: View {
 
     private var panel: some View {
         VStack(alignment: .leading, spacing: 0) {
+            if let video = model.video, let slow = model.edits?.slowSpan(duration: video.duration) {
+                SlowPartBar(duration: video.duration, slow: slow) { span in
+                    var edits = model.edits ?? MomentEdits()
+                    edits.slowPart = span
+                    model.edits = edits
+                }
+                .disabled(isSaving)
+                .padding(.top, 16)
+            }
             CaptionField(text: $model.caption, isFocused: $editsCaption)
                 // What is typed while the moment saves would be dropped with Review: nothing changes until it fails.
                 .disabled(isSaving)
@@ -608,5 +617,37 @@ private struct RetakeButton: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("review.retake")
+    }
+}
+
+/// SM02: the part of a Slow-mo clip that plays slowly, between sun-yellow ends; the rest plays at normal speed. The
+/// ends are kept with the moment, the file isn't changed.
+struct SlowPartBar: View {
+    let duration: Double
+    let slow: TimeSpan
+    let change: (TimeSpan) -> Void
+    @State private var start: Double?
+    @State private var end: Double?
+
+    var body: some View {
+        let from = start ?? slow.start, to = end ?? slow.end
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Plays slowly from \(TrimModel.clock(from)) to \(TrimModel.clock(to))", bundle: .module, comment: "Review (SM02): over the slow part's ends")
+                .textStyle(.reviewMeta)
+                .monospacedDigit()
+                .foregroundStyle(ColorToken.textBody.color)
+                .accessibilityIdentifier("review.slowPart")
+            TrimRange(
+                start: Binding(get: { from }, set: { start = $0 }),
+                end: Binding(get: { to }, set: { end = $0 }),
+                length: duration, shortest: min(0.5, duration), frames: [], tint: Color(hex: 0xF2A93B)
+            ) {
+                change(TimeSpan(start: start ?? slow.start, end: end ?? slow.end))
+                start = nil
+                end = nil
+            }
+            .frame(height: 36)
+        }
+        .padding(.horizontal, 4)
     }
 }

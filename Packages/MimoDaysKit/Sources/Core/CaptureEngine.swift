@@ -151,7 +151,7 @@ public enum CapturePressurePolicy {
         to level: Level, lowPower: Bool = false, setup: CameraSetup, isRecording: Bool, frameRateCap: Int = 30
     ) -> Response {
         var response = switch lowPower ? max(level, .serious) : level {
-        case .nominal, .fair: Response(frameRate: 30, dropsSelfie: false)
+        case .nominal, .fair: Response(frameRate: 60, dropsSelfie: false)
         case .serious: Response(frameRate: 24, dropsSelfie: false)
         case .critical, .shutdown: Response(frameRate: 15, dropsSelfie: setup == .dual && !isRecording)
         }
@@ -161,8 +161,8 @@ public enum CapturePressurePolicy {
 
     /// Format widths tried for each camera of a dual setup, largest first, before keeping one camera.
     public static let dualFormatWidths: [Int32] = [1920, 1280, 640]
-    /// Frame rates tried at each width, highest first.
-    public static let dualFrameRates = [30, 24, 15]
+    /// Frame rates tried at each width, highest first, up to normal video's rate (N23: 30 or 60).
+    public static func dualFrameRates(upTo rate: Int) -> [Int] { [60, 30, 24, 15].filter { $0 <= max(rate, 30) } }
 
     /// P1.1: one way to set up both cameras.
     public struct DualTier: Equatable, Sendable {
@@ -265,6 +265,8 @@ public protocol CaptureEngine: AnyObject, Sendable {
     /// P3.4: the size of videos from now on, the same for both cameras. A new bit rate applies from the next take; a
     /// new width sets the cameras up again, after the recording when one is running.
     func setVideoSize(_ size: VideoSize) async
+    /// N23: normal video's frame rate from now on, 30 or 60; like a new size, after the recording when one is running.
+    func setFrameRate(_ rate: Int) async
     /// P3.3: how wide both cameras record now, when the hardware budget held them below the video size's width; nil
     /// when they record at it, or with one camera.
     func reducedWidth() async -> Int32?
@@ -301,9 +303,17 @@ public protocol CaptureEngine: AnyObject, Sendable {
     func setZoom(_ factor: Double, on position: CameraPosition, smoothly: Bool) async
     /// Focus and exposure at `point` (0...1 in the camera's own frame, as the preview layer converts it); `lock` keeps them.
     func focus(at point: CGPoint, on position: CameraPosition, lock: Bool) async -> FocusResult
+    /// N23 (SM01): the slow-motion rates that camera films one camera at (240, 120), fastest first; empty: none.
+    func slowMotionRates(for position: CameraPosition) async -> [Int]
+    /// N23: that camera alone at `rate` frames a second, or nil for normal video again. Returns the setup and the rate
+    /// set (the camera's most, up to the one asked for); a failure leaves normal video.
+    func setSlowMotion(_ rate: Int?, on position: CameraPosition) async throws -> (setup: CameraSetup, rate: Int?)
 }
 
 public extension CaptureEngine {
+    func slowMotionRates(for _: CameraPosition) async -> [Int] { [] }
+    func setFrameRate(_: Int) async {}
+    func setSlowMotion(_: Int?, on _: CameraPosition) async throws -> (setup: CameraSetup, rate: Int?) { throw CaptureError.configurationFailed }
     func zoom(on _: CameraPosition) async -> CameraZoom? { nil }
     func setZoom(_: Double, on _: CameraPosition, smoothly _: Bool) async {}
     func focus(at _: CGPoint, on _: CameraPosition, lock _: Bool) async -> FocusResult { .none }

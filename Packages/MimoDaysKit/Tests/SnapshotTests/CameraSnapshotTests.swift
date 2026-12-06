@@ -91,6 +91,23 @@ struct CameraSnapshotTests {
         )
     }
 
+    /// N23 SM01: Slow-mo third, the 240 fps chip under •••, one camera and the note saying so.
+    @Test func slowMo() async {
+        var settings = CameraSettings()
+        settings.opensIn = .video
+        let model = CameraModel(
+            engine: SimulatedCaptureEngine(slowRates: [240, 120]), store: InMemoryCameraSettingsStore(settings), isSurprise: false,
+            microphoneStatus: { .granted }, onCapture: { _ in }
+        )
+        await model.start()
+        model.mode = .slowMo
+        for _ in 0..<50 where model.slowRate == nil { try? await Task.sleep(for: .milliseconds(20)) }
+        assertScreenSnapshots(
+            of: screen(model, last: true),
+            variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhoneCompact, .light), SnapshotVariant(.iPhone, .light, language: "ru")]
+        )
+    }
+
     /// 7.5 s into a 10 s clip: "00:07 / 00:10".
     @Test func recording() async {
         let model = await camera(mode: .video)

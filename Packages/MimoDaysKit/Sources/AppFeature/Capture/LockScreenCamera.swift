@@ -61,7 +61,7 @@ public struct LockScreenCamera: View {
     private func makeCamera() -> CameraModel {
         let content = content
         let camera = CameraModel(
-            engine: AVCaptureEngine(videoSize: settings.videoSize), store: InMemoryCameraSettingsStore(settings), isSurprise: false,
+            engine: AVCaptureEngine(videoSize: settings.videoSize, frameRate: settings.videoFrameRate), store: InMemoryCameraSettingsStore(settings), isSurprise: false,
             orientation: MotionOrientationSensor(),
             microphoneStatus: { PermissionStatus(AVCaptureDevice.authorizationStatus(for: .audio)) },
             onCapture: { capture in

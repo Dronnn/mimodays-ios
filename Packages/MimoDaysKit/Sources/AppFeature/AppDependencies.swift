@@ -125,7 +125,7 @@ public final class AppDependencies {
             makeEngine: { @MainActor () -> any CaptureEngine in
                 simulatedCamera
                     ? SimulatedCaptureEngine(footage: footage)
-                    : AVCaptureEngine(videoSize: cameraSettings.load().videoSize)
+                    : AVCaptureEngine(videoSize: cameraSettings.load().videoSize, frameRate: cameraSettings.load().videoFrameRate)
             },
             // The simulator has no motion data; there the sensor follows the device orientation, which UI tests can set.
             makeOrientation: { MotionOrientationSensor() },

@@ -186,6 +186,8 @@ final class ReviewModel {
         fillsPlace = true
         momentID = UUID()
         window = capture.window ?? CameraSettings.SelfieWindow()
+        // N23: a Slow-mo clip plays its middle half slowly until the person moves the ends.
+        edits = capture.frameRate.map { MomentEdits(frameRate: Double($0)) }
         drafts?.claim.writer = self
         keepDraft()
     }

@@ -22,6 +22,8 @@ struct ReviewView: View {
     @State private var choosesPlace = false
     @State private var editsTags = false
     @State private var choosesMood = false
+    /// N13 (TR01).
+    @State private var trimming: TrimSession?
     @Environment(\.mediaLibrary) private var library
     /// GG03: when the moment captured again was taken; read once.
     @State private var repeating: CaptureTime?
@@ -92,6 +94,9 @@ struct ReviewView: View {
         }
         .sheet(isPresented: $choosesMood) {
             MoodPickerSheet(mood: $model.mood)
+        }
+        .fullScreenCover(item: $trimming) { session in
+            MomentTrimView(model: session.model, video: session.video) { trim, cut in model.trim(with: trim, cut: cut) }
         }
         .permissionExplainers(asker)
         .sheet(isPresented: $microphoneOff) {
@@ -263,10 +268,16 @@ struct ReviewView: View {
         }
     }
 
-    /// Place, Voice note (until there is one: then its card shows above), Note, then Tags (each tag once there are
-    /// some) and Mood (CC01, CC02).
+    /// Trim on a video (TR01), Place, Voice note (until there is one: then its card shows above), Note, then Tags
+    /// (each tag once there are some) and Mood (CC01, CC02).
     @ViewBuilder
     private var chips: some View {
+        if model.video != nil {
+            ReviewChip(icon: .glyphScissors, title: trimTitle, isFilled: model.edits?.trim != nil || model.edits?.selfieTrim != nil) {
+                trimming = model.trimSession()
+            }
+            .accessibilityIdentifier("review.trim")
+        }
         ReviewChip(icon: .glyphPin, title: placeTitle, action: choosePlace)
             .accessibilityLabel(Text("Place", bundle: .module))
             .accessibilityValue(model.place.map { $0.label.map { Text($0) } ?? Text("Current location", bundle: .module) } ?? Text("None", bundle: .module))
@@ -298,6 +309,15 @@ struct ReviewView: View {
         .accessibilityLabel(Text("Mood", bundle: .module))
         .accessibilityValue(model.mood?.name ?? Text("None", bundle: .module))
         .accessibilityIdentifier("review.mood")
+    }
+
+    /// "Trim"; "Trimmed · 4 s" once the ends moved.
+    private var trimTitle: Text {
+        guard let video = model.video, let edits = model.edits, edits.trim != nil || edits.selfieTrim != nil else {
+            return Text("Trim", bundle: .module)
+        }
+        let kept = EditTimeline(edits: edits, duration: video.duration).kept.duration
+        return Text("Trimmed · \(TrimModel.seconds(kept)) s", bundle: .module, comment: "Review chip (TR01): the video's kept seconds")
     }
 
     /// The place's name; "Place" until there is one.

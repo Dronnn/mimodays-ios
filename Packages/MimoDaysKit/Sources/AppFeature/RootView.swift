@@ -650,6 +650,7 @@ struct CaptureFlowView: View {
     @Environment(\.permissions) private var permissions
     @Environment(\.camera) private var services
     @Environment(\.momentSaver) private var saver
+    @Environment(\.mediaLibrary) private var library
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
@@ -740,6 +741,14 @@ struct CaptureFlowView: View {
         // Words not worked out yet come later, into the saved note: Save doesn't wait for them.
         review.cancelTranscription()
         let moment = try await saver.save(review.momentDraft)
+        // N13: Keep the whole video was off. The moment is saved either way; a cut that fails keeps the ends.
+        if review.cutsOnSave, let edits = review.edits, let library {
+            do {
+                try await MomentTrimmer(library: library).cut(moment, to: edits)
+            } catch {
+                Logger(subsystem: "MimoDays", category: "Trim").error("Cutting on save failed: \(error.localizedDescription, privacy: .public)")
+            }
+        }
         if moment.voiceNotes.first?.transcript == nil, !moment.voiceNotes.isEmpty {
             let id = moment.id, transcriber = (services ?? .simulated).voice.transcriber
             Task { await SavedTranscripts.fill(id, context: saver.context, store: saver.store, transcriber: transcriber) }

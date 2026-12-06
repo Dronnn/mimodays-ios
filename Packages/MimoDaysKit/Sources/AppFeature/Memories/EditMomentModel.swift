@@ -163,6 +163,37 @@ final class EditMomentModel: Identifiable, PlaceChoosing {
         await loadThumbnail()
     }
 
+    // MARK: Trim (N13)
+
+    /// A trim is still being kept: Trim waits for it.
+    private(set) var isTrimming = false
+
+    /// What Trim opens with; nil for a photo and in the vault.
+    func trimSession() -> TrimSession? {
+        guard mediaType == .video, !isTrimming, let moment = fetchMoment() else { return nil }
+        return TrimSession(ViewerMoment(moment), store: library.store)
+    }
+
+    /// At once, like Keep one camera; the rest waits for Save.
+    func trim(with trim: TrimModel, cut: Bool) async {
+        guard !isTrimming, let moment = fetchMoment() else { return }
+        isTrimming = true
+        defer { isTrimming = false }
+        await MomentTrimmer(library: library).apply(trim, cut: cut, to: moment)
+        // A cut can take the selfie with it.
+        cameras = Self.cameras(moment)
+        parts = MomentParts(moment)
+        thumbnailPath = moment.media.first { $0.role == .thumbnail }?.relativePath
+        thumbnail = nil
+        await loadThumbnail()
+    }
+
+    private func fetchMoment() -> Moment? {
+        var descriptor = FetchDescriptor<Moment>(predicate: #Predicate { $0.id == id })
+        descriptor.fetchLimit = 1
+        return try? library.context.fetch(descriptor).first
+    }
+
     // MARK: Place
 
     func choose(_ place: ReviewPlace?) {

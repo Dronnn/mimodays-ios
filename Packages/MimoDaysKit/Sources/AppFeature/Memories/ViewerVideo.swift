@@ -21,6 +21,8 @@ final class ViewerVideoPlayer {
     var timeline: EditTimeline?
     /// The video's own second on screen.
     var sourceTime: Double { timeline?.source(time) ?? time }
+    /// N13 (TR03): the selfie's own ends; outside them the window is away and the main camera plays on.
+    var selfieShown: Bool { timeline?.selfie?.contains(sourceTime) ?? true }
     /// The sound button.
     var isMuted = false {
         didSet { applySound() }

@@ -120,7 +120,10 @@ enum MovieComposer {
                 // it, in the preview and the export alike.
                 if let selfieAsset, let selfie = (try? await selfieAsset.loadTracks(withMediaType: .video))?.first,
                    let selfieRange = try? await selfie.load(.timeRange),
-                   let (part, at) = selfiePart(mainStart: start, length: clip.shown ?? clip.duration, offset: selfieOffset, selfieLength: selfieRange.duration.seconds),
+                   let (part, at) = selfiePart(
+                       mainStart: start, length: clip.shown ?? clip.duration, offset: selfieOffset, selfieLength: selfieRange.duration.seconds,
+                       span: clip.selfieSpan
+                   ),
                    (try? selfieTrack.insertTimeRange(part, of: selfie, at: cursor + at)) != nil {
                     selfieOrientation = .init((try? await selfie.load(.preferredTransform)) ?? .identity)
                     selfieTrackID = selfieTrack.trackID
@@ -442,9 +445,10 @@ enum MovieComposer {
 
     static let heldSlice = CMTime(value: 1, timescale: 1000)
 
-    static func selfiePart(mainStart: Double, length: Double, offset: Double, selfieLength: Double) -> (CMTimeRange, CMTime)? {
-        let from = max(mainStart - offset, 0)
-        let to = min(mainStart + length - offset, selfieLength)
+    /// `span` (N13): only the selfie's own seconds, in the main video's.
+    static func selfiePart(mainStart: Double, length: Double, offset: Double, selfieLength: Double, span: TimeSpan? = nil) -> (CMTimeRange, CMTime)? {
+        let from = max(max(mainStart, span?.start ?? mainStart) - offset, 0)
+        let to = min(min(mainStart + length, span?.end ?? mainStart + length) - offset, selfieLength)
         guard to > from else { return nil }
         return (CMTimeRange(start: time(from), end: time(to)), time(from + offset - mainStart))
     }

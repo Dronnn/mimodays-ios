@@ -58,6 +58,22 @@ final class ReviewModel {
         didSet { keepDraft() }
     }
 
+    /// N13 (TR01): the ends from Trim; nil: the whole video.
+    var edits: MomentEdits? {
+        didSet {
+            keepDraft()
+            // The preview plays the new seconds.
+            if edits != oldValue, playback != nil {
+                stopPlayback()
+                Task { await startPlayback() }
+            }
+        }
+    }
+    /// N13: Keep the whole video was off: Save cuts the files to the ends.
+    var cutsOnSave = false {
+        didSet { keepDraft() }
+    }
+
     /// C11; nil means no place.
     var place: ReviewPlace? {
         didSet { keepDraft() }
@@ -144,6 +160,8 @@ final class ReviewModel {
         caption = draft.caption
         note = draft.note
         voice = draft.voice
+        edits = draft.edits
+        cutsOnSave = draft.cutsOnSave ?? false
         drafts?.claim.writer = self
         if let voice = draft.voice {
             voiceLevels = VoiceWaveform.read(voice.url, bars: Self.voiceBars)?.levels ?? []
@@ -171,7 +189,7 @@ final class ReviewModel {
         drafts.save(ReviewDraft(
             capture: capture, caption: caption, note: note, window: window, promptID: promptID, repeatOf: repeatOf,
             tags: tags.isEmpty ? nil : tags, mood: mood, voice: voice, place: place, placeWasChosen: placeWasChosen,
-            momentID: momentID
+            momentID: momentID, edits: edits, cutsOnSave: cutsOnSave ? true : nil
         ))
     }
 
@@ -348,17 +366,21 @@ final class ReviewModel {
     /// Plays a video on the card from the start, with sound, once both streams are ready.
     func startPlayback() async {
         guard autoplays, let video, playback == nil else { return }
-        let player = ViewerVideoPlayer(duration: video.duration)
+        let timeline = EditTimeline(edits: edits, duration: video.duration)
+        let player = ViewerVideoPlayer(duration: timeline.duration)
+        player.timeline = timeline
         playback = player
         let main = AVURLAsset(url: video.mainURL)
         var selfie: AVPlayerItem?
         if let selfieURL = video.selfieURL, let duration = try? await main.load(.duration),
-           let stream = try? await VideoComposer.selfieStream(selfieURL, offset: video.selfieOffset, mainDuration: duration) {
+           let stream = try? await VideoComposer.selfieStream(selfieURL, offset: video.selfieOffset, mainDuration: duration, edits: edits) {
             selfie = AVPlayerItem(asset: stream)
         }
         // The voice note pauses whenever the video starts, however it was started.
         player.willPlay = { [weak self] in self?.pauseVoice() }
-        await player.load(main: AVPlayerItem(asset: main), selfie: selfie)
+        // N13: the kept seconds.
+        let played = (try? await VideoComposer.mainStream(video.mainURL, edits: edits)) ?? main
+        await player.load(main: AVPlayerItem(asset: played), selfie: selfie)
         // Saved or retaken meanwhile: this player is done with.
         guard playback === player else { return player.stop() }
         // Not over a voice note playing or being recorded: its audio session stays as it is.
@@ -375,7 +397,7 @@ final class ReviewModel {
     var momentDraft: MomentDraft {
         MomentDraft(
             capture: capture, caption: caption, note: note, window: hasSelfie ? windowFrame : nil, promptID: promptID, voice: voice,
-            place: place, repeatOf: repeatOf, tags: tags, mood: mood, momentID: momentID
+            place: place, repeatOf: repeatOf, tags: tags, mood: mood, momentID: momentID, edits: edits
         )
     }
 
@@ -386,6 +408,28 @@ final class ReviewModel {
         removeVoice()
         capture.discardFiles()
         drafts?.clear()
+    }
+
+    /// N13 (TR01): what Trim opens with; nil for a photo.
+    func trimSession() -> TrimSession? {
+        guard let video else { return nil }
+        var asFilmed = timing(video)
+        asFilmed.pieces = nil
+        let model = TrimModel(duration: video.duration, hasSelfie: video.selfieURL != nil, edits: edits)
+        // Opened again, the switch is as it was left.
+        model.keepsWhole = !cutsOnSave
+        return TrimSession(
+            id: momentID,
+            model: model,
+            video: MomentTrimView.Video(mainURL: video.mainURL, selfieURL: video.selfieURL, timing: asFilmed, pixelSize: .zero)
+        )
+    }
+
+    /// Trim's Done.
+    func trim(with model: TrimModel, cut: Bool) {
+        let kept = model.edits(edits ?? MomentEdits())
+        cutsOnSave = cut && !model.isWhole
+        edits = kept.isEmpty ? nil : kept
     }
 
     /// What a saved video needs to play composed again.

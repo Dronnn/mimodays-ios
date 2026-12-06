@@ -178,6 +178,9 @@ struct MemoryCardFront: View {
                 id: pictures.id, actions: actions
             ))
             .gesture(windowGesture, isEnabled: inWindow)
+            // N13: outside the selfie's own seconds.
+            .opacity(stream == .selfie && playback?.selfieShown == false ? 0 : 1)
+            .animation(.easeInOut(duration: 0.2), value: playback?.selfieShown)
     }
 
     /// H.8: a stream in its half of the card, main first (top, or left on a wide card); swapping slides them past

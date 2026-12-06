@@ -32,6 +32,8 @@ struct MomentDraft {
     var mood: Mood?
     /// The id to save under; a moment already saved with it is the same save again (rev-capture 19).
     var momentID: UUID?
+    /// N13: the ends from Review's Trim, remembered with the moment.
+    var edits: MomentEdits?
 }
 
 enum SaveError: Error, Equatable {
@@ -96,7 +98,7 @@ struct MomentSaver {
             if let composedPhoto {
                 media.append(try await stored(composedPhoto, role: .composedPreview, isVideo: false, area: .derived, written: &written))
             }
-            if let thumbnail = try? await thumbnail(capture, composedPhoto: composedPhoto, window: window, halves: halves) {
+            if let thumbnail = try? await thumbnail(capture, composedPhoto: composedPhoto, window: window, halves: halves, edits: draft.edits) {
                 // Gone whether it is kept or the copy fails (rev-capture).
                 defer { try? FileManager.default.removeItem(at: thumbnail) }
                 media.append(try await stored(thumbnail, role: .thumbnail, isVideo: false, area: .derived, written: &written))
@@ -125,6 +127,7 @@ struct MomentSaver {
             moment.tags = draft.tags
             moment.mood = draft.mood
             moment.pieces = pieces
+            if let edits = draft.edits { moment.edits = edits }
             var voiceNote: MomentVoiceNote?
             if let voice = draft.voice {
                 let file = try await store.storeDetached(copyOf: voice.url, in: .originals)
@@ -210,14 +213,15 @@ struct MomentSaver {
 
     /// The thumbnail grids and strips show: the composed photo, or the first frames composed like playback.
     private func thumbnail(
-        _ capture: CaptureResult, composedPhoto: URL?, window: SelfieWindowFrame?, halves: CaptureFormat?
+        _ capture: CaptureResult, composedPhoto: URL?, window: SelfieWindowFrame?, halves: CaptureFormat?, edits: MomentEdits? = nil
     ) async throws -> URL {
         let size = Self.thumbnailSize
         var image: CGImage?
         if case let .video(video) = capture.media {
             image = await Self.videoThumbnail(
                 mainURL: video.mainURL, selfieURL: video.selfieURL, selfieOffset: video.selfieOffset, window: window, halves: halves,
-                pieces: capture.pieces ?? [], format: capture.format
+                pieces: capture.pieces ?? [], format: capture.format,
+                start: EditTimeline(edits: edits, duration: video.duration).kept.start
             )
         } else {
             image = await ReviewModel.still(composedPhoto ?? capture.mainURL, maxPixelSize: size, at: 0)?.cgImage
@@ -229,15 +233,15 @@ struct MomentSaver {
     }
 
     /// A video's first frames composed with its selfie window, as grids show it; also when the player moves
-    /// the window.
+    /// the window. `start` (N13): the first second kept.
     static func videoThumbnail(
         mainURL: URL, selfieURL: URL?, selfieOffset: TimeInterval, window: SelfieWindowFrame?, halves: CaptureFormat? = nil,
-        pieces: [MoviePlan.Overlay] = [], format: CaptureFormat = .portrait
+        pieces: [MoviePlan.Overlay] = [], format: CaptureFormat = .portrait, start: Double = 0
     ) async -> CGImage? {
         let size = thumbnailSize
-        guard let main = await ReviewModel.still(mainURL, maxPixelSize: size, at: 0)?.cgImage else { return nil }
+        guard let main = await ReviewModel.still(mainURL, maxPixelSize: size, at: start)?.cgImage else { return nil }
         guard let selfieURL, window != nil || halves != nil,
-              let selfie = await ReviewModel.still(selfieURL, maxPixelSize: size, at: max(0, -selfieOffset))?.cgImage else {
+              let selfie = await ReviewModel.still(selfieURL, maxPixelSize: size, at: max(0, start - selfieOffset))?.cgImage else {
             return withPieces(main, pieces, format: format)
         }
         if let halves { return withPieces(PhotoComposer.compose(main: main, selfie: selfie, halves: halves), pieces, format: format) }

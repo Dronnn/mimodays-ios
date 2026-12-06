@@ -14,6 +14,8 @@ struct EditTimeline: Equatable, Sendable {
     let slow: TimeSpan?
     /// How many times longer the slow part plays.
     let factor: Double
+    /// TR03: the selfie's own seconds, in the video's; nil: it shows all along.
+    let selfie: TimeSpan?
 
     init(edits: MomentEdits?, duration: Double) {
         let whole = TimeSpan(start: 0, end: max(duration, 0))
@@ -30,6 +32,7 @@ struct EditTimeline: Equatable, Sendable {
             if end - start >= 0.05 { slow = TimeSpan(start: start, end: end) }
         }
         self.slow = slow
+        selfie = edits?.selfieSpan
         factor = slow == nil ? 1 : max(1, (edits?.frameRate ?? Self.playbackFrameRate) / Self.playbackFrameRate)
     }
 

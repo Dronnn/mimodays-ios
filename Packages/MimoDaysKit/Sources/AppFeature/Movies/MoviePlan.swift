@@ -42,6 +42,8 @@ struct MoviePlan: Sendable, Equatable {
         /// A video's seconds that play before its last frame holds for the rest of `duration` (N11: a trimmed or short
         /// day of "One second per day"); nil plays all of `duration`.
         var shown: Double? = nil
+        /// N13 (TR03): the selfie's own seconds, in the main video's; nil: all along.
+        var selfieSpan: TimeSpan? = nil
         /// How this clip comes in after the one before.
         var transition: MovieTransition
         /// U53, with `.atmosphere`: how long the sound leads and which.
@@ -284,8 +286,12 @@ struct MoviePlan: Sendable, Equatable {
             let main = moment.media.first { $0.relativePath == mainPath }
             let selfie = motion == nil ? moment.media.first { $0.relativePath == summary.selfiePath } : nil
             let length = main?.duration ?? MovieSelection.longestVideoSeconds
-            let start = min(max(clip.trimStart ?? 0, 0), max(length - 0.1, 0))
-            let end = min(clip.trimEnd ?? start + MovieSelection.longestVideoSeconds, length)
+            // N13: inside the moment's own ends, when it has them.
+            let kept = motion == nil ? EditTimeline(edits: moment.edits, duration: length).kept : TimeSpan(start: 0, end: length)
+            let start = min(max(clip.trimStart ?? kept.start, kept.start), max(kept.end - 0.1, kept.start))
+            // A clip's length stays when its start moves up into the kept seconds (a day's 0-1 s, kept from 3 s).
+            let wanted = clip.trimEnd.map { $0 - (clip.trimStart ?? 0) } ?? MovieSelection.longestVideoSeconds
+            let end = min(start + max(wanted, 0.1), kept.end)
             media = .video(start: start, selfieOffset: selfie?.startOffset ?? 0, hasAudio: main?.hasAudio ?? false)
             // N11: every day of "One second per day" is a second; a shorter video holds its last frame for the rest.
             duration = isOneSecond ? OneSecondPerDay.seconds : max(end - start, 0.1)
@@ -296,7 +302,7 @@ struct MoviePlan: Sendable, Equatable {
             duration = min(max(clip.trimEnd ?? MovieSelection.photoSeconds, MoviePlan.shortestPhoto), MoviePlan.longestPhoto)
         }
         let voice = clip.includesVoiceNote ? moment.voiceNotes.first.flatMap { try? store.url(for: $0.relativePath) } : nil
-        return Clip(
+        var planned = Clip(
             momentID: moment.id, media: media, mainURL: mainURL, selfieURL: selfieURL,
             window: selfieURL == nil ? nil : clip.pipFrame ?? moment.pipLayout, placement: clip.selfiePlacement,
             // H.8: a moment kept in halves stays in halves until the clip picks otherwise.
@@ -312,6 +318,8 @@ struct MoviePlan: Sendable, Equatable {
             },
             format: moment.captureFormat
         )
+        if motion == nil, selfieURL != nil { planned.selfieSpan = moment.edits.selfieSpan }
+        return planned
     }
 
     /// The date and place line under a clip, as the movie's options say.

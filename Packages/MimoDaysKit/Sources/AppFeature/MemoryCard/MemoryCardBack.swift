@@ -16,6 +16,8 @@ struct MemoryCardBack: View {
     let cornerOnRight: Bool
     let edit: () -> Void
     let actions: MemoryCardActions
+    /// N13 (TR04): opens Trim; nil where a moment can't be trimmed.
+    var trim: (() -> Void)?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
@@ -211,11 +213,36 @@ struct MemoryCardBack: View {
             .environment(\.layoutDirection, .leftToRight)
             .accessibilityHidden(true)
             if moment.mediaType == .video {
-                HStack(spacing: 6) {
-                    Circle().fill(ColorToken.actionCoral.color).frame(width: 8, height: 8)
-                    Text("Still playing · \(Text(Duration.seconds((playback?.time ?? 0).rounded()), format: .time(pattern: .minuteSecond)))", bundle: .module)
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 6) {
+                        Circle().fill(ColorToken.actionCoral.color).frame(width: 8, height: 8)
+                        Text("Still playing · \(Text(Duration.seconds((playback?.time ?? 0).rounded()), format: .time(pattern: .minuteSecond)))", bundle: .module)
+                            .textStyle(.cardBackSmall)
+                            .foregroundStyle(ColorToken.textSecondary.color)
+                    }
+                    if let timing = moment.video?.timing, timing.edits?.trim != nil {
+                        Text(
+                            "Trimmed · \(TrimModel.seconds(timing.timeline.kept.duration)) s of \(TrimModel.seconds(timing.duration)) s", bundle: .module,
+                            comment: "Card back (TR04): a trimmed video's kept seconds and its whole length"
+                        )
                         .textStyle(.cardBackSmall)
                         .foregroundStyle(ColorToken.textSecondary.color)
+                    }
+                    if let trim {
+                        Button(action: trim) {
+                            Label {
+                                Text("Trim the ends", bundle: .module, comment: "Card back (TR04): opens Trim")
+                            } icon: {
+                                Icon.glyphScissors.image.resizable().frame(width: 16, height: 16)
+                            }
+                            .textStyle(.cardButton)
+                            .foregroundStyle(ColorToken.textLink.color)
+                            .frame(minHeight: Size.minimumTapTarget)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("viewer.trim")
+                    }
                 }
             }
         }

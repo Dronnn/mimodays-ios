@@ -150,13 +150,16 @@ struct TrimSheet: View {
     }
 }
 
-/// The video's frames with an apricot handle at each end of the part that plays; the rest dimmed.
-private struct TrimRange: View {
+/// The video's frames with an apricot handle at each end of the part that plays; the rest dimmed. A moment's trim
+/// (N13) shares it.
+struct TrimRange: View {
     @Binding var start: Double
     @Binding var end: Double
     let length: Double
     let shortest: Double
     let frames: [UIImage]
+    /// Where the preview is, in seconds; nil: no line.
+    var playhead: Double?
 
     var body: some View {
         GeometryReader { proxy in
@@ -179,6 +182,10 @@ private struct TrimRange: View {
                     .clipShape(HandCutCard(cornerRadius: 9, wobble: 1.5))
                     .frame(width: max(x1 - x0, 0))
                     .offset(x: x0)
+                if let playhead, length > 0 {
+                    Rectangle().fill(ColorToken.surfaceCard.color).frame(width: 2).offset(x: width * min(max(playhead / length, 0), 1) - 1)
+                        .allowsHitTesting(false)
+                }
                 handle.offset(x: x0 - 10)
                     // In the strip's space: the handle's own would put the finger's x near zero.
                     .gesture(DragGesture(coordinateSpace: .named(Self.strip)).onChanged {

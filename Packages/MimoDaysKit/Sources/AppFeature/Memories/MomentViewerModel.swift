@@ -275,6 +275,24 @@ final class MomentViewerModel {
         return Set(ids[max(index - 2, 0)...min(index + 2, ids.count - 1)])
     }
 
+    /// N13 (§X8): what Trim opens with for a video moment; nil for anything else and in the vault.
+    func trimSession(_ id: UUID) -> TrimSession? {
+        guard !trimming.contains(id) else { return nil }
+        return moments[id].flatMap { TrimSession($0, store: library.store) }
+    }
+
+    /// Moments whose trim is still being kept: Trim waits for it, so a second one counts from the new seconds.
+    private(set) var trimming: Set<UUID> = []
+
+    /// The trim from Trim's Done: remembered, or cut into the files.
+    func trim(_ id: UUID, with trim: TrimModel, cut: Bool) async {
+        guard let moment = fetch(id), !trimming.contains(id) else { return }
+        trimming.insert(id)
+        defer { trimming.remove(id) }
+        await MomentTrimmer(library: library).apply(trim, cut: cut, to: moment)
+        await load(id)
+    }
+
     /// Moments deleted elsewhere meanwhile (another viewer opened from this one) leave the pager too.
     func reload() async {
         for id in moments.keys { await load(id) }
@@ -545,5 +563,33 @@ final class MomentViewerModel {
         var descriptor = FetchDescriptor<Moment>(predicate: #Predicate { $0.id == id })
         descriptor.fetchLimit = 1
         return try? library.context.fetch(descriptor).first
+    }
+}
+
+/// N13: a Trim sheet's moment and what it opens with.
+struct TrimSession: Identifiable {
+    let id: UUID
+    let model: TrimModel
+    let video: MomentTrimView.Video
+
+    init(id: UUID, model: TrimModel, video: MomentTrimView.Video) {
+        self.id = id
+        self.model = model
+        self.video = video
+    }
+
+    /// A saved video moment as filmed; nil for a photo and in the vault.
+    @MainActor
+    init?(_ viewed: ViewerMoment, store: MediaStore) {
+        guard !viewed.isInVault, let video = viewed.video, let mainURL = try? store.url(for: video.mainPath) else { return nil }
+        var asFilmed = video.timing
+        asFilmed.edits = nil
+        asFilmed.pieces = nil
+        let selfieURL = video.layout == nil ? nil : video.selfiePath.flatMap { try? store.url(for: $0) }
+        self.init(
+            id: viewed.id,
+            model: TrimModel(duration: video.timing.duration, hasSelfie: selfieURL != nil, edits: video.timing.edits),
+            video: MomentTrimView.Video(mainURL: mainURL, selfieURL: selfieURL, timing: asFilmed, pixelSize: video.pixelSize)
+        )
     }
 }

@@ -23,6 +23,9 @@ struct ReviewDraft: Codable, Equatable {
     /// The id the saved moment gets, so a save iOS ended after its commit isn't made twice (rev-capture 19).
     /// Optional, so drafts from before it still read.
     var momentID: UUID?
+    /// N13: the ends from Trim; and whether Save cuts the files to them (Keep the whole video off).
+    var edits: MomentEdits?
+    var cutsOnSave: Bool?
 }
 
 /// C09/C10: a voice note recorded in review, kept apart from the clip's own sound.

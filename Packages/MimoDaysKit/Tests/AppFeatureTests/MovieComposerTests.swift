@@ -109,6 +109,9 @@ struct MovieComposerTests {
         let early = try #require(MovieComposer.selfiePart(mainStart: 1, length: 2, offset: -0.5, selfieLength: 4))
         #expect(abs(early.0.start.seconds - 1.5) < 0.01 && abs(early.0.duration.seconds - 2) < 0.01 && early.1.seconds == 0)
         #expect(MovieComposer.selfiePart(mainStart: 0, length: 1, offset: 2, selfieLength: 3) == nil)
+        // N13: only the selfie's own seconds.
+        let own = try #require(MovieComposer.selfiePart(mainStart: 0, length: 3, offset: 0, selfieLength: 3, span: TimeSpan(start: 1, end: 2)))
+        #expect(own.0.start.seconds == 1 && own.0.duration.seconds == 1 && own.1.seconds == 1)
     }
 
     // MARK: Plan

@@ -27,6 +27,8 @@ struct EditMomentView: View {
     @State private var deleted = false
     /// N2: the cameras' pictures while the Keep one camera sheet is up.
     @State private var keeping: KeepingImages?
+    /// N13.
+    @State private var trimming: TrimSession?
 
     var body: some View {
         ScrollView {
@@ -90,6 +92,11 @@ struct EditMomentView: View {
         .sheet(item: $keeping) { images in
             KeepOneCameraSheet(main: images.main, selfie: images.selfie) { camera in
                 Task { await model.keepOneCamera(deleting: camera) }
+            }
+        }
+        .fullScreenCover(item: $trimming) { session in
+            MomentTrimView(model: session.model, video: session.video) { trim, cut in
+                Task { await model.trim(with: trim, cut: cut) }
             }
         }
         .sheet(isPresented: $choosesPlace) {
@@ -243,6 +250,14 @@ struct EditMomentView: View {
                     }
                 } action: {
                     model.voice == nil ? recordVoice() : (choosesVoice = true)
+                }
+            }
+            // N13: a video's ends.
+            if model.mediaType == .video, !model.isInVault {
+                row(icon: .glyphScissors, title: Text("Trim", bundle: .module), id: "edit.trim") {
+                    EmptyView()
+                } action: {
+                    trimming = model.trimSession()
                 }
             }
             // N2: both cameras: keep one.

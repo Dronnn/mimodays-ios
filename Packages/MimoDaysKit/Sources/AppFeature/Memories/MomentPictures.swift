@@ -22,7 +22,8 @@ struct MomentPictures {
                 guard let main = url(video.mainPath),
                       let image = await MomentSaver.videoThumbnail(
                           mainURL: main, selfieURL: url(video.selfiePath), selfieOffset: video.timing.selfieOffset,
-                          window: video.timing.window, halves: video.timing.halves, pieces: video.timing.pieces ?? [], format: viewed.format
+                          window: video.timing.window, halves: video.timing.halves, pieces: video.timing.pieces ?? [], format: viewed.format,
+                          start: video.timing.timeline.kept.start
                       ) else { return nil }
                 try replace(.thumbnail, of: viewed.id, with: image)
             } else if let photo = viewed.photo, let layout = photo.layout,

@@ -417,7 +417,7 @@ struct WordSheet: View {
             TextField(text: $text, axis: .vertical) {
                 Text("A word or two", bundle: .module, comment: "TX03: the empty word's placeholder")
             }
-            .font(Font(OverlayArt.font(font, size: 52, typefaces: .current)))
+            .font(Font(OverlayArt.font(font, size: 52, typefaces: .current, for: text)))
             .foregroundStyle(Color(uiColor: OverlayArt.color(color)))
             .tint(ColorToken.actionCoral.color)
             .multilineTextAlignment(.center)
@@ -432,7 +432,7 @@ struct WordSheet: View {
             HStack(spacing: 8) {
                 ForEach(OverlayFont.allCases, id: \.self) { face in
                     chip(face.title, isOn: face == font, id: "word.font.\(face)") { font = face }
-                        .font(Font(OverlayArt.font(face, size: 16, typefaces: .current)))
+                        .font(Font(OverlayArt.font(face, size: 16, typefaces: .current, for: text)))
                 }
             }
             .padding(.horizontal, 20)

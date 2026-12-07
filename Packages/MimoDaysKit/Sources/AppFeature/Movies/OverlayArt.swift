@@ -34,7 +34,7 @@ enum OverlayArt {
         let onPlate = piece.backing == .plate
         let ink = onPlate ? (isLight(piece.color) ? color(.plum) : color(.cream)) : colour
         let edge = isLight(piece.color) ? color(.plum) : color(.cream)
-        let face = font(piece.font, size: size, typefaces: typefaces)
+        let face = font(piece.font, size: size, typefaces: typefaces, for: text)
         let string = NSAttributedString(string: text, attributes: [.font: face, .foregroundColor: ink])
         // The outline is drawn first and the letters over it, so it rings them without crossing their strokes.
         let outline = NSAttributedString(string: text, attributes: [.font: face, .strokeColor: edge, .strokeWidth: 16])
@@ -59,8 +59,15 @@ enum OverlayArt {
 
     /// TX03's faces: Bold is the heading face, Round the body face at its heaviest, Hand the handwriting face, Type a
     /// typewriter.
-    static func font(_ font: OverlayFont, size: CGFloat, typefaces: Typefaces) -> UIFont {
-        switch font {
+    static func font(_ font: OverlayFont, size: CGFloat, typefaces: Typefaces, for text: String = "") -> UIFont {
+        let role: Typeface.Role = switch font {
+        case .bold: .heading
+        case .round: .body
+        case .hand: .hand
+        case .type: .body
+        }
+        let typefaces = typefaces.covering(text, role: role)
+        return switch font {
         case .bold: TextStyle(.heading, size: size, weight: 700, relativeTo: .largeTitle).ctFont(pointSize: size, typefaces: typefaces) as UIFont
         case .round: TextStyle(.body, size: size, weight: 900, relativeTo: .largeTitle).ctFont(pointSize: size, typefaces: typefaces) as UIFont
         case .hand: TextStyle(.hand, size: size, relativeTo: .largeTitle).ctFont(pointSize: size * 1.15, typefaces: typefaces) as UIFont

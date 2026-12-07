@@ -22,10 +22,24 @@ struct PieceGestureSurface: UIViewRepresentable {
 
         /// On the turned piece, with a little room around it for a finger.
         func contains(_ point: CGPoint) -> Bool {
+            let local = unturned(point)
+            return abs(local.x) <= size.width / 2 + 12 && abs(local.y) <= size.height / 2 + 12
+        }
+
+        /// On one of the frame's corner dots (4 points out from the piece), within a finger's reach.
+        func onCorner(_ point: CGPoint) -> Bool {
+            let local = unturned(point)
+            let corner = CGPoint(x: size.width / 2 + 4, y: size.height / 2 + 4)
+            // A small piece keeps its middle for moving it.
+            let reach = max(12, min(24, min(size.width, size.height) / 3))
+            return hypot(abs(local.x) - corner.x, abs(local.y) - corner.y) <= reach
+        }
+
+        /// `point` from the middle, the turn taken off.
+        private func unturned(_ point: CGPoint) -> CGPoint {
             let dx = point.x - center.x, dy = point.y - center.y
             let angle = -rotation.radians
-            let x = dx * cos(angle) - dy * sin(angle), y = dx * sin(angle) + dy * cos(angle)
-            return abs(x) <= size.width / 2 + 12 && abs(y) <= size.height / 2 + 12
+            return CGPoint(x: dx * cos(angle) - dy * sin(angle), y: dx * sin(angle) + dy * cos(angle))
         }
     }
 
@@ -72,12 +86,33 @@ struct PieceGestureSurface: UIViewRepresentable {
         private var turnBase = Angle.zero
         /// One finger moves the piece only from on it; with two it moves from anywhere.
         private var panHolds = false
+        /// A finger on a corner dot resizes around the middle, as the frame's dots promise: how far from the middle it
+        /// started (Andrew, 2026-12-07).
+        private var cornerReach: CGFloat?
 
         @objc func pan(_ recognizer: UIPanGestureRecognizer) {
-            if recognizer.state == .began {
-                panHolds = surface?.piece.contains(recognizer.location(in: recognizer.view)) == true
+            let location = recognizer.location(in: recognizer.view)
+            if recognizer.state == .began, let piece = surface?.piece {
+                // Where the finger came down: the pan begins only once it has moved a little.
+                let step = recognizer.translation(in: recognizer.view)
+                let start = CGPoint(x: location.x - step.x, y: location.y - step.y)
+                if recognizer.numberOfTouches < 2, piece.onCorner(start) {
+                    cornerReach = max(hypot(start.x - piece.center.x, start.y - piece.center.y), 1)
+                    zoomBase = change.zoom
+                }
+                panHolds = cornerReach == nil && piece.contains(start)
             }
-            if recognizer.numberOfTouches >= 2 { panHolds = true }
+            if recognizer.numberOfTouches >= 2 {
+                // A second finger: pinch and turn take over the size.
+                cornerReach = nil
+                panHolds = true
+            }
+            if let cornerReach, let piece = surface?.piece {
+                update(recognizer) {
+                    $0.zoom = self.zoomBase * hypot(location.x - piece.center.x, location.y - piece.center.y) / cornerReach
+                }
+                return
+            }
             if recognizer.state == .began || recognizer.numberOfTouches != panTouches {
                 panBase = change.moved
                 recognizer.setTranslation(.zero, in: recognizer.view)
@@ -120,6 +155,7 @@ struct PieceGestureSurface: UIViewRepresentable {
                 zoomBase = 1
                 turnBase = .zero
                 panHolds = false
+                cornerReach = nil
                 surface?.ended(done)
             default:
                 break

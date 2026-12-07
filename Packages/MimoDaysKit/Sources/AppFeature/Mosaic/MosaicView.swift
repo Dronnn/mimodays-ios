@@ -4,68 +4,56 @@ import DesignSystem
 import SwiftData
 import SwiftUI
 
-/// U13-U15: the home's other side. Every moment as a piece of a mosaic, month by month, newest first; favorites and
-/// videos take the larger pieces. A piece opens its Memory Card. Under ten moments a note says it grows (U14).
-struct MosaicView: View {
-    /// Its own tiles source, newest first whatever Memories is set to.
+/// N28: Memories' timeline as the Mosaic (U13-U16), month by month in Memories' order; favorites and videos take the
+/// larger pieces, and over each block its days ("2, 4 February"). A piece opens its Memory Card, or is ticked while
+/// selecting (M13). A list of month chapters for Memories' lazy stack, each one the scroll anchor of its month.
+struct MosaicMonths: View {
+    /// Its own tiles source: the main picture and the selfie apart (U13).
     let model: MemoriesModel
-    /// The home's side facing the person: only then do the pieces move.
-    var isFacing = true
-    @State private var width: CGFloat = 0
-    @State private var isShown = false
+    let width: CGFloat
+    @Binding var selection: Set<UUID>?
+    /// U16: pieces drift and videos loop where Memories' Motion is on and nothing covers the tab.
+    var isLive = false
     @Environment(\.mosaicZoom) private var zoom
-    @Environment(\.tileMotion) private var motion
+    /// The language's own direction, for the labels inside the left-to-right mosaic.
+    @Environment(\.layoutDirection) private var direction
+    /// Above each block, room for one line of its days at any text size.
+    @ScaledMetric(relativeTo: .caption) private var labelHeight: CGFloat = 24
 
-    /// U16: pieces drift and videos loop on the side shown, not behind a Memory Card; the Mosaic's Motion setting,
-    /// Reduce Motion and Low Power Mode keep them still (H.9).
-    private var isLive: Bool { isFacing && isShown && motion?.isOn == true }
-
-    /// A month: yyyymm and its moments, newest first.
+    /// A month: yyyymm and its moments, in Memories' order.
     struct Month: Identifiable, Equatable {
         let id: Int
         let items: [MemoryItem]
     }
 
-    /// U14's note shows for the first nine moments (Andrew, 2026-11-15).
-    static let growingUntil = 10
-
     var body: some View {
-        ScrollView {
-            // Lazy, so only the months near the screen are built and load their thumbnails (E.5).
-            LazyVStack(alignment: .leading, spacing: 0) {
-                HomeHeader()
-                title
-                    .padding(.top, 13)
-                    .padding(.horizontal, 24)
-                ForEach(Array(months.enumerated()), id: \.element.id) { index, month in
-                    chapter(month, doodle: Self.doodles[index % Self.doodles.count])
-                        .padding(.top, 19)
-                }
-                if model.isLoaded, model.allIDs.count < Self.growingUntil {
-                    growingNote
-                        .padding(.top, 56)
-                        .padding(.horizontal, 20)
-                }
+        ForEach(Array(months.enumerated()), id: \.element.id) { index, month in
+            // The month's name, then each block of days as a row of the lazy list: pieces are made as they come near
+            // the screen, not a whole month at once; each piece redraws on its own; a month's layout is worked out
+            // once (B4).
+            MosaicChapterHeader(name: Self.monthName(month.id, now: model.now), doodle: Self.doodles[index % Self.doodles.count])
+                .padding(.top, index == 0 ? 22 : 19)
+                .padding(.bottom, 2)
+                .id(month.id)
+            let items = Dictionary(uniqueKeysWithValues: month.items.map { ($0.id, $0) })
+            let rows = Self.blockRows(month, width: width, labelHeight: labelHeight)
+            ForEach(rows, id: \.index) { row in
+                MosaicBlockRow(
+                    model: model, row: row, items: items, width: width, selection: $selection, isLive: isLive, zoom: zoom, direction: direction
+                )
+                // yyyymm and the block: the month at the top reads back as yyyymm.
+                .modifier(RowPlace(id: month.id * 100 + row.index, blocks: rows.count))
+                .id(month.id * 100 + row.index)
             }
-            // On iPhone the wordmark sits up level with the status bar's bottom, as on Today.
-            .statusBarLift(13)
-            .padding(.bottom, 72)
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
-        .scrollBounceBehavior(.basedOnSize)
-        .background(ColorToken.canvas.color.ignoresSafeArea())
-        .task { model.refresh() }
-        .onAppear { isShown = true }
-        .onDisappear { isShown = false }
-        .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { _ in model.refresh() }
-        .accessibilityIdentifier("mosaic")
     }
 
-    /// Month rows with their moments, newest first.
-    var months: [Month] {
+    /// Month rows with their moments.
+    var months: [Month] { Self.months(model.rows) }
+
+    static func months(_ rows: [MemoryRow]) -> [Month] {
         var months: [Month] = []
-        for row in model.rows {
+        for row in rows {
             switch row {
             case let .month(key, _): months.append(Month(id: key, items: []))
             case let .day(_, items):
@@ -76,31 +64,6 @@ struct MosaicView: View {
         return months
     }
 
-    // MARK: Pieces
-
-    /// "Your mosaic", and how many moments since when.
-    private var title: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("Your mosaic", bundle: .module)
-                .textStyle(.mosaicTitle)
-                .foregroundStyle(ColorToken.textPrimary.color)
-                .accessibilityAddTraits(.isHeader)
-            if model.isLoaded {
-                count
-                    .textStyle(.noteMeta)
-                    .foregroundStyle(ColorToken.textSecondary.color)
-            }
-        }
-    }
-
-    private var count: Text {
-        let count = model.allIDs.count
-        guard count >= Self.growingUntil, let first = months.last else {
-            return Text("\(count) moments so far", bundle: .module)
-        }
-        return Text("\(count) moments since \(Self.monthName(first.id, now: model.now))", bundle: .module)
-    }
-
     /// "November", or "November 2025" from another year.
     static func monthName(_ key: Int, now: Date) -> String {
         let year = key / 100
@@ -109,6 +72,82 @@ struct MosaicView: View {
         guard let date = components.date else { return "" }
         let thisYear = Calendar.current.component(.year, from: now) == year
         return date.formatted(thisYear ? .dateTime.month(.wide) : .dateTime.month(.wide).year().locale(AppLanguage.shared.locale))
+    }
+
+    /// N28: a block's days in one month, earliest first: "4 February", "2, 4 February", "February 2, 4", "2., 4. Februar",
+    /// "2月2、4日". The month's own date format, with every day's number where the day goes.
+    static func days(_ keys: [Int], locale: Locale = AppLanguage.shared.locale) -> String {
+        let keys = Array(Set(keys)).sorted()
+        guard let last = keys.last else { return "" }
+        let format = Date.FormatStyle(locale: locale, timeZone: .gmt).day().month(.wide).attributedStyle
+        func written(_ key: Int) -> (text: AttributedString, day: Range<AttributedString.Index>?) {
+            let text = MemoriesView.dayDate(key).formatted(format)
+            return (text, text.runs[\.dateField].first { $0.0 == .day }?.1)
+        }
+        var (text, day) = written(last)
+        guard keys.count > 1, let day else { return String(text.characters) }
+        // German writes "4." for the day: each earlier day gets its dot too.
+        let suffix = text[day.upperBound...].characters.first == "." ? "." : ""
+        let separator = switch locale.language.languageCode?.identifier {
+        case "ja", "zh": "、"
+        case "ar": "، "
+        default: ", "
+        }
+        let earlier = keys.dropLast().compactMap { key in
+            let (other, range) = written(key)
+            return range.map { String(other[$0].characters) + suffix }
+        }
+        text.replaceSubrange(day, with: AttributedString((earlier + [String(text[day].characters)]).joined(separator: separator)))
+        return String(text.characters)
+    }
+
+    /// A block of days as one row of the list: its label and pieces moved up so the row starts at its label.
+    struct BlockRow {
+        let index: Int
+        let label: CGRect?
+        let tiles: [MosaicLayout.Tile]
+        let height: CGFloat
+    }
+
+    private struct LayoutKey: Hashable {
+        let moments: [MosaicLayout.Moment]
+        let width: CGFloat
+        let labelHeight: CGFloat
+    }
+
+    /// Months' rows already worked out: a month is laid out again only when its moments or the width change.
+    @MainActor private static var rowCache: [LayoutKey: [BlockRow]] = [:]
+
+    @MainActor
+    static func blockRows(_ month: Month, width: CGFloat, labelHeight: CGFloat) -> [BlockRow] {
+        let key = LayoutKey(
+            moments: month.items.map { MosaicLayout.Moment(id: $0.id, prefersLarge: $0.isFavorite || $0.mediaType == .video, day: $0.localDay) },
+            width: width, labelHeight: labelHeight
+        )
+        if let rows = rowCache[key] { return rows }
+        let rows = blockRows(MosaicLayout.chapter(key.moments, width: width, labelHeight: labelHeight), lanes: MosaicLayout.lanes(width: width))
+        if rowCache.count > 600 { rowCache.removeAll() }
+        rowCache[key] = rows
+        return rows
+    }
+
+    /// Each labelled block of days from its label down to the next label, with the unlabelled blocks under it; the
+    /// last one to the month's end. Lanes side by side (iPad) interleave, so there the month stays one row.
+    static func blockRows(_ layout: MosaicLayout.Chapter, lanes: Int) -> [BlockRow] {
+        let labels = layout.blocks.map(\.label).filter { $0.height > 0 }.sorted { $0.minY < $1.minY }
+        guard lanes == 1, !labels.isEmpty else {
+            return [BlockRow(index: 0, label: labels.first, tiles: layout.tiles, height: layout.height)]
+        }
+        var rows: [BlockRow] = []
+        for (index, label) in labels.enumerated() {
+            let top = index == 0 ? 0 : label.minY
+            let bottom = index + 1 < labels.count ? labels[index + 1].minY : layout.height
+            let tiles = layout.tiles.filter { $0.frame.minY >= top && ($0.frame.minY < bottom || index + 1 == labels.count) }.map {
+                MosaicLayout.Tile(id: $0.id, frame: $0.frame.offsetBy(dx: 0, dy: -top), tilt: $0.tilt)
+            }
+            rows.append(BlockRow(index: index, label: label.offsetBy(dx: 0, dy: -top), tiles: tiles, height: bottom - top))
+        }
+        return rows
     }
 
     /// U13: a hand-drawn mark by each month, in turn: the apricot star near the trailing edge, then the ticks just
@@ -124,82 +163,110 @@ struct MosaicView: View {
         let alignment: Alignment
         let offset: CGSize
     }
+}
 
-    private func chapter(_ month: Month, doodle: Doodle) -> some View {
-        let layout = MosaicLayout.chapter(
-            month.items.map { MosaicLayout.Moment(id: $0.id, prefersLarge: $0.isFavorite || $0.mediaType == .video) },
-            width: width
-        )
-        let items = Dictionary(uniqueKeysWithValues: month.items.map { ($0.id, $0) })
-        return VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(Self.monthName(month.id, now: model.now))
-                    .textStyle(.mosaicChapter)
-                    .foregroundStyle(ColorToken.textPrimary.color)
-                    .accessibilityAddTraits(.isHeader)
-                Icon.markBrush.image
-                    .resizable()
-                    .frame(width: 196.3, height: 12.9)
-                    .foregroundStyle(ColorToken.actionCoral.color)
-                    .padding(.leading, -2)
-                    .accessibilityHidden(true)
-            }
-            .padding(.horizontal, 26)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .overlay(alignment: doodle.alignment) {
-                doodle.icon.image
-                    .resizable()
-                    .frame(width: doodle.size.width, height: doodle.size.height)
-                    .foregroundStyle(ColorToken.accentApricot.color)
-                    .offset(doodle.offset)
-                    .accessibilityHidden(true)
-            }
-            ZStack(alignment: .topLeading) {
-                ForEach(layout.tiles, id: \.id) { tile in
-                    if let item = items[tile.id] {
-                        piece(item, tile)
-                    }
-                }
-            }
-            .frame(width: width, height: layout.height, alignment: .topLeading)
-            // The layout counts from the left edge; a mosaic reads the same either way.
-            .environment(\.layoutDirection, .leftToRight)
-            .padding(.top, 2)
+/// N28: a month's name with its brush underline and doodle.
+private struct MosaicChapterHeader: View {
+    let name: String
+    let doodle: MosaicMonths.Doodle
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(name)
+                .textStyle(.mosaicChapter)
+                .foregroundStyle(ColorToken.textPrimary.color)
+                .accessibilityAddTraits(.isHeader)
+            Icon.markBrush.image
+                .resizable()
+                .frame(width: 196.3, height: 12.9)
+                .foregroundStyle(ColorToken.actionCoral.color)
+                .padding(.leading, -2)
+                .accessibilityHidden(true)
+        }
+        .padding(.horizontal, 26)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(alignment: doodle.alignment) {
+            doodle.icon.image
+                .resizable()
+                .frame(width: doodle.size.width, height: doodle.size.height)
+                .foregroundStyle(ColorToken.accentApricot.color)
+                .offset(doodle.offset)
+                .accessibilityHidden(true)
         }
     }
+}
 
-    private func piece(_ item: MemoryItem, _ tile: MosaicLayout.Tile) -> some View {
-        MomentTileLink(MemoriesRoute.moment(MomentPager(ids: model.allIDs, start: item.id, origin: .mosaic))) {
-            MosaicPiece(
-                item: item, detail: model.details[item.id], image: model.images[item.id], selfie: model.selfies[item.id],
-                isLive: isLive
-            )
-                .frame(width: tile.frame.width, height: tile.frame.height)
-                .modifier(ZoomSource(id: item.id, namespace: zoom))
+/// N28: one block of a month's days, its label over its pieces, in the block's own space.
+private struct MosaicBlockRow: View {
+    let model: MemoriesModel
+    let row: MosaicMonths.BlockRow
+    let items: [UUID: MemoryItem]
+    let width: CGFloat
+    @Binding var selection: Set<UUID>?
+    let isLive: Bool
+    let zoom: Namespace.ID?
+    let direction: LayoutDirection
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            // The layout counts from the left edge; a mosaic reads the same either way, its labels in their language.
+            if let label = row.label {
+                Text(MosaicMonths.days(row.tiles.compactMap { items[$0.id]?.localDay }))
+                    .textStyle(.labelCaps)
+                    .foregroundStyle(ColorToken.textSecondary.color)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .padding(.horizontal, 6)
+                    .frame(width: label.width, height: label.height, alignment: .bottomLeading)
+                    .environment(\.layoutDirection, direction)
+                    .offset(x: label.minX, y: label.minY)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            ForEach(row.tiles, id: \.id) { tile in
+                if let item = items[tile.id] {
+                    MosaicTile(model: model, item: item, tile: tile, selection: $selection, isLive: isLive, zoom: zoom)
+                }
+            }
         }
-        .buttonStyle(.plain)
+        .frame(width: width, height: row.height, alignment: .topLeading)
+        .environment(\.layoutDirection, .leftToRight)
+    }
+}
+
+/// One piece of the Mosaic: it reads its own details and pictures, so only it redraws when they come.
+private struct MosaicTile: View {
+    let model: MemoriesModel
+    let item: MemoryItem
+    let tile: MosaicLayout.Tile
+    @Binding var selection: Set<UUID>?
+    let isLive: Bool
+    let zoom: Namespace.ID?
+
+    var body: some View {
+        Group {
+            if selection != nil {
+                SelectableTile(selection: $selection, id: item.id, shape: AnyShape(MemoryCardOutline())) {
+                    face(isLive: false)
+                }
+            } else {
+                MomentTileLink(MemoriesRoute.moment(MomentPager(ids: model.allIDs, start: item.id, origin: model.showsVault ? .vault : .mosaic))) {
+                    face(isLive: isLive)
+                        .modifier(ZoomSource(id: item.id, namespace: zoom))
+                }
+                .buttonStyle(.plain)
+            }
+        }
         .rotationEffect(.degrees(tile.tilt))
         .offset(x: tile.frame.minX, y: tile.frame.minY)
         .task { await model.load(item.id) }
         .accessibilityIdentifier("mosaic.piece")
     }
 
-    /// U14: "Your mosaic grows with every moment".
-    private var growingNote: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Your mosaic grows with every moment", bundle: .module)
-                .textStyle(.mosaicNoteTitle)
-                .foregroundStyle(ColorToken.textPrimary.color)
-            Text("Each one finds its place here, month by month. Tap any piece to open it.", bundle: .module)
-                .textStyle(.pageIntro)
-                .foregroundStyle(ColorToken.textBody.color)
-        }
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(20)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(HandCutCard(cornerRadius: 24).fill(ColorToken.surfaceCard.color))
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("mosaic.growing")
+    private func face(isLive: Bool) -> some View {
+        MosaicPiece(
+            item: item, detail: model.details[item.id], image: model.images[item.id], selfie: model.selfies[item.id], isLive: isLive
+        )
+        .frame(width: tile.frame.width, height: tile.frame.height)
     }
 }
 
@@ -215,22 +282,38 @@ struct MosaicPiece: View {
     var isLive = false
     @State private var isOnScreen = false
     @State private var drifts = false
+    @Environment(\.locksOpen) private var locksOpen
 
-    private var moves: Bool { isLive && isOnScreen }
+    private var moves: Bool { isLive && isOnScreen && !isCovered }
+    /// N27 PL07: locked, and the pattern not drawn yet.
+    private var isCovered: Bool { item.isLocked && !locksOpen }
 
     var body: some View {
+        if isCovered {
+            LockedCover()
+                .clipShape(MemoryCardOutline())
+                .overlay { MemoryCardOutline().strokeBorder(ColorToken.mosaicFrame.color, lineWidth: 4) }
+                .background { TileBacking() }
+                .contentShape(MemoryCardOutline())
+                .accessibilityAddTraits(.isButton)
+        } else {
+            piece
+        }
+    }
+
+    private var piece: some View {
         Color(hex: 0xC9B8AA)
             .overlay {
                 // II06: a written moment is paper with its first words.
-                if item.mediaType == .text { PaperTileFace(excerpt: detail?.excerpt, mood: item.paperMood, glyphSize: 18) } else { picture }
+                if item.mediaType == .text {
+                    PaperTileFace(excerpt: detail?.excerpt, face: item.paperFace, glyphSize: 18)
+                } else {
+                    picture
+                }
             }
             .clipShape(MemoryCardOutline())
             .overlay { MemoryCardOutline().strokeBorder(ColorToken.mosaicFrame.color, lineWidth: 4) }
-            .background {
-                MemoryCardOutline()
-                    .fill(ColorToken.mosaicFrame.color)
-                    .shadow(color: ColorToken.textPrimary.color.opacity(0.14), radius: 4, y: 3)
-            }
+            .background { TileBacking() }
             .overlay(alignment: .topTrailing) {
                 if let selfie {
                     GeometryReader { proxy in
@@ -249,23 +332,32 @@ struct MosaicPiece: View {
                 if let duration = detail?.duration {
                     VideoBadge(duration: duration)
                         .padding(10)
+                } else if detail?.isLivePhoto == true {
+                    // N28: what the timeline's tiles showed, on the pieces that took their place.
+                    LiveBadge().scaleEffect(0.85, anchor: .bottomLeading).padding(8)
                 }
             }
             .overlay(alignment: .bottomTrailing) {
-                if item.isFavorite {
-                    HeartShape()
-                        .fill(ColorToken.actionCoral.color)
-                        .frame(width: 16, height: 14)
-                        .padding(12)
+                HStack(spacing: 6) {
+                    // A voice note alone already shows its own; any other moment with one gets the badge.
+                    if detail?.hasVoiceNote == true, item.paperFace != .voice { VoiceBadge() }
+                    if item.isFavorite {
+                        HeartShape()
+                            .fill(ColorToken.actionCoral.color)
+                            .frame(width: 16, height: 14)
+                    }
                 }
+                .padding(item.isFavorite ? 12 : 8)
             }
             .contentShape(MemoryCardOutline())
+            // B2 (Andrew, 2026-12-05): held, the piece itself lifts - its own size, outline and window, its video
+            // playing in it - not a larger picture on a white plate. Held here, not on the drifting picture, so it
+            // grows from the piece as it is.
+            .tileMotion(item.id, isVideo: false, still: nil, plays: false)
             .onScrollVisibilityChange(threshold: 0.3) { visible in
                 isOnScreen = visible
             }
-            .onChange(of: moves && item.mediaType == .photo, initial: true) { _, on in
-                withAnimation(on ? .easeInOut(duration: 12).repeatForever(autoreverses: true) : .easeOut(duration: 0.6)) { drifts = on }
-            }
+            .onChange(of: moves && item.mediaType == .photo, initial: true) { _, on in drifts = on }
             .accessibilityElement()
             .accessibilityLabel(label)
             .accessibilityAddTraits(.isButton)
@@ -276,11 +368,17 @@ struct MosaicPiece: View {
         ZStack {
             // Takes touches, which the filled picture doesn't: holding a video plays it.
             Color.clear.contentShape(Rectangle())
-            if let image { Image(uiImage: image).filling() }
+            if let image {
+                if isLive, item.mediaType == .photo {
+                    DriftingPicture(image: image, drifts: drifts, anchor: driftAnchor)
+                } else {
+                    Image(uiImage: image).filling()
+                }
+            }
         }
         // H.9: the main stream plays; the selfie is drawn over the piece, a still.
-        .tileMotion(item.id, isVideo: item.mediaType == .video, still: nil)
-        .scaleEffect(drifts ? 1.14 : isLive ? 1.06 : 1, anchor: driftAnchor)
+        .tileMotion(item.id, isVideo: item.mediaType == .video, still: nil, holds: false)
+        .scaleEffect(isLive ? 1.06 : 1, anchor: driftAnchor)
         .modifier(MosaicParallax(isOn: isLive))
     }
 
@@ -291,10 +389,15 @@ struct MosaicPiece: View {
 
     private var label: Text {
         let time = Text(item.captured.instant, format: .dateTime.month(.wide).day().hour().minute())
-        let kind = MemoryTile.kind(item.mediaType, mood: item.paperMood)
-        return item.isFavorite
+        let kind = detail?.isLivePhoto == true ? Text("Live Photo", bundle: .module) : MemoryTile.kind(item.mediaType, face: item.paperFace)
+        var text = item.isFavorite
             ? Text("\(kind) from \(time), favorite", bundle: .module)
             : Text("\(kind) from \(time)", bundle: .module)
+        // N28: as much as the timeline's tiles read.
+        if let excerpt = detail?.excerpt { text = text + Text(verbatim: ", ") + Text(excerpt) }
+        if item.origin == .randomPrompt { text = text + Text(verbatim: ", ") + Text("surprise", bundle: .module) }
+        if detail?.hasVoiceNote == true { text = text + Text(verbatim: ", ") + Text("Description has voice note", bundle: .module) }
+        return text
     }
 }
 
@@ -309,5 +412,138 @@ private struct ZoomSource: ViewModifier {
         } else {
             content
         }
+    }
+}
+
+
+/// U16's drift (Ken Burns), run by Core Animation: twelve seconds in towards the photo's corner and back, without the
+/// main thread. As a SwiftUI animation every drifting photo was worked out again on every frame (B4).
+private struct DriftingPicture: UIViewRepresentable {
+    let image: UIImage
+    let drifts: Bool
+    let anchor: UnitPoint
+
+    final class Picture: UIView {
+        let imageView = UIImageView()
+        var anchor = CGPoint(x: 0.5, y: 0.5) {
+            didSet { setNeedsLayout() }
+        }
+
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            isUserInteractionEnabled = false
+            imageView.contentMode = .scaleAspectFill
+            imageView.clipsToBounds = true
+            addSubview(imageView)
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) { nil }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            imageView.layer.anchorPoint = anchor
+            imageView.bounds = CGRect(origin: .zero, size: bounds.size)
+            imageView.center = CGPoint(x: bounds.width * anchor.x, y: bounds.height * anchor.y)
+        }
+
+        func drift(_ on: Bool) {
+            let key = "drift"
+            if on, imageView.layer.animation(forKey: key) == nil {
+                // From the still's own 1.06 to 1.14, as the drift always went.
+                let animation = CABasicAnimation(keyPath: "transform.scale")
+                animation.fromValue = 1
+                animation.toValue = 1.14 / 1.06
+                animation.duration = 12
+                animation.autoreverses = true
+                animation.repeatCount = .infinity
+                animation.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+                animation.isRemovedOnCompletion = false
+                imageView.layer.add(animation, forKey: key)
+            } else if !on {
+                imageView.layer.removeAnimation(forKey: key)
+            }
+        }
+    }
+
+    func makeUIView(context: Context) -> Picture {
+        Picture()
+    }
+
+    func updateUIView(_ picture: Picture, context: Context) {
+        if picture.imageView.image !== image { picture.imageView.image = image }
+        let point = CGPoint(x: anchor.x, y: anchor.y)
+        if picture.anchor != point { picture.anchor = point }
+        picture.drift(drifts)
+    }
+}
+
+/// Reports a block row's place in the visible area to Memories' date tab, while the row is laid out.
+private struct RowPlace: ViewModifier {
+    let id: Int
+    let blocks: Int
+    @Environment(\.monthProgress) private var progress
+
+    func body(content: Content) -> some View {
+        if let progress {
+            content
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .scrollView) } action: { progress.row(id, blocks: blocks, at: $0) }
+                .onDisappear { progress.row(id, blocks: blocks, at: nil) }
+        } else {
+            content
+        }
+    }
+}
+
+/// A piece's frame colour and soft shadow as one picture, drawn once per size: a live shadow on every turned piece
+/// costs the scroll an offscreen pass each frame (B4).
+struct TileBacking: View {
+    @Environment(\.self) private var environment
+    @Environment(\.displayScale) private var displayScale
+
+    /// Room for the shadow around the piece: its blur and its drop.
+    private static let margin: CGFloat = 12
+
+    var body: some View {
+        GeometryReader { proxy in
+            if let image = image(proxy.size) {
+                Image(uiImage: image)
+                    .frame(width: proxy.size.width + Self.margin * 2, height: proxy.size.height + Self.margin * 2)
+                    .offset(x: -Self.margin, y: -Self.margin)
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private struct Key: Hashable {
+        let width: Int, height: Int
+        let fill: Color.Resolved, shadow: Color.Resolved
+        let scale: CGFloat
+    }
+
+    @MainActor private static var images: [Key: UIImage] = [:]
+
+    private func image(_ size: CGSize) -> UIImage? {
+        guard size.width > 0, size.height > 0 else { return nil }
+        let fill = ColorToken.mosaicFrame.color.resolve(in: environment)
+        let shadow = ColorToken.textPrimary.color.opacity(0.14).resolve(in: environment)
+        let key = Key(width: Int((size.width * 2).rounded()), height: Int((size.height * 2).rounded()), fill: fill, shadow: shadow, scale: displayScale)
+        if let image = Self.images[key] { return image }
+        let margin = Self.margin
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = displayScale
+        format.opaque = false
+        let image = UIGraphicsImageRenderer(size: CGSize(width: size.width + margin * 2, height: size.height + margin * 2), format: format).image { context in
+            let cg = context.cgContext
+            // As SwiftUI's radius 4: a blur of twice that.
+            cg.setShadow(offset: CGSize(width: 0, height: 3), blur: 8, color: shadow.cgColor)
+            cg.setFillColor(fill.cgColor)
+            cg.addPath(MemoryCardOutline().path(in: CGRect(x: margin, y: margin, width: size.width, height: size.height)).cgPath)
+            cg.fillPath()
+        }
+        if Self.images.count > 200 { Self.images.removeAll() }
+        Self.images[key] = image
+        return image
     }
 }

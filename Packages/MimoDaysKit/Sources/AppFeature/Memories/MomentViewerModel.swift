@@ -32,6 +32,8 @@ struct MomentPager: Hashable {
         case day
         case today
         case mosaic
+        /// N27 PL11.
+        case vault
         case onThisDay
         case favorites
         case search
@@ -71,6 +73,8 @@ struct ViewerMoment: Equatable, Identifiable {
         var pixelSize: CGSize
         /// Nil without a selfie.
         var layout: PiPLayout?
+        /// TX04: drawn into the composed picture.
+        var pieces: [MoviePlan.Overlay] = []
 
         var aspectRatio: CGFloat { pixelSize.height > 0 ? pixelSize.width / pixelSize.height : 3.0 / 4.0 }
     }
@@ -97,6 +101,11 @@ struct ViewerMoment: Equatable, Identifiable {
     /// P8.3: hidden from memories on its own, and hidden because its whole day is.
     var isHidden: Bool
     var isHiddenWithDay = false
+    /// N27: in the vault.
+    var isInVault = false
+    /// N27: locked on its own, and locked because its whole day is (or, N31, a collection it's in).
+    var isLocked = false
+    var isLockedWithDay = false
     var mainPath: String?
     var selfiePath: String?
     /// The decoded pictures the card shows.
@@ -106,12 +115,14 @@ struct ViewerMoment: Equatable, Identifiable {
     var voice: Voice?
     var video: VideoSource?
     var photo: PhotoSource?
+    /// N25 (FX02): drawn over the pictures; nil: as taken.
+    var look: VideoLook?
     /// The collections it's in, by name (M05 chips).
     var collections: [CollectionLink]
 
-    /// P3c: a mood alone (written, no words): the card shows its face.
-    var paperMood: Mood? {
-        mediaType == .text && (note ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? mood : nil
+    /// P3c: a mood alone (written, no words): the card shows its face. P2.3: a voice note alone: its player.
+    var paperFace: PaperFace? {
+        PaperFace.of(mediaType: mediaType, note: note, mood: mood, hasVoice: voice != nil)
     }
 
     /// What deleting it names (M15).
@@ -139,9 +150,12 @@ struct ViewerMoment: Equatable, Identifiable {
         note = moment.note.flatMap { $0.isEmpty ? nil : $0 }
         isFavorite = moment.isFavorite
         isHidden = moment.isHiddenFromMemories
+        isLocked = moment.isLocked
+        isInVault = moment.isInVault
         mainPath = summary.mainPath
         selfiePath = summary.selfiePath
         composedPath = moment.media.first { $0.role == .composedPreview }?.relativePath
+        look = moment.edits.look.flatMap { $0.isNone ? nil : $0 }
         motionPath = moment.mediaType == .photo ? moment.livePhotoMotion?.relativePath : nil
         collections = moment.memberships.compactMap { $0.collection.map { CollectionLink(id: $0.id, title: $0.title) } }
             .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
@@ -151,7 +165,8 @@ struct ViewerMoment: Equatable, Identifiable {
             let encoded = CGSize(width: main.pixelWidth, height: main.pixelHeight)
             photo = PhotoSource(
                 pixelSize: main.orientation >= 5 ? CGSize(width: encoded.height, height: encoded.width) : encoded,
-                layout: summary.selfiePath == nil ? nil : moment.pipLayout
+                layout: summary.selfiePath == nil ? nil : moment.pipLayout,
+                pieces: moment.pieces
             )
         }
         if moment.mediaType == .video, let main = moment.media.first(where: { $0.relativePath == summary.mainPath }) {
@@ -164,7 +179,8 @@ struct ViewerMoment: Equatable, Identifiable {
                     duration: main.duration ?? 0, selfieOffset: selfie?.startOffset ?? 0, hasAudio: main.hasAudio,
                     mainPosition: main.role == .frontSource ? .front : .back,
                     window: layout?.windowFrame(in: MomentComposition.formatCrop(pixelSize, moment.captureFormat).size),
-                    halves: layout?.isHalves == true ? moment.captureFormat : nil, format: moment.captureFormat
+                    halves: layout?.isHalves == true ? moment.captureFormat : nil, format: moment.captureFormat,
+                    pieces: moment.pieces, edits: moment.edits.isEmpty ? nil : moment.edits
                 ),
                 pixelSize: pixelSize, layout: layout
             )
@@ -181,6 +197,16 @@ final class MomentViewerModel {
     /// The moment on screen.
     var current: UUID?
     private(set) var moments: [UUID: ViewerMoment] = [:]
+    /// N27 R12: Then & Now counts only what shows; set by the viewer from the session.
+    var locksOpen = false {
+        didSet {
+            guard locksOpen != oldValue else { return }
+            for id in moments.keys {
+                guard let moment = try? library.context.fetch(FetchDescriptor<Moment>(predicate: #Predicate { $0.id == id })).first else { continue }
+                moments[id]?.thenNowRepeats = ThenNow.comparison(for: moment, in: library.context, locksOpen: locksOpen)?.repeats.count ?? 0
+            }
+        }
+    }
     private(set) var images: [String: UIImage] = [:]
     private(set) var voiceLevels: [UUID: [Float]] = [:]
     /// The moment whose voice note is playing.
@@ -225,13 +251,18 @@ final class MomentViewerModel {
 
     /// The moment, its pictures and its voice note's waveform. Gone moments stay out.
     func load(_ id: UUID) async {
-        guard let moment = fetch(id), moment.deletedAt == nil else {
+        // One moved into the vault meanwhile (its collection, from another viewer) shows only in the vault.
+        guard let moment = fetch(id), moment.deletedAt == nil, !moment.isInVault || origin == .vault else {
             moments[id] = nil
             return
         }
         var viewed = ViewerMoment(moment)
         viewed.isHiddenWithDay = MemoryVisibility(context: library.context).isDayHidden(moment.localDay)
-        viewed.thenNowRepeats = ThenNow.comparison(for: moment, in: library.context)?.repeats.count ?? 0
+        // A locked collection it's in covers it the same way (N31).
+        let locks = MomentLocks(context: library.context)
+        viewed.isLockedWithDay = locks.isDayLocked(moment.localDay) || locks.isLockedWithItsCollection(moment)
+        // Shown only on a card that's open; Then & Now leaves out what's locked while the locks are closed.
+        viewed.thenNowRepeats = ThenNow.comparison(for: moment, in: library.context, locksOpen: locksOpen)?.repeats.count ?? 0
         moments[id] = viewed
         // rev-library: decoded pictures stay for the pages around the one on screen only; a page further away
         // reads them again when it comes back into view.
@@ -240,9 +271,15 @@ final class MomentViewerModel {
         guard near.contains(id) else { return loadVoiceLevels(id, viewed) }
         // The selfie as big as the main picture: swapped, it fills the card (U23).
         for (path, size) in [(viewed.mainPath, Self.photoPixels), (viewed.selfiePath, Self.photoPixels)] {
-            guard let path, images[path] == nil, let url = url(path),
+            // N25: read again when the look changed.
+            guard let path, images[path] == nil || imageLooks[path] != viewed.look, let url = url(path),
                   let image = try? await library.thumbnails.thumbnail(for: url, maxPixelSize: size) else { continue }
-            images[path] = UIImage(cgImage: image)
+            let look = viewed.look
+            let looked = look == nil ? image : await Task.detached(priority: .userInitiated) { LookFilter.image(image, look: look) }.value
+            // A newer look may have been read while this one was drawn: it stays.
+            guard moments[id]?.look == look else { continue }
+            images[path] = UIImage(cgImage: looked)
+            imageLooks[path] = look
         }
         loadVoiceLevels(id, viewed)
     }
@@ -259,6 +296,27 @@ final class MomentViewerModel {
         return Set(ids[max(index - 2, 0)...min(index + 2, ids.count - 1)])
     }
 
+    /// N13 (§X8): what Trim opens with for a video moment; nil for anything else and in the vault.
+    func trimSession(_ id: UUID) -> TrimSession? {
+        guard !trimming.contains(id) else { return nil }
+        return moments[id].flatMap { TrimSession($0, store: library.store) }
+    }
+
+    /// N25: the look each decoded picture was drawn in.
+    private var imageLooks: [String: VideoLook] = [:]
+
+    /// Moments whose trim is still being kept: Trim waits for it, so a second one counts from the new seconds.
+    private(set) var trimming: Set<UUID> = []
+
+    /// The trim from Trim's Done: remembered, or cut into the files.
+    func trim(_ id: UUID, with trim: TrimModel, cut: Bool) async {
+        guard let moment = fetch(id), !trimming.contains(id) else { return }
+        trimming.insert(id)
+        defer { trimming.remove(id) }
+        await MomentTrimmer(library: library).apply(trim, cut: cut, to: moment)
+        await load(id)
+    }
+
     /// Moments deleted elsewhere meanwhile (another viewer opened from this one) leave the pager too.
     func reload() async {
         for id in moments.keys { await load(id) }
@@ -273,6 +331,8 @@ final class MomentViewerModel {
             try library.context.save()
             moments[id]?.isFavorite = moment.isFavorite
         } catch {
+            // Not kept: nothing left for the next save to commit.
+            library.context.rollback()
             logger.error("Saving the favourite failed: \(error.localizedDescription, privacy: .public)")
         }
     }
@@ -291,6 +351,29 @@ final class MomentViewerModel {
             library.context.rollback()
             failedVisibility = (id, hidden)
             logger.error("Hiding the moment failed: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    /// N27 PL06: Move to the vault, or out of it. True when it was saved.
+    func moveToVault(_ intoVault: Bool, _ id: UUID) -> Bool {
+        do {
+            try MomentVault.move([id], intoVault: intoVault, in: library.context)
+            moments[id]?.isInVault = intoVault
+            return true
+        } catch {
+            logger.error("Moving to the vault failed: \(error.localizedDescription, privacy: .public)")
+            return false
+        }
+    }
+
+    /// N27 PL06: Lock this moment, or Unlock this moment.
+    func setLocked(_ locked: Bool, _ id: UUID) {
+        guard let moment = fetch(id) else { return }
+        do {
+            try MomentLocks.setLocked(locked, moment, in: library.context)
+            moments[id]?.isLocked = locked
+        } catch {
+            logger.error("Locking the moment failed: \(error.localizedDescription, privacy: .public)")
         }
     }
 
@@ -313,12 +396,31 @@ final class MomentViewerModel {
     func delete(_ id: UUID) {
         stopVoice()
         do {
-            try deletionStore.moveToRecentlyDeleted([id])
+            // N27: a vault moment is gone for good; Recently deleted would show it outside the vault.
+            if moments[id]?.isInVault == true {
+                try MomentVault.deleteForever([id], in: library.context, store: library.store)
+            } else {
+                try deletionStore.moveToRecentlyDeleted([id])
+            }
         } catch {
             logger.error("Deleting the moment failed: \(error.localizedDescription, privacy: .public)")
             return
         }
         removeFromPager(id)
+    }
+
+    /// N2: the other camera goes to Recently deleted; the card shows the one kept.
+    func keepOneCamera(deleting camera: CameraSplit.Camera, of id: UUID) async {
+        guard let moment = fetch(id) else { return }
+        stopVoice()
+        // A window just moved is composed first: its pictures must not land over the one camera's.
+        await thumbnailRefresh?.value
+        do {
+            try await CameraSplit(library: library).delete(camera, of: moment)
+        } catch {
+            logger.error("Keeping one camera failed: \(error.localizedDescription, privacy: .public)")
+        }
+        await load(id)
     }
 
     /// To the next (+1) or previous (-1) moment it was opened among, when there is one.
@@ -402,18 +504,25 @@ final class MomentViewerModel {
     /// one's timeline (its start offset applied, silent) for the live window over it.
     func playerItems(_ id: UUID) async -> (main: AVPlayerItem, selfie: AVPlayerItem?)? {
         guard let source = moments[id]?.video, let mainURL = url(source.mainPath) else { return nil }
+        let edits = source.timing.edits
         let mainAsset = AVURLAsset(url: mainURL)
         var selfie: AVPlayerItem?
         if source.layout != nil, let selfieURL = url(source.selfiePath) {
             do {
                 let duration = try await mainAsset.load(.duration)
-                let stream = try await VideoComposer.selfieStream(selfieURL, offset: source.timing.selfieOffset, mainDuration: duration)
-                selfie = AVPlayerItem(asset: stream)
+                let stream = try await VideoComposer.selfieStream(selfieURL, offset: source.timing.selfieOffset, mainDuration: duration, edits: edits)
+                let item = AVPlayerItem(asset: stream)
+                item.videoComposition = await VideoComposer.lookComposition(for: stream, edits: edits, duration: duration.seconds)
+                selfie = item
             } catch {
                 logger.error("Reading the selfie stream failed: \(error.localizedDescription, privacy: .public)")
             }
         }
-        return (AVPlayerItem(asset: mainAsset), selfie)
+        // N13/N23/N25: the kept seconds, the slow part stretched, the look.
+        let played = (try? await VideoComposer.mainStream(mainURL, edits: edits)) ?? mainAsset
+        let main = AVPlayerItem(asset: played)
+        main.videoComposition = await VideoComposer.lookComposition(for: played, edits: edits, duration: source.timing.duration)
+        return (main, selfie)
     }
 
     /// The player's window moved or changed size: kept on the moment, and used from now on for sharing.
@@ -458,71 +567,11 @@ final class MomentViewerModel {
     /// in order.
     private(set) var thumbnailRefresh: Task<Void, Never>?
 
-    /// Grids and sharing show the window where the viewer put it: a video's thumbnail is composed again; a
-    /// photo's shared picture too, and its thumbnail from that. New files replace the old ones.
+    /// Grids and sharing show the window where the viewer put it (`MomentPictures`).
     private func recompose(_ viewed: ViewerMoment) async {
-        do {
-            if let video = viewed.video {
-                guard let main = url(video.mainPath),
-                      let image = await MomentSaver.videoThumbnail(
-                          mainURL: main, selfieURL: url(video.selfiePath), selfieOffset: video.timing.selfieOffset,
-                          window: video.timing.window, halves: video.timing.halves
-                      ) else { return }
-                try replace(.thumbnail, of: viewed.id, with: image)
-            } else if let photo = viewed.photo, let layout = photo.layout,
-                      let main = url(viewed.mainPath), let selfie = url(viewed.selfiePath) {
-                let composed = layout.isHalves
-                    ? try await PhotoComposer.compose(mainURL: main, selfieURL: selfie, halves: viewed.format)
-                    : try await PhotoComposer.compose(
-                        mainURL: main, selfieURL: selfie,
-                        window: layout.windowFrame(in: MomentComposition.formatCrop(photo.pixelSize, viewed.format).size), format: viewed.format
-                    )
-                defer { try? FileManager.default.removeItem(at: composed) }
-                moments[viewed.id]?.composedPath = try replace(.composedPreview, of: viewed.id, with: composed)
-                guard let image = await ReviewModel.still(composed, maxPixelSize: MomentSaver.thumbnailSize, at: 0)?.cgImage else { return }
-                try replace(.thumbnail, of: viewed.id, with: image)
-            }
-        } catch {
-            logger.error("Recomposing after the window moved failed: \(error.localizedDescription, privacy: .public)")
+        if let composed = await MomentPictures(library: library).refresh(viewed) {
+            moments[viewed.id]?.composedPath = composed
         }
-    }
-
-    private func replace(_ role: MediaRole, of id: UUID, with image: CGImage) throws {
-        let temporary = try CaptureFiles.temporaryURL("jpg")
-        defer { try? FileManager.default.removeItem(at: temporary) }
-        try ThumbnailPipeline.jpegData(image).write(to: temporary)
-        try replace(role, of: id, with: temporary)
-    }
-
-    /// Stores a copy of `file` as the moment's media of that role, then removes the old file. The new path.
-    @discardableResult
-    private func replace(_ role: MediaRole, of id: UUID, with file: URL) throws -> String? {
-        guard let moment = fetch(id) else { return nil }
-        let existing = moment.media.first { $0.role == role }
-        let info = existing == nil ? try MomentSaver.imageInfo(file) : nil
-        let stored = try library.store.store(copyOf: file, in: .derived)
-        var old: String?
-        if let media = existing {
-            old = media.relativePath
-            media.relativePath = stored.relativePath
-            media.checksum = stored.checksum
-            media.byteCount = stored.byteCount
-        } else if let info {
-            // A save whose composite failed has none yet: it's made now (rev-capture 14).
-            moment.media.append(MomentMedia(
-                role: role, relativePath: stored.relativePath, uniformType: UTType(filenameExtension: file.pathExtension)?.identifier ?? "public.jpeg",
-                pixelWidth: info.width, pixelHeight: info.height, checksum: stored.checksum, byteCount: stored.byteCount, orientation: info.orientation
-            ))
-        }
-        do {
-            try library.context.save()
-        } catch {
-            library.context.rollback()
-            try? library.store.remove(stored.relativePath)
-            throw error
-        }
-        if let old { try? library.store.remove(old) }
-        return stored.relativePath
     }
 
     /// Main and selfie streams as one, the window where the player has it: what sharing exports.
@@ -540,5 +589,33 @@ final class MomentViewerModel {
         var descriptor = FetchDescriptor<Moment>(predicate: #Predicate { $0.id == id })
         descriptor.fetchLimit = 1
         return try? library.context.fetch(descriptor).first
+    }
+}
+
+/// N13: a Trim sheet's moment and what it opens with.
+struct TrimSession: Identifiable {
+    let id: UUID
+    let model: TrimModel
+    let video: MomentTrimView.Video
+
+    init(id: UUID, model: TrimModel, video: MomentTrimView.Video) {
+        self.id = id
+        self.model = model
+        self.video = video
+    }
+
+    /// A saved video moment as filmed; nil for a photo and in the vault.
+    @MainActor
+    init?(_ viewed: ViewerMoment, store: MediaStore) {
+        guard !viewed.isInVault, let video = viewed.video, let mainURL = try? store.url(for: video.mainPath) else { return nil }
+        var asFilmed = video.timing
+        asFilmed.edits = nil
+        asFilmed.pieces = nil
+        let selfieURL = video.layout == nil ? nil : video.selfiePath.flatMap { try? store.url(for: $0) }
+        self.init(
+            id: viewed.id,
+            model: TrimModel(duration: video.timing.duration, hasSelfie: selfieURL != nil, edits: video.timing.edits),
+            video: MomentTrimView.Video(mainURL: mainURL, selfieURL: selfieURL, timing: asFilmed, pixelSize: video.pixelSize)
+        )
     }
 }

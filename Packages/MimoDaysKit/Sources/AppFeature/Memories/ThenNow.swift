@@ -25,16 +25,19 @@ enum ThenNow {
     }
 
     /// From a repeat: its first with every repeat of it, this one shown. From a first: the newest repeat. Nil when
-    /// the moment has neither.
-    static func comparison(for moment: Moment, in context: ModelContext) -> Comparison? {
+    /// the moment has neither. N27 R12: while the locks are closed, locked moments (on their own, by their day or
+    /// collection) are left out.
+    static func comparison(for moment: Moment, in context: ModelContext, locksOpen: Bool = false) -> Comparison? {
         let thenID = moment.repeatOfMomentID ?? moment.id
-        let repeats = (try? context.fetch(FetchDescriptor<Moment>(
-            predicate: #Predicate { $0.repeatOfMomentID == thenID && $0.deletedAt == nil },
+        let locks = locksOpen ? nil : MomentLocks(context: context)
+        let shown = { (moment: Moment) in locks.map { !$0.isLocked(moment) } ?? true }
+        let repeats = ((try? context.fetch(FetchDescriptor<Moment>(
+            predicate: #Predicate { $0.repeatOfMomentID == thenID && $0.deletedAt == nil && !$0.isInVault },
             sortBy: [SortDescriptor(\.capturedAt, order: .reverse)]
-        ))) ?? []
+        ))) ?? []).filter(shown)
         guard let newest = repeats.first else { return nil }
-        let selected = moment.repeatOfMomentID == nil ? newest.id : moment.id
-        return Comparison(then: active(thenID, in: context), thenID: thenID, repeats: repeats, selected: selected)
+        let selected = repeats.contains { $0.id == moment.id } ? moment.id : newest.id
+        return Comparison(then: active(thenID, in: context).flatMap { shown($0) ? $0 : nil }, thenID: thenID, repeats: repeats, selected: selected)
     }
 
     /// When the moment being captured again was taken, for the camera's chip and Review (GG02, GG03); nil once it's
@@ -60,7 +63,7 @@ enum ThenNow {
     }
 
     private static func active(_ id: UUID, in context: ModelContext) -> Moment? {
-        var descriptor = FetchDescriptor<Moment>(predicate: #Predicate { $0.id == id && $0.deletedAt == nil })
+        var descriptor = FetchDescriptor<Moment>(predicate: #Predicate { $0.id == id && $0.deletedAt == nil && !$0.isInVault })
         descriptor.fetchLimit = 1
         return try? context.fetch(descriptor).first
     }

@@ -105,8 +105,114 @@ struct AppLockTests {
         }
     }
 
-    private func lock(_ settings: PrivacySettings, owner: Owner, clock: Clock) -> AppLock {
-        AppLock(settings: { settings }, biometry: .faceID, authenticate: { await owner.authenticate($0) }, now: { clock.now })
+    private func lock(_ settings: PrivacySettings, owner: Owner, clock: Clock, pattern: PatternLock? = nil) -> AppLock {
+        AppLock(settings: { settings }, pattern: pattern, biometry: .faceID, authenticate: { await owner.authenticate($0) }, now: { clock.now })
+    }
+
+    private func pattern() -> PatternLock {
+        let pattern = PatternLock(keeper: MemoryPatternKeeper(), defaults: nil)
+        pattern.set(Pattern(grid: 3, dots: [0, 1, 2, 5]))
+        return pattern
+    }
+
+    /// N27: "Face ID, then pattern" asks for both, Face ID first; leaving starts again from Face ID.
+    @Test func faceIDThenPatternAsksForBoth() async {
+        var settings = on
+        settings.unlockWith = .faceIDThenPattern
+        let owner = Owner([true, true])
+        let lock = lock(settings, owner: owner, clock: Clock(), pattern: pattern())
+        await lock.didBecomeActive()
+        #expect(owner.asked == 1 && lock.isLocked && lock.waitsForPattern)
+        lock.didEnterBackground()
+        #expect(lock.isLocked && !lock.waitsForPattern)
+        await lock.didBecomeActive()
+        #expect(owner.asked == 2 && lock.waitsForPattern)
+        lock.patternOpened()
+        #expect(!lock.isLocked && !lock.waitsForPattern)
+    }
+
+    /// R4, R11 in each of the three ways: no pattern on this device, App Lock asks Face ID or the passcode; the pattern
+    /// going while the pad waits opens "Face ID, then pattern" (Face ID done) and asks Face ID for "Pattern".
+    @Test(arguments: PrivacySettings.UnlockMethod.allCases)
+    func everyWayOpensWhenThePatternGoes(_ method: PrivacySettings.UnlockMethod) async {
+        var settings = on
+        settings.unlockWith = method
+        let keeper = MemoryPatternKeeper()
+        let pattern = PatternLock(keeper: keeper, defaults: nil)
+        pattern.set(Pattern(grid: 3, dots: [0, 1, 2, 5]))
+        let owner = Owner([true, true, true])
+        let appLock = lock(settings, owner: owner, clock: Clock(), pattern: pattern)
+        await appLock.didBecomeActive()
+        #expect(appLock.isLocked == method.usesPattern && appLock.waitsForPattern == method.usesPattern)
+        #expect(owner.asked == (method.usesFaceID ? 1 : 0))
+        keeper.save(nil)
+        pattern.refresh()
+        #expect(appLock.unlockWith == .faceID)
+        await appLock.patternWent()
+        #expect(!appLock.isLocked && !appLock.waitsForPattern)
+        #expect(owner.asked == 1, "Face ID once in every way")
+
+        let none = lock(settings, owner: Owner([true]), clock: Clock(), pattern: PatternLock(keeper: MemoryPatternKeeper(), defaults: nil))
+        await none.didBecomeActive()
+        #expect(!none.isLocked && !none.waitsForPattern, "no pattern here: Face ID alone opens")
+    }
+
+    /// R5: a pattern that came from iCloud Keychain during Face ID is asked for, in "Pattern" too.
+    @Test func aPatternThatComesDuringFaceIDIsAskedFor() async {
+        var settings = on
+        settings.unlockWith = .pattern
+        let keeper = MemoryPatternKeeper()
+        let pattern = PatternLock(keeper: keeper, defaults: nil)
+        let appLock = AppLock(
+            settings: { settings }, pattern: pattern, biometry: .faceID,
+            authenticate: { _ in
+                PatternLock(keeper: keeper, defaults: nil).set(Pattern(grid: 3, dots: [0, 1, 2, 5]))
+                pattern.refresh()
+                return true
+            },
+            now: { Clock().now }
+        )
+        await appLock.didBecomeActive()
+        #expect(appLock.isLocked && appLock.waitsForPattern)
+    }
+
+    /// R2, R10: an iPhone with no passcode opens the app, never what the pattern guards.
+    @Test func noPasscodeOpensTheAppButNotThePatternsMoments() async {
+        let strict = Owner([false, false])
+        let lenient = Owner([true, true])
+        let lock = AppLock(
+            settings: { on }, pattern: pattern(), biometry: .faceID, authenticate: { await strict.authenticate($0) },
+            authenticateOrNoPasscode: { await lenient.authenticate($0) }, now: { Clock().now }
+        )
+        await lock.didBecomeActive()
+        #expect(!lock.isLocked && lenient.asked == 1 && strict.asked == 0)
+        #expect(await lock.confirm("Open locked moments") == false && strict.asked == 1)
+    }
+
+    /// N27: "Pattern" alone goes straight to the pad; a failed Face ID never reaches it with both.
+    @Test func patternAloneSkipsFaceID() async {
+        var settings = on
+        settings.unlockWith = .pattern
+        let owner = Owner([])
+        let lock = lock(settings, owner: owner, clock: Clock(), pattern: pattern())
+        await lock.didBecomeActive()
+        #expect(owner.asked == 0 && lock.waitsForPattern)
+
+        settings.unlockWith = .faceIDThenPattern
+        let refused = Owner([false])
+        let both = self.lock(settings, owner: refused, clock: Clock(), pattern: self.pattern())
+        await both.didBecomeActive()
+        #expect(both.isLocked && !both.waitsForPattern)
+    }
+
+    /// N27: with the pattern turned off, App Lock falls back to Face ID.
+    @Test func noPatternMeansFaceID() async {
+        var settings = on
+        settings.unlockWith = .pattern
+        let owner = Owner([true])
+        let lock = lock(settings, owner: owner, clock: Clock(), pattern: PatternLock(keeper: MemoryPatternKeeper(), defaults: nil))
+        await lock.didBecomeActive()
+        #expect(owner.asked == 1 && !lock.isLocked)
     }
 
     private var on: PrivacySettings {
@@ -243,12 +349,16 @@ struct DeleteAllTests {
             memories.reset()
         }
         eraser.temporaryDirectory = temporary
+        let activities = SurpriseCoordinatorTests.FakeActivities()
+        eraser.activities = activities
         context.insert(HiddenDay(localDay: 2026_11_11))
         try context.save()
         #expect(eraser.counts() == AppEraser.Counts(moments: 1, collections: 1, movies: 1))
         try await eraser.eraseEverything()
 
         #expect(eraser.counts() == AppEraser.Counts())
+        // The surprise on the Lock Screen goes with its prompt.
+        #expect(activities.booked == [nil])
         #expect(try context.fetchCount(FetchDescriptor<MomentLocation>()) == 0)
         #expect(try context.fetchCount(FetchDescriptor<HiddenDay>()) == 0)
         #expect(!store.fileExists(file.relativePath))

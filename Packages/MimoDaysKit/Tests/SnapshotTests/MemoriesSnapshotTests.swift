@@ -52,7 +52,15 @@ struct MemoriesSnapshotTests {
             try SimulatedVoiceRecorder.writeTone(to: url, seconds: 1.2)
             draft.voice = ReviewVoiceNote(url: url, duration: 1.2, recordedAt: date, transcript: nil)
         }
-        return try await saver.save(draft).id
+        let moment = try await saver.save(draft)
+        // N28: the Mosaic's layout comes from the ids: ones from the time keep the snapshot the same on every run.
+        moment.id = Self.id(for: date)
+        try container.mainContext.save()
+        return moment.id
+    }
+
+    private static func id(for date: Date) -> UUID {
+        UUID(uuidString: String(format: "00000000-0000-4000-8000-%012d", Int(date.timeIntervalSince1970 / 60)))!
     }
 
     private func memories() async -> MemoriesModel {
@@ -64,12 +72,23 @@ struct MemoriesSnapshotTests {
         return model
     }
 
-    private func screen(_ model: MemoriesModel) -> some View {
-        NavigationStack { MemoriesView(model: model) }.environment(AppRouter())
+    /// N28: the timeline's Mosaic, its pictures decoded before the snapshot.
+    private func mosaic() async -> MemoriesModel {
+        let model = MemoriesModel(
+            context: container.mainContext, store: store, thumbnails: ThumbnailPipeline(), clock: clock, calendar: { Self.utc }, separatesWindow: true
+        )
+        model.refresh()
+        for id in model.allIDs { await model.load(id) }
+        return model
+    }
+
+    private func screen(_ model: MemoriesModel) async -> some View {
+        let mosaic = await mosaic()
+        return NavigationStack { MemoriesView(model: model, mosaic: mosaic) }.environment(AppRouter())
     }
 
     @Test func empty() async {
-        assertScreenSnapshots(of: screen(await memories()))
+        assertScreenSnapshots(of: await screen(await memories()))
     }
 
     /// Today, Monday, Saturday, Thursday and October; one favourite; a few earlier months.
@@ -87,16 +106,18 @@ struct MemoriesSnapshotTests {
     /// M01.
     @Test func timeline() async throws {
         try await populate()
-        assertScreenSnapshots(of: screen(await memories()))
+        assertScreenSnapshots(of: await screen(await memories()))
     }
 
     /// P8.11 II06: written moments are paper tiles in the timeline and paper cards on their day.
     @Test func writtenMoments() async throws {
         try await populate()
         let saver = MomentSaver(context: container.mainContext, store: store, clock: clock, freeBytes: { nil })
-        _ = try saver.saveText(TextMomentDraft(capturedAt: CaptureTime(instant: Self.date(2026, 11, 11, 7), timeZone: .gmt), caption: "Rain day", body: "Blanket fort, three chapters, rain. She fell asleep before the dragon came back."))
+        let written = try saver.saveText(TextMomentDraft(capturedAt: CaptureTime(instant: Self.date(2026, 11, 11, 7), timeZone: .gmt), caption: "Rain day", body: "Blanket fort, three chapters, rain. She fell asleep before the dragon came back."))
+        written.id = Self.id(for: Self.date(2026, 11, 11, 7))
+        try container.mainContext.save()
         let model = await memories()
-        assertScreenSnapshots(of: screen(model), variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .dark)])
+        assertScreenSnapshots(of: await screen(model), variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .dark)])
         let day = model.dayModel(20261111)
         await day.refresh()
         assertScreenSnapshots(
@@ -107,7 +128,7 @@ struct MemoriesSnapshotTests {
 
     @Test func timelineOnDuo() async throws {
         try await populate()
-        assertScreenSnapshots(of: screen(await memories()).onDuo(), variants: SnapshotVariant.duo)
+        assertScreenSnapshots(of: await screen(await memories()).onDuo(), variants: SnapshotVariant.duo)
     }
 
     /// M13: two moments ticked.
@@ -115,7 +136,8 @@ struct MemoriesSnapshotTests {
         try await populate()
         let model = await memories()
         let chosen = Set(model.allIDs.prefix(4).dropFirst(2))
-        assertScreenSnapshots(of: NavigationStack { MemoriesView(model: model, selection: chosen) }.environment(AppRouter()), variants: [
+        let mosaic = await mosaic()
+        assertScreenSnapshots(of: NavigationStack { MemoriesView(model: model, mosaic: mosaic, selection: chosen) }.environment(AppRouter()), variants: [
             SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .dark), SnapshotVariant(.iPhone, .light, .accessibilityExtraLarge),
             SnapshotVariant(.iPhone, .light, rightToLeft: true),
         ])
@@ -126,7 +148,7 @@ struct MemoriesSnapshotTests {
         try await populate()
         let model = await memories()
         model.mode = .calendar
-        assertScreenSnapshots(of: screen(model), variants: [
+        assertScreenSnapshots(of: await screen(model), variants: [
             SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .dark), SnapshotVariant(.iPhone, .light, .accessibilityExtraLarge),
             SnapshotVariant(.iPhone, .light, rightToLeft: true), SnapshotVariant(.iPad, .light),
         ])
@@ -138,7 +160,7 @@ struct MemoriesSnapshotTests {
         let model = await memories()
         model.mode = .calendar
         model.show(month: 202608)
-        assertScreenSnapshots(of: screen(model), variants: [SnapshotVariant(.iPhone, .light)])
+        assertScreenSnapshots(of: await screen(model), variants: [SnapshotVariant(.iPhone, .light)])
     }
 
     /// P8.5 EE01: an empty day that has been offers its photos in Photos.
@@ -148,7 +170,7 @@ struct MemoriesSnapshotTests {
         model.mode = .calendar
         model.show(month: 202608)
         model.selectedDay = 20260812
-        assertScreenSnapshots(of: screen(model), variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .light, rightToLeft: true)])
+        assertScreenSnapshots(of: await screen(model), variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .light, rightToLeft: true)])
     }
 
     /// M03: 2026 in dots.
@@ -157,7 +179,7 @@ struct MemoriesSnapshotTests {
         let model = await memories()
         model.mode = .calendar
         model.show(year: 2026)
-        assertScreenSnapshots(of: screen(model), variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .dark), SnapshotVariant(.iPad, .light)])
+        assertScreenSnapshots(of: await screen(model), variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .dark), SnapshotVariant(.iPad, .light)])
     }
 
     /// M04: a day in two places, with a caption; the evening one has a voice note (its mic badge, 9.29).

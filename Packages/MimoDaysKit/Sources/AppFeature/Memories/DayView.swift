@@ -40,23 +40,23 @@ final class DayModel {
         self.thumbnails = thumbnails
     }
 
-    /// The places of the day, each once, in the order they were visited.
-    var places: [String] {
+    /// The places of the day, each once, in the order they were visited; a locked moment's only with the locks open.
+    func places(locksOpen: Bool) -> [String] {
         var seen = Set<String>()
-        return moments.compactMap(\.place).filter { seen.insert($0).inserted }
+        return moments.filter { locksOpen || !$0.isLocked }.compactMap(\.place).filter { seen.insert($0).inserted }
     }
 
     func refresh() async {
         let day = day
         let descriptor = FetchDescriptor<Moment>(
-            predicate: #Predicate { $0.deletedAt == nil && $0.localDay == day },
+            predicate: #Predicate { $0.deletedAt == nil && !$0.isInVault && $0.localDay == day },
             sortBy: [SortDescriptor(\.capturedAt)]
         )
         let visibility = MemoryVisibility(context: context)
         isHidden = visibility.isDayHidden(day)
         do {
             let fetched = try context.fetch(descriptor)
-            moments = fetched.map(MomentSummary.init)
+            moments = fetched.map { MomentSummary($0, locks: visibility.locks) }
             movieMoments = visibility.visible(fetched).count
         } catch {
             logger.error("Reading the day failed: \(error.localizedDescription, privacy: .public)")
@@ -129,6 +129,7 @@ struct DayView: View {
     /// The title leaves the year out within this one.
     let thisYear: Int
     @Environment(AppRouter.self) private var router: AppRouter?
+    @Environment(\.locksOpen) private var locksOpen
     /// BB04: "Hide this day from memories?".
     @State private var confirmsHiding = false
 
@@ -235,7 +236,7 @@ struct DayView: View {
     /// "3 moments · Yerevan".
     private var summary: some View {
         let count = Text("\(model.moments.count) moments", bundle: .module)
-        let places = model.places
+        let places = model.places(locksOpen: locksOpen)
         return Group {
             if places.isEmpty {
                 count
@@ -249,14 +250,22 @@ struct DayView: View {
 
     private func card(_ moment: MomentSummary) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            picture(moment)
-                .padding(.horizontal, 16)
+            if moment.isLocked, !locksOpen {
+                // N27 PL07: its cover and its time, nothing more.
+                LockedCover(discSize: 56)
+                    .aspectRatio(370 / 250, contentMode: .fit)
+                    .clipShape(DayCardBlob())
+                    .padding(.horizontal, 16)
+            } else {
+                picture(moment)
+                    .padding(.horizontal, 16)
+            }
             OriginLabel(origin: moment.origin, time: time(moment.captured))
                 .textStyle(.dayTime)
                 .foregroundStyle(ColorToken.textSecondary.color)
                 .padding(.horizontal, 18)
                 .padding(.top, 8)
-            if let title = moment.title {
+            if let title = moment.title, !moment.isLocked || locksOpen {
                 Text(title)
                     .textStyle(.dayCaption)
                     .foregroundStyle(ColorToken.textPrimary.color)
@@ -272,7 +281,7 @@ struct DayView: View {
         Color(hex: 0x9C8573)
             .overlay {
                 if moment.mediaType == .text {
-                    PaperTileFace(excerpt: moment.excerpt, mood: moment.paperMood, glyphSize: 20, isLarge: true)
+                    PaperTileFace(excerpt: moment.excerpt, face: moment.paperFace, glyphSize: 20, isLarge: true)
                 } else if let image = model.image(moment.picturePath) {
                     Image(uiImage: image).filling()
                 }
@@ -312,7 +321,7 @@ struct DayView: View {
 
     /// "Video, voice note".
     private func pictureLabel(_ moment: MomentSummary) -> Text {
-        let kind = MemoryTile.kind(moment.mediaType, mood: moment.paperMood)
+        let kind = MemoryTile.kind(moment.mediaType, face: moment.paperFace)
         return moment.hasVoiceNote ? kind + Text(verbatim: ", ") + Text("Description has voice note", bundle: .module) : kind
     }
 

@@ -42,6 +42,16 @@ struct MoviePlan: Sendable, Equatable {
         /// A video's seconds that play before its last frame holds for the rest of `duration` (N11: a trimmed or short
         /// day of "One second per day"); nil plays all of `duration`.
         var shown: Double? = nil
+        /// N13 (TR03): the selfie's own seconds, in the main video's; nil: all along.
+        var selfieSpan: TimeSpan? = nil
+        /// N25: drawn over the clip's cameras, under its captions and pieces.
+        var look: VideoLook? = nil
+        /// N23 (SM03): the part of the video's seconds that plays slowly, and how many times slower; `duration` counts
+        /// it at its played length.
+        var slow: TimeSpan? = nil
+        var slowFactor: Double = 1
+        /// The video's own seconds the clip plays: its time less the slow part's stretch.
+        var sourceLength: Double { (shown ?? duration) - (slow.map { $0.duration * (slowFactor - 1) } ?? 0) }
         /// How this clip comes in after the one before.
         var transition: MovieTransition
         /// U53, with `.atmosphere`: how long the sound leads and which.
@@ -52,11 +62,31 @@ struct MoviePlan: Sendable, Equatable {
         var soundOn: Bool
         /// U52: this clip's own sound, 0...1, on top of the movie's level.
         var volume: Double = 1
+        /// N29: this clip's voice comment and the movie's music or voice-over under it, 0...1, on top of the movie's
+        /// levels; a change from one clip to the next glides.
+        var voiceVolume: Double = 1
+        var trackVolume: Double = 1
         /// The main picture's upright size in pixels: where the window goes on the stage (U52).
         var pictureSize: CGSize?
+        /// The camera's format: the part of the picture its pieces (TX04) were placed on.
+        var format: CaptureFormat?
 
         var isCard: Bool {
             if case .card = media { true } else { false }
+        }
+
+        /// Where in its moment's video the clip starts (a photo's or card's: 0).
+        var mediaStart: Double {
+            if case let .video(start, _, _) = media { start } else { 0 }
+        }
+
+        /// N23: when the video's second `mediaStart + seconds` shows, in seconds into the clip: later past a slow part.
+        func played(_ seconds: Double) -> Double {
+            guard let slow else { return seconds }
+            let from = slow.start - mediaStart, to = slow.end - mediaStart
+            if seconds <= from { return seconds }
+            if seconds <= to { return from + (seconds - from) * slowFactor }
+            return seconds + (to - from) * (slowFactor - 1)
         }
 
         /// U53: seconds of sound before the picture, never more than half the item.
@@ -79,6 +109,35 @@ struct MoviePlan: Sendable, Equatable {
         var recordedOver: Set<UUID>?
     }
 
+    /// N20/N26: a word, a sticker, confetti or fireworks over the picture, at its own time in the movie. Also a
+    /// moment's own (TX04), kept with it as JSON, its seconds counted from the moment's video start.
+    struct Overlay: Sendable, Hashable, Identifiable, Codable {
+        var id: UUID
+        var kind: OverlayKind
+        var text: String
+        var sticker: OverlaySticker?
+        var font: OverlayFont
+        var color: OverlayColor
+        var backing: OverlayBacking
+        var start: Double
+        var duration: Double
+        /// The centre as a share of the frame, from the top left.
+        var centerX: Double
+        var centerY: Double
+        var scale: Double
+        /// Degrees, clockwise.
+        var rotation: Double
+        /// Placed on the camera: the moment whose clip it rides with, `start` counted from that moment's video start.
+        var momentID: UUID?
+
+        var end: Double { start + duration }
+
+        func isShown(at seconds: Double) -> Bool { seconds >= start && seconds < end }
+
+        /// The same confetti every time this piece plays.
+        var seed: UInt64 { withUnsafeBytes(of: id.uuid) { $0.load(as: UInt64.self) } }
+    }
+
     var clips: [Clip]
     var aspectRatio: MovieAspectRatio
     var fit: MovieFit
@@ -87,7 +146,75 @@ struct MoviePlan: Sendable, Equatable {
     /// F09's levels, 0...1.
     var clipSoundLevel: Double
     var voiceNoteLevel: Double
-    var music: Music?
+    /// N29: every music piece and voice-over, in the order they start; all of them play, none replaces another.
+    var music: [Music] = []
+    /// N20/N26, in the order they start: a later one is drawn over an earlier one. A moment's (`momentID`) count from
+    /// its video's start: `placedOverlays` puts them on the movie's time.
+    var overlays: [Overlay] = []
+
+    /// Every piece on the movie's time and frame, in the order they start. A moment's own plays where its clip is,
+    /// over the part of it the clip shows and on its picture; one whose clip isn't in the movie, or whose seconds were
+    /// trimmed away, doesn't play.
+    var placedOverlays: [Overlay] {
+        let starts = momentStarts
+        return overlays.compactMap { place($0, starts) }.sorted { ($0.start, $0.id.uuidString) < ($1.start, $1.id.uuidString) }
+    }
+
+    /// One piece on the movie's time and frame; nil when it doesn't play.
+    func place(_ overlay: Overlay) -> Overlay? { place(overlay, momentStarts) }
+
+    /// Where each moment's clips start in the movie, in the movie's order.
+    private var momentStarts: [UUID: [(start: Double, clip: Clip)]] {
+        var starts: [UUID: [(start: Double, clip: Clip)]] = [:]
+        var cursor = 0.0
+        for clip in clips {
+            if !clip.isCard { starts[clip.momentID, default: []].append((cursor, clip)) }
+            cursor += clip.duration
+        }
+        return starts
+    }
+
+    /// A moment's piece plays in the first of its clips that shows its seconds. A clip that plays fewer seconds than
+    /// it lasts (N11) holds its last frame, and a piece on that frame holds with it.
+    private func place(_ overlay: Overlay, _ starts: [UUID: [(start: Double, clip: Clip)]]) -> Overlay? {
+        guard let momentID = overlay.momentID else { return overlay }
+        for (start, clip) in starts[momentID] ?? [] {
+            let plays = clip.shown ?? clip.duration
+            let from = clip.played(max(overlay.start - clip.mediaStart, 0))
+            let end = clip.played(overlay.end - clip.mediaStart)
+            let to = end >= plays ? clip.duration : end
+            guard from < plays, to - from > 0.05 else { continue }
+            var placed = overlay
+            placed.start = start + from
+            placed.duration = to - from
+            placed.momentID = nil
+            if !overlay.kind.fillsTheFrame { onPicture(&placed, of: clip) }
+            return placed
+        }
+        return nil
+    }
+
+    /// Placed on the camera's frame, which is the clip's picture: on the movie's frame, where and as large as the
+    /// picture is drawn (a 16:9 moment in a 9:16 movie sits in its middle band).
+    private func onPicture(_ piece: inout Overlay, of clip: Clip) {
+        let canvas = aspectRatio.renderSize(.p1080)
+        // Shown alone or as halves, a camera's picture isn't the frame the pieces were placed on: the movie's frame.
+        let onMain = ![.swapped, .selfieOnly, .sideBySide].contains(clip.layout)
+        let source = onMain ? clip.pictureSize ?? canvas : canvas
+        let picture = MovieComposer.pictureRect(source: source, canvas: canvas, fit: fit)
+        // The camera showed only its format's part of the picture (a square's middle).
+        var rect = picture
+        if onMain, clip.pictureSize != nil, let format = clip.format {
+            let crop = MomentComposition.formatCrop(source, format)
+            let share = picture.width / source.width
+            rect = CGRect(
+                x: picture.minX + crop.minX * share, y: picture.minY + crop.minY * share, width: crop.width * share, height: crop.height * share
+            )
+        }
+        piece.centerX = (rect.minX + piece.centerX * rect.width) / canvas.width
+        piece.centerY = (rect.minY + piece.centerY * rect.height) / canvas.height
+        piece.scale *= min(rect.width, rect.height) / min(canvas.width, canvas.height)
+    }
 
     var duration: Double { clips.reduce(0) { $0 + $1.duration } }
 
@@ -102,7 +229,7 @@ struct MoviePlan: Sendable, Equatable {
         title = project.showsTitle ? project.title : nil
         clipSoundLevel = project.clipSoundLevel
         voiceNoteLevel = project.voiceNoteLevel
-        music = project.audioTracks.first.flatMap { track in
+        music = Self.ordered(project.audioTracks).compactMap { track in
             (try? store.url(for: track.relativePath)).map {
                 Music(
                     url: $0, gain: track.gain, fades: track.kind == .soundtrack, start: max(track.startOffset, 0),
@@ -119,13 +246,14 @@ struct MoviePlan: Sendable, Equatable {
             else { return nil }
             return (clip.position, planned)
         }
+        overlays = project.overlays.sorted { ($0.start, $0.id.uuidString) < ($1.start, $1.id.uuidString) }.map(Overlay.init)
         let cards = project.textCards.map { ($0.position, Self.card($0, store: store)) }
         self.clips = (clips + cards).sorted { $0.0 < $1.0 }.map(\.1)
     }
 
     init(
         clips: [Clip], aspectRatio: MovieAspectRatio, fit: MovieFit, title: String? = nil, clipSoundLevel: Double = 0.7,
-        voiceNoteLevel: Double = 1, music: Music? = nil
+        voiceNoteLevel: Double = 1, music: [Music] = []
     ) {
         self.clips = clips
         self.aspectRatio = aspectRatio
@@ -169,25 +297,39 @@ struct MoviePlan: Sendable, Equatable {
             selfieURL = nil
         }
         let media: Clip.Media
-        let duration: Double
+        var duration: Double
         var shown: Double?
+        var slow: (span: TimeSpan, factor: Double)?
         if moment.mediaType == .video || motion != nil {
             let main = moment.media.first { $0.relativePath == mainPath }
             let selfie = motion == nil ? moment.media.first { $0.relativePath == summary.selfiePath } : nil
             let length = main?.duration ?? MovieSelection.longestVideoSeconds
-            let start = min(max(clip.trimStart ?? 0, 0), max(length - 0.1, 0))
-            let end = min(clip.trimEnd ?? start + MovieSelection.longestVideoSeconds, length)
+            // N13: inside the moment's own ends, when it has them.
+            let kept = motion == nil ? EditTimeline(edits: moment.edits, duration: length).kept : TimeSpan(start: 0, end: length)
+            let start = min(max(clip.trimStart ?? kept.start, kept.start), max(kept.end - 0.1, kept.start))
+            // A clip's length stays when its start moves up into the kept seconds (a day's 0-1 s, kept from 3 s).
+            let wanted = clip.trimEnd.map { $0 - (clip.trimStart ?? 0) } ?? MovieSelection.longestVideoSeconds
+            let end = min(start + max(wanted, 0.1), kept.end)
             media = .video(start: start, selfieOffset: selfie?.startOffset ?? 0, hasAudio: main?.hasAudio ?? false)
             // N11: every day of "One second per day" is a second; a shorter video holds its last frame for the rest.
             duration = isOneSecond ? OneSecondPerDay.seconds : max(end - start, 0.1)
             if isOneSecond { shown = min(max(end - start, 0.1), duration) }
+            // N23: the slow part plays slowly here too and counts at its played length; a day's second doesn't.
+            let timeline = EditTimeline(edits: moment.edits, duration: length)
+            if !isOneSecond, motion == nil, let part = timeline.slow {
+                let from = max(part.start, start), to = min(part.end, end)
+                if to - from >= 0.05 {
+                    slow = (TimeSpan(start: from, end: to), timeline.factor)
+                    duration += (to - from) * (timeline.factor - 1)
+                }
+            }
         } else {
             media = .photo
             // A photo's trim is how long it shows (F06's Trim).
             duration = min(max(clip.trimEnd ?? MovieSelection.photoSeconds, MoviePlan.shortestPhoto), MoviePlan.longestPhoto)
         }
         let voice = clip.includesVoiceNote ? moment.voiceNotes.first.flatMap { try? store.url(for: $0.relativePath) } : nil
-        return Clip(
+        var planned = Clip(
             momentID: moment.id, media: media, mainURL: mainURL, selfieURL: selfieURL,
             window: selfieURL == nil ? nil : clip.pipFrame ?? moment.pipLayout, placement: clip.selfiePlacement,
             // H.8: a moment kept in halves stays in halves until the clip picks otherwise.
@@ -195,12 +337,23 @@ struct MoviePlan: Sendable, Equatable {
             transition: clip.transition,
             atmosphere: clip.atmosphere, caption: caption,
             voiceURL: voice, soundOn: clip.clipAudio != .muted, volume: clip.clipVolume,
+            voiceVolume: clip.voiceNoteVolume, trackVolume: clip.trackVolume,
             pictureSize: moment.media.first { $0.relativePath == mainPath }.map { media in
                 // Photos keep their EXIF turn: 5-8 lie on their side.
                 (5...8).contains(media.orientation) && moment.mediaType == .photo && motion == nil
                     ? CGSize(width: media.pixelHeight, height: media.pixelWidth) : CGSize(width: media.pixelWidth, height: media.pixelHeight)
-            }
+            },
+            format: moment.captureFormat
         )
+        if motion == nil, selfieURL != nil { planned.selfieSpan = moment.edits.selfieSpan }
+        if let slow {
+            planned.slow = slow.span
+            planned.slowFactor = slow.factor
+        }
+        // N25: the clip's own look, else the movie's, else the moment's own; None on the clip wins.
+        let look = clip.videoLook ?? clip.project?.videoLook ?? moment.edits.look
+        planned.look = look?.isNone == false ? look : nil
+        return planned
     }
 
     /// The date and place line under a clip, as the movie's options say.
@@ -258,18 +411,27 @@ extension MoviePlan {
     func leavingOut(_ unreadable: Set<UUID>) -> MoviePlan {
         var plan = self
         plan.clips.removeAll { !$0.isCard && unreadable.contains($0.momentID) }
-        guard var music, let recordedOver = music.recordedOver else { return plan }
-        var at = 0.0
-        var shift = 0.0
-        for clip in clips where at < music.start {
-            let broken = !clip.isCard && unreadable.contains(clip.momentID)
-            if broken, !recordedOver.contains(clip.momentID) { continue }
-            if broken { shift += min(clip.duration, music.start - at) }
-            at += clip.duration
+        plan.music = music.map { piece in
+            guard let recordedOver = piece.recordedOver else { return piece }
+            var piece = piece
+            var at = 0.0
+            var shift = 0.0
+            for clip in clips where at < piece.start {
+                let broken = !clip.isCard && unreadable.contains(clip.momentID)
+                if broken, !recordedOver.contains(clip.momentID) { continue }
+                if broken { shift += min(clip.duration, piece.start - at) }
+                at += clip.duration
+            }
+            piece.start -= shift
+            return piece
         }
-        music.start -= shift
-        plan.music = music
         return plan
+    }
+
+    /// The movie's music pieces and voice-overs as they start, the same order every time.
+    @MainActor
+    static func ordered(_ tracks: [MovieAudioTrack]) -> [MovieAudioTrack] {
+        tracks.sorted { ($0.startOffset, $0.id.uuidString) < ($1.startOffset, $1.id.uuidString) }
     }
 
     /// The moments whose picture can't be read: the editor leaves them out too, so its preview is the export
@@ -293,5 +455,25 @@ private extension MoviePlan.Clip {
             case .video: return (try? await AVURLAsset(url: mainURL).loadTracks(withMediaType: .video).first) != nil
             }
         }
+    }
+}
+
+extension MoviePlan.Overlay {
+    @MainActor
+    init(_ overlay: MovieOverlay) {
+        self.init(
+            id: overlay.id, kind: overlay.kind, text: overlay.text, sticker: overlay.sticker, font: overlay.font, color: overlay.color,
+            backing: overlay.backing, start: overlay.start, duration: overlay.duration, centerX: overlay.centerX, centerY: overlay.centerY,
+            scale: overlay.scale, rotation: overlay.rotation, momentID: overlay.momentID
+        )
+    }
+}
+
+extension Moment {
+    /// TX04: the pieces placed on the camera, their seconds from the video's start (a photo's: from 0, as long as it
+    /// shows). Empty: none.
+    var pieces: [MoviePlan.Overlay] {
+        get { piecesData.flatMap { try? JSONDecoder().decode([MoviePlan.Overlay].self, from: $0) } ?? [] }
+        set { piecesData = newValue.isEmpty ? nil : try? JSONEncoder().encode(newValue) }
     }
 }

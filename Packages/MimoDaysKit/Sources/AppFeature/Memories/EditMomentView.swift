@@ -25,6 +25,15 @@ struct EditMomentView: View {
     @State private var saveFailed = false
     @State private var confirmsDelete = false
     @State private var deleted = false
+    /// N2: the cameras' pictures while the Keep one camera sheet is up.
+    @State private var keeping: KeepingImages?
+    /// N13.
+    @State private var trimming: TrimSession?
+    /// N25.
+    @State private var lookPicture: UIImage?
+    /// The picture in the look being chosen, before Save.
+    @State private var lookPreview: UIImage?
+    @State private var choosesLook = false
 
     var body: some View {
         ScrollView {
@@ -37,13 +46,15 @@ struct EditMomentView: View {
                     .padding(.top, 10)
                 rows
                     .padding(.top, 20)
-                Button { confirmsDelete = true } label: {
-                    Text("Delete moment", bundle: .module)
+                if !model.isInVault {
+                    Button { confirmsDelete = true } label: {
+                        Text("Delete moment", bundle: .module)
+                    }
+                    .buttonStyle(.destructive)
+                    .padding(.horizontal, 4)
+                    .padding(.top, 74)
+                    .accessibilityIdentifier("edit.delete")
                 }
-                .buttonStyle(.destructive)
-                .padding(.horizontal, 4)
-                .padding(.top, 74)
-                .accessibilityIdentifier("edit.delete")
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 24)
@@ -71,7 +82,7 @@ struct EditMomentView: View {
             Button(role: .destructive) { model.removeVoice() } label: { Text("Delete voice note", bundle: .module) }
         }
         .sheet(item: $recording) { recording in
-            VoiceRecordingSheet(recording: recording) { model.addVoice(at: $0.url, recordedAt: $0.startedAt) }
+            VoiceRecordingSheet(recording: recording, canPause: true) { model.addVoice(at: $0.url, recordedAt: $0.startedAt) }
         }
         .sheet(isPresented: $confirmsDelete, onDismiss: {
             // Closes once the sheet has gone, not while it is still on top.
@@ -81,6 +92,19 @@ struct EditMomentView: View {
         }) {
             DeleteConfirmationSheet(count: 1, parts: model.parts, movieDrafts: model.movieDrafts) {
                 deleted = model.delete()
+            }
+        }
+        .sheet(item: $keeping) { images in
+            KeepOneCameraSheet(main: images.main, selfie: images.selfie) { camera in
+                Task { await model.keepOneCamera(deleting: camera) }
+            }
+        }
+        .sheet(isPresented: $choosesLook) {
+            LookSheet(look: $model.look, picture: lookPicture)
+        }
+        .fullScreenCover(item: $trimming) { session in
+            MomentTrimView(model: session.model, video: session.video) { trim, cut in
+                Task { await model.trim(with: trim, cut: cut) }
             }
         }
         .sheet(isPresented: $choosesPlace) {
@@ -141,6 +165,21 @@ struct EditMomentView: View {
         .background(ColorToken.canvas.color)
     }
 
+    /// N25: the header in the look chosen, at once. With no saved look the thumbnail itself is drawn in it (its
+    /// window too); over a saved one, the camera as taken.
+    private func previewLook() async {
+        guard model.look != model.originalLook else {
+            lookPreview = nil
+            return
+        }
+        let base = model.originalLook == nil ? model.thumbnail : lookPicture
+        guard let image = base?.cgImage else { return }
+        let look = model.look
+        let filtered = await Task.detached(priority: .userInitiated) { LookFilter.image(image, look: look) }.value
+        guard !Task.isCancelled else { return }
+        lookPreview = UIImage(cgImage: filtered)
+    }
+
     /// The picture and when it was taken, which stay as they are.
     private var header: some View {
         HStack(alignment: .top, spacing: 18) {
@@ -149,12 +188,13 @@ struct EditMomentView: View {
                 NoteThumbnailBlob()
                     .fill(CameraPalette.thumbnailPlaceholder)
                     .overlay {
-                        if let thumbnail = model.thumbnail {
+                        if let thumbnail = lookPreview ?? model.thumbnail {
                             Image(uiImage: thumbnail).filling().clipShape(NoteThumbnailBlob())
                         }
                     }
                     .frame(width: 94, height: 118)
                     .accessibilityHidden(true)
+                    .task(id: model.look) { await previewLook() }
             }
             VStack(alignment: .leading, spacing: 6) {
                 MomentViewer.time(model.captured, date: true)
@@ -236,6 +276,36 @@ struct EditMomentView: View {
                     model.voice == nil ? recordVoice() : (choosesVoice = true)
                 }
             }
+            // N13: a video's ends.
+            if model.mediaType == .video, !model.isInVault {
+                row(icon: .glyphScissors, title: Text("Trim", bundle: .module), id: "edit.trim") {
+                    EmptyView()
+                } action: {
+                    trimming = model.trimSession()
+                }
+            }
+            // N25 (FX02): a photo's or video's look.
+            if model.hasLook {
+                row(icon: .glyphLook, title: Text("Look", bundle: .module), id: "edit.look") {
+                    (model.look?.kind ?? .none).name
+                } action: {
+                    Task {
+                        lookPicture = await model.lookPicture()
+                        choosesLook = true
+                    }
+                }
+            }
+            // N2: both cameras: keep one.
+            if model.cameras != nil {
+                row(icon: .glyphPiP, title: Text("Cameras", bundle: .module, comment: "Edit moment (N2): the row that keeps one of the moment's two cameras"), id: "edit.cameras") {
+                    Text("Both", bundle: .module, comment: "Edit moment (N2): the moment has the main camera and the selfie")
+                } action: {
+                    Task {
+                        let images = await model.cameraImages()
+                        keeping = KeepingImages(main: images.main, selfie: images.selfie)
+                    }
+                }
+            }
             row(icon: .glyphPin, title: Text("Place", bundle: .module), id: "edit.place") {
                 if let label = model.place?.label {
                     Text(label)
@@ -269,7 +339,7 @@ struct EditMomentView: View {
     /// "Lena's firsts", "Lena's firsts and Walks", or None.
     @ViewBuilder
     private var collectionNames: some View {
-        let names = ((try? model.library.context.fetch(FetchDescriptor<MomentCollection>(sortBy: [SortDescriptor(\.sortOrder)]))) ?? [])
+        let names = ((try? model.library.context.fetch(FetchDescriptor<MomentCollection>(predicate: #Predicate { !$0.isInVault }, sortBy: [SortDescriptor(\.sortOrder)]))) ?? [])
             .filter { model.collectionIDs.contains($0.id) }
             .map(\.title)
         if names.isEmpty {
@@ -404,4 +474,11 @@ struct EditMomentView: View {
             self.recording = recording
         }
     }
+}
+
+/// N2: the two pictures the Keep one camera sheet shows.
+private struct KeepingImages: Identifiable {
+    let id = UUID()
+    let main: UIImage?
+    let selfie: UIImage?
 }

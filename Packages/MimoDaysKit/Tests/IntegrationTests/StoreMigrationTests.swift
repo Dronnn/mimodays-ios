@@ -16,6 +16,159 @@ struct StoreMigrationTests {
         try open("StoreV2") { try Self.verify($0, fromV1: false) }
     }
 
+    /// 1.0.9 test builds hold V3 stores (the pattern lock); N2's V4 opens them with every lock and no split.
+    @Test func aVersionThreeStoreMovesToFour() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appending(path: "MimoDays.store")
+        let id = UUID()
+        do {
+            let schema = Schema(versionedSchema: SchemaV3.self)
+            let container = try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, url: url))
+            let context = ModelContext(container)
+            let moment = SchemaV3.Moment(
+                id: id, capturedAt: StoreFixture.date(0), timeZoneID: "Asia/Yerevan", localDay: 2026_12_05, origin: .manual, mediaType: .video
+            )
+            moment.isLocked = true
+            moment.isInVault = true
+            context.insert(moment)
+            try context.save()
+        }
+        let context = ModelContext(try MimoDaysStore.makeContainer(url: url))
+        let moment = try Self.one(context, Moment.self)
+        #expect(moment.id == id && moment.isLocked && moment.isInVault && moment.mediaType == .video)
+        #expect(moment.splitFromMomentID == nil && moment.splitLayout == nil)
+    }
+
+    /// N29: a 1.0.9 development store from before the sound per clip opens, its clips at full level.
+    @Test func aVersionFourStoreMovesToFive() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appending(path: "MimoDays.store")
+        do {
+            let schema = Schema(versionedSchema: SchemaV4.self)
+            let container = try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, url: url))
+            let context = ModelContext(container)
+            let moment = SchemaV4.Moment(
+                capturedAt: StoreFixture.date(0), timeZoneID: "Asia/Yerevan", localDay: 2026_12_05, origin: .manual, mediaType: .video
+            )
+            moment.splitFromMomentID = UUID()
+            let project = SchemaV4.MovieProject(title: "December", sourceRule: MovieSourceRule(kind: .selection), aspectRatio: .portrait9x16, length: .short)
+            context.insert(moment)
+            context.insert(project)
+            let clip = SchemaV4.MovieClip(project: project, moment: moment, position: 0)
+            clip.clipVolume = 0.4
+            context.insert(clip)
+            try context.save()
+        }
+        let context = ModelContext(try MimoDaysStore.makeContainer(url: url))
+        let clip = try Self.one(context, MovieClip.self)
+        #expect(clip.clipVolume == 0.4 && clip.voiceNoteVolume == 1 && clip.trackVolume == 1)
+        #expect(try Self.one(context, Moment.self).splitFromMomentID != nil)
+    }
+
+    /// N31: a store from before the collection lock opens, its collections open and out of the vault, members kept.
+    @Test func aVersionFiveStoreMovesToSix() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appending(path: "MimoDays.store")
+        do {
+            let schema = Schema(versionedSchema: SchemaV5.self)
+            let container = try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, url: url))
+            let context = ModelContext(container)
+            let moment = SchemaV5.Moment(
+                capturedAt: StoreFixture.date(0), timeZoneID: "Asia/Yerevan", localDay: 2026_12_05, origin: .manual, mediaType: .photo
+            )
+            let collection = SchemaV5.MomentCollection(title: "Italy", sortOrder: 0)
+            context.insert(moment)
+            context.insert(collection)
+            context.insert(SchemaV5.CollectionMembership(collection: collection, moment: moment, position: 0))
+            let project = SchemaV5.MovieProject(title: "December", sourceRule: MovieSourceRule(kind: .selection), aspectRatio: .portrait9x16, length: .short)
+            context.insert(project)
+            let clip = SchemaV5.MovieClip(project: project, moment: moment, position: 0)
+            clip.trackVolume = 0.3
+            context.insert(clip)
+            try context.save()
+        }
+        let context = ModelContext(try MimoDaysStore.makeContainer(url: url))
+        let collection = try Self.one(context, MomentCollection.self)
+        #expect(collection.title == "Italy" && !collection.isLocked && !collection.isInVault)
+        #expect(collection.orderedMoments.count == 1)
+        #expect(try Self.one(context, MovieClip.self).trackVolume == 0.3)
+    }
+
+    /// N20: a store from before the pieces over the picture opens with its movie whole and no pieces on it.
+    @Test func aVersionSixStoreMovesToSeven() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appending(path: "MimoDays.store")
+        do {
+            let schema = Schema(versionedSchema: SchemaV6.self)
+            let container = try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, url: url))
+            let context = ModelContext(container)
+            let moment = SchemaV6.Moment(
+                capturedAt: StoreFixture.date(0), timeZoneID: "Asia/Yerevan", localDay: 2026_12_05, origin: .manual, mediaType: .photo
+            )
+            context.insert(moment)
+            let collection = SchemaV6.MomentCollection(title: "Italy", sortOrder: 0)
+            collection.isLocked = true
+            context.insert(collection)
+            let project = SchemaV6.MovieProject(title: "December", sourceRule: MovieSourceRule(kind: .selection), aspectRatio: .portrait9x16, length: .short)
+            context.insert(project)
+            context.insert(SchemaV6.MovieClip(project: project, moment: moment, position: 0))
+            context.insert(SchemaV6.MovieTextCard(project: project, position: 1, text: "Hooray"))
+            try context.save()
+        }
+        let context = ModelContext(try MimoDaysStore.makeContainer(url: url))
+        let project = try Self.one(context, MovieProject.self)
+        #expect(project.clips.count == 1 && project.textCards.first?.text == "Hooray" && project.overlays.isEmpty)
+        #expect(try Self.one(context, MomentCollection.self).isLocked)
+        let overlay = MovieOverlay(project: project, kind: .text, start: 1)
+        overlay.text = "Ура"
+        context.insert(overlay)
+        try context.save()
+        #expect(try Self.one(context, MovieOverlay.self).project?.id == project.id)
+    }
+
+    /// N13/N25: a store from before the edits opens with every moment whole and no look anywhere.
+    @Test func aVersionSevenStoreMovesToEight() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appending(path: "MimoDays.store")
+        do {
+            let schema = Schema(versionedSchema: SchemaV7.self)
+            let container = try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, url: url))
+            let context = ModelContext(container)
+            let moment = SchemaV7.Moment(
+                capturedAt: StoreFixture.date(0), timeZoneID: "Asia/Yerevan", localDay: 2026_12_06, origin: .manual, mediaType: .video
+            )
+            moment.piecesData = Data("[]".utf8)
+            context.insert(moment)
+            let project = SchemaV7.MovieProject(title: "December", sourceRule: MovieSourceRule(kind: .selection), aspectRatio: .portrait9x16, length: .short)
+            context.insert(project)
+            let clip = SchemaV7.MovieClip(project: project, moment: moment, position: 0)
+            clip.trimStart = 1
+            context.insert(clip)
+            try context.save()
+        }
+        let context = ModelContext(try MimoDaysStore.makeContainer(url: url))
+        let moment = try Self.one(context, Moment.self)
+        #expect(moment.edits.isEmpty && moment.piecesData == Data("[]".utf8))
+        let clip = try Self.one(context, MovieClip.self)
+        #expect(clip.trimStart == 1 && clip.videoLook == nil && clip.effectiveLook == nil)
+        #expect(try Self.one(context, MovieProject.self).videoLook == nil)
+        moment.edits = MomentEdits(trim: TimeSpan(start: 1, end: 4), look: VideoLook(kind: .oldFilm))
+        clip.project?.videoLook = VideoLook(kind: .warm, strength: 0.5)
+        try context.save()
+        #expect(try Self.one(context, Moment.self).edits.trim == TimeSpan(start: 1, end: 4))
+        #expect(try Self.one(context, MovieClip.self).effectiveLook == VideoLook(kind: .warm, strength: 0.5))
+    }
+
     /// Writes the fixtures; run once per new schema version with TEST_RUNNER_WRITE_STORE_FIXTURES=<folder>, then
     /// fold each store's journal into it (sqlite3 MimoDays.store "PRAGMA wal_checkpoint(TRUNCATE)") and never again.
     @Test(.enabled(if: ProcessInfo.processInfo.environment["WRITE_STORE_FIXTURES"] != nil))
@@ -137,6 +290,10 @@ struct StoreMigrationTests {
         #expect(preferences.hasCompletedOnboarding && preferences.onboardingStep == 5 && preferences.seenExplanations == ["camera", "location"])
         #expect(preferences.preferredTab == .movies && preferences.appearance == .dark)
         #expect(preferences.defaultExportOptions == ExportOptions(includesLocation: true, includesVoiceNotes: false, includesNotes: false))
+
+        // N27 (V3): nothing comes over locked or in the vault.
+        #expect(moments.allSatisfy { !$0.isLocked && !$0.isInVault })
+        #expect(try context.fetchCount(FetchDescriptor<LockedDay>()) == 0)
 
         let hidden = try context.fetch(FetchDescriptor<HiddenDay>())
         #expect(hidden.map(\.localDay) == (fromV1 ? [] : [2026_11_12]))

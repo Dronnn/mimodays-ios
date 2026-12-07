@@ -47,7 +47,7 @@ enum Tags {
     /// Every tag in the archive once, as the most recent moment spells it, most recent first.
     static func recent(in context: ModelContext) -> [String] {
         let moments = (try? context.fetch(FetchDescriptor<Moment>(
-            predicate: #Predicate { $0.deletedAt == nil }, sortBy: [SortDescriptor(\.capturedAt, order: .reverse)]
+            predicate: #Predicate { $0.deletedAt == nil && !$0.isInVault }, sortBy: [SortDescriptor(\.capturedAt, order: .reverse)]
         ))) ?? []
         var seen: Set<String> = []
         return moments.flatMap(\.tags).filter { seen.insert(key($0)).inserted }

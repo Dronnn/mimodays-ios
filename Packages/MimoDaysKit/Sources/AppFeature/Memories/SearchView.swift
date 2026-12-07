@@ -77,6 +77,7 @@ enum SearchMorph: Hashable {
 /// narrowed it stay (M09).
 struct SearchChips: View {
     @Bindable var model: SearchModel
+    @Environment(\.locksOpen) private var locksOpen
     /// Opens M08b.
     let showFilters: () -> Void
 
@@ -113,21 +114,26 @@ struct SearchChips: View {
             .padding(.horizontal, 16)
         }
         .scrollIndicators(.hidden)
+        .onChange(of: locksOpen, initial: true) { model.locksOpen = $1 }
     }
 }
 
 /// M08/M09 in Memories' list: matching places and moments, or nothing found.
 struct SearchResults: View {
     @Bindable var model: SearchModel
+    @Environment(\.locksOpen) private var locksOpen
 
     var body: some View {
-        if model.findsNothing {
-            noMatches
-                .padding(.top, 56)
-        } else if model.isSearching {
-            results(model.hits, places: model.places)
-                .tileMotionScreen(.search)
+        Group {
+            if model.findsNothing {
+                noMatches
+                    .padding(.top, 56)
+            } else if model.isSearching {
+                results(model.hits, places: model.places)
+                    .tileMotionScreen(.search)
+            }
         }
+        .onChange(of: locksOpen, initial: true) { model.locksOpen = $1 }
     }
 
     // MARK: Results
@@ -213,22 +219,24 @@ struct SearchResults: View {
         HStack(alignment: .top, spacing: 16) {
             Color(hex: 0xC9B8AA)
                 .overlay {
-                    // P8.11: the words are beside it already; the paper and its "T" say it's written.
-                    if hit.entry.item.mediaType == .text {
-                        PaperTileFace(mood: hit.entry.item.paperMood, glyphSize: 18)
+                    // N27: locked, its cover alone.
+                    if hit.entry.item.isLocked, !locksOpen {
+                        LockedCover(discSize: 28)
+                    } else if hit.entry.item.mediaType == .text {
+                        PaperTileFace(face: hit.entry.item.paperFace, glyphSize: 18)
                     } else if let image = model.images[hit.id] {
                         Image(uiImage: image).filling()
                     }
                 }
                 .frame(width: 76, height: 72)
-                .tileMotion(hit.id, isVideo: hit.entry.item.mediaType == .video, still: model.images[hit.id])
+                .tileMotion(hit.id, isVideo: hit.entry.item.mediaType == .video && !(hit.entry.item.isLocked && !locksOpen), still: model.images[hit.id])
                 .clipShape(NoteThumbnailBlob())
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 dayLabel(hit.entry.item.localDay)
                     .textStyle(.labelCaps)
                     .foregroundStyle(ColorToken.textSecondary.color)
-                if let text = hit.text {
+                if let text = hit.text, !hit.entry.item.isLocked || locksOpen {
                     Text(text)
                         .textStyle(.reviewField)
                         .foregroundStyle(ColorToken.textPrimary.color)

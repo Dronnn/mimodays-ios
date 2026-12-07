@@ -106,7 +106,7 @@ private struct PlaceContent: View {
         Map(initialPosition: .region(MKCoordinateRegion(center: place.coordinate, latitudinalMeters: 1200, longitudinalMeters: 1200)), interactionModes: []) {
             Annotation("", coordinate: place.coordinate) {
                 MapMarker(image: image, count: place.moments.count, isSelected: false, isPaper: place.moments.first?.item.mediaType == .text,
-                          paperMood: place.moments.first?.item.paperMood)
+                          paperFace: place.moments.first?.item.paperFace)
             }
             .annotationTitles(.hidden)
         }

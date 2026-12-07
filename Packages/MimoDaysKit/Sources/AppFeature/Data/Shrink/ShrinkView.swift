@@ -76,14 +76,12 @@ final class ShrinkModel {
         let ids = Set(bytes.keys)
         let video = MediaType.video.rawValue
         let descriptor = FetchDescriptor<Moment>(
-            predicate: #Predicate { $0.mediaTypeRaw == video && $0.deletedAt == nil }, sortBy: [SortDescriptor(\.capturedAt, order: .reverse)]
+            predicate: #Predicate { $0.mediaTypeRaw == video && $0.deletedAt == nil && !$0.isInVault }, sortBy: [SortDescriptor(\.capturedAt, order: .reverse)]
         )
+        let locks = MomentLocks(context: library.context)
         let choices = ((try? library.context.fetch(descriptor)) ?? []).filter { ids.contains($0.id) }.map {
             Choice(
-                item: MemoryItem(
-                    id: $0.id, localDay: $0.localDay, capturedAt: $0.capturedAt, timeZoneID: $0.timeZoneID,
-                    mediaType: $0.mediaType, origin: $0.origin, isFavorite: $0.isFavorite, paperMood: $0.paperMood
-                ),
+                item: MemoryItem($0, locks: locks),
                 bytes: bytes[$0.id] ?? 0,
                 thumbnailPath: $0.media.first { $0.role == .thumbnail }?.relativePath
             )

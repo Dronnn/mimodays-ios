@@ -198,8 +198,8 @@ struct RotateReason: View {
 
     static func text(_ mode: CameraSettings.Mode, _ format: CaptureFormat) -> Text {
         switch (mode, format == .landscape) {
-        case (.video, true): Text("Recording starts working once the phone is sideways", bundle: .module, comment: "Camera (U03): under the dimmed record button")
-        case (.video, false): Text("Recording starts working once the phone is upright", bundle: .module, comment: "Camera (U06): under the dimmed record button")
+        case (.video, true), (.slowMo, true): Text("Recording starts working once the phone is sideways", bundle: .module, comment: "Camera (U03): under the dimmed record button")
+        case (.video, false), (.slowMo, false): Text("Recording starts working once the phone is upright", bundle: .module, comment: "Camera (U06): under the dimmed record button")
         case (.photo, true): Text("The shutter works once the phone is sideways", bundle: .module, comment: "Camera: under the dimmed photo shutter when 16:9 is picked")
         case (.photo, false): Text("The shutter works once the phone is upright", bundle: .module, comment: "Camera: under the dimmed photo shutter when 9:16 or 1:1 is picked")
         }

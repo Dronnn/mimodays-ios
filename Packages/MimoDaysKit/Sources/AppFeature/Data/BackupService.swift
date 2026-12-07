@@ -52,6 +52,10 @@ struct BackupService {
         document.movies = projects().map { BackupDocument.MovieRecord($0, includesRender: includesRenders) }
         let hiddenDays = ((try? context.fetch(FetchDescriptor<HiddenDay>())) ?? []).map(\.localDay).sorted()
         document.hiddenDays = hiddenDays.isEmpty ? nil : hiddenDays
+        // Locked days that can't be read lock every day in it, as MomentLocks does: none goes out open.
+        let lockedDays = ((try? context.fetch(FetchDescriptor<LockedDay>())).map { $0.map(\.localDay) } ?? document.moments.map(\.localDay))
+            .reduce(into: Set<Int>()) { $0.insert($1) }.sorted()
+        document.lockedDays = lockedDays.isEmpty ? nil : lockedDays
         document.formatVersion = document.neededVersion
         let paths = document.moments.flatMap(\.paths) + document.movies.flatMap(\.paths)
         var seen: Set<String> = []
@@ -249,6 +253,11 @@ struct BackupService {
         for day in Set(document.hiddenDays ?? []) where !daysHere.contains(day) && !rulesHere.contains(day) {
             context.insert(HiddenDay(localDay: day))
         }
+        // N27: a locked day always comes back locked; locking never opens anything here.
+        let lockedHere = Set(((try? context.fetch(FetchDescriptor<LockedDay>())) ?? []).map(\.localDay))
+        for day in Set(document.lockedDays ?? []) where !lockedHere.contains(day) {
+            context.insert(LockedDay(localDay: day))
+        }
 
         var wanted = 0
         var restored = 0
@@ -270,6 +279,13 @@ struct BackupService {
             moments[record.id] = moment
             restored += 1
         }
+        // N27 S14: a moment kept from this iPhone that the backup has locked or in the vault stays so.
+        for record in document.moments {
+            guard let moment = kept[record.id] else { continue }
+            if record.isLocked == true { moment.isLocked = true }
+            // Not a Recently deleted one: the vault has no Recently deleted, it would be hidden until it's purged.
+            if record.isInVault == true, moment.deletedAt == nil { moment.isInVault = true }
+        }
         let present = replacing ? moments.merging(kept) { new, _ in new } : try existingMoments(adding: moments)
 
         let collections = replacing ? [:] : Dictionary(((try? context.fetch(FetchDescriptor<MomentCollection>())) ?? []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -277,14 +293,26 @@ struct BackupService {
             let collection = collections[record.id] ?? {
                 let new = MomentCollection(id: record.id, title: record.title, sortOrder: record.sortOrder, createdAt: record.createdAt)
                 new.coverMomentID = record.coverMomentID
+                new.isLocked = record.isLocked ?? false
+                new.isInVault = record.isInVault ?? false
                 context.insert(new)
                 return new
             }()
+            // Locked or in the vault in the backup: so it stays here too, or the moments it brings would come in open.
+            if record.isLocked == true { collection.isLocked = true }
+            if record.isInVault == true { collection.isInVault = true }
             var members = Set(collection.memberships.compactMap { $0.moment?.id })
             // Once each: a manifest listing a moment twice would give the collection two rows for it.
             for member in record.members where members.insert(member.momentID).inserted {
                 guard let moment = present[member.momentID] else { continue }
                 context.insert(CollectionMembership(collection: collection, moment: moment, position: member.position, addedAt: member.addedAt))
+                // N31: a collection in the vault takes its moments there, ones already on this phone too; Recently
+                // deleted's stay there, seen (R13).
+                if collection.isInVault, moment.deletedAt == nil { moment.isInVault = true }
+            }
+            // S15: and the ones it already had here, Recently deleted's aside (R13).
+            if collection.isInVault {
+                for moment in collection.memberships.compactMap(\.moment) where moment.deletedAt == nil { moment.isInVault = true }
             }
         }
 
@@ -305,6 +333,7 @@ struct BackupService {
             project.clipSoundLevel = record.clipSoundLevel
             project.voiceNoteLevel = record.voiceNoteLevel
             project.selectionSeed = record.selectionSeed
+            project.videoLook = record.videoLook
             project.updatedAt = record.updatedAt
             if var render = record.render, !check.damaged.contains(render.relativePath), move(render.relativePath), let path = paths[render.relativePath] {
                 render.relativePath = path
@@ -324,10 +353,13 @@ struct BackupService {
                 new.transitionRaw = clip.transition
                 new.clipAudioRaw = clip.clipAudio
                 new.clipVolume = clip.clipVolume
+                new.voiceNoteVolume = clip.voiceNoteVolume ?? 1
+                new.trackVolume = clip.trackVolume ?? 1
                 new.includesVoiceNote = clip.includesVoiceNote
                 new.cameraLayoutRaw = clip.cameraLayout
                 new.pipFrame = clip.pipFrame
                 new.atmosphere = clip.atmosphere
+                new.videoLook = clip.videoLook
                 context.insert(new)
             }
             for card in record.textCards ?? [] {
@@ -336,6 +368,22 @@ struct BackupService {
                 new.transitionRaw = card.transition
                 new.atmosphere = card.atmosphere
                 new.voiceNoteID = card.voiceNoteID
+                context.insert(new)
+            }
+            for overlay in record.overlays ?? [] {
+                let new = MovieOverlay(
+                    id: overlay.id, project: project, kind: OverlayKind(rawValue: overlay.kind) ?? .text, start: overlay.start, duration: overlay.duration
+                )
+                new.text = overlay.text
+                new.stickerRaw = overlay.sticker
+                new.fontRaw = overlay.font
+                new.colorRaw = overlay.color
+                new.backingRaw = overlay.backing
+                new.centerX = overlay.centerX
+                new.centerY = overlay.centerY
+                new.scale = overlay.scale
+                new.rotation = overlay.rotation
+                new.momentID = overlay.momentID
                 context.insert(new)
             }
             for track in record.audioTracks {
@@ -405,6 +453,17 @@ struct BackupService {
         let paths = moments.flatMap { $0.media.map(\.relativePath) + $0.voiceNotes.map(\.relativePath) }
             + projects.flatMap { $0.audioTracks.map(\.relativePath) + ($0.render.map { [$0.relativePath] } ?? []) }
         let hiddenDays = try context.fetch(FetchDescriptor<HiddenDay>())
+        // N27: a moment kept from this iPhone (its backup files damaged) keeps its day's lock.
+        let keptDays = Set(kept.values.map(\.localDay))
+        let lockedDays = try context.fetch(FetchDescriptor<LockedDay>())
+        for day in lockedDays where !keptDays.contains(day.localDay) { context.delete(day) }
+        // N31: a kept moment keeps a locked or vault collection's protection when the collection goes.
+        for collection in collections where collection.isLocked || collection.isInVault {
+            for moment in collection.memberships.compactMap(\.moment) where kept[moment.id] != nil {
+                if collection.isLocked { moment.isLocked = true }
+                if collection.isInVault, moment.deletedAt == nil { moment.isInVault = true }
+            }
+        }
         for project in projects { context.delete(project) }
         for collection in collections { context.delete(collection) }
         for day in hiddenDays { context.delete(day) }

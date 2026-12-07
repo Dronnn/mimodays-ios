@@ -15,12 +15,12 @@ struct TodayView: View {
     @State private var width: CGFloat = 0
     @State private var height: CGFloat = 0
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.locksOpen) private var locksOpen
     @Environment(\.layoutDirection) private var readingDirection
     @Environment(\.typefaces) private var typefaces
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.requestReview) private var requestReview
-    @Environment(Home.self) private var home: Home?
     @Environment(AppLock.self) private var appLock: AppLock?
     @Environment(\.whatsNewShown) private var whatsNewShown
     @Environment(MemoriesPreferences.self) private var memoriesPreferences: MemoriesPreferences?
@@ -302,6 +302,11 @@ struct TodayView: View {
                 Label { Text("Log a mood", bundle: .module) } icon: { Icon.glyphMood.image }
             }
             .accessibilityIdentifier("addMoment.mood")
+            // P2.3 §X1 VN01: a voice note as a moment of its own.
+            Button { router.open(.recordVoice) } label: {
+                Label { Text("Voice note", bundle: .module) } icon: { Icon.glyphMic.image }
+            }
+            .accessibilityIdentifier("addMoment.voice")
             Button { importsPhotos = true } label: {
                 Label { Text("Import from Photos", bundle: .module) } icon: { Icon.glyphPhotos.image }
             }
@@ -336,7 +341,15 @@ struct TodayView: View {
 
     @ViewBuilder
     private var hero: some View {
-        if let latest = model.latest {
+        if let latest = model.latest, latest.isLocked, !locksOpen {
+            // N27 PL07: the latest moment is locked: its cover, its time.
+            MomentTileLink(MemoriesRoute.moment(pager(from: latest.id))) {
+                MomentHero(photo: .view(AnyView(LockedCover(discSize: 72))), selfie: nil, caption: model.timeText(latest.captured), isPaper: true)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("Locked moment", bundle: .module))
+            .accessibilityIdentifier("today.hero")
+        } else if let latest = model.latest {
             MomentTileLink(MemoriesRoute.moment(pager(from: latest.id))) {
                 MomentHero(
                     photo: heroPicture(latest),
@@ -370,19 +383,25 @@ struct TodayView: View {
     /// `Capture / Button`: the 84 pt coral disk in a cream ring, half on the hero.
     private var captureRing: some View {
         Button(action: capture) {
-            Icon.cameraCapture.image
-                .resizable()
-                .frame(width: 40.4, height: 31.1)
-                .foregroundStyle(ColorToken.textOnCoral.color)
-                .frame(width: 84, height: 84)
-                .background(LinearGradient.actionCoral, in: Circle())
-                .padding(5)
-                .background(
-                    Circle()
-                        .fill(ColorToken.surfaceCard.color)
-                        .shadow(color: Color(hex: 0x4B2938).opacity(0.16), radius: 7, y: 4)
-                )
-                .contentShape(Circle())
+            // P4.2: the disk and the camera on it each move a little now and then, on their own.
+            ZStack {
+                Circle()
+                    .fill(LinearGradient.actionCoral)
+                    .padding(5)
+                    .background(
+                        Circle()
+                            .fill(ColorToken.surfaceCard.color)
+                            .shadow(color: Color(hex: 0x4B2938).opacity(0.16), radius: 7, y: 4)
+                    )
+                    .livingWobble(.button)
+                Icon.cameraCapture.image
+                    .resizable()
+                    .frame(width: 40.4, height: 31.1)
+                    .foregroundStyle(ColorToken.textOnCoral.color)
+                    .livingWobble(.icon)
+            }
+            .frame(width: 94, height: 94)
+            .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(captureTitle))
@@ -455,7 +474,8 @@ struct TodayView: View {
                         StripTile(
                             image: model.image(moment.thumbnailPath, TodayModel.tilePixels), style: style,
                             id: moment.id, isVideo: moment.mediaType == .video,
-                            paper: moment.mediaType == .text ? .some(moment.excerpt) : nil, paperMood: moment.paperMood
+                            paper: moment.mediaType == .text ? .some(moment.excerpt) : nil, paperFace: moment.paperFace,
+                            isCovered: moment.isLocked && !locksOpen
                         )
                     }
                     .buttonStyle(.plain)
@@ -480,14 +500,16 @@ struct TodayView: View {
                     Color(hex: 0xC9B8AA)
                         .aspectRatio(1, contentMode: .fit)
                         .overlay {
-                            if moment.mediaType == .text {
-                                PaperTileFace(excerpt: moment.excerpt.map { String($0.prefix(TextMoment.tileExcerptLimit)) }, mood: moment.paperMood)
+                            if moment.isLocked, !locksOpen {
+                                LockedCover(discSize: 34)
+                            } else if moment.mediaType == .text {
+                                PaperTileFace(excerpt: moment.excerpt.map { String($0.prefix(TextMoment.tileExcerptLimit)) }, face: moment.paperFace)
                             } else if let image {
                                 Image(uiImage: image).filling()
                             }
                         }
                         // The hero already plays this one: one slot, one player (rev-app 20).
-                        .tileMotion(moment.id, isVideo: moment.mediaType == .video, still: image, plays: moment.id != heroPlaying)
+                        .tileMotion(moment.id, isVideo: moment.mediaType == .video && !(moment.isLocked && !locksOpen), still: image, plays: moment.id != heroPlaying)
                         .clipShape(StripTile.shape(moment.captured.instant))
                         .background(StripTile.shadow(StripTile.shape(moment.captured.instant)))
                 }
@@ -513,7 +535,7 @@ struct TodayView: View {
                     // Fewer lines than the hero: the card is lower and its caption takes the bottom.
                     paper: day.cover.mediaType == .text
                         ? PaperHero(
-                            title: day.cover.paperMood == nil ? day.cover.title : nil, excerpt: day.cover.excerpt, mood: day.cover.paperMood,
+                            title: day.cover.paperFace == nil ? day.cover.title : nil, excerpt: day.cover.excerpt, face: day.cover.paperFace,
                             excerptLines: typeSize >= .xLarge ? 1 : 2
                         ) : nil,
                     caption: Text("Years ago and count: \(Text(yearsAgo(day.yearsAgo))) · \(Text("\(day.count) moments", bundle: .module))", bundle: .module)
@@ -581,11 +603,11 @@ struct TodayView: View {
 
     // MARK: Rating (N15)
 
-    /// A milestone to ask at, while Today is what's in front: not the Mosaic, not under the camera, Write a moment,
+    /// A milestone to ask at, while Today is what's in front: not under the camera, Write a moment,
     /// Settings, Find moments in Photos, What's New or App Lock.
     /// Today is what's in front: nothing over it, the app open and unlocked.
     private var todayInFront: Bool {
-        router.selectedTab == .today && (home?.side ?? .today) == .today && router.capture == nil && router.writing == nil
+        router.selectedTab == .today && router.capture == nil && router.writing == nil
             && !router.isSettingsPresented && photosDay == nil && !whatsNewShown && (appLock.map { !$0.isLocked && !$0.isCovered } ?? true)
             && scenePhase == .active
     }
@@ -633,7 +655,7 @@ struct TodayView: View {
     private func heroPicture(_ latest: MomentSummary) -> HeroMedia {
         // II06: the latest moment written in words is paper with them.
         if latest.mediaType == .text {
-            return .view(AnyView(PaperHero(title: latest.paperMood == nil ? latest.title : nil, excerpt: latest.excerpt, mood: latest.paperMood)))
+            return .view(AnyView(PaperHero(title: latest.paperFace == nil ? latest.title : nil, excerpt: latest.excerpt, face: latest.paperFace)))
         }
         guard latest.mediaType == .video, let image = model.image(latest.picturePath, TodayModel.heroPixels) else {
             return media(latest.picturePath, TodayModel.heroPixels)
@@ -649,7 +671,7 @@ struct TodayView: View {
         guard let heroPlayer, heroPlayer.isReady, heroPlayer.hasSelfie, let image = model.image(path, TodayModel.selfiePixels) else {
             return media(path, TodayModel.selfiePixels)
         }
-        return .view(AnyView(Image(uiImage: image).filling().overlay { PlayerLayerView(player: heroPlayer.selfie).allowsHitTesting(false) }))
+        return .view(AnyView(Image(uiImage: image).filling().overlay { PlayerLayerView(player: heroPlayer.selfie, fadesIn: true).allowsHitTesting(false) }))
     }
 
     /// H.9: the latest moment's video while Today's motion plays it (on screen, among the four, motion on).
@@ -681,7 +703,11 @@ struct TodayView: View {
 
     /// "Photo, Today, 2:37 PM, Yerevan, with selfie" (A07).
     private func describe(_ moment: MomentSummary, withSelfie: Bool) -> Text {
-        var text = MemoryTile.kind(moment.mediaType, mood: moment.paperMood)
+        // N27: covered, it says only that it's locked, with its time; nothing it holds.
+        if moment.isLocked, !locksOpen {
+            return Text("Locked moment", bundle: .module, comment: "N27: VoiceOver name of a locked moment's cover") + Text(verbatim: ", ") + model.timeText(moment.captured)
+        }
+        var text = MemoryTile.kind(moment.mediaType, face: moment.paperFace)
         text = text + Text(verbatim: ", ") + model.timeText(moment.captured)
         if let excerpt = moment.excerpt { text = text + Text(verbatim: ", ") + Text(excerpt) }
         if let place = moment.place { text = text + Text(verbatim: ", ") + Text(place) }

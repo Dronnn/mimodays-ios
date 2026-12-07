@@ -42,6 +42,7 @@ struct MovieStore {
             let clip = MovieClip(project: project, moment: moment, position: position)
             clip.transition = defaults.transition
             context.insert(clip)
+            Self.adoptPieces(of: moment, into: project, in: context)
         }
         try save()
         return project
@@ -97,6 +98,7 @@ struct MovieStore {
         copy.voiceNoteLevel = project.voiceNoteLevel
         copy.showsTitle = project.showsTitle
         copy.selectionSeed = project.selectionSeed
+        copy.videoLook = project.videoLook
         context.insert(copy)
         for clip in project.orderedClips {
             guard let moment = clip.moment else { continue }
@@ -108,10 +110,13 @@ struct MovieStore {
             new.transition = clip.transition
             new.clipAudio = clip.clipAudio
             new.clipVolume = clip.clipVolume
+            new.voiceNoteVolume = clip.voiceNoteVolume
+            new.trackVolume = clip.trackVolume
             new.includesVoiceNote = clip.includesVoiceNote
             new.cameraLayout = clip.cameraLayout
             new.pipFrame = clip.pipFrame
             new.atmosphere = clip.atmosphere
+            new.videoLook = clip.videoLook
             context.insert(new)
         }
         for card in project.textCards {
@@ -120,6 +125,9 @@ struct MovieStore {
             new.atmosphere = card.atmosphere
             new.voiceNoteID = card.voiceNoteID
             context.insert(new)
+        }
+        for overlay in project.overlays {
+            context.insert(overlay.copy(into: copy))
         }
         for track in project.audioTracks {
             // The person's audio file is shared: both projects point at it until the last one goes.
@@ -193,7 +201,20 @@ struct MovieStore {
 
     /// The clips a movie is made of: in order, without moments deleted since (they're skipped, never padded).
     static func liveClips(of project: MovieProject) -> [MovieClip] {
-        project.orderedClips.filter { $0.moment.map { $0.deletedAt == nil } ?? false }
+        project.orderedClips.filter { $0.moment.map { $0.deletedAt == nil && !$0.isInVault } ?? false }
+    }
+
+    /// The picture a movie shows on its card and page: the first of a moment that isn't locked (N27 R12); none when
+    /// every one is.
+    static func coverID(of project: MovieProject, locks: MomentLocks) -> UUID? {
+        liveClips(of: project).compactMap(\.moment).first { !locks.isLocked($0) }?.id
+    }
+
+    /// A locked moment is in it: playing, editing or exporting it asks for the pattern while the locks are closed.
+    /// A render holds every clip it was made of, Recently deleted's and the vault's too.
+    static func hasLocked(_ project: MovieProject, locks: MomentLocks) -> Bool {
+        let clips = project.render == nil ? liveClips(of: project) : project.orderedClips
+        return clips.compactMap(\.moment).contains { locks.isLocked($0) || (project.render != nil && $0.isInVault) }
     }
 
     static func project(_ id: UUID, in context: ModelContext) -> MovieProject? {
@@ -206,7 +227,7 @@ struct MovieStore {
 
     private func moments(_ ids: [UUID]) throws -> [UUID: Moment] {
         let list = Array(Set(ids))
-        let found = try context.fetch(FetchDescriptor<Moment>(predicate: #Predicate { list.contains($0.id) && $0.deletedAt == nil }))
+        let found = try context.fetch(FetchDescriptor<Moment>(predicate: #Predicate { list.contains($0.id) && $0.deletedAt == nil && !$0.isInVault }))
         return Dictionary(found.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
     }
 
@@ -225,5 +246,47 @@ struct MovieStore {
         } catch {
             logger.error("Removing a movie file failed: \(error.localizedDescription, privacy: .public)")
         }
+    }
+}
+
+extension MovieStore {
+    /// TX04: the words, stickers and effects a moment was filmed with come into a movie with its clip, to be changed
+    /// there like any other; they ride with the clip wherever it goes. Once per moment: one already there stays as it is.
+    static func adoptPieces(of moment: Moment, into project: MovieProject, in context: ModelContext) {
+        guard !project.overlays.contains(where: { $0.momentID == moment.id }) else { return }
+        for (index, piece) in moment.pieces.enumerated() {
+            // A millisecond apart: pieces placed before filming all start at 0, and the movie draws a later start over
+            // an earlier one, so they stay stacked as on the camera.
+            let overlay = MovieOverlay(project: project, kind: piece.kind, start: piece.start + Double(index) * 0.001, duration: piece.duration)
+            overlay.momentID = moment.id
+            overlay.text = piece.text
+            overlay.sticker = piece.sticker
+            overlay.font = piece.font
+            overlay.color = piece.color
+            overlay.backing = piece.backing
+            overlay.centerX = piece.centerX
+            overlay.centerY = piece.centerY
+            overlay.scale = piece.scale
+            overlay.rotation = piece.rotation
+            context.insert(overlay)
+        }
+    }
+}
+
+extension MovieOverlay {
+    /// The same piece in another project (Duplicate, Undo): every setting, a new identity.
+    func copy(into project: MovieProject, id: UUID = UUID()) -> MovieOverlay {
+        let new = MovieOverlay(id: id, project: project, kind: kind, start: start, duration: duration)
+        new.text = text
+        new.stickerRaw = stickerRaw
+        new.fontRaw = fontRaw
+        new.colorRaw = colorRaw
+        new.backingRaw = backingRaw
+        new.centerX = centerX
+        new.centerY = centerY
+        new.scale = scale
+        new.rotation = rotation
+        new.momentID = momentID
+        return new
     }
 }

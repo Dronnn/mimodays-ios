@@ -40,6 +40,18 @@ final class CameraUITests: XCTestCase {
         if inPhoto { app.buttons["camera.mode.photo"].tap() }
     }
 
+    /// Plan-5 P1.1: the shutter held in photo mode records a video until let go, then Review; Retake comes back to
+    /// the camera still in photo mode.
+    @MainActor
+    func testAHeldShutterRecordsAVideoInPhotoMode() {
+        openCamera()
+        app.buttons["camera.shutter"].press(forDuration: 2)
+        XCTAssertTrue(app.buttons["review.save"].waitForExistence(timeout: 10))
+        app.buttons["review.retake"].tap()
+        XCTAssertTrue(app.buttons["camera.shutter"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["camera.mode.photo"].isSelected)
+    }
+
     /// C.3/C.6: the screen stays upright while the camera turns its own controls with the phone, and 16:9 waits
     /// for the phone on its side: the hint and the dimmed shutter, gone once it is sideways, back once upright.
     @MainActor
@@ -501,7 +513,7 @@ final class CameraUITests: XCTestCase {
         sleep(3)
         attachScreenshot("hero-playing")
         hero.press(forDuration: 1.5)
-        XCTAssertTrue(app.descendants(matching: .any)["tile.preview"].waitForExistence(timeout: 5), "held, it plays lifted")
+        XCTAssertTrue(app.buttons["Share"].waitForExistence(timeout: 5), "held, it lifts with its menu")
         sleep(1)
         attachScreenshot("held")
         XCTAssertFalse(app.buttons["viewer.favorite"].exists, "letting go after a hold doesn't open it")

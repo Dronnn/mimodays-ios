@@ -22,8 +22,24 @@ struct PrivacySettings: Codable, Equatable, Sendable {
         case exact
     }
 
+    /// N27 PL01b: what opens MimoDays when App Lock is on.
+    enum UnlockMethod: String, Codable, CaseIterable, Sendable {
+        case faceID
+        case pattern
+        /// Both every time, Face ID first, then the pattern (Andrew, 2026-12-04).
+        case faceIDThenPattern
+
+        var usesFaceID: Bool { self != .pattern }
+        var usesPattern: Bool { self != .faceID }
+    }
+
     var appLock = false
+    var unlockWith = UnlockMethod.faceID
     var lockAfter = LockDelay.immediately
+    /// N27 PL01: locked moments open with Face ID too, not only with the pattern. Off until turned on.
+    var lockedOpenWithFaceID = false
+    /// N27 PL01: shaking the iPhone opens the vault.
+    var shakeOpensVault = true
     var savesPlace = true
     var precision = PlacePrecision.city
     /// P8.2 Show photos in widgets: off until turned on; App Lock keeps it off.
@@ -35,7 +51,10 @@ struct PrivacySettings: Codable, Equatable, Sendable {
     init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         appLock = try container.decodeIfPresent(Bool.self, forKey: .appLock) ?? appLock
+        unlockWith = try container.decodeIfPresent(UnlockMethod.self, forKey: .unlockWith) ?? unlockWith
         lockAfter = try container.decodeIfPresent(LockDelay.self, forKey: .lockAfter) ?? lockAfter
+        lockedOpenWithFaceID = try container.decodeIfPresent(Bool.self, forKey: .lockedOpenWithFaceID) ?? lockedOpenWithFaceID
+        shakeOpensVault = try container.decodeIfPresent(Bool.self, forKey: .shakeOpensVault) ?? shakeOpensVault
         savesPlace = try container.decodeIfPresent(Bool.self, forKey: .savesPlace) ?? savesPlace
         precision = try container.decodeIfPresent(PlacePrecision.self, forKey: .precision) ?? precision
         widgetPhotos = try container.decodeIfPresent(Bool.self, forKey: .widgetPhotos) ?? widgetPhotos

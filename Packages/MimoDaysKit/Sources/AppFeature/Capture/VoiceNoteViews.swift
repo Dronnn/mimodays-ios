@@ -18,6 +18,8 @@ final class VoiceRecording: Identifiable {
     /// One level (0...1) per bar recorded so far, the loudest moment in it.
     var levels: [Float] = []
     private(set) var isFinished = false
+    /// P2.3: paused, the same file goes on after it; the limit counts only the time recorded.
+    private(set) var isPaused = false
     private let recorder: any VoiceRecorder
 
     init(recorder: any VoiceRecorder, url: URL, limit: TimeInterval) {
@@ -45,22 +47,32 @@ final class VoiceRecording: Identifiable {
         let bar = limit > 0 ? min(Self.bars, Int(elapsed / limit * Double(Self.bars)) + 1) : Self.bars
         while levels.count < bar { levels.append(0) }
         levels[bar - 1] = max(levels[bar - 1], recorder.level)
-        if !recorder.isRecording { finish() }
+        // `limit` can shrink after the start (the movie editor's voice, to what's left of the movie).
+        if !recorder.isRecording || elapsed >= limit { finish() }
+    }
+
+    func togglePause() {
+        guard !isFinished else { return }
+        if isPaused { recorder.resume() } else { recorder.pause() }
+        isPaused = recorder.isPaused
     }
 
     func finish() {
         guard !isFinished else { return }
         recorder.stop()
         elapsed = recorder.elapsed
+        isPaused = false
         isFinished = true
     }
 }
 
-/// `Sheet / Voice note` (C09): title, the minute as bars (coral so far), "0:12 / 1:00", the coral stop button. The
-/// movie editor's voice over the movie (F09) uses it too, over the movie's length.
+/// `Sheet / Voice note` (C09): title, the minute as bars (coral so far), "0:12 / 1:00", the coral stop button and,
+/// for a voice note, Pause beside it (P2.3 §X1 VN02). The movie editor's voice over the movie (F09) uses it too, over
+/// the movie's length, without Pause: the movie plays under it.
 struct VoiceRecordingSheet: View {
     let recording: VoiceRecording
     var title = Text("Voice note", bundle: .module)
+    var canPause = false
     /// Starts the recording once the sheet is up (the movie editor's voice); false closes it. A voice note's recording
     /// has started already.
     var start: (() async -> Bool)?
@@ -93,24 +105,28 @@ struct VoiceRecordingSheet: View {
                 .foregroundStyle(ColorToken.textPrimary.color)
                 .padding(.top, 22)
                 .accessibilityHidden(true)
-            Button {
-                // Ends here, not once the sheet is gone: a movie voice still getting ready mustn't start meanwhile.
-                end()
-                dismiss()
-            } label: {
-                RoundedRectangle(cornerRadius: 6)
-                    .fill(ColorToken.textOnCoral.color)
-                    .frame(width: 24, height: 24)
-                    .frame(width: 80, height: 80)
-                    .background(Circle().fill(ColorToken.actionCoral.color).shadow(color: ColorToken.textLink.color.opacity(0.3), radius: 6, y: 4))
-                    .contentShape(Circle())
+            HStack(spacing: 24) {
+                if canPause {
+                    VoicePauseButton(recording: recording)
+                }
+                Button {
+                    // Ends here, not once the sheet is gone: a movie voice still getting ready mustn't start meanwhile.
+                    end()
+                    dismiss()
+                } label: {
+                    VoiceStopDisc()
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Stop recording", bundle: .module))
+                .accessibilityValue(Text("\(Self.spoken(recording.elapsed)) of \(Self.spoken(recording.limit))", bundle: .module))
+                .accessibilityIdentifier("voice.stop")
+                if canPause {
+                    // Keeps Stop in the middle.
+                    Color.clear.frame(width: VoicePauseButton.size, height: VoicePauseButton.size).accessibilityHidden(true)
+                }
             }
-            .buttonStyle(.plain)
             .padding(.top, 12)
-            .accessibilityLabel(Text("Stop recording", bundle: .module))
-            .accessibilityValue(Text("\(Self.spoken(recording.elapsed)) of \(Self.spoken(recording.limit))", bundle: .module))
-            .accessibilityIdentifier("voice.stop")
-            Text("Tap to stop", bundle: .module)
+            (recording.isPaused ? Text("Recording paused", bundle: .module, comment: "P2.3 VN02b: under the stop button while a voice note is paused") : Text("Tap to stop", bundle: .module))
                 .textStyle(.voiceHint)
                 .foregroundStyle(ColorToken.textBody.color)
                 .padding(.top, 10)
@@ -157,9 +173,51 @@ struct VoiceRecordingSheet: View {
     }
 }
 
+/// The coral 80 pt stop disc of C09 and VN02.
+struct VoiceStopDisc: View {
+    var body: some View {
+        RoundedRectangle(cornerRadius: 6)
+            .fill(ColorToken.textOnCoral.color)
+            .frame(width: 24, height: 24)
+            .frame(width: 80, height: 80)
+            .background(Circle().fill(ColorToken.actionCoral.color).shadow(color: ColorToken.textLink.color.opacity(0.3), radius: 6, y: 4))
+            .contentShape(Circle())
+    }
+}
+
+/// §X1 VN02/VN02b: a 52 pt paper disc left of Stop; two plum bars while it records, a coral dot to go on once paused.
+struct VoicePauseButton: View {
+    static let size: CGFloat = 52
+    let recording: VoiceRecording
+
+    var body: some View {
+        Button { recording.togglePause() } label: {
+            Group {
+                if recording.isPaused {
+                    Circle().fill(ColorToken.actionCoral.color).frame(width: 16, height: 16)
+                } else {
+                    HStack(spacing: 4) {
+                        RoundedRectangle(cornerRadius: 2).frame(width: 5, height: 18)
+                        RoundedRectangle(cornerRadius: 2).frame(width: 5, height: 18)
+                    }
+                    .foregroundStyle(ColorToken.textPrimary.color)
+                }
+            }
+            .frame(width: Self.size, height: Self.size)
+            .background(Circle().fill(ColorToken.surfaceCard.color).shadow(color: ColorToken.textPrimary.color.opacity(0.12), radius: 1.5, y: 1))
+            .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(recording.isPaused
+            ? Text("Go on recording", bundle: .module, comment: "P2.3 VN02b: VoiceOver name of the button that resumes a paused voice note")
+            : Text("Pause recording", bundle: .module, comment: "P2.3 VN02: VoiceOver name of the button that pauses a voice note"))
+        .accessibilityIdentifier("voice.pause")
+    }
+}
+
 /// `Review / Voice card` (C10): play, the waveform (coral as it plays), length, remove; the transcript under it.
 struct VoiceNoteCard: View {
-    let model: ReviewModel
+    let model: any VoiceNotePlaying
     let voice: ReviewVoiceNote
 
     var body: some View {

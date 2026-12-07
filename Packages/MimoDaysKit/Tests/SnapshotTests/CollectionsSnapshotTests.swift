@@ -69,6 +69,20 @@ struct CollectionsSnapshotTests {
         ])
     }
 
+    /// N31 CL01: a locked collection keeps its name; its cover and count stay closed.
+    @Test func listWithALockedCollection() async throws {
+        let ids = try await save(3)
+        let collections = CollectionStore(context: container.mainContext)
+        try collections.create("Summer", with: Array(ids.prefix(2)))
+        let italy = try #require(try collections.create("Italy", with: [ids[2]]))
+        let collection = try #require(try collections.collection(italy))
+        try MomentLocks.setCollectionLocked(true, collection, in: container.mainContext)
+        let model = CollectionsModel(library: library)
+        model.refresh()
+        for collection in model.collections { await model.loadCover(collection) }
+        assertScreenSnapshots(of: NavigationStack { CollectionsView(model: model) }, variants: [SnapshotVariant(.iPhone, .light)])
+    }
+
     @Test func empty() {
         let model = CollectionsModel(library: library)
         model.refresh()

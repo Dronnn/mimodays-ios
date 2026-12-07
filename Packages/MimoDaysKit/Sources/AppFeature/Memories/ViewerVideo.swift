@@ -17,6 +17,12 @@ final class ViewerVideoPlayer {
     private(set) var time: Double = 0
     private(set) var duration: Double
     private(set) var isPlaying = false
+    /// N13/N23: played seconds to the video's own, for what's timed by the video (its pieces).
+    var timeline: EditTimeline?
+    /// The video's own second on screen.
+    var sourceTime: Double { timeline?.source(time) ?? time }
+    /// N13 (TR03): the selfie's own ends; outside them the window is away and the main camera plays on.
+    var selfieShown: Bool { timeline?.selfie?.contains(sourceTime) ?? true }
     /// The sound button.
     var isMuted = false {
         didSet { applySound() }
@@ -62,8 +68,12 @@ final class ViewerVideoPlayer {
         if let selfieItem { await Self.ready(selfieItem) }
         // The file's own length: a moment saved before 1.0.7 with its streams swapped kept the other stream's.
         if item.status == .readyToPlay, item.duration.seconds.isFinite, item.duration.seconds > 0 { duration = item.duration.seconds }
-        timeObserver = main.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 20), queue: .main) { [weak self] time in
-            MainActor.assumeIsolated { self?.time = time.seconds }
+        // A tile's silent loop shows no time: twenty calls a second for each of a dozen tiles would land on the main
+        // thread while scrolling (B4).
+        if !isSilent {
+            timeObserver = main.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 20), queue: .main) { [weak self] time in
+                MainActor.assumeIsolated { self?.time = time.seconds }
+            }
         }
         endObserver = NotificationCenter.default.addObserver(forName: AVPlayerItem.didPlayToEndTimeNotification, object: item, queue: .main) { [weak self] _ in
             // Round and round for as long as the card is on screen (U35).
@@ -131,14 +141,17 @@ final class ViewerVideoPlayer {
     }
 }
 
-/// An `AVPlayerLayer` filling its view.
+/// An `AVPlayerLayer` filling its view. `fadesIn`: hidden until its first frame is ready, then faded in, so a loop
+/// starting over its still never jumps (B3, Andrew 2026-12-05).
 struct PlayerLayerView: UIViewRepresentable {
     let player: AVPlayer
+    var fadesIn = false
 
     func makeUIView(context _: Context) -> LayerView {
         let view = LayerView()
         view.playerLayer.player = player
         view.playerLayer.videoGravity = .resizeAspectFill
+        if fadesIn { view.fadeInWhenReady() }
         return view
     }
 
@@ -149,5 +162,26 @@ struct PlayerLayerView: UIViewRepresentable {
     final class LayerView: UIView {
         override static var layerClass: AnyClass { AVPlayerLayer.self }
         var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
+        private var readiness: NSKeyValueObservation?
+
+        func fadeInWhenReady() {
+            guard !playerLayer.isReadyForDisplay else { return }
+            playerLayer.opacity = 0
+            // `.initial` too: ready between the check and the observer still fades in.
+            readiness = playerLayer.observe(\.isReadyForDisplay, options: [.initial, .new]) { [weak self] layer, _ in
+                guard layer.isReadyForDisplay else { return }
+                DispatchQueue.main.async {
+                    guard let self, self.playerLayer.opacity == 0 else { return }
+                    let fade = CABasicAnimation(keyPath: "opacity")
+                    fade.fromValue = 0
+                    fade.toValue = 1
+                    fade.duration = 0.35
+                    fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                    self.playerLayer.opacity = 1
+                    self.playerLayer.add(fade, forKey: "fadeIn")
+                    self.readiness = nil
+                }
+            }
+        }
     }
 }

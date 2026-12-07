@@ -10,12 +10,15 @@ public enum MovieSelection {
         public var day: Int
         /// Seconds of video; nil for a photo.
         public var videoDuration: Double?
+        /// False for a moment offered to pick by hand but never taken by the automatic pick (a voice note alone, P2.3).
+        public var isPicked: Bool
 
-        public init(id: UUID, capturedAt: Date, day: Int, videoDuration: Double? = nil) {
+        public init(id: UUID, capturedAt: Date, day: Int, videoDuration: Double? = nil, isPicked: Bool = true) {
             self.id = id
             self.capturedAt = capturedAt
             self.day = day
             self.videoDuration = videoDuration
+            self.isPicked = isPicked
         }
     }
 
@@ -23,8 +26,10 @@ public enum MovieSelection {
     public static let photoSeconds = 2.5
     /// A video plays at most this long before the next clip.
     public static let longestVideoSeconds = 5.0
-    /// Fewer moments than this don't make a movie (F16): we never repeat or pad clips.
-    public static let minimumMoments = 5
+    /// A movie made by hand needs only one moment (Andrew, 2026-12-05: a single long video to edit is a movie too).
+    public static let minimumMoments = 1
+    /// A movie the app suggests by itself (a month, a year) waits for this many, so it never offers a thin one.
+    public static let minimumSuggested = 5
 
     public static func seconds(of candidate: Candidate) -> Double {
         candidate.videoDuration.map { min($0, longestVideoSeconds) } ?? photoSeconds
@@ -39,7 +44,7 @@ public enum MovieSelection {
     /// added until the next one would run past it. Each round takes one more moment from every day, the days in an
     /// order that keeps whatever is taken spread over the period.
     public static func pick(_ candidates: [Candidate], target: Double?, seed: UInt64) -> [UUID] {
-        let sorted = candidates.sorted { ($0.capturedAt, $0.id.uuidString) < ($1.capturedAt, $1.id.uuidString) }
+        let sorted = candidates.filter(\.isPicked).sorted { ($0.capturedAt, $0.id.uuidString) < ($1.capturedAt, $1.id.uuidString) }
         guard let target else { return sorted.map(\.id) }
         var generator = SeededRandomNumberGenerator(seed: seed)
         // Shuffled day by day in calendar order: a dictionary's own order changes from run to run.

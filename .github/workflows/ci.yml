@@ -42,7 +42,7 @@ jobs:
     runs-on: xcode-27
     # The UI suite takes about 50 minutes on one hosted runner (20-150 s a test): two runners take half each, split by
     # the classes' times. The second takes every class the first doesn't, new ones included.
-    timeout-minutes: 60
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -65,10 +65,20 @@ jobs:
         env:
           # Read by tests that drive Files' own picker, which stalls on hosted runners.
           TEST_RUNNER_MIMODAYS_CI: "1"
-        run: >
-          xcodebuild test -project MimoDays.xcodeproj -scheme MimoDays -testPlan UI
-          -destination "$DESTINATION" -resultBundlePath results/UI.xcresult CODE_SIGNING_ALLOWED=NO
-          -retry-tests-on-failure -test-iterations 2 ${{ matrix.filter }}
+        # A runner that crashes or hangs before any test runs (handleStalledWait, 2026-12-04) isn't a test failure:
+        # that run is made once more. Failing tests are retried by xcodebuild itself.
+        run: |
+          set -o pipefail
+          mkdir -p results
+          tests() {
+            xcodebuild test -project MimoDays.xcodeproj -scheme MimoDays -testPlan UI \
+              -destination "$DESTINATION" -resultBundlePath "results/UI-$1.xcresult" CODE_SIGNING_ALLOWED=NO \
+              -retry-tests-on-failure -test-iterations 2 ${{ matrix.filter }} 2>&1 | tee "results/ui-$1.log"
+          }
+          tests 1 && exit 0
+          grep -qE "crashed while preparing to run tests|hung before establishing connection" results/ui-1.log || exit 1
+          echo "::warning::The UI test runner failed before the tests ran; running them once more"
+          tests 2
       - name: Upload results
         if: failure()
         uses: actions/upload-artifact@v4
@@ -88,7 +98,7 @@ jobs:
   package:
     name: MimoDaysKit (unit, integration, snapshots)
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 90
     defaults:
       run:
         working-directory: Packages/MimoDaysKit
@@ -96,36 +106,49 @@ jobs:
       - uses: actions/checkout@v4
       - name: Select Xcode 27.2
         run: sudo xcode-select -s /Applications/Xcode_27.2.app
-      # A run that stalls (nothing written for 10 minutes) is sampled, then stopped, so the stacks get uploaded. A
-      # slow runner that keeps going isn't: one took over 30 minutes and was cut off while still passing tests.
+      # A run that stalls (nothing written for 10 minutes) is sampled, then stopped, so the stacks get uploaded, and
+      # run once more. A slow runner that keeps going isn't: one took over 30 minutes and was cut off while still
+      # passing tests. Seen stalling (2026-12-04): AVFoundation deadlocked with over a hundred AVPlayers made at once by
+      # the parallel snapshot suites.
       - name: Package tests
         run: |
           mkdir -p results/samples
-          (
-            set -o pipefail
-            xcodebuild test -scheme MimoDaysKit-Package \
-              -destination "$DESTINATION" -resultBundlePath results/Package.xcresult \
-              -skip-testing:AppFeatureTests/ArchivePerformanceTests 2>&1 | tee results/package.log
-          ) &
-          tests=$!
-          (
-            last=-1
-            quiet=0
-            while kill -0 "$tests" 2>/dev/null; do
-              sleep 60
-              size=$(wc -c < results/package.log 2>/dev/null || echo 0)
-              if [ "$size" = "$last" ]; then quiet=$((quiet + 1)); else quiet=0; last=$size; fi
-              if [ "$quiet" -ge 10 ]; then
-                echo "::warning::Package tests wrote nothing for 10 minutes; sampling and stopping them"
-                for pid in $(pgrep -f 'xctest|MimoDaysKit'); do
-                  sample "$pid" 5 -file "results/samples/sample-$pid.txt" >/dev/null 2>&1 || true
-                done
-                pkill -f 'xcodebuild test -scheme MimoDaysKit-Package' || true
-                exit 0
-              fi
-            done
-          ) &
-          wait "$tests"
+          tests() {
+            (
+              set -o pipefail
+              xcodebuild test -scheme MimoDaysKit-Package \
+                -destination "$DESTINATION" -resultBundlePath "results/Package-$1.xcresult" \
+                -skip-testing:AppFeatureTests/ArchivePerformanceTests 2>&1 | tee "results/package-$1.log"
+            ) &
+            local run=$!
+            (
+              last=-1
+              quiet=0
+              while kill -0 "$run" 2>/dev/null; do
+                sleep 60
+                size=$(wc -c < "results/package-$1.log" 2>/dev/null || echo 0)
+                if [ "$size" = "$last" ]; then quiet=$((quiet + 1)); else quiet=0; last=$size; fi
+                if [ "$quiet" -ge 10 ]; then
+                  echo "::warning::Package tests ($1) wrote nothing for 10 minutes; sampling and stopping them"
+                  touch "results/stalled-$1"
+                  for pid in $(pgrep -f 'xctest|MimoDaysKit'); do
+                    sample "$pid" 5 -file "results/samples/sample-$1-$pid.txt" >/dev/null 2>&1 || true
+                  done
+                  pkill -f 'xcodebuild test -scheme MimoDaysKit-Package' || true
+                  exit 0
+                fi
+              done
+            ) &
+            wait "$run"
+          }
+          tests 1 && exit 0
+          status=$?
+          if [ -f results/stalled-1 ]; then
+            xcrun simctl shutdown all || true
+            tests 2
+          else
+            exit "$status"
+          fi
       # Timed on their own: run beside the movie exports, they time the runner's load, not the code.
       - name: Performance tests
         run: |

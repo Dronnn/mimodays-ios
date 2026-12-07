@@ -77,11 +77,11 @@ enum ShrinkPolicy {
     ) throws -> [ShrinkCandidate] {
         let video = MediaType.video.rawValue
         var descriptor = FetchDescriptor<Moment>(
-            predicate: #Predicate { $0.mediaTypeRaw == video && $0.deletedAt == nil },
+            predicate: #Predicate { $0.mediaTypeRaw == video && $0.deletedAt == nil && !$0.isInVault },
             sortBy: [SortDescriptor(\.capturedAt)]
         )
         if let cutoff = cutoff(selection, now: now, calendar: calendar) {
-            descriptor.predicate = #Predicate { $0.mediaTypeRaw == video && $0.deletedAt == nil && $0.capturedAt < cutoff }
+            descriptor.predicate = #Predicate { $0.mediaTypeRaw == video && $0.deletedAt == nil && !$0.isInVault && $0.capturedAt < cutoff }
         }
         let chosen: Set<UUID>? = if case let .chosen(ids) = selection { ids } else { nil }
         return try context.fetch(descriptor).compactMap { moment in

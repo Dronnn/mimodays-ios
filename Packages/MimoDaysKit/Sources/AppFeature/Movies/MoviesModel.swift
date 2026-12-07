@@ -44,6 +44,7 @@ final class MoviesModel {
     private(set) var renderedShapes: [String: MovieAspectRatio] = [:]
     let tiles: MemoriesModel
     private let library: MediaLibrary
+    var locks: MomentLocks { MomentLocks(context: library.context) }
     private let clock: any DateProvider
     private let calendar: () -> Calendar
     private let defaults: UserDefaults
@@ -90,8 +91,9 @@ final class MoviesModel {
     func refresh() {
         do {
             try store.forgetMissingRenders()
-            drafts = try store.drafts().map(Self.card)
-            movies = try store.movies().map(Self.card)
+            let locks = MomentLocks(context: library.context)
+            drafts = try store.drafts().map { Self.card($0, locks: locks) }
+            movies = try store.movies().map { Self.card($0, locks: locks) }
             suggestion = try findSuggestion()
             yearSuggestion = try findYearSuggestion()
         } catch {
@@ -170,7 +172,7 @@ final class MoviesModel {
         }
         guard !made else { return nil }
         let days = try Self.oneSecondDays(in: library.context, store: library.store, days: period)
-        guard days.count >= MovieSelection.minimumMoments else { return nil }
+        guard days.count >= MovieSelection.minimumSuggested else { return nil }
         return YearSuggestion(year: target, days: days)
     }
 
@@ -182,8 +184,9 @@ final class MoviesModel {
         let rule = Self.monthRule(month)
         let made = try library.context.fetch(FetchDescriptor<MovieProject>()).contains { $0.sourceRule == rule }
         guard !made else { return nil }
-        let candidates = try Self.candidates(in: library.context, from: month * 100 + 1, through: month * 100 + 31)
-        guard candidates.count >= MovieSelection.minimumMoments else { return nil }
+        // A suggested movie is picked automatically: only what the pick may take counts.
+        let candidates = try Self.candidates(in: library.context, from: month * 100 + 1, through: month * 100 + 31).filter(\.isPicked)
+        guard candidates.count >= MovieSelection.minimumSuggested else { return nil }
         let quick = MovieSelection.pick(candidates, target: Self.quickSeconds, seed: 0)
         let seconds = MovieSelection.seconds(of: candidates.filter { quick.contains($0.id) })
         return MovieSuggestion(month: month, candidates: candidates, days: Set(candidates.map(\.day)).count, seconds: seconds)
@@ -195,15 +198,17 @@ final class MoviesModel {
         in context: ModelContext, from first: Int, through last: Int, includingHidden: Bool = false
     ) throws -> [MovieSelection.Candidate] {
         var descriptor = FetchDescriptor<Moment>(
-            predicate: #Predicate { $0.deletedAt == nil && $0.localDay >= first && $0.localDay <= last },
+            predicate: #Predicate { $0.deletedAt == nil && !$0.isInVault && $0.localDay >= first && $0.localDay <= last },
             sortBy: [SortDescriptor(\.capturedAt)]
         )
         descriptor.relationshipKeyPathsForPrefetching = [\.media]
         let moments = try context.fetch(descriptor)
-        return (includingHidden ? moments : MemoryVisibility(context: context).visible(moments)).map { moment in
+        let visibility = MemoryVisibility(context: context)
+        // N27: "with hidden" still leaves locked moments out.
+        return (includingHidden ? moments.filter { !visibility.locks.isLocked($0) } : visibility.visible(moments)).map { moment in
             MovieSelection.Candidate(
                 id: moment.id, capturedAt: moment.capturedAt, day: moment.localDay,
-                videoDuration: moment.movieVideoDuration
+                videoDuration: moment.movieVideoDuration, isPicked: !moment.isVoiceOnly
             )
         }
     }
@@ -213,14 +218,14 @@ final class MoviesModel {
     static func oneSecondDays(in context: ModelContext, store: MediaStore, days: ClosedRange<Int>) throws -> [OneSecondPerDay.Day] {
         let first = days.lowerBound
         let last = days.upperBound
-        var descriptor = FetchDescriptor<Moment>(predicate: #Predicate { $0.deletedAt == nil && $0.localDay >= first && $0.localDay <= last })
+        var descriptor = FetchDescriptor<Moment>(predicate: #Predicate { $0.deletedAt == nil && !$0.isInVault && $0.localDay >= first && $0.localDay <= last })
         descriptor.relationshipKeyPathsForPrefetching = [\.media]
         let moments = MemoryVisibility(context: context).visible(try context.fetch(descriptor))
         return OneSecondPerDay.days(moments.map { moment in
             let main = moment.media.first { $0.role == .rearSource || $0.role == .frontSource }
             return OneSecondPerDay.Candidate(
                 id: moment.id, capturedAt: moment.capturedAt, day: moment.localDay, isSurprise: moment.origin == .randomPrompt,
-                isPlayable: moment.mediaType == .text ? !(moment.note ?? "").isEmpty || moment.isMoodOnly : main.map { store.fileExists($0.relativePath) } ?? false
+                isPlayable: moment.mediaType == .text ? !(moment.note ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || moment.isMoodOnly : main.map { store.fileExists($0.relativePath) } ?? false
             )
         })
     }
@@ -244,9 +249,9 @@ final class MoviesModel {
         return calendar.range(of: .day, in: .month, for: MemoriesView.monthDate(month))?.count ?? 31
     }
 
-    private static func card(_ project: MovieProject) -> MovieCard {
+    private static func card(_ project: MovieProject, locks: MomentLocks) -> MovieCard {
         MovieCard(
-            id: project.id, title: project.title, coverID: MovieStore.liveClips(of: project).first?.moment?.id,
+            id: project.id, title: project.title, coverID: MovieStore.coverID(of: project, locks: locks),
             updatedAt: project.updatedAt, aspectRatio: project.aspectRatio, render: project.render
         )
     }

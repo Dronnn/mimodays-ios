@@ -28,16 +28,14 @@ final class UnplacedModel: PlaceChoosing {
     }
 
     func refresh() {
-        var descriptor = FetchDescriptor<Moment>(predicate: #Predicate { $0.deletedAt == nil }, sortBy: [SortDescriptor(\.capturedAt, order: .reverse)])
+        var descriptor = FetchDescriptor<Moment>(predicate: #Predicate { $0.deletedAt == nil && !$0.isInVault }, sortBy: [SortDescriptor(\.capturedAt, order: .reverse)])
         descriptor.relationshipKeyPathsForPrefetching = [\.location]
         do {
+            let locks = MomentLocks(context: library.context)
             items = try library.context.fetch(descriptor)
                 .filter { $0.location?.latitude == nil || $0.location?.longitude == nil }
                 .map {
-                    MemoryItem(
-                        id: $0.id, localDay: $0.localDay, capturedAt: $0.capturedAt, timeZoneID: $0.timeZoneID,
-                        mediaType: $0.mediaType, origin: $0.origin, isFavorite: $0.isFavorite, paperMood: $0.paperMood
-                    )
+                    MemoryItem($0, locks: locks)
                 }
         } catch {
             logger.error("Reading moments without a place failed: \(error.localizedDescription, privacy: .public)")

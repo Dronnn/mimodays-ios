@@ -18,6 +18,8 @@ struct AppEraser {
     let context: ModelContext
     let store: MediaStore
     let notifications: any NotificationScheduler
+    /// The surprise on the Lock Screen, shown or booked: its prompt goes.
+    var activities: (any SurpriseActivityBooking)?
     let drafts: ReviewDraftStore?
     /// Puts every setting of this iPhone back to its first-launch value.
     let resetSettings: @MainActor () -> Void
@@ -42,6 +44,7 @@ struct AppEraser {
         let pending = await notifications.pending()
         await notifications.cancel(ids: pending.map(\.id) + [BackupReminder.notificationID])
         await notifications.removeAll()
+        await activities?.book(nil, language: "")
         // Before the records go: a quit from here on has the rest done at the next launch.
         let earlier = store.eraseStage
         store.markErasePending()
@@ -89,6 +92,7 @@ struct AppEraser {
         try deleteAll(SurpriseSchedule.self)
         try deleteAll(Moment.self)
         try deleteAll(HiddenDay.self)
+        try deleteAll(LockedDay.self)
         try deleteAll(BackupManifest.self)
         try deleteAll(AppPreferences.self)
         try context.save()

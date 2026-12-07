@@ -9,24 +9,31 @@ import TestSupport
 @MainActor
 @Suite(.tags(.snapshot))
 struct JournalingSnapshotTests {
-    private func sheet(_ fixture: LaunchConfiguration.JournalingFixture, choose photo: Int? = nil) async throws -> JournalingSheet {
+    private func sheet(_ fixture: LaunchConfiguration.JournalingFixture, leaveOut: (media: [Int], facts: [Int]) = ([], [])) async throws -> JournalingSheet {
         let pick = try fixture.pick()
         let model = JournalingModel { pick }
         await model.start()
-        model.chosen = photo ?? model.chosen
+        leaveOut.media.forEach(model.toggleMedia)
+        leaveOut.facts.forEach(model.toggleFact)
         return JournalingSheet(model: model) { _ in }
     }
 
-    /// DD04: three photos, the second chosen.
-    @Test func journalingPhotoChoice() async throws {
-        assertScreenSnapshots(of: try await sheet(.photos, choose: 1), variants: SnapshotVariant.standard + SnapshotVariant.languages)
+    /// P5.1 DD04 v2: everything kept, the first time.
+    @Test func journalingEverything() async throws {
+        assertScreenSnapshots(of: try await sheet(.everything), variants: SnapshotVariant.standard + SnapshotVariant.languages)
     }
 
-    /// Photos and a prompt: Use a photo or Write from this prompt.
-    @Test func journalingBoth() async throws {
-        assertScreenSnapshots(of: try await sheet(.both), variants: [
-            SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .light, .accessibilityExtraLarge), SnapshotVariant(.iPhone, .light, rightToLeft: true),
+    /// DD04 v2b: some left out.
+    @Test func journalingSomeLeftOut() async throws {
+        assertScreenSnapshots(of: try await sheet(.everything, leaveOut: ([1], [1, 2, 4])), variants: [
+            SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .dark), SnapshotVariant(.iPhone, .light, .accessibilityExtraLarge),
+            SnapshotVariant(.iPhone, .light, rightToLeft: true),
         ])
+    }
+
+    /// Only a prompt: Write a moment.
+    @Test func journalingPrompt() async throws {
+        assertScreenSnapshots(of: try await sheet(.prompt), variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .light, .accessibilityExtraLarge)])
     }
 
     @Test func journalingUnsupported() async throws {

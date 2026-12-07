@@ -32,6 +32,8 @@ final class RestoreModel {
     let url: URL
 
     private let library: MediaLibrary
+    /// N27 R4: locks and a vault a restore brings to a device with no pattern: Memories says so.
+    var pattern: PatternLock?
     private let service: BackupService
     private let freeSpace: () -> Int64?
     private var check: BackupArchive.Check?
@@ -149,6 +151,7 @@ final class RestoreModel {
             }
             do {
                 let outcome = try service.restore(check, mode: mode, unpacked: unpacked, moved: moved)
+                pattern?.noteIfUnguarded(in: library.context)
                 do {
                     try MomentDays.relabel(library.context, days: days)
                 } catch {

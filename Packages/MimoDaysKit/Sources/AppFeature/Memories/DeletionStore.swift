@@ -33,6 +33,14 @@ struct DeletionStore {
         var recovered: Set<UUID> = []
         for moment in try moments(ids) where moment.deletedAt.map({ $0 >= cutoff }) == true {
             moment.deletedAt = nil
+            // N2: a deleted camera that couldn't go back is a moment of its own from now on.
+            moment.splitFromMomentID = nil
+            moment.splitLayout = nil
+            // R13: one whose collection went into the vault meanwhile goes there too.
+            if moment.memberships.contains(where: { $0.collection?.isInVault == true }) {
+                moment.isInVault = true
+                MomentVault.forgetRenders(with: [moment])
+            }
             moment.modifiedAt = date
             recovered.insert(moment.id)
         }

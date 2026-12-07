@@ -359,3 +359,38 @@ public extension Moment {
         set { moodRaw = newValue?.rawValue }
     }
 }
+
+/// N20/N26: what a piece over a movie's picture is.
+public enum OverlayKind: String, Codable, CaseIterable, Sendable {
+    case text
+    case sticker
+    case confetti
+    case fireworks
+    /// N26 (FX03).
+    case sparklers
+    case snow
+    case hearts
+
+    /// Effects fill the frame; they have no place, size or turn of their own.
+    public var fillsTheFrame: Bool { self != .text && self != .sticker }
+}
+
+/// TX02's eight stickers.
+public enum OverlaySticker: String, Codable, CaseIterable, Sendable {
+    case heart, star, sun, smile, flower, partyHat, balloon, sparkle
+}
+
+/// TX03's faces: Bold (the heading face), Round, Hand (the handwriting face), Type (monospaced).
+public enum OverlayFont: String, Codable, CaseIterable, Sendable {
+    case bold, round, hand, type
+}
+
+/// TX03's eight colours.
+public enum OverlayColor: String, Codable, CaseIterable, Sendable {
+    case cream, plum, coral, sun, mint, sky, lilac, ink
+}
+
+/// TX03: a word outlined, or on a plate of its colour.
+public enum OverlayBacking: String, Codable, CaseIterable, Sendable {
+    case outline, plate
+}

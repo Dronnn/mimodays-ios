@@ -32,7 +32,9 @@ struct MomentSummary: Equatable, Identifiable {
     /// P8.11: a written moment's first words; a mood alone's few words (P3c).
     var excerpt: String?
     /// P3c: a mood alone shows its face.
-    var paperMood: Mood?
+    var paperFace: PaperFace?
+    /// N27: locked on its own or with its day (set where the day locks are read).
+    var isLocked = false
 
     init(_ moment: Moment) {
         id = moment.id
@@ -46,7 +48,9 @@ struct MomentSummary: Equatable, Identifiable {
         mainPath = sources.first { $0.role != windowRole }?.relativePath
         thumbnailPath = moment.media.first { $0.role == .thumbnail }?.relativePath
         isHalves = selfiePath != nil && moment.pipLayout?.isHalves == true && moment.captureFormat != .square
-        if isHalves {
+        // N25: a look is in the composed pictures only (the selfie window drawn in), not in the camera files.
+        let hasLook = moment.edits.look?.isNone == false
+        if isHalves || hasLook {
             picturePath = moment.media.first { $0.role == .composedPreview }?.relativePath ?? thumbnailPath ?? mainPath
         } else {
             picturePath = mainPath
@@ -56,7 +60,13 @@ struct MomentSummary: Equatable, Identifiable {
         duration = moment.mediaType == .video ? moment.media.compactMap(\.duration).max() : nil
         hasVoiceNote = !moment.voiceNotes.isEmpty
         excerpt = moment.paperExcerpt()
-        paperMood = moment.paperMood
+        paperFace = moment.paperFace
+        isLocked = moment.isLocked
+    }
+
+    init(_ moment: Moment, locks: MomentLocks) {
+        self.init(moment)
+        isLocked = locks.isLocked(moment)
     }
 }
 
@@ -184,18 +194,19 @@ final class TodayModel {
         let calendar = calendar()
         let today = LocalDay(now, in: calendar.timeZone)
         if day != today.key { day = today.key }
-        latest = fetch(Self.alive, sort: [SortDescriptor(\.capturedAt, order: .reverse)], limit: 1).first.map(MomentSummary.init)
+        let locks = MomentLocks(context: context)
+        latest = fetch(Self.alive, sort: [SortDescriptor(\.capturedAt, order: .reverse)], limit: 1).first.map { MomentSummary($0, locks: locks) }
         count = (try? context.fetchCount(FetchDescriptor<Moment>(predicate: Self.alive))) ?? 0
         let key = today.key
         todayKey = key
-        isTodayEmpty = (try? context.fetchCount(FetchDescriptor<Moment>(predicate: #Predicate { $0.deletedAt == nil && $0.localDay == key }))) == 0
+        isTodayEmpty = (try? context.fetchCount(FetchDescriptor<Moment>(predicate: #Predicate { $0.deletedAt == nil && !$0.isInVault && $0.localDay == key }))) == 0
 
         let first = today.year * 10_000 + today.month * 100
         let last = first + 99
         month = fetch(
-            #Predicate { $0.deletedAt == nil && $0.localDay > first && $0.localDay <= last },
+            #Predicate { $0.deletedAt == nil && !$0.isInVault && $0.localDay > first && $0.localDay <= last },
             sort: [SortDescriptor(\.capturedAt, order: .reverse)], limit: Self.monthLimit
-        ).map(MomentSummary.init)
+        ).map { MomentSummary($0, locks: locks) }
         onThisDay = fetchOnThisDay(today)
 
         let status = await surprises.todayStatus(latestCapture: latest?.captured.instant)
@@ -265,14 +276,14 @@ final class TodayModel {
 
     // MARK: Store
 
-    private static let alive = #Predicate<Moment> { $0.deletedAt == nil }
+    private static let alive = #Predicate<Moment> { $0.deletedAt == nil && !$0.isInVault }
 
     /// The nearest earlier year with moments on today's month and day.
     private func fetchOnThisDay(_ today: LocalDay) -> OnThisDay? {
         let monthDay = today.month * 100 + today.day
         let keys = (1...100).map { (today.year - $0) * 10_000 + monthDay }
         let moments = fetch(
-            #Predicate { $0.deletedAt == nil && keys.contains($0.localDay) },
+            #Predicate { $0.deletedAt == nil && !$0.isInVault && keys.contains($0.localDay) },
             sort: [SortDescriptor(\.localDay, order: .reverse), SortDescriptor(\.capturedAt, order: .reverse)], limit: nil
         )
         // P8.3: hidden moments and days don't come back here.

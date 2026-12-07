@@ -41,7 +41,7 @@ final class AccessibilityUITests: XCTestCase {
                 try app.performAccessibilityAudit(for: XCUIAccessibilityAuditType.all.subtracting(.contrast)) { issue in
                     if self.isKnownFalsePositive(issue) { return true }
                     let element = issue.element.map { "\($0.elementType) '\($0.identifier)' '\($0.label)' \($0.frame)" } ?? "-"
-                    self.issues.append("\(screen): \(issue.compactDescription) - \(element)")
+                    self.issues.append("\(screen): \(issue.compactDescription) [\(issue.auditType.rawValue)] \(issue.detailedDescription) - \(element)")
                     return true
                 }
                 return
@@ -55,7 +55,8 @@ final class AccessibilityUITests: XCTestCase {
     /// (2026-11-16): letter-spaced capitals (`labelCaps`) and text fields reported as clipped though shown whole; the
     /// keyboard's own suggestion bar; the system toolbar's Done, which iOS caps; the lens segment "Ultra wide",
     /// shown whole on one line. Review's chips since the second row (Tags, Mood): "Voice note" and the Mood chip's
-    /// emoji are reported clipped though drawn whole (screenshots of the failing audit, 2026-11-22).
+    /// emoji are reported clipped though drawn whole (screenshots of the failing audit, 2026-11-22). The camera ••• sheet's
+    /// "Selfie camera" switch, drawn whole at the default size and at AX3 (settingsSheet snapshots, 2026-12-05).
     @MainActor
     private func isKnownFalsePositive(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
         guard let element = issue.element else { return false }
@@ -64,7 +65,7 @@ final class AccessibilityUITests: XCTestCase {
             let label = element.label
             let isSpacedCaps = label == label.uppercased() && label.contains { $0.isLetter }
             let isEmoji = !label.isEmpty && label.unicodeScalars.allSatisfy { $0.properties.isEmojiPresentation || $0.value == 0xFE0F }
-            return isSpacedCaps || isEmoji || element.elementType == .textField || ["Ultra wide", "Voice note"].contains(label)
+            return isSpacedCaps || isEmoji || element.elementType == .textField || ["Ultra wide", "Voice note", "Selfie camera"].contains(label)
         case .sufficientElementDescription:
             let keyboard = app.keyboards.firstMatch
             return element.label.isEmpty && keyboard.exists && element.frame.minY >= keyboard.frame.minY - 50
@@ -83,6 +84,11 @@ final class AccessibilityUITests: XCTestCase {
         try audit("camera")
         app.buttons["camera.more"].tap()
         XCTAssertTrue(app.buttons["cameraSettings.done"].waitForExistence(timeout: 5))
+        // Opened halfway, the sheet's last row is cut by its edge, which the audit reads as text with no element:
+        // audited open full height.
+        let done = app.buttons["cameraSettings.done"]
+        let header = done.coordinate(withNormalizedOffset: CGVector(dx: -2, dy: 0.5))
+        header.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)))
         try audit("camera ••• sheet")
         app.buttons["cameraSettings.done"].tap()
         app.buttons["camera.mode.photo"].tap()
@@ -121,7 +127,7 @@ final class AccessibilityUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "today.hero").firstMatch.waitForExistence(timeout: 20))
         try audit("today")
         app.tabBars.firstMatch.buttons.element(boundBy: 1).tap()
-        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "memories.tile").firstMatch.waitForExistence(timeout: 20))
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "mosaic.piece").firstMatch.waitForExistence(timeout: 20))
         try audit("memories")
     }
 

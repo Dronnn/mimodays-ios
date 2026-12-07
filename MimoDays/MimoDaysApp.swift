@@ -1,4 +1,5 @@
 import AppFeature
+import AppIntents
 import Core
 import SwiftUI
 import UIKit
@@ -25,6 +26,12 @@ struct MimoDaysApp: App {
                 // it rebuilt the whole window over and over on a new install (onboarding saving each time, 110% CPU).
                 .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
                     if !configuration.isUITesting { Task { await PauseSurprisesFocusFilter.checkWithIOS() } }
+                }
+                // P6.1: the Lock Screen camera opens with the camera settings as the app leaves them.
+                .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
+                    guard !configuration.isUITesting else { return }
+                    let context = CaptureMomentContext(cameraSettings: LockScreenCameraContext.cameraSettings())
+                    Task { try? await CaptureMomentIntent.updateAppContext(context) }
                 }
         }
         // rev-app 10: iOS wakes the app now and then, and the surprise plan reaches ahead without it being opened.

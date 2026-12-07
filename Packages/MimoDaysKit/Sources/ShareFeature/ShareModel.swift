@@ -160,11 +160,7 @@ public final class ShareModel {
             generator.maximumSize = CGSize(width: 400, height: 400)
             return (try? await generator.image(at: .zero).image).map(UIImage.init(cgImage:))
         }
-        guard let source = CGImageSourceCreateWithURL(file.url as CFURL, nil),
-              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
-                  kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 400,
-              ] as CFDictionary)
-        else { return nil }
-        return UIImage(cgImage: image)
+        // Off the main thread: fifty photos decoded there would freeze the sheet until the system ends it.
+        return await ImageDecoding.thumbnail(file.url, maxPixelSize: 400).map(UIImage.init(cgImage:))
     }
 }

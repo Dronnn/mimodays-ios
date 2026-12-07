@@ -46,6 +46,8 @@ struct MemoryCardFront: View {
     @Binding var controlsShown: Bool
     /// The VoiceOver actions; nil in Review, which has no neighbours and no back yet.
     let actions: MemoryCardActions?
+    /// TX04: the words, stickers and effects it was taken with.
+    var pieces: [MoviePlan.Overlay] = []
     /// A drag held part way, the corners showing: snapshots of U24.
     var heldDrag: CGSize?
     /// Part way from the recorded layout (0) to swapped (1): snapshots of U22. Otherwise the swap is 0 or 1 and
@@ -97,6 +99,9 @@ struct MemoryCardFront: View {
             // Reduce Motion: the swapped pictures cross-fade in place of moving (U35).
             .id(reduceMotion && swapped)
             .transition(.opacity)
+            if !pieces.isEmpty {
+                MomentPiecesLayer(pieces: pieces, isVideo: isVideo, playback: isVideo ? playback : nil, size: size)
+            }
             if isVideo, controlsShown {
                 MemoryCardVideoControls(playback: playback, fallbackDuration: pictures.duration, foldOnRight: cornerOnRight)
                     .frame(width: size.width, height: size.height, alignment: .bottom)
@@ -173,6 +178,9 @@ struct MemoryCardFront: View {
                 id: pictures.id, actions: actions
             ))
             .gesture(windowGesture, isEnabled: inWindow)
+            // N13: outside the selfie's own seconds.
+            .opacity(stream == .selfie && playback?.selfieShown == false ? 0 : 1)
+            .animation(.easeInOut(duration: 0.2), value: playback?.selfieShown)
     }
 
     /// H.8: a stream in its half of the card, main first (top, or left on a wide card); swapping slides them past

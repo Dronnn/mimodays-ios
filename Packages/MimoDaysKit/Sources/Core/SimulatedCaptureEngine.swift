@@ -28,8 +28,17 @@ public actor SimulatedCaptureEngine: CaptureEngine {
     /// Real clips instead of drawn frames (website recordings).
     nonisolated let footage: DemoFootage?
 
-    public init(multiCam: Bool = true, freeBytes: Int64? = nil, lenses: [BackLens] = [.ultraWide, .wide], footage: DemoFootage? = nil) {
+    /// N23: the slow-motion rates it offers; none by default, as on a phone that can't.
+    let slowRates: [Int]
+    /// The rate it films at now (tests).
+    public private(set) var slowRate: Int?
+
+    public init(
+        multiCam: Bool = true, freeBytes: Int64? = nil, lenses: [BackLens] = [.ultraWide, .wide], footage: DemoFootage? = nil,
+        slowRates: [Int] = []
+    ) {
         self.multiCam = multiCam
+        self.slowRates = slowRates
         self.freeBytes = freeBytes
         self.lenses = lenses
         self.footage = footage
@@ -76,6 +85,21 @@ public actor SimulatedCaptureEngine: CaptureEngine {
         signalStop()
     }
 
+    public func slowMotionRates(for _: CameraPosition) -> [Int] { slowRates }
+
+    public func setSlowMotion(_ rate: Int?, on position: CameraPosition) throws -> (setup: CameraSetup, rate: Int?) {
+        guard !isRecording else { throw CaptureError.alreadyRecording }
+        if let rate {
+            guard let set = slowRates.first(where: { $0 <= rate }) ?? slowRates.last else { throw CaptureError.configurationFailed }
+            slowRate = set
+            setup = .single(position)
+        } else {
+            slowRate = nil
+            setup = multiCam ? .dual : .single(.back)
+        }
+        return (setup!, slowRate)
+    }
+
     public func flip() throws -> CameraSetup {
         guard let setup else { throw CaptureError.notRunning }
         guard case let .single(position) = setup, !isRecording else { return setup }
@@ -89,6 +113,11 @@ public actor SimulatedCaptureEngine: CaptureEngine {
     public private(set) var videoSizes: [VideoSize] = []
 
     public func setVideoSize(_ size: VideoSize) { videoSizes.append(size) }
+
+    /// Every frame rate asked for, in order (N23).
+    public private(set) var frameRates: [Int] = []
+
+    public func setFrameRate(_ rate: Int) { frameRates.append(rate) }
 
     /// P3.3: a budget that holds both cameras below the size (tests).
     public var simulatedReducedWidth: Int32?

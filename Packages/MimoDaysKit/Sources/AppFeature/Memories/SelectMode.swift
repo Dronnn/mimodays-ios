@@ -117,6 +117,15 @@ private struct MemoriesSelectActions: ViewModifier {
     @Binding var selection: Set<UUID>?
     @Environment(AppRouter.self) private var router
     @Environment(MoviePreferences.self) private var moviePreferences: MoviePreferences?
+    @Environment(PatternLock.self) private var pattern: PatternLock?
+    @Environment(AppLock.self) private var appLock: AppLock?
+    @Environment(PrivacyPreferences.self) private var privacy: PrivacyPreferences?
+    @Environment(\.locksOpen) private var locksOpen
+    /// N27: a movie or export with locked moments in it waits for the pattern.
+    @State private var gated: Gated?
+    @State private var approved: Gated?
+    /// The export open now holds locked moments: it goes when they lock again.
+    @State private var exportsLocked = false
     @State private var confirmsDelete = false
     @State private var collects = false
     @State private var collections: Set<UUID> = []
@@ -128,6 +137,35 @@ private struct MemoriesSelectActions: ViewModifier {
         MomentExportModel(ids: ids, library: model.library, exactPlace: moviePreferences?.value.exactPlaceInFiles ?? false)
     }
 
+    enum Gated: Identifiable {
+        case movie, export
+        var id: Self { self }
+    }
+
+    /// N27: "share/export ask for the pattern" - movies too.
+    private func run(_ action: Gated) {
+        guard let chosen = selection else { return }
+        if !locksOpen, let pattern, pattern.isSet, model.hasLocked(chosen) {
+            gated = action
+            return
+        }
+        switch action {
+        case .movie:
+            router.open(.newMovie(MovieSourceRule(kind: .selection, momentIDs: Array(chosen))))
+            selection = nil
+        case .export:
+            exportsLocked = model.hasLocked(chosen)
+            exporting = exportModel(Array(chosen))
+        }
+    }
+
+    /// Opened: the locked moments are open until MimoDays leaves; the action goes on once the pad is gone.
+    private func opened(_ action: Gated) {
+        appLock?.session.open()
+        approved = action
+        gated = nil
+    }
+
     func body(content: Content) -> some View {
         content
             .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -137,17 +175,31 @@ private struct MemoriesSelectActions: ViewModifier {
                         Button { collects = true } label: { action(.glyphCollection, Text("Collect", bundle: .module)) }
                             .accessibilityIdentifier("select.collect")
                         Spacer()
-                        Button {
-                            router.open(.newMovie(MovieSourceRule(kind: .selection, momentIDs: Array(chosen))))
-                            selection = nil
-                        } label: { action(.glyphFilm, Text("Movie", bundle: .module)) }
+                        Button { run(.movie) } label: { action(.glyphFilm, Text("Movie", bundle: .module)) }
                             .accessibilityIdentifier("select.movie")
                         Spacer()
-                        Button { exporting = exportModel(Array(chosen)) } label: {
+                        Button { run(.export) } label: {
                             action(.glyphShare, Text("Export", bundle: .module))
                         }
                         .accessibilityIdentifier("select.export")
                         Spacer()
+                        // N27: with a pattern, the chosen moments go to the vault.
+                        if pattern?.isSet == true {
+                            Button {
+                                if model.moveToVault(chosen) { selection = nil }
+                            } label: {
+                                VStack(spacing: 2) {
+                                    VaultGlyph(size: 24)
+                                    Text("Vault", bundle: .module).textStyle(.tileBadge)
+                                }
+                                .foregroundStyle(ColorToken.textPrimary.color)
+                                .frame(minWidth: Size.minimumTapTarget, minHeight: Size.minimumTapTarget)
+                                .contentShape(Rectangle())
+                            }
+                            .accessibilityLabel(Text("Move to the vault", bundle: .module))
+                            .accessibilityIdentifier("select.vault")
+                            Spacer()
+                        }
                         Button { confirmsDelete = true } label: { action(.glyphTrash, Text("Delete", bundle: .module)) }
                             .accessibilityIdentifier("select.delete")
                     }
@@ -160,6 +212,29 @@ private struct MemoriesSelectActions: ViewModifier {
                 ) {
                     if model.delete(chosen) { selection = nil }
                 }
+            }
+            .fullScreenCover(item: $gated, onDismiss: {
+                guard let action = approved else { return }
+                approved = nil
+                run(action)
+            }) { action in
+                if let pattern, let appLock {
+                    PatternGate(
+                        lock: pattern, title: Text("Draw your pattern", bundle: .module),
+                        faceID: privacy?.value.lockedOpenWithFaceID == true ? {
+                            Task {
+                                let reason = String(appLocalized: "Open locked moments", bundle: .module)
+                                if await appLock.confirm(reason) { opened(action) }
+                            }
+                        } : nil,
+                        faceIDName: appLock.biometry.title
+                    ) { isOpen in
+                        if isOpen { opened(action) } else { gated = nil }
+                    }
+                }
+            }
+            .onChange(of: locksOpen) { _, open in
+                if !open, exportsLocked { exporting = nil }
             }
             .fullScreenCover(item: $exporting) { export in
                 MomentsExportView(model: export) {

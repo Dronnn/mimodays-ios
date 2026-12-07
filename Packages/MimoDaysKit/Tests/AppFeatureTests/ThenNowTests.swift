@@ -80,4 +80,20 @@ struct ThenNowTests {
         #expect(now.repeatOfMomentID == nil)
         #expect(try context.fetchCount(FetchDescriptor<Moment>()) == 1)
     }
+
+    /// N27 R12: while the locks are closed a locked first or repeat (on its own or by its day) isn't shown.
+    @Test func lockedMomentsStayOutWhileTheLocksAreClosed() {
+        let first = moment(0)
+        let open = moment(10, repeatOf: first.id)
+        let locked = moment(20, repeatOf: first.id)
+        first.isLocked = true
+        context.insert(LockedDay(localDay: locked.localDay))
+        try! context.save()
+        let closed = ThenNow.comparison(for: open, in: context)
+        #expect(closed?.then == nil && closed?.repeats.map(\.id) == [open.id] && closed?.selected == open.id)
+        #expect(ThenNow.comparison(for: locked, in: context)?.selected == open.id)
+        let opened = ThenNow.comparison(for: open, in: context, locksOpen: true)
+        #expect(opened?.then?.id == first.id && opened?.repeats.count == 2)
+    }
+
 }

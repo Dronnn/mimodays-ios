@@ -4,14 +4,21 @@ import Persistence
 import SwiftData
 import SwiftUI
 
-/// Memories (M01, M01e): every moment by month and day, newest first. Each moment is grouped on the day it
-/// was where it was taken (§H20), so a trip abroad keeps its own dates.
+/// Memories (M01, M01e): every moment as the Mosaic, month by month (N28), or the calendar. Each moment is grouped
+/// on the day it was where it was taken (§H20), so a trip abroad keeps its own dates.
 struct MemoriesView: View {
     @Bindable var model: MemoriesModel
-    @Environment(\.horizontalSizeClass) private var sizeClass
+    /// The Mosaic's own tiles: the main picture and the selfie apart.
+    let mosaic: MemoriesModel
+    @State private var width: CGFloat = 0
+    /// U16: the Mosaic moves only while it's on screen.
+    @State private var isShown = false
+    @State private var scrollProgress = ScrollProgress()
+    /// The moments changed while another tab was in front.
+    @State private var isStale = true
+    @Environment(\.tileMotion) private var motion
     @Environment(AppRouter.self) private var router
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.calendar) private var calendar
     /// M13: the moments ticked while selecting; nil when not selecting.
     @State private var selection: Set<UUID>?
     /// E05 from M01e.
@@ -23,23 +30,35 @@ struct MemoriesView: View {
     @FocusState private var isSearchFocused: Bool
     @Namespace private var searchSpace
 
-    init(model: MemoriesModel, selection: Set<UUID>? = nil, search: SearchModel? = nil) {
+    init(model: MemoriesModel, mosaic: MemoriesModel, selection: Set<UUID>? = nil, search: SearchModel? = nil) {
         self.model = model
+        self.mosaic = mosaic
         _selection = State(initialValue: selection)
         _search = State(initialValue: search ?? SearchModel(library: model.library))
         _isSearching = State(initialValue: search != nil)
     }
 
+    /// N28: the months of the Mosaic, newest or oldest first as shown.
+    private var months: [Int] {
+        mosaic.rows.compactMap { row -> Int? in if case let .month(key, _) = row { key } else { nil } }
+    }
+
+    private var showsScrubber: Bool {
+        model.mode == .timeline && selection == nil && !isSearching && months.count >= MonthScrubber.fewestMonths
+    }
+
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                if selection == nil, !isSearching {
+                // B6: selecting moves nothing: the bar lies over the header's buttons, only ticks come onto the tiles.
+                if !isSearching {
                     header
+                        .allowsHitTesting(selection == nil)
                         .transition(.opacity.combined(with: .move(edge: .top)))
                 }
                 if isSearching { SearchResults(model: search) }
                 // M01e keeps the switch and the search too (9.16).
-                if model.isLoaded, selection == nil, !isSearching {
+                if model.isLoaded, !isSearching {
                     SegmentedControl(selection: $model.mode, options: [.timeline, .calendar]) { mode in
                         switch mode {
                         case .timeline: Text("Timeline", bundle: .module)
@@ -48,11 +67,13 @@ struct MemoriesView: View {
                     }
                     .padding(.horizontal, 20)
                     .padding(.top, 21)
+                    .allowsHitTesting(selection == nil)
                     .accessibilityIdentifier("memories.mode")
                     .transition(.opacity.combined(with: .move(edge: .top)))
                     if model.mode == .timeline, !model.isEmpty {
                         shortcuts
                             .padding(.top, 12)
+                            .allowsHitTesting(selection == nil)
                             .transition(.opacity.combined(with: .move(edge: .top)))
                     }
                 }
@@ -73,7 +94,30 @@ struct MemoriesView: View {
             .frame(maxWidth: 1180)
             .frame(maxWidth: .infinity)
         }
+        .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = min($0, 1180) }
+        // The date tab stands in for the scroll bar (Andrew, 2026-12-05).
+        .scrollIndicators(showsScrubber ? .hidden : .automatic)
+        .overlay(alignment: .trailing) {
+            // N28: the date tab to jump through the months, once there are a few.
+            if showsScrubber {
+                MonthScrubber(months: months, progress: scrollProgress) { month in
+                    model.scrolledRow = month
+                }
+                // Its way starts under the header's controls and chips.
+                .padding(.top, 206)
+                .padding(.bottom, 16)
+            }
+        }
         .scrollPosition(id: $model.scrolledRow, anchor: .top)
+        .onScrollGeometryChange(for: CGSize.self) { geometry in
+            // Near the bottom every row is laid out, so this distance is the real one.
+            let toBottom = geometry.contentSize.height + geometry.contentInsets.bottom - geometry.containerSize.height - geometry.contentOffset.y
+            return CGSize(width: geometry.containerSize.height, height: toBottom.rounded())
+        } action: { _, value in
+            scrollProgress.scrolled(toBottom: value.height, visible: value.width)
+        }
+        .environment(\.monthProgress, scrollProgress)
+        .onChange(of: months, initial: true) { scrollProgress.months = $1 }
         .scrollDismissesKeyboard(isSearching ? .immediately : .automatic)
         .background(ColorToken.canvas.color.ignoresSafeArea())
         // The title names the way back from a day; the bar itself stays hidden here.
@@ -81,15 +125,16 @@ struct MemoriesView: View {
         .toolbar(.hidden, for: .navigationBar)
         .toolbar(selection == nil ? .automatic : .hidden, for: .tabBar)
         .safeAreaInset(edge: .top, spacing: 0) {
-            Group {
-                if selection != nil {
-                    SelectBar(selection: $selection, all: model.allIDs)
-                        .transition(.move(edge: .top).combined(with: .opacity))
-                } else if isSearching {
-                    searchBar
-                }
+            if isSearching {
+                searchBar.clearOfBareTopEdge()
             }
-            .clearOfBareTopEdge()
+        }
+        .overlay(alignment: .top) {
+            if selection != nil {
+                SelectBar(selection: $selection, all: model.allIDs)
+                    .clearOfBareTopEdge()
+                    .transition(.opacity)
+            }
         }
         .sheet(isPresented: $showsFilters) { SearchFiltersSheet(model: search) }
         // Into and out of selecting, however it's left (Cancel, a delete, the mode switch).
@@ -103,14 +148,26 @@ struct MemoriesView: View {
             case .favorites: FavoritesView(model: model)
             }
         }
-        .task { model.refresh() }
+        // Coming back to the tab reads the moments again only if something changed meanwhile: reading them all while
+        // the tab bar's glass slides over froze it (B4).
+        .task { if isStale { refresh() } }
+        .onAppear { isShown = true }
+        .onDisappear { isShown = false }
         .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { _ in
-            model.refresh()
+            if isShown { refresh() } else { isStale = true }
             if isSearching { search.refresh() }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { model.refresh() }
+            if phase == .active { if isShown { refresh() } else { isStale = true } }
         }
+    }
+
+    /// The Mosaic follows Memories' order (S09).
+    private func refresh() {
+        isStale = false
+        model.refresh()
+        mosaic.newestFirst = model.newestFirst
+        mosaic.refresh()
     }
 
     /// The timeline or the calendar.
@@ -118,18 +175,7 @@ struct MemoriesView: View {
     private var moments: some View {
         switch model.mode {
         case .timeline:
-            ForEach(Array(model.rows.enumerated()), id: \.element.id) { index, row in
-                switch row {
-                case let .month(key, count):
-                    // M13 lists days only.
-                    if selection == nil {
-                        monthHeader(key, count: count, isFirst: index == 0)
-                            .padding(.top, index == 0 ? 22 : 18)
-                    }
-                case let .day(key, items):
-                    day(key, items)
-                }
-            }
+            MosaicMonths(model: mosaic, width: width, selection: $selection, isLive: isShown && motion?.isOn == true)
         case .calendar:
             MemoriesCalendarView(model: model)
                 .padding(.top, 12)
@@ -173,7 +219,8 @@ struct MemoriesView: View {
     /// apricot star.
     private var header: some View {
         VStack(alignment: .leading, spacing: 7) {
-            if selection == nil {
+            // Kept in place while selecting, under the select bar (B6).
+            do {
                 HStack(spacing: 0) {
                     Spacer()
                     if model.isLoaded, !model.isEmpty, model.mode == .timeline {
@@ -213,7 +260,9 @@ struct MemoriesView: View {
                     .accessibilityIdentifier("settings")
                 }
                 .padding(.trailing, 19)
-                        }
+                .opacity(selection == nil ? 1 : 0)
+                .accessibilityHidden(selection != nil)
+            }
             Text("Memories", bundle: .module)
                 .textStyle(.screenTitle)
                 .foregroundStyle(ColorToken.textPrimary.color)
@@ -285,67 +334,8 @@ struct MemoriesView: View {
 
     // MARK: Months and days
 
-    private func monthHeader(_ key: Int, count: Int, isFirst: Bool) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(Self.monthDate(key), format: Date.FormatStyle(timeZone: .gmt).month(.wide).year())
-                .textStyle(.displaySection)
-                .foregroundStyle(ColorToken.textPrimary.color)
-                .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 8)
-            Text("\(count) moments", bundle: .module)
-                .textStyle(.sectionCount)
-                .foregroundStyle(ColorToken.textSecondary.color)
-        }
-        .padding(.leading, 23)
-        .padding(.trailing, 20)
-        .overlay(alignment: .topLeading) {
-            if isFirst {
-                Icon.markTicksB.image
-                    .resizable()
-                    .frame(width: 22.5, height: 16.7)
-                    .foregroundStyle(ColorToken.accentCoralMark.color)
-                    .offset(x: 8, y: -10)
-                    .accessibilityHidden(true)
-            }
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    private func day(_ key: Int, _ items: [MemoryItem]) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            dayLabel(key)
-                .textStyle(.labelCaps)
-                .foregroundStyle(ColorToken.textSecondary.color)
-                .padding(.leading, 22)
-                .accessibilityAddTraits(.isHeader)
-            // X02: iPad's tiles are about 136 pt, six to a row; iPhone fits three to a row.
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: sizeClass == .regular ? 132 : 100), spacing: 4)], spacing: 4) {
-                ForEach(items) { item in
-                    Group {
-                        if selection != nil {
-                            SelectableTile(selection: $selection, id: item.id, shape: StripTile.shape(item.capturedAt)) {
-                                MemoryTile(item: item, detail: model.details[item.id], image: model.images[item.id], leavesRoomForMark: true)
-                            }
-                        } else {
-                            MomentTileLink(MemoriesRoute.moment(MomentPager(ids: model.allIDs, start: item.id))) {
-                                MemoryTile(item: item, detail: model.details[item.id], image: model.images[item.id])
-                            }
-                        }
-                    }
-                    .buttonStyle(.plain)
-                    .task { await model.load(item.id) }
-                }
-            }
-            .padding(.horizontal, 20)
-        }
-        .padding(.top, 9)
-        .padding(.bottom, 5)
-    }
-
-    /// "TODAY · WED, NOV 11", "YESTERDAY · TUE, NOV 10", "MON, NOV 9"; years only when it isn't this one.
-    private func dayLabel(_ key: Int) -> Text { Self.dayLabel(key, now: model.now, calendar: calendar) }
-
-    /// Also P3.5's Choose videos.
+    /// "TODAY · WED, NOV 11", "YESTERDAY · TUE, NOV 10", "MON, NOV 9"; years only when it isn't this one. Shrink's
+    /// days and P3.5's Choose videos.
     static func dayLabel(_ key: Int, now: Date, calendar: Calendar) -> Text {
         let date = dayDate(key)
         let today = LocalDay(now, in: calendar.timeZone).key
@@ -461,13 +451,27 @@ struct MemoryTile: View {
     var showsLivePhoto = false
     /// The tile badges' deliberate offset of their glyph from the disc's centre (design: 5 pt right and down).
     static let badgeOffset: CGFloat = 5
+    @Environment(\.locksOpen) private var locksOpen
 
     var body: some View {
+        // N27 PL07: locked, and the pattern not drawn yet.
+        if item.isLocked, !locksOpen {
+            LockedCover(discSize: 34)
+                .aspectRatio(1, contentMode: .fit)
+                .clipShape(StripTile.shape(item.capturedAt))
+                .background(StripTile.shadow(StripTile.shape(item.capturedAt)))
+                .accessibilityIdentifier("memories.tile")
+        } else {
+            tile
+        }
+    }
+
+    private var tile: some View {
         Color(hex: 0xC9B8AA)
             .aspectRatio(1, contentMode: .fit)
             .overlay {
                 if item.mediaType == .text {
-                    PaperTileFace(excerpt: detail?.excerpt, mood: item.paperMood)
+                    PaperTileFace(excerpt: detail?.excerpt, face: item.paperFace)
                 } else if let image {
                     Image(uiImage: image).filling()
                 }
@@ -511,8 +515,9 @@ struct MemoryTile: View {
     }
 
     /// The first word of a tile's VoiceOver description; "Mood: Calm" for a mood alone (P3c).
-    static func kind(_ type: MediaType, mood: Mood? = nil) -> Text {
-        if let mood { return Text("Mood: \(mood.name)", bundle: .module) }
+    static func kind(_ type: MediaType, face: PaperFace? = nil) -> Text {
+        if let mood = face?.mood { return Text("Mood: \(mood.name)", bundle: .module) }
+        if face == .voice { return Text("Voice note", bundle: .module) }
         return switch type {
         case .video: Text("Video", bundle: .module)
         case .text: Text("Written moment", bundle: .module)
@@ -524,7 +529,7 @@ struct MemoryTile: View {
     private var label: Text {
         var clock = Date.FormatStyle(date: .omitted, time: .shortened)
         clock.timeZone = item.captured.timeZone
-        var text = showsLivePhoto && detail?.isLivePhoto == true ? Text("Live Photo", bundle: .module) : MemoryTile.kind(item.mediaType, mood: item.paperMood)
+        var text = showsLivePhoto && detail?.isLivePhoto == true ? Text("Live Photo", bundle: .module) : MemoryTile.kind(item.mediaType, face: item.paperFace)
         text = text + Text(verbatim: ", ") + Text(item.capturedAt, format: clock)
         // P8.11: the words are read too.
         if let excerpt = detail?.excerpt { text = text + Text(verbatim: ", ") + Text(excerpt) }

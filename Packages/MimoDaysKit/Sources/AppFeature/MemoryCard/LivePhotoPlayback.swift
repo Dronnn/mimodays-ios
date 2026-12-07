@@ -1,5 +1,6 @@
 import AVFoundation
 import DesignSystem
+import Persistence
 import SwiftUI
 
 extension LiveBadge {
@@ -14,6 +15,8 @@ struct LivePhotoPlayback: View {
     /// The motion file; nil when it's gone.
     let url: URL?
     let isCurrent: Bool
+    /// N25: the moment's look, on the motion as on the still.
+    var look: VideoLook?
     @State private var player: AVPlayer?
     @State private var ended: (any NSObjectProtocol)?
 
@@ -75,7 +78,13 @@ struct LivePhotoPlayback: View {
 
     private func play() {
         guard let url else { return }
-        let player = AVPlayer(url: url)
+        let item = AVPlayerItem(url: url)
+        if let look {
+            item.videoComposition = AVVideoComposition(asset: item.asset) { request in
+                request.finish(with: LookFilter.apply(look, to: request.sourceImage, at: request.compositionTime.seconds), context: nil)
+            }
+        }
+        let player = AVPlayer(playerItem: item)
         ended = NotificationCenter.default.addObserver(
             forName: AVPlayerItem.didPlayToEndTimeNotification, object: player.currentItem, queue: .main
         ) { _ in MainActor.assumeIsolated { stop() } }

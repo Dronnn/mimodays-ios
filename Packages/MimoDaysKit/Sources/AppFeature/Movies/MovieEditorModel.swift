@@ -13,8 +13,12 @@ final class MovieEditorModel {
     enum Tool: Hashable, CaseIterable {
         case clips
         case shape
+        /// N25 (FX01): the whole movie's look, or a clip's own.
+        case look
         /// F08's captions and U51's text cards ("Captions" became "Text").
         case text
+        /// N20/N26 (§X7): words, stickers, confetti and fireworks over the picture.
+        case effects
         case audio
     }
 
@@ -61,6 +65,9 @@ final class MovieEditorModel {
         var cameraLayout: ClipCameraLayout?
         var pipFrame: PiPLayout?
         var atmosphere: MovieAtmosphere?
+        var voiceNoteVolume: Double
+        var trackVolume: Double
+        var videoLook: VideoLook? = nil
     }
 
     /// One text card, as Undo puts it back.
@@ -75,6 +82,24 @@ final class MovieEditorModel {
         var voiceNoteID: UUID?
     }
 
+    /// One piece over the picture (N20/N26), as Undo puts it back.
+    struct OverlayState: Equatable {
+        var id: UUID
+        var kind: OverlayKind
+        var text: String
+        var sticker: OverlaySticker?
+        var font: OverlayFont
+        var color: OverlayColor
+        var backing: OverlayBacking
+        var start: Double
+        var duration: Double
+        var centerX: Double
+        var centerY: Double
+        var scale: Double
+        var rotation: Double
+        var momentID: UUID?
+    }
+
     /// The whole project's edit decisions at one moment.
     struct Snapshot: Equatable {
         var title: String
@@ -85,13 +110,23 @@ final class MovieEditorModel {
         var showsTitle: Bool
         var clipSoundLevel: Double
         var voiceNoteLevel: Double
-        var track: Track?
+        var videoLook: VideoLook? = nil
+        var tracks: [Track]
+        /// The piece picked then: Undo picks it again.
+        var selectedTrackID: UUID?
         var clips: [ClipState]
         var cards: [CardState]
+        var overlays: [OverlayState] = []
+        /// The piece over the picture picked then.
+        var selectedOverlayID: UUID?
+        /// The made movie then: Undo of a removed or replaced clip brings it back.
+        var render: MovieRender?
+        var status: MovieStatus = .draft
     }
 
-    /// The movie's one track: the person's music or their voice (F09).
+    /// A music piece or a voice-over (F09, N29: as many as the person likes).
     struct Track: Equatable {
+        var id = UUID()
         var kind: AudioTrackKind
         var relativePath: String
         var name: String?
@@ -104,7 +139,10 @@ final class MovieEditorModel {
 
     let project: MovieProject
     let tiles: MemoriesModel
-    var tool: Tool = .clips
+    var tool: Tool = .clips {
+        // In and out of Effects, the picked piece moves between the stage's own drawing and the movie.
+        didSet { if (oldValue == .effects) != (tool == .effects), selectedOverlayID != nil { reload() } }
+    }
     /// The clips and text cards as the movie plays them, and what the composer made of each (same order).
     private(set) var items: [Item] = []
     private(set) var plan: MoviePlan
@@ -187,8 +225,9 @@ final class MovieEditorModel {
     }
 
     /// How long the voice over the movie runs, from its file; nil for a song, which spans the whole movie (P5.3).
-    func voiceLength() async -> Double? {
-        guard let track, track.kind == .voiceover, let url = try? library.store.url(for: track.relativePath),
+    /// How long a piece's file plays, once read.
+    func length(of track: MovieAudioTrack) async -> Double? {
+        guard let url = try? library.store.url(for: track.relativePath),
               let seconds = try? await AVURLAsset(url: url).load(.duration).seconds, seconds.isFinite else { return nil }
         return seconds
     }
@@ -201,6 +240,11 @@ final class MovieEditorModel {
     var clips: [MovieClip] { items.compactMap(\.clip) }
     /// How many items are clips ("Clip 3 of 24").
     var clipCount: Int { clips.count }
+
+    /// After a scrub: the item under the playhead is the one Trim or Remove act on.
+    func selectAtPlayhead() {
+        if let index = playhead?.index { selected = index }
+    }
 
     func select(_ index: Int) {
         guard items.indices.contains(index) else { return }
@@ -256,7 +300,9 @@ final class MovieEditorModel {
         guard canRemove, let item = selectedItem else { return }
         edit {
             switch item {
-            case let .clip(clip): library.context.delete(clip)
+            case let .clip(clip):
+                library.context.delete(clip)
+                forgetRender()
             case let .card(card): library.context.delete(card)
             }
             renumber(items.filter { $0.id != item.id })
@@ -320,11 +366,18 @@ final class MovieEditorModel {
               let moment = try? library.context.fetch(FetchDescriptor<Moment>(predicate: #Predicate { $0.id == momentID })).first
         else { return }
         edit {
+            // The pieces filmed with the moment that goes leave with it (unless another clip of it stays); the new
+            // one's come in.
+            if let old = clip.moment?.id, !project.clips.contains(where: { $0 !== clip && $0.moment?.id == old }) {
+                for overlay in project.overlays where overlay.momentID == old { library.context.delete(overlay) }
+            }
             clip.moment = moment
+            forgetRender()
             clip.trimStart = nil
             clip.trimEnd = nil
             clip.crop = nil
             clip.selfiePlacement = nil
+            MovieStore.adoptPieces(of: moment, into: project, in: library.context)
         }
     }
 
@@ -376,6 +429,52 @@ final class MovieEditorModel {
         edit { clip.selfiePlacement = placement }
     }
 
+    // MARK: Look (N25, FX01)
+
+    /// The whole movie's look; nil: none.
+    var movieLook: VideoLook? { project.videoLook }
+
+    /// The picked clip's look as it plays: its own, else the movie's, else its moment's.
+    var clipLook: VideoLook? {
+        guard let clip = selectedClip else { return nil }
+        let look = clip.videoLook ?? project.videoLook ?? clip.moment?.edits.look
+        return look?.isNone == false ? look : nil
+    }
+
+    /// The clip a strength drag started on: playing on, the picked clip moves to the next.
+    private var lookClip: MovieClip?
+
+    /// A strength drag starts: one Undo step, on the clip picked now.
+    func beginLookChange() {
+        lookClip = selectedClip
+        beginLevelChange()
+    }
+
+    func endLookChange() {
+        lookClip = nil
+        endLevelChange()
+    }
+
+    /// A tile is one Undo step; a strength drag, between `beginLookChange` and `endLookChange`, is too.
+    func setLook(_ look: VideoLook?, forClip: Bool, dragging: Bool) {
+        let target = dragging ? lookClip ?? selectedClip : selectedClip
+        let change = { [self] () -> Void in
+            if forClip, let clip = target {
+                // The look it would have anyway: it follows the movie's again. Any other, None too, is its own and wins.
+                let inherited = (project.videoLook ?? clip.moment?.edits.look).flatMap { $0.isNone ? nil : $0 }
+                clip.videoLook = look == inherited ? nil : look ?? VideoLook(kind: .none)
+            } else if !forClip {
+                project.videoLook = look
+            }
+        }
+        if dragging {
+            // Saved, and shown on the stage, when the drag ends.
+            change()
+        } else {
+            edit(change)
+        }
+    }
+
     // MARK: Cameras and sound (U52)
 
     /// Nil puts the cameras back as recorded.
@@ -402,6 +501,9 @@ final class MovieEditorModel {
 
     /// While the slider moves; `beginLevelChange` and `endLevelChange` make it one Undo step.
     func setClipVolume(_ volume: Double) { selectedClip?.clipVolume = min(max(volume, 0), 1) }
+    /// N29: the selected clip's voice comment, and the music or voice-over under it.
+    func setClipVoiceVolume(_ volume: Double) { selectedClip?.voiceNoteVolume = min(max(volume, 0), 1) }
+    func setClipTrackVolume(_ volume: Double) { selectedClip?.trackVolume = min(max(volume, 0), 1) }
 
     func setIncludesVoiceNote(_ on: Bool) {
         guard let clip = selectedClip, clip.includesVoiceNote != on else { return }
@@ -514,8 +616,29 @@ final class MovieEditorModel {
     /// Clips with a voice note of their own ("6 of 24 clips").
     var voiceNoteCount: Int { plan.clips.filter { !$0.isCard && $0.voiceURL != nil }.count }
 
-    /// The movie's one track under everything: the person's music or their voice.
-    var track: MovieAudioTrack? { project.audioTracks.first }
+    /// Every music piece and voice-over, in the order they start (N29).
+    var tracks: [MovieAudioTrack] { MoviePlan.ordered(project.audioTracks) }
+    /// The piece the sheet and the level act on: the one tapped or the one just added, else the last to start.
+    private(set) var selectedTrackID: UUID?
+    var track: MovieAudioTrack? { project.audioTracks.first { $0.id == selectedTrackID } ?? tracks.last }
+
+    /// Where the movie plays a piece: a voice keeps to its pictures when a clip it was recorded over broke since.
+    /// Each piece's file is its own, so the plan's piece is found by it.
+    func plannedStart(of track: MovieAudioTrack) -> Double {
+        guard let url = try? library.store.url(for: track.relativePath) else { return track.startOffset }
+        return plan.music.first { $0.url == url }?.start ?? track.startOffset
+    }
+
+    func selectTrack(_ id: UUID?) { selectedTrackID = id }
+
+    /// A piece dragged along its lane plays from there; between `beginLevelChange` and `endLevelChange`, one Undo step.
+    func moveTrack(_ id: UUID, to start: Double) {
+        guard let track = project.audioTracks.first(where: { $0.id == id }) else { return }
+        track.startOffset = min(max(start, 0), max(duration - Self.shortestVoiceover, 0))
+        // Placed on the movie as it plays now: a voice keeps to these pictures, so a clip broken already moves it no
+        // more (it was placed without it).
+        if track.kind == .voiceover { track.recordedOver = Array(Set(plan.clips.filter { !$0.isCard }.map(\.momentID))) }
+    }
 
     /// A slider started moving: one Undo step for the whole drag.
     func beginLevelChange() { pushUndo() }
@@ -527,8 +650,8 @@ final class MovieEditorModel {
 
     func endLevelChange() { saved() }
 
-    /// The person's own file (from Files) plays under the movie; it's copied in, so the original can go. A file
-    /// that isn't readable audio is left out and the track stays as it was.
+    /// The person's own file (from Files) plays from the playhead, with the other pieces; it's copied in, so the
+    /// original can go. A file that isn't readable audio is left out and the pieces stay as they were.
     func setMusic(from url: URL) {
         let accessing = url.startAccessingSecurityScopedResource()
         defer { if accessing { url.stopAccessingSecurityScopedResource() } }
@@ -539,27 +662,33 @@ final class MovieEditorModel {
         do {
             let file = try library.store.store(copyOf: url, in: .originals, fileExtension: url.pathExtension.isEmpty ? nil : url.pathExtension)
             audioFiles.insert(file.relativePath)
-            edit { put(Track(kind: .soundtrack, relativePath: file.relativePath, name: url.deletingPathExtension().lastPathComponent, gain: Self.musicGain)) }
+            let start = min(max(time, 0), max(duration - Self.shortestVoiceover, 0))
+            edit {
+                insert(Track(
+                    kind: .soundtrack, relativePath: file.relativePath, name: url.deletingPathExtension().lastPathComponent,
+                    gain: Self.musicGain, startOffset: start
+                ))
+            }
         } catch {
             logger.error("Adding music failed: \(error.localizedDescription, privacy: .public)")
         }
     }
 
-    /// The file stays until the editor closes, so Undo can bring it back.
+    /// The selected piece goes; its file stays until the editor closes, so Undo can bring it back.
     func removeTrack() {
-        guard track != nil else { return }
-        edit { put(nil) }
+        guard let track else { return }
+        // The selection stays on it: Undo brings it back selected.
+        edit { library.context.delete(track) }
     }
 
-    /// The movie's track becomes `new`, or goes; the old one's file is left for `close`.
-    private func put(_ new: Track?) {
-        for track in project.audioTracks { library.context.delete(track) }
-        guard let new else { return }
-        let track = MovieAudioTrack(kind: new.kind, relativePath: new.relativePath, startOffset: new.startOffset, gain: new.gain)
+    /// One more piece, selected; the others stay.
+    private func insert(_ new: Track) {
+        let track = MovieAudioTrack(id: new.id, kind: new.kind, relativePath: new.relativePath, startOffset: new.startOffset, gain: new.gain)
         track.name = new.name
         track.recordedOver = new.recordedOver
         track.project = project
         library.context.insert(track)
+        selectedTrackID = new.id
     }
 
     // MARK: Voice over the movie (F09)
@@ -682,9 +811,9 @@ final class MovieEditorModel {
         self.playbackSession = nil
     }
 
-    /// A recording replaces the music or an earlier voice; it's moved in, to play from `start` seconds into the movie.
-    /// Too short (for a movie that short, shorter than what's left of it) or unreadable, it's dropped and the track
-    /// stays as it was.
+    /// A recording joins the music and earlier voices (N29); it's moved in, to play from `start` seconds into the
+    /// movie. Too short (for a movie that short, shorter than what's left of it) or unreadable, it's dropped and the
+    /// pieces stay as they were.
     func addVoiceover(at url: URL, startingAt start: Double = 0) {
         guard let seconds = Self.seconds(of: url), seconds >= min(Self.shortestVoiceover, duration - start) else {
             try? FileManager.default.removeItem(at: url)
@@ -695,7 +824,7 @@ final class MovieEditorModel {
             audioFiles.insert(file.relativePath)
             let shown = plan.clips.filter { !$0.isCard }.map(\.momentID)
             edit {
-                put(Track(
+                insert(Track(
                     kind: .voiceover, relativePath: file.relativePath, name: nil, gain: Self.voiceoverGain, startOffset: start,
                     recordedOver: Array(Set(shown))
                 ))
@@ -719,6 +848,157 @@ final class MovieEditorModel {
         return Double(file.length) / file.processingFormat.sampleRate
     }
 
+    // MARK: Words, stickers, confetti and fireworks (N20/N26, §X7)
+
+    /// A new piece lasts this long, or to the movie's end.
+    static let overlayLength = 3.0
+    /// The shortest a piece can be trimmed to.
+    static let shortestOverlay = 0.5
+
+    /// The pieces that play, in the order they start in the movie (a moment's own where its clip is).
+    var overlays: [MovieOverlay] {
+        project.overlays.compactMap { overlay in placed(overlay).map { (overlay, $0) } }
+            .sorted { ($0.1.start, $0.0.id.uuidString) < ($1.1.start, $1.0.id.uuidString) }
+            .map(\.0)
+    }
+
+    /// A piece on the movie's time and frame: a moment's own (TX04) where its clip plays. Nil when it doesn't play.
+    func placed(_ overlay: MovieOverlay) -> MoviePlan.Overlay? { plan.place(MoviePlan.Overlay(overlay)) }
+
+    /// Every piece for Undo, the ones a trim keeps from playing too.
+    private var overlayStates: [OverlayState] {
+        project.overlays.sorted { $0.id.uuidString < $1.id.uuidString }.map(OverlayState.init)
+    }
+
+    /// Moved by hand, a piece filmed on the camera keeps to the movie's time and frame from then on, where it plays now.
+    private func letGoOfItsMoment(_ overlay: MovieOverlay) {
+        guard overlay.momentID != nil, let placed = placed(overlay) else { return }
+        overlay.momentID = nil
+        overlay.start = placed.start
+        overlay.duration = placed.duration
+        overlay.centerX = placed.centerX
+        overlay.centerY = placed.centerY
+        overlay.scale = placed.scale
+    }
+
+    private(set) var selectedOverlayID: UUID?
+    var selectedOverlay: MovieOverlay? { project.overlays.first { $0.id == selectedOverlayID } }
+
+    /// The picked word or sticker while the Effects tab is open: the stage draws it, the movie under it leaves it out.
+    /// Confetti and fireworks have no place to move: they stay in the movie.
+    var editingOverlayID: UUID? {
+        guard tool == .effects, let overlay = selectedOverlay, !overlay.kind.fillsTheFrame else { return nil }
+        return overlay.id
+    }
+
+    /// Picks a piece (nil: none); the stage is built again with or without it.
+    func selectOverlay(_ id: UUID?) {
+        guard id != selectedOverlayID else { return }
+        selectedOverlayID = id
+        reload()
+    }
+
+    /// The shortest a piece can be: half a second, or the whole of a shorter movie.
+    private var shortest: Double { min(Self.shortestOverlay, duration) }
+
+    /// TX02: a piece lands at the playhead for three seconds, picked, made whole (`configure`) before it's saved.
+    /// Nothing in a movie with nothing to play.
+    @discardableResult
+    func addOverlay(_ kind: OverlayKind, sticker: OverlaySticker? = nil, configure: (MovieOverlay) -> Void = { _ in }) -> MovieOverlay? {
+        guard duration > 0 else { return nil }
+        pushUndo()
+        let start = max(0, min(time, duration - shortest))
+        let overlay = MovieOverlay(project: project, kind: kind, start: start, duration: max(shortest, min(Self.overlayLength, duration - start)))
+        overlay.sticker = sticker
+        configure(overlay)
+        library.context.insert(overlay)
+        selectedOverlayID = overlay.id
+        saved()
+        return overlay
+    }
+
+    /// TX03's Done: a word as typed and styled, one Undo step. A new one (nil) lands at the playhead; a word left
+    /// empty goes, or isn't made.
+    func commitWord(_ id: UUID?, text: String, font: OverlayFont, color: OverlayColor, backing: OverlayBacking) {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let id else {
+            guard !text.isEmpty else { return }
+            addOverlay(.text) { overlay in
+                overlay.text = text
+                overlay.font = font
+                overlay.color = color
+                overlay.backing = backing
+            }
+            return
+        }
+        guard let overlay = project.overlays.first(where: { $0.id == id }) else { return }
+        selectedOverlayID = id
+        guard !text.isEmpty else { return removeOverlay() }
+        guard (overlay.text, overlay.font, overlay.color, overlay.backing) != (text, font, color, backing) else { return reload() }
+        edit {
+            overlay.text = text
+            overlay.font = font
+            overlay.color = color
+            overlay.backing = backing
+        }
+    }
+
+    func setOverlayText(_ text: String) {
+        guard let overlay = selectedOverlay, overlay.text != text else { return }
+        edit { overlay.text = text }
+    }
+
+    func setOverlayFont(_ font: OverlayFont) {
+        guard let overlay = selectedOverlay, overlay.font != font else { return }
+        edit { overlay.font = font }
+    }
+
+    func setOverlayColor(_ color: OverlayColor) {
+        guard let overlay = selectedOverlay, overlay.color != color else { return }
+        edit { overlay.color = color }
+    }
+
+    func setOverlayBacking(_ backing: OverlayBacking) {
+        guard let overlay = selectedOverlay, overlay.backing != backing else { return }
+        edit { overlay.backing = backing }
+    }
+
+    /// A drag or a pinch on the stage, or a bar dragged along the lane, starts: the whole gesture is one Undo step.
+    func beginOverlayChange() { pushUndo() }
+
+    /// While a finger moves it: where its centre is (shares of the frame), how large and how turned. Kept on the
+    /// picture; saved when the gesture ends.
+    func placeOverlay(center: CGPoint? = nil, scale: Double? = nil, rotation: Double? = nil) {
+        guard let overlay = selectedOverlay else { return }
+        letGoOfItsMoment(overlay)
+        if let center {
+            overlay.centerX = min(max(center.x, 0), 1)
+            overlay.centerY = min(max(center.y, 0), 1)
+        }
+        if let scale { overlay.scale = min(max(scale, PiecePlacement.scales.lowerBound), PiecePlacement.scales.upperBound) }
+        if let rotation { overlay.rotation = rotation.truncatingRemainder(dividingBy: 360) }
+    }
+
+    /// While its bar moves or its ends are dragged: its seconds, inside the movie, at least half a second long.
+    func timeOverlay(start: Double, duration length: Double) {
+        guard let overlay = selectedOverlay else { return }
+        letGoOfItsMoment(overlay)
+        let length = min(max(length, shortest), duration)
+        overlay.start = min(max(start, 0), max(0, duration - length))
+        overlay.duration = length
+    }
+
+    func endOverlayChange() { saved() }
+
+    /// The picked piece goes; Undo brings it back picked.
+    func removeOverlay() {
+        guard let overlay = selectedOverlay else { return }
+        edit {
+            library.context.delete(overlay)
+            selectedOverlayID = nil
+        }
+    }
+
     // MARK: Undo
 
     func undo() {
@@ -732,14 +1012,15 @@ final class MovieEditorModel {
         Snapshot(
             title: project.title, aspectRatio: project.aspectRatio, fit: project.fit, showsDates: project.showsDates,
             showsPlaces: project.showsPlaces, showsTitle: project.showsTitle, clipSoundLevel: project.clipSoundLevel,
-            voiceNoteLevel: project.voiceNoteLevel, track: track.map(Track.init),
+            voiceNoteLevel: project.voiceNoteLevel, videoLook: project.videoLook, tracks: tracks.map(Track.init), selectedTrackID: selectedTrackID,
             clips: project.orderedClips.compactMap { clip in
                 clip.moment.map {
                     ClipState(
                         momentID: $0.id, position: clip.position, trimStart: clip.trimStart, trimEnd: clip.trimEnd, crop: clip.crop,
                         selfiePlacement: clip.selfiePlacement, transition: clip.transition, clipAudio: clip.clipAudio,
                         clipVolume: clip.clipVolume, includesVoiceNote: clip.includesVoiceNote, cameraLayout: clip.cameraLayout,
-                        pipFrame: clip.pipFrame, atmosphere: clip.atmosphere
+                        pipFrame: clip.pipFrame, atmosphere: clip.atmosphere, voiceNoteVolume: clip.voiceNoteVolume,
+                        trackVolume: clip.trackVolume, videoLook: clip.videoLook
                     )
                 }
             },
@@ -748,11 +1029,19 @@ final class MovieEditorModel {
                     id: $0.id, position: $0.position, text: $0.text, look: $0.look, duration: $0.duration, transition: $0.transition,
                     atmosphere: $0.atmosphere, voiceNoteID: $0.voiceNoteID
                 )
-            }
+            },
+            overlays: overlayStates,
+            selectedOverlayID: selectedOverlayID,
+            render: project.render, status: project.status
         )
     }
 
     private func apply(_ snapshot: Snapshot) {
+        // Undo brings back a movie a removed clip took; it never takes away one exported since.
+        if project.render == nil, let render = snapshot.render {
+            project.render = render
+            project.status = snapshot.status
+        }
         project.title = snapshot.title
         project.aspectRatio = snapshot.aspectRatio
         project.fit = snapshot.fit
@@ -761,7 +1050,12 @@ final class MovieEditorModel {
         project.showsTitle = snapshot.showsTitle
         project.clipSoundLevel = snapshot.clipSoundLevel
         project.voiceNoteLevel = snapshot.voiceNoteLevel
-        if track.map(Track.init) != snapshot.track { put(snapshot.track) }
+        project.videoLook = snapshot.videoLook
+        if tracks.map(Track.init) != snapshot.tracks {
+            for track in project.audioTracks { library.context.delete(track) }
+            snapshot.tracks.forEach(insert)
+        }
+        selectedTrackID = snapshot.selectedTrackID
         if self.snapshot.clips != snapshot.clips {
             for clip in project.clips { library.context.delete(clip) }
             let ids = snapshot.clips.map(\.momentID)
@@ -777,6 +1071,9 @@ final class MovieEditorModel {
                 clip.transition = state.transition
                 clip.clipAudio = state.clipAudio
                 clip.clipVolume = state.clipVolume
+                clip.voiceNoteVolume = state.voiceNoteVolume
+                clip.trackVolume = state.trackVolume
+                clip.videoLook = state.videoLook
                 clip.includesVoiceNote = state.includesVoiceNote
                 clip.cameraLayout = state.cameraLayout
                 clip.pipFrame = state.pipFrame
@@ -784,6 +1081,15 @@ final class MovieEditorModel {
                 library.context.insert(clip)
             }
         }
+        if overlayStates != snapshot.overlays {
+            for overlay in project.overlays { library.context.delete(overlay) }
+            for state in snapshot.overlays {
+                let overlay = MovieOverlay(id: state.id, project: project, kind: state.kind, start: state.start, duration: state.duration)
+                state.write(to: overlay)
+                library.context.insert(overlay)
+            }
+        }
+        selectedOverlayID = snapshot.selectedOverlayID
         if self.snapshot.cards != snapshot.cards {
             for card in project.textCards { library.context.delete(card) }
             for state in snapshot.cards {
@@ -811,6 +1117,14 @@ final class MovieEditorModel {
         saved()
     }
 
+    /// R12: a clip taken out or replaced: the movie made isn't this movie any more and would keep showing that moment,
+    /// locked later or not; a draft again, made anew at the next export (Undo brings it back).
+    private func forgetRender() {
+        guard project.render != nil else { return }
+        project.render = nil
+        project.status = .draft
+    }
+
     private func renumber(_ order: [Item]) {
         for (position, item) in order.enumerated() { item.place(at: position) }
     }
@@ -835,6 +1149,8 @@ final class MovieEditorModel {
     func reload() {
         let full = MoviePlan(project, store: library.store)
         plan = full.leavingOut(unreadable)
+        // The piece picked on the Effects tab is drawn live on the stage while it's moved, not in the movie under it.
+        if let editing = editingOverlayID { plan.overlays.removeAll { $0.id == editing } }
         // The plan has the same order: each of its entries is a card by its id or the next clip of that moment.
         var clips = MovieStore.liveClips(of: project)
         let cards = Dictionary(project.textCards.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -892,15 +1208,40 @@ final class MovieEditorModel {
         rebuild?.cancel()
         if let timeObserver { player.removeTimeObserver(timeObserver) }
         timeObserver = nil
-        store.removeUnusedAudio(audioFiles.subtracting(undoStack.compactMap(\.track?.relativePath)))
+        store.removeUnusedAudio(audioFiles.subtracting(undoStack.flatMap { $0.tracks.map(\.relativePath) }))
     }
 }
 
 private extension MovieEditorModel.Track {
     init(_ track: MovieAudioTrack) {
         self.init(
-            kind: track.kind, relativePath: track.relativePath, name: track.name, gain: track.gain, startOffset: track.startOffset,
-            recordedOver: track.recordedOver
+            id: track.id, kind: track.kind, relativePath: track.relativePath, name: track.name, gain: track.gain,
+            startOffset: track.startOffset, recordedOver: track.recordedOver
         )
+    }
+}
+
+extension MovieEditorModel.OverlayState {
+    init(_ overlay: MovieOverlay) {
+        self.init(
+            id: overlay.id, kind: overlay.kind, text: overlay.text, sticker: overlay.sticker, font: overlay.font, color: overlay.color,
+            backing: overlay.backing, start: overlay.start, duration: overlay.duration, centerX: overlay.centerX, centerY: overlay.centerY,
+            scale: overlay.scale, rotation: overlay.rotation, momentID: overlay.momentID
+        )
+    }
+
+    func write(to overlay: MovieOverlay) {
+        overlay.text = text
+        overlay.sticker = sticker
+        overlay.font = font
+        overlay.color = color
+        overlay.backing = backing
+        overlay.start = start
+        overlay.duration = duration
+        overlay.centerX = centerX
+        overlay.centerY = centerY
+        overlay.scale = scale
+        overlay.rotation = rotation
+        overlay.momentID = momentID
     }
 }

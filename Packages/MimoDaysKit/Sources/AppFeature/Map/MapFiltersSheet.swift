@@ -91,7 +91,7 @@ struct MapFiltersSheet: View {
         .presentationCornerRadius(28)
         .presentationBackground(ColorToken.surfaceSheet.color)
         .task {
-            collections = (try? model.library.context.fetch(FetchDescriptor<MomentCollection>(sortBy: [SortDescriptor(\.sortOrder)]))) ?? []
+            collections = (try? model.library.context.fetch(FetchDescriptor<MomentCollection>(predicate: #Predicate { !$0.isInVault }, sortBy: [SortDescriptor(\.sortOrder)]))) ?? []
             customChosen = model.filters.period(thisYear: thisYear) == .custom
         }
     }

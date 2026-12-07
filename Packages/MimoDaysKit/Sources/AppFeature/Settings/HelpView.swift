@@ -1,5 +1,6 @@
 import DesignSystem
 import MessageUI
+import StoreKit
 import SwiftUI
 import UIKit
 
@@ -11,13 +12,55 @@ enum AppLinks {
     static let review = URL(string: "https://apps.apple.com/app/id6835025354?action=write-review")
 }
 
-/// R01/R02/R04 "Rate MimoDays": the App Store's own review page, never a screen of ours (5.6.1).
+/// "Rate MimoDays" opens MimoDays' own App Store page inside the app, where the stars and Write a Review are, so
+/// nobody leaves MimoDays to rate it (Andrew, 2026-12-05); the App Store app only if the page can't load.
+@MainActor
+enum StorePage {
+    static let appID = 6835025354
+
+    static func open(fallback: OpenURLAction) {
+        guard let presenter = UIApplication.shared.connectedScenes
+            .compactMap({ ($0 as? UIWindowScene)?.keyWindow?.rootViewController })
+            .first?.topmostPresented
+        else {
+            if let review = AppLinks.review { fallback(review) }
+            return
+        }
+        let store = SKStoreProductViewController()
+        let delegate = Dismisser()
+        store.delegate = delegate
+        objc_setAssociatedObject(store, &Dismisser.key, delegate, .OBJC_ASSOCIATION_RETAIN)
+        presenter.present(store, animated: true)
+        store.loadProduct(withParameters: [SKStoreProductParameterITunesItemIdentifier: NSNumber(value: appID)]) { loaded, _ in
+            guard !loaded else { return }
+            Task { @MainActor in
+                store.dismiss(animated: true)
+                if let review = AppLinks.review { fallback(review) }
+            }
+        }
+    }
+
+    private final class Dismisser: NSObject, SKStoreProductViewControllerDelegate {
+        nonisolated(unsafe) static var key = 0
+        func productViewControllerDidFinish(_ controller: SKStoreProductViewController) {
+            controller.dismiss(animated: true)
+        }
+    }
+}
+
+extension UIViewController {
+    var topmostPresented: UIViewController {
+        presentedViewController?.topmostPresented ?? self
+    }
+}
+
+/// R01/R02/R04 "Rate MimoDays": the App Store's own page, never a screen of ours (5.6.1).
 struct RateRow: View {
     let id: String
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        Button { if let review = AppLinks.review { openURL(review) } } label: {
+        Button { StorePage.open(fallback: openURL) } label: {
             DataIconRow(icon: .glyphStar, title: Text("Rate MimoDays", bundle: .module))
         }
         .accessibilityIdentifier(id)
@@ -44,6 +87,8 @@ enum HelpArticle: String, CaseIterable, Hashable {
     case journalingSuggestions
     case voiceControl
     case fallbackReminder
+    case patternLock
+    case vault
 
     var title: Text {
         switch self {
@@ -65,6 +110,8 @@ enum HelpArticle: String, CaseIterable, Hashable {
         case .journalingSuggestions: Text("Journaling Suggestions", bundle: .module)
         case .voiceControl: Text("Voice Control", bundle: .module, comment: "Help topic title: the iOS feature, by its name in Settings")
         case .fallbackReminder: Text("Fallback reminder", bundle: .module)
+        case .patternLock: Text("Pattern lock", bundle: .module, comment: "Help topic title (N27)")
+        case .vault: Text("The vault", bundle: .module, comment: "Help topic title (N27): the hidden place opened by shaking")
         }
     }
 
@@ -101,7 +148,7 @@ enum HelpArticle: String, CaseIterable, Hashable {
             Text("Control Center: swipe down from the top right, tap +, Add a Control, MimoDays Camera.", bundle: .module),
             Text("Lock Screen: touch and hold the Lock Screen, tap Customize, Lock Screen, tap a button at the bottom, then MimoDays Camera.", bundle: .module),
             Text("Action button (iPhone 15 Pro and later): Settings › Action Button › Shortcut › Open MimoDays Camera.", bundle: .module),
-            Text("If the iPhone or App Lock is locked, Face ID comes first.", bundle: .module),
+            Text("On a locked iPhone, the button on the Lock Screen or in Control Center opens the camera without unlocking. What you take there comes into MimoDays the next time you open it.", bundle: .module, comment: "Help › Open the camera quickly (P6.1): the Lock Screen camera"),
         ]
         // P8.2 (P8.15): the steps as iOS names them.
         case .widgets: [
@@ -156,7 +203,7 @@ enum HelpArticle: String, CaseIterable, Hashable {
         ]
         case .journalingSuggestions: [
             Text("On Today, tap Add a moment, then Add from Journaling Suggestions, and pick a suggestion.", bundle: .module, comment: "Help topic: Journaling Suggestions (P8.12)"),
-            Text("iOS makes the suggestions on your iPhone. MimoDays sees only the one you pick: its photo becomes a moment, or its question is a hint for writing one.", bundle: .module, comment: "Help topic: Journaling Suggestions (P8.12)"),
+            Text("iOS makes the suggestions on your iPhone. MimoDays sees only the one you pick: its photos, videos, workouts, songs, places and moods each become a moment of their own, and its question is a hint for writing one.", bundle: .module, comment: "Help topic: Journaling Suggestions (P8.12, P5.1)"),
             Text("You choose what iOS may suggest in Settings › Privacy & Security › Journaling Suggestions.", bundle: .module, comment: "Help topic: Journaling Suggestions (P8.12)"),
         ]
         case .voiceControl: [
@@ -166,6 +213,19 @@ enum HelpArticle: String, CaseIterable, Hashable {
         case .fallbackReminder: [
             Text("In Settings › Surprises, turn on Fallback reminder and choose a time.", bundle: .module),
             Text("On days with no surprise planned, MimoDays reminds you at that time. It stays off unless you turn it on.", bundle: .module),
+        ]
+        // N27: a lock on the screen, never called encryption.
+        case .patternLock: [
+            Text("In Settings › Privacy & App Lock, tap Set pattern, choose 3 × 3, 4 × 4 or 5 × 5, and draw a line through at least 4 dots, twice.", bundle: .module),
+            Text("Unlock with chooses what opens MimoDays: Face ID, the pattern, or Face ID and then the pattern.", bundle: .module, comment: "Help (N27); Face ID is the system's name"),
+            Text("To lock a moment, open it, tap •••, then Lock this moment. To lock a day, touch and hold it in the calendar. Locked moments stay covered until you draw your pattern.", bundle: .module),
+            Text("The pattern keeps moments from a casual look; it isn't encryption. It doesn't lock your iPhone's files or MimoDays backups. A forgotten pattern can't be recovered.", bundle: .module),
+        ]
+        case .vault: [
+            Text("Open a moment, tap •••, then Move to the vault. A whole day goes from its menu in the calendar, several moments from Select in Memories.", bundle: .module),
+            Text("To open the vault, shake your iPhone anywhere in MimoDays and draw your pattern. It needs a pattern and Shake to open the vault in Settings › Privacy & App Lock.", bundle: .module),
+            Text("Vault moments show nowhere else: not in Today, Memories, the calendar, search, widgets, movies or the counts. Backups keep them.", bundle: .module),
+            Text("The vault locks when you leave MimoDays or after a minute untouched. To bring moments back, tap Select in the vault, then Move out.", bundle: .module),
         ]
         }
     }
@@ -204,6 +264,25 @@ struct HelpView: View {
                             .foregroundStyle(ColorToken.textSecondary.color)
                     }
                     .frame(maxWidth: .infinity)
+                    // P9.3 WN01: the newest release's page, the earlier ones a swipe away.
+                    Text("What's new", bundle: .module, comment: "Help & about (WN01): section over the What's new row")
+                        .textStyle(.labelCaps)
+                        .foregroundStyle(ColorToken.textSecondary.color)
+                        .accessibilityAddTraits(.isHeader)
+                        .padding(.horizontal, 22)
+                        .padding(.top, 22)
+                    DataCard {
+                        NavigationLink(value: SettingsRoute.whatsNew) {
+                            DataIconRow(
+                                icon: .glyphSparkle,
+                                title: Text("What's new in \(WhatsNewSettings.release)", bundle: .module),
+                                detail: Text("And every version before", bundle: .module, comment: "Help & about (WN01): under What's new in 1.0.9")
+                            )
+                        }
+                        .accessibilityIdentifier("help.whatsNew")
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 6)
                     Text("How it works", bundle: .module)
                         .textStyle(.labelCaps)
                         .foregroundStyle(ColorToken.textSecondary.color)

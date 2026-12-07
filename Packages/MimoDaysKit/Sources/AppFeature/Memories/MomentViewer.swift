@@ -46,6 +46,8 @@ struct MomentViewer: View {
     @Environment(MoviePreferences.self) private var moviePreferences: MoviePreferences?
     @Environment(AppRouter.self) private var router: AppRouter?
     @Environment(ShrinkRun.self) private var shrinks: ShrinkRun?
+    @Environment(PatternLock.self) private var pattern: PatternLock?
+    @Environment(\.locksOpen) private var locksOpen
     /// P3.5: Make smaller's sizes for this moment, while the choice is up.
     @State private var shrinking: ShrinkOffer?
     /// P3.6: the moment to move once a folder is picked.
@@ -60,6 +62,8 @@ struct MomentViewer: View {
     @State private var collecting: CollectingMoment?
     /// E01, from Share.
     @State private var exporting: MomentExportModel?
+    /// N2: the moment whose two cameras the sheet shows.
+    @State private var keepingCamera: KeepingCamera?
     /// P8.11: Share text, a written moment's words.
     @State private var sharingText: SharedText?
     /// The status bar's height and the screen's width: the selfie window is laid out from them, as on the camera.
@@ -99,7 +103,8 @@ struct MomentViewer: View {
         .background(SwipeBackEnabler())
         .safeAreaInset(edge: .top, spacing: 0) { topBar.clearOfBareTopEdge() }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if let moment = model.currentMoment {
+            // Covered: nothing to share, edit or delete until the pattern is drawn.
+            if let moment = model.currentMoment, !isCovered(moment) {
                 VStack(spacing: 0) {
                     position
                     actions(moment)
@@ -109,10 +114,20 @@ struct MomentViewer: View {
         .fullScreenCover(item: $editing) { edit in
             EditMomentView(model: edit) { model.removeFromPager(edit.id) }
         }
-        .sheet(item: $deleting) { moment in
+        .sheet(item: Binding(get: { deleting.flatMap { $0.isInVault ? nil : $0 } }, set: { deleting = $0 })) { moment in
             DeleteConfirmationSheet(count: 1, parts: moment.parts, movieDrafts: model.movieDrafts(moment.id)) {
                 model.delete(moment.id)
             }
+        }
+        // N27: from the vault, gone for good.
+        .confirmationDialog(
+            Text("Delete this moment?", bundle: .module),
+            isPresented: Binding(get: { deleting?.isInVault == true }, set: { if !$0 { deleting = nil } }),
+            titleVisibility: .visible, presenting: deleting
+        ) { moment in
+            Button(role: .destructive) { model.delete(moment.id) } label: { Text("Delete", bundle: .module) }
+        } message: { _ in
+            Text("It's gone for good: the vault keeps nothing in Recently deleted.", bundle: .module, comment: "N27: before deleting a vault moment from its card")
         }
         .confirmationDialog(
             Text("Make this video smaller?", bundle: .module, comment: "Memory Card ••• Make smaller (P3.5): the choice of size"),
@@ -136,6 +151,11 @@ struct MomentViewer: View {
             .onDisappear { model.setCollections(self.collecting?.selection ?? collecting.selection, for: collecting.id) }
         }
         .sheet(item: $exporting) { MomentExportSheet(model: $0) }
+        .sheet(item: $keepingCamera) { keeping in
+            KeepOneCameraSheet(main: model.image(keeping.mainPath), selfie: model.image(keeping.selfiePath)) { camera in
+                Task { await model.keepOneCamera(deleting: camera, of: keeping.id) }
+            }
+        }
         .sheet(item: $sharingText) { ShareSheet(items: [$0.text]).presentationDetents([.medium, .large]) }
         .fileImporter(isPresented: Binding { movingTo != nil } set: { if !$0 { movingTo = nil } }, allowedContentTypes: [.folder]) { result in
             guard let id = movingTo, case let .success(url) = result, let shrinks, (try? shrinks.archive?.setFolder(url)) != nil else { return }
@@ -163,6 +183,7 @@ struct MomentViewer: View {
         }
         .onChange(of: model.ids.isEmpty) { _, isEmpty in if isEmpty { dismiss() } }
         .onChange(of: model.current) { model.stopVoice() }
+        .onChange(of: locksOpen, initial: true) { _, open in model.locksOpen = open }
         .onDisappear { model.stopVoice() }
         .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { _ in
             Task { await model.reload() }
@@ -171,9 +192,16 @@ struct MomentViewer: View {
         .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { screenWidth = $0 }
     }
 
+    /// N27 PL08: locked, and the pattern not drawn since MimoDays came forward.
+    private func isCovered(_ moment: ViewerMoment) -> Bool {
+        (moment.isLocked || moment.isLockedWithDay) && !locksOpen
+    }
+
     @ViewBuilder
     private func page(_ id: UUID) -> some View {
-        if let moment = model.moments[id] {
+        if let moment = model.moments[id], isCovered(moment) {
+            LockedMomentPage()
+        } else if let moment = model.moments[id] {
             MemoryCardPage(
                 model: model, moment: moment, isCurrent: model.current == id, screenWidth: screenWidth,
                 edit: { edit(id) }, step: { model.step($0) }
@@ -190,7 +218,9 @@ struct MomentViewer: View {
         switch model.origin {
         case .day: Self.day(moment.captured)
         case .today: Text("Today", bundle: .module)
-        case .mosaic: Text("Mosaic", bundle: .module)
+        // N28: the Mosaic is Memories' timeline now.
+        case .mosaic: Text("Memories", bundle: .module)
+        case .vault: Text("Vault", bundle: .module)
         case .onThisDay: Text("On this day", bundle: .module)
         case .favorites: Text("Favorites", bundle: .module)
         case .search: Text("Search", bundle: .module)
@@ -252,7 +282,7 @@ struct MomentViewer: View {
                     .accessibilityAddTraits(.isHeader)
             }
         } trailing: {
-            if let moment = model.currentMoment {
+            if let moment = model.currentMoment, !isCovered(moment) {
                 Menu {
                     Button { collecting = CollectingMoment(id: moment.id, selection: Set(moment.collections.map(\.id))) } label: {
                         Label { Text("Add to collection", bundle: .module) } icon: { Icon.glyphCollection.image }
@@ -272,6 +302,34 @@ struct MomentViewer: View {
                             } icon: { Icon.glyphArchive.image }
                         }
                         .accessibilityIdentifier("viewer.hideFromMemories")
+                    }
+                    // N27 PL06: with a pattern only; locked with its day, unlocking it is the day's choice.
+                    if pattern?.isSet == true, !moment.isLockedWithDay {
+                        Button { model.setLocked(!moment.isLocked, moment.id) } label: {
+                            Label {
+                                if moment.isLocked {
+                                    Text("Unlock this moment", bundle: .module, comment: "Memory Card ••• (N27 PL06)")
+                                } else {
+                                    Text("Lock this moment", bundle: .module, comment: "Memory Card ••• (N27 PL06): covered everywhere until the pattern is drawn")
+                                }
+                            } icon: { Icon.glyphLock.image }
+                        }
+                        .accessibilityIdentifier("viewer.lock")
+                    }
+                    if pattern?.isSet == true {
+                        // Into the vault, the card goes back to where it came from; out of it, it stays.
+                        Button {
+                            if model.moveToVault(!moment.isInVault, moment.id), !moment.isInVault { dismiss() }
+                        } label: {
+                            Label {
+                                if moment.isInVault {
+                                    Text("Move out of the vault", bundle: .module, comment: "Memory Card ••• (N27 PL13): back to Memories, on its own day")
+                                } else {
+                                    Text("Move to the vault", bundle: .module, comment: "Memory Card ••• (N27 PL06): shows only in the vault")
+                                }
+                            } icon: { VaultGlyph.image }
+                        }
+                        .accessibilityIdentifier("viewer.vault")
                     }
                     // P3.5 X07: one moment, from its card.
                     if moment.mediaType == .video, shrinks?.isRunning == false, let offer = ShrinkOffer(moment.id, context: model.library.context) {
@@ -320,6 +378,15 @@ struct MomentViewer: View {
                         }
                         .pickerStyle(.menu)
                         .accessibilityIdentifier("viewer.arrangement")
+                    }
+                    // N2 DC01: both cameras, out of the vault (the vault keeps nothing in Recently deleted).
+                    if moment.selfiePath != nil, !moment.isInVault {
+                        Button {
+                            keepingCamera = KeepingCamera(id: moment.id, mainPath: moment.mainPath, selfiePath: moment.selfiePath)
+                        } label: {
+                            Label { Text("Keep one camera…", bundle: .module, comment: "Memory Card ••• (N2 DC01): opens the sheet that deletes the main camera or the selfie") } icon: { Icon.glyphPiP.image }
+                        }
+                        .accessibilityIdentifier("viewer.keepOneCamera")
                     }
                 } label: {
                     Icon.glyphMore.image
@@ -556,4 +623,11 @@ struct SwipeBackEnabler: UIViewControllerRepresentable {
             navigation?.interactivePopGestureRecognizer?.delegate = previous
         }
     }
+}
+
+/// N2: what the Keep one camera sheet shows.
+struct KeepingCamera: Identifiable {
+    let id: UUID
+    let mainPath: String?
+    let selfiePath: String?
 }

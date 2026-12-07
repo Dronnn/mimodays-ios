@@ -144,6 +144,14 @@ struct SearchModelTests {
         #expect(model.filteredCount == 1)
         model.clearFilters()
         #expect(model.filters.isEmpty && !model.isSearching)
+
+        // N27: a locked moment is found by nothing it holds while the locks are closed.
+        ducks.isLocked = true
+        model.refresh()
+        model.query = "lake"
+        #expect(model.places.isEmpty && !model.hits.contains { $0.entry.caption == "Ducks" })
+        model.locksOpen = true
+        #expect(model.places.map(\.label) == ["Lake Merritt"] && model.hits.contains { $0.entry.caption == "Ducks" })
     }
 
     /// P8.4: words find tags too; picked tags are any of them (OR), with mood and the rest (AND); one group.

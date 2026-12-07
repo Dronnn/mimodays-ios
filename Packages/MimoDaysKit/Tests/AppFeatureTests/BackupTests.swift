@@ -74,6 +74,27 @@ struct BackupTests {
         card.transition = .fade
         card.voiceNoteID = moments[0].voiceNotes.first?.id
         library.context.insert(card)
+        let word = MovieOverlay(project: project, kind: .text, start: 1.5, duration: 2)
+        word.text = "Hooray"
+        word.font = .hand
+        word.color = .coral
+        word.backing = .plate
+        word.centerX = 0.3
+        word.scale = 1.4
+        word.rotation = -12
+        library.context.insert(word)
+        let confetti = MovieOverlay(project: project, kind: .confetti, start: 0)
+        confetti.momentID = moments[1].id
+        library.context.insert(confetti)
+        // TX04: a sticker filmed with a moment.
+        moments[1].pieces = [MoviePlan.Overlay(
+            id: UUID(), kind: .sticker, text: "", sticker: .heart, font: .bold, color: .cream, backing: .outline, start: 0.4, duration: 2,
+            centerX: 0.6, centerY: 0.3, scale: 1.1, rotation: 20
+        )]
+        // N13/N25: a trimmed moment with a look; the movie's look and one clip's own.
+        moments[1].edits = MomentEdits(trim: TimeSpan(start: 0.5, end: 2), look: VideoLook(kind: .oldFilm, strength: 0.4))
+        project.videoLook = VideoLook(kind: .warm)
+        project.orderedClips.first?.videoLook = VideoLook(kind: VideoLookKind.none)
         let song = try library.store.store(Data(repeating: 3, count: 2_000), in: .originals, fileExtension: "m4a")
         let track = MovieAudioTrack(kind: .soundtrack, relativePath: song.relativePath, gain: 0.8)
         track.name = "Song"
@@ -192,6 +213,12 @@ struct BackupTests {
         try #require(project.orderedClips.count == 3)
         #expect(project.orderedClips[2].cameraLayout == .sideBySide)
         #expect(project.textCards.map(\.text) == ["The end"])
+        #expect(project.overlays.count == 2 && project.overlays.contains { $0.text == "Hooray" && $0.rotation == -12 && $0.backing == .plate })
+        #expect(project.overlays.contains { $0.kind == .confetti && $0.momentID != nil })
+        #expect(try newPhone.context.fetch(FetchDescriptor<Moment>()).flatMap(\.pieces).map(\.sticker) == [.heart])
+        #expect(try newPhone.context.fetch(FetchDescriptor<Moment>()).compactMap(\.edits.look) == [VideoLook(kind: .oldFilm, strength: 0.4)])
+        #expect(project.videoLook == VideoLook(kind: .warm) && project.orderedClips.first?.videoLook?.kind == VideoLookKind.none)
+        #expect(project.orderedClips.first?.effectiveLook == nil && project.orderedClips.last?.effectiveLook == VideoLook(kind: .warm))
         #expect(try newPhone.context.fetch(FetchDescriptor<Moment>()).filter { $0.captureFormat == .square }.count == 1)
         #expect(project.status == .rendered)
         #expect(newPhone.store.fileExists(try #require(project.render).relativePath))
@@ -276,12 +303,37 @@ struct BackupTests {
         try library.context.fetch(FetchDescriptor<HiddenDay>()).map(\.localDay).sorted()
     }
 
-    /// P8.3, P8.8, P8.10 on 1.0.5: a backup using none of them stays version 1, so 1.0.5 can still restore it.
+    /// The fill without 1.0.9's pieces, edits, looks and levels: those alone make a backup version 3.
+    private static func before109(_ document: BackupDocument) -> BackupDocument {
+        var document = document
+        for index in document.moments.indices {
+            document.moments[index].pieces = nil
+            document.moments[index].edits = nil
+        }
+        for index in document.movies.indices {
+            document.movies[index].overlays = nil
+            document.movies[index].videoLook = nil
+            for clip in document.movies[index].clips.indices {
+                document.movies[index].clips[clip].videoLook = nil
+                document.movies[index].clips[clip].voiceNoteVolume = nil
+                document.movies[index].clips[clip].trackVolume = nil
+            }
+        }
+        return document
+    }
+
+    /// P8.3, P8.8, P8.10 on 1.0.5: a backup using none of them stays version 1, so 1.0.5 can still restore it; 1.0.9's
+    /// pieces and edits make it 3, which 1.0.7-1.0.8 refuse rather than lose them.
     @Test func aBackupWithNothingNewStaysVersionOne() async throws {
         let phone = try library()
         _ = try await fill(phone)
         let (_, document) = try backUp(phone)
-        #expect(document.formatVersion == 1 && document.hiddenDays == nil)
+        #expect(Self.before109(document).neededVersion == 1 && document.formatVersion == 3 && document.hiddenDays == nil)
+        // A locked collection alone is refused by 1.0.8 too, which would show it open.
+        var locked = Self.before109(document)
+        try #require(!locked.collections.isEmpty)
+        locked.collections[0].isLocked = true
+        #expect(locked.neededVersion == 3)
     }
 
     /// Hidden moments and days, moods and Then & Now links come back; the backup is version 2.
@@ -296,7 +348,7 @@ struct BackupTests {
         try MemoryVisibility.setDayHidden(true, 2026_11_13, in: phone.context)
         try MemoryVisibility.setDayHidden(true, 2025_01_01, in: phone.context)
         let (url, document) = try backUp(phone)
-        #expect(document.formatVersion == 2 && document.hiddenDays == [2025_01_01, 2026_11_13])
+        #expect(Self.before109(document).neededVersion == 2 && document.hiddenDays == [2025_01_01, 2026_11_13])
 
         let empty = try library()
         _ = try restore(url, into: empty)
@@ -308,6 +360,75 @@ struct BackupTests {
         #expect(records(empty) == records(phone))
     }
 
+    /// N27: locked moments, locked days and the vault come back as they were; the backup is version 3, which
+    /// 1.0.7-1.0.8 refuse rather than show them open.
+    @Test func locksAndTheVaultComeBack() async throws {
+        let phone = try library()
+        let ids = try await fill(phone)
+        let byID = Dictionary(uniqueKeysWithValues: try phone.context.fetch(FetchDescriptor<Moment>()).map { ($0.id, $0) })
+        byID[ids[0]]?.isLocked = true
+        byID[ids[1]]?.isInVault = true
+        phone.context.insert(LockedDay(localDay: 2026_11_13))
+        try phone.context.save()
+        let (url, document) = try backUp(phone)
+        #expect(document.formatVersion == 3 && document.lockedDays == [2026_11_13])
+
+        let empty = try library()
+        _ = try restore(url, into: empty)
+        let back = Dictionary(uniqueKeysWithValues: try empty.context.fetch(FetchDescriptor<Moment>()).map { ($0.id, $0) })
+        #expect(back[ids[0]]?.isLocked == true && back[ids[0]]?.isInVault == false)
+        #expect(back[ids[1]]?.isInVault == true && back[ids[1]]?.isLocked == false)
+        #expect(try empty.context.fetch(FetchDescriptor<LockedDay>()).map(\.localDay) == [2026_11_13])
+        #expect(records(empty) == records(phone))
+    }
+
+    /// N27 S14: replacing keeps a moment whose backup copy is damaged; in the vault and locked in the backup, so it stays.
+    @Test func aKeptMomentTakesTheBackupsLockAndVault() async throws {
+        let phone = try library()
+        let ids = try await fill(phone)
+        let moment = try #require(try phone.context.fetch(FetchDescriptor<Moment>()).first { $0.id == ids[1] })
+        moment.isLocked = true
+        moment.isInVault = true
+        try phone.context.save()
+        let (url, document) = try backUp(phone)
+        moment.isLocked = false
+        moment.isInVault = false
+        try phone.context.save()
+        let hurt = try #require(document.moments.first { $0.id == ids[1] })
+        _ = try restore(url, into: phone, mode: .replaceEverything, damaging: [try #require(hurt.paths.first)])
+        let kept = try #require(try phone.context.fetch(FetchDescriptor<Moment>()).first { $0.id == ids[1] })
+        #expect(kept.isLocked && kept.isInVault)
+    }
+
+    /// R13: a kept moment that's in Recently deleted here never gets the vault flag: it would show in neither.
+    @Test func aKeptDeletedMomentStaysInRecentlyDeleted() async throws {
+        let phone = try library()
+        let ids = try await fill(phone)
+        let moment = try #require(try phone.context.fetch(FetchDescriptor<Moment>()).first { $0.id == ids[1] })
+        moment.isInVault = true
+        try phone.context.save()
+        let (url, document) = try backUp(phone)
+        moment.isInVault = false
+        moment.deletedAt = clock.now()
+        try phone.context.save()
+        let hurt = try #require(document.moments.first { $0.id == ids[1] })
+        _ = try restore(url, into: phone, mode: .replaceEverything, damaging: [try #require(hurt.paths.first)])
+        let kept = try #require(try phone.context.fetch(FetchDescriptor<Moment>()).first { $0.id == ids[1] })
+        #expect(kept.deletedAt == nil || !kept.isInVault)
+    }
+
+    /// N27 S15: adding into a collection that's here but in the vault in the backup takes all its moments there.
+    @Test func addingAVaultCollectionTakesItsMomentsHereThere() async throws {
+        let phone = try library()
+        _ = try await fill(phone)
+        let trip = try #require(try phone.context.fetch(FetchDescriptor<MomentCollection>()).first)
+        try MomentVault.move(trip, intoVault: true, in: phone.context)
+        let (url, _) = try backUp(phone)
+        try MomentVault.move(trip, intoVault: false, in: phone.context)
+        _ = try restore(url, into: phone)
+        #expect(trip.isInVault && trip.memberships.compactMap(\.moment).allSatisfy(\.isInVault))
+    }
+
     /// P8.11: a written moment comes back with its words and no files; the backup is version 2. Without words it's no moment.
     @Test func aWrittenMomentComesBack() async throws {
         let phone = try library()
@@ -315,18 +436,46 @@ struct BackupTests {
         let saver = MomentSaver(context: phone.context, store: phone.store, clock: clock, freeBytes: { nil })
         let written = try saver.saveText(TextMomentDraft(capturedAt: CaptureTime(instant: clock.now().addingTimeInterval(10 * 86_400), timeZone: .gmt), caption: "Rain", body: "Rain all day"))
         let (url, document) = try backUp(phone)
-        #expect(document.formatVersion == 2)
+        #expect(Self.before109(document).neededVersion == 2)
         let record = try #require(document.moments.first { $0.id == written.id })
         #expect(record.hasContent && record.paths.isEmpty)
         var blank = record
         blank.note = "  "
         #expect(!blank.hasContent)
+        // A mood this version doesn't know is nothing to show either.
+        blank.mood = "unknown"
+        #expect(!blank.hasContent)
+        blank.mood = Mood.calm.rawValue
+        #expect(blank.hasContent)
 
         let empty = try library()
         _ = try restore(url, into: empty)
         let back = try #require(try empty.context.fetch(FetchDescriptor<Moment>()).first { $0.id == written.id })
         #expect(back.mediaType == .text && back.note == "Rain all day" && back.title == "Rain" && back.media.isEmpty)
         #expect(records(empty) == records(phone))
+    }
+
+    /// A voice moment (P2.3) and a written moment with only a mood come back: they have no words, but they're moments.
+    @Test func aVoiceMomentAndAMoodComeBack() async throws {
+        let phone = try library()
+        _ = try await fill(phone)
+        let saver = MomentSaver(context: phone.context, store: phone.store, clock: clock, freeBytes: { nil })
+        let day = CaptureTime(instant: clock.now().addingTimeInterval(10 * 86_400), timeZone: .gmt)
+        let file = FileManager.default.temporaryDirectory.appending(path: "voice-\(UUID().uuidString).m4a")
+        try Data("voice".utf8).write(to: file)
+        let voice = try await saver.saveVoice(
+            TextMomentDraft(capturedAt: day, caption: "Hello", body: ""),
+            voice: ReviewVoiceNote(url: file, duration: 3, recordedAt: clock.now())
+        )
+        var moodDraft = TextMomentDraft(capturedAt: day, caption: "", body: "")
+        moodDraft.mood = .calm
+        let mood = try saver.saveText(moodDraft)
+        let (url, _) = try backUp(phone)
+        let empty = try library()
+        _ = try restore(url, into: empty)
+        let back = Dictionary(uniqueKeysWithValues: try empty.context.fetch(FetchDescriptor<Moment>()).map { ($0.id, $0) })
+        #expect(back[voice.id]?.voiceNotes.count == 1 && back[voice.id]?.title == "Hello")
+        #expect(back[mood.id]?.mood == .calm)
     }
 
     /// Adding brings a hidden day only for a day new to this iPhone; replacing brings back every one as backed up.

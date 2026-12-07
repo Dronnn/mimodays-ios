@@ -48,7 +48,7 @@ final class OnThisDayModel {
         let year = today / 10_000
         let keys = (1...100).map { (year - $0) * 10_000 + monthDay }
         let descriptor = FetchDescriptor<Moment>(
-            predicate: #Predicate { $0.deletedAt == nil && keys.contains($0.localDay) },
+            predicate: #Predicate { $0.deletedAt == nil && !$0.isInVault && keys.contains($0.localDay) },
             sortBy: [SortDescriptor(\.localDay, order: .reverse), SortDescriptor(\.capturedAt)]
         )
         do {
@@ -172,7 +172,7 @@ struct OnThisDayView: View {
             Color(hex: 0x9C8573)
                 .overlay {
                     if moment.mediaType == .text {
-                        PaperTileFace(excerpt: moment.excerpt, mood: moment.paperMood, glyphSize: 20, isLarge: true)
+                        PaperTileFace(excerpt: moment.excerpt, face: moment.paperFace, glyphSize: 20, isLarge: true)
                     } else if let image = model.image(moment.picturePath) {
                         Image(uiImage: image).filling()
                     }
@@ -189,7 +189,7 @@ struct OnThisDayView: View {
                 }
                 .environment(\.layoutDirection, .leftToRight)
                 .accessibilityElement()
-                .accessibilityLabel(MemoryTile.kind(moment.mediaType, mood: moment.paperMood))
+                .accessibilityLabel(MemoryTile.kind(moment.mediaType, face: moment.paperFace))
                 .accessibilityAddTraits(.isImage)
                 .padding(.horizontal, 16)
             if let caption = moment.title ?? moment.place {

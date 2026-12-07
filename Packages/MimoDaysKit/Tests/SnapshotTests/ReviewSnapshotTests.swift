@@ -16,7 +16,7 @@ struct ReviewSnapshotTests {
     private let time = CaptureTime(instant: Date(timeIntervalSince1970: 1_794_407_820), timeZone: .gmt)
 
     private func review(
-        video: Bool = false, interruption: CaptureInterruption? = nil, window: CameraSettings.SelfieWindow = .init(),
+        video: Bool = false, interruption: CaptureInterruption? = nil, soundLost: Bool = false, window: CameraSettings.SelfieWindow = .init(),
         format: CaptureFormat = .portrait, halves: Bool = false
     ) async throws -> ReviewModel {
         let engine = SimulatedCaptureEngine()
@@ -26,6 +26,7 @@ struct ReviewSnapshotTests {
         if video {
             var clip = try await engine.record(limit: .seconds(1))
             clip.interruption = interruption
+            if soundLost { clip.soundLost = true }
             clip.duration = 6.2
             media = .video(clip)
         } else {
@@ -88,6 +89,16 @@ struct ReviewSnapshotTests {
         let model = try await review()
         defer { model.discard() }
         assertScreenSnapshots(of: screen(model))
+    }
+
+    /// N25 (FX02): Old film on the take, its chip filled.
+    @Test func photoInOldFilm() async throws {
+        let model = try await review()
+        defer { model.discard() }
+        model.look = VideoLook(kind: .oldFilm)
+        for _ in 0..<100 where model.shownMain === model.main { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(model.shownMain !== model.main)
+        assertScreenSnapshots(of: screen(model), variants: [SnapshotVariant(.iPhone, .light)])
     }
 
     @Test func photoWithACaptionAndTheWindowMoved() async throws {
@@ -255,8 +266,18 @@ struct ReviewSnapshotTests {
         ])
     }
 
-    /// C09 at 0:12 of 1:00, drawn as the sheet sits over review.
+    /// C09 at 0:12 of 1:00, drawn as the sheet sits over review; Pause left of Stop (P2.3 VN02).
     @Test func recordingAVoiceNote() {
+        assertScreenSnapshots(of: voiceSheet(paused: false), variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .dark)])
+    }
+
+    /// P2.3 VN02b: paused at 0:12, a coral dot to go on.
+    @Test func pausedVoiceNote() {
+        // One variant: the sheet ends the take when it goes away, so a second rendering would no longer be paused.
+        assertScreenSnapshots(of: voiceSheet(paused: true), variants: [SnapshotVariant(.iPhone, .light)])
+    }
+
+    private func voiceSheet(paused: Bool) -> some View {
         // 12 s in on the recorder's clock, so the sheet's own ticks agree.
         let start = Date(timeIntervalSince1970: 0)
         var now = start
@@ -266,15 +287,15 @@ struct ReviewSnapshotTests {
         now = start + 12
         recording.elapsed = 12
         recording.levels = (0 ..< 11).map { Float(0.35 + 0.3 * sin(Double($0) * 1.3)) + 0.25 }
-        let screen = ZStack(alignment: .bottom) {
+        if paused { recording.togglePause() }
+        return ZStack(alignment: .bottom) {
             Color.black.opacity(0.35).ignoresSafeArea()
-            VoiceRecordingSheet(recording: recording) { _ in }
+            VoiceRecordingSheet(recording: recording, canPause: true) { _ in }
                 .padding(.bottom, 8)
                 .frame(maxWidth: .infinity)
                 .background(ColorToken.surfaceSheet.color, in: UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28))
                 .ignoresSafeArea(edges: .bottom)
         }
-        assertScreenSnapshots(of: screen, variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .dark)])
     }
 
     @Test func video() async throws {
@@ -288,6 +309,13 @@ struct ReviewSnapshotTests {
         let model = try await review(video: true, interruption: .anotherApp)
         defer { model.discard() }
         assertScreenSnapshots(of: screen(model))
+    }
+
+    /// Sound on, the microphone held by another app: the take is kept silent and review says so.
+    @Test func soundLost() async throws {
+        let model = try await review(video: true, soundLost: true)
+        defer { model.discard() }
+        assertScreenSnapshots(of: screen(model), variants: [SnapshotVariant(.iPhone, .light)])
     }
 
     /// C12 over the canvas, as it shows on Today.

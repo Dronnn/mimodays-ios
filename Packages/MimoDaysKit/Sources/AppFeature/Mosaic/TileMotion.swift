@@ -9,7 +9,6 @@ import SwiftUI
 /// The screens whose tiles move (H.9, Andrew 2026-11-16), each switched in Settings › Appearance.
 enum MotionScreen: CaseIterable, Sendable {
     case today
-    case mosaic
     case memories
     case map
     case search
@@ -17,7 +16,6 @@ enum MotionScreen: CaseIterable, Sendable {
     var title: Text {
         switch self {
         case .today: Text("Today", bundle: .module)
-        case .mosaic: Text("Mosaic", bundle: .module)
         case .memories: Text("Memories", bundle: .module)
         case .map: Text("Map", bundle: .module)
         case .search: Text("Search", bundle: .module)
@@ -74,7 +72,6 @@ enum TilesAtOnce: String, Codable, CaseIterable, Sendable {
 /// Which screens' video tiles play on their own; all on until switched off.
 struct MotionSettings: Codable, Equatable, Sendable {
     var today = true
-    var mosaic = true
     var memories = true
     var map = true
     var search = true
@@ -86,7 +83,7 @@ struct MotionSettings: Codable, Equatable, Sendable {
     init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         today = try container.decodeIfPresent(Bool.self, forKey: .today) ?? today
-        mosaic = try container.decodeIfPresent(Bool.self, forKey: .mosaic) ?? mosaic
+        // 1.0.8's Mosaic switch went with the Mosaic to Memories (N28): Memories' own switch rules it now.
         memories = try container.decodeIfPresent(Bool.self, forKey: .memories) ?? memories
         map = try container.decodeIfPresent(Bool.self, forKey: .map) ?? map
         search = try container.decodeIfPresent(Bool.self, forKey: .search) ?? search
@@ -98,7 +95,6 @@ struct MotionSettings: Codable, Equatable, Sendable {
         get {
             switch screen {
             case .today: today
-            case .mosaic: mosaic
             case .memories: memories
             case .map: map
             case .search: search
@@ -107,7 +103,6 @@ struct MotionSettings: Codable, Equatable, Sendable {
         set {
             switch screen {
             case .today: today = newValue
-            case .mosaic: mosaic = newValue
             case .memories: memories = newValue
             case .map: map = newValue
             case .search: search = newValue
@@ -118,20 +113,50 @@ struct MotionSettings: Codable, Equatable, Sendable {
 
 /// One screen's moving tiles: whether they play on their own, and which do - the first videos on screen, as many as
 /// Settings › Appearance › Motion says.
+///
+/// Each tile watches its own slot only: a tile coming on screen or leaving while scrolling redraws the tiles that start
+/// or stop playing, not every tile on screen (B4: with all videos on, that redraw made Memories stutter).
 @MainActor
 @Observable
 final class TileMotion {
+    /// Whether one moment's tiles play.
+    @MainActor @Observable
+    final class Slot {
+        fileprivate(set) var plays: Bool
+
+        fileprivate init(plays: Bool) {
+            self.plays = plays
+        }
+    }
+
     /// How many play at once.
-    var limit = 4
+    var limit = 4 {
+        didSet { if limit != oldValue { update() } }
+    }
+
     /// The screen's setting, and neither Reduce Motion nor Low Power Mode, and the screen in front.
-    var isOn = false
-    private var onScreen: [UUID] = []
+    var isOn = false {
+        didSet { if isOn != oldValue { update() } }
+    }
+
+    // Watched through the slots only: whether the screen plays at all (above) is the one thing watched here.
+    @ObservationIgnored private var onScreen: [UUID] = []
     /// How many tiles show each moment: Today's hero and its tile in the month can both be on screen, and one leaving
     /// doesn't take the other's place.
-    private var tiles: [UUID: Int] = [:]
+    @ObservationIgnored private var tiles: [UUID: Int] = [:]
+    @ObservationIgnored private var slots: [UUID: Slot] = [:]
+    @ObservationIgnored private var playing: Set<UUID> = []
+
+    /// The moment's slot; a tile keeps the same one for as long as the screen lasts.
+    func slot(_ id: UUID) -> Slot {
+        if let slot = slots[id] { return slot }
+        let slot = Slot(plays: playing.contains(id))
+        slots[id] = slot
+        return slot
+    }
 
     func plays(_ id: UUID) -> Bool {
-        isOn && onScreen.prefix(limit).contains(id)
+        slot(id).plays
     }
 
     func setOnScreen(_ id: UUID, _ isOnScreen: Bool) {
@@ -142,6 +167,16 @@ final class TileMotion {
         } else {
             onScreen.removeAll { $0 == id }
         }
+        update()
+    }
+
+    /// Only the slots that start or stop playing change.
+    private func update() {
+        let now: Set<UUID> = isOn ? Set(onScreen.prefix(limit)) : []
+        for id in playing.symmetricDifference(now) {
+            slots[id]?.plays = now.contains(id)
+        }
+        playing = now
     }
 }
 
@@ -228,10 +263,8 @@ private struct TileMotionTile: ViewModifier {
     @Environment(\.tileMotion) private var motion
     @Environment(\.mediaLibrary) private var library
     @Environment(\.tileOpen) private var open
-    @Environment(MoviePreferences.self) private var moviePreferences: MoviePreferences?
     /// The moment this tile counts as on screen for, nil while off screen: each tile counts once, for one moment.
     @State private var registered: UUID?
-    @State private var exporting: MomentExportModel?
 
     private var isOnScreen: Bool { registered != nil }
 
@@ -243,10 +276,20 @@ private struct TileMotionTile: ViewModifier {
     }
 
     func body(content: Content) -> some View {
+        // Every tile that opens is held for its menu (Andrew, 2026-12-05); not while selecting.
+        if holds, let open, let library {
+            played(content).modifier(TileMenu(id: id, library: library, open: open))
+        } else {
+            played(content)
+        }
+    }
+
+    @ViewBuilder
+    private func played(_ content: Content) -> some View {
         if let motion, isVideo, let library {
-            let tile = content
+            content
                 .overlay {
-                    if plays, isOnScreen, motion.plays(id) { TileLoop(id: id, still: still, library: library) }
+                    if plays, isOnScreen, motion.slot(id).plays { TileLoop(id: id, still: still, library: library) }
                 }
                 .onScrollVisibilityChange(threshold: 0.3) { visible in
                     register(visible ? id : nil, motion)
@@ -256,43 +299,8 @@ private struct TileMotionTile: ViewModifier {
                 .onChange(of: id) { _, new in
                     if registered != nil { register(new, motion) }
                 }
-            if !holds || open == nil {
-                tile
-            } else {
-                // Touch and hold lifts the tile and plays it without sound, as iOS previews do, with Open, Share and
-                // Favorite under it, whether the screen's motion is on or off (Andrew, 2026-11-16); letting go doesn't
-                // open it, a tap still does. Only on tiles that open (not while selecting).
-                tile.contextMenu {
-                    menu(open, library)
-                } preview: {
-                    TilePreview(id: id, still: still, library: library)
-                }
-                .sheet(item: $exporting) { MomentExportSheet(model: $0) }
-            }
         } else {
             content
-        }
-    }
-}
-
-extension TileMotionTile {
-    /// Open, Share and Favorite under the held tile (Andrew, 2026-11-16), as the Memory Card has them.
-    @ViewBuilder
-    private func menu(_ open: TileOpen?, _ library: MediaLibrary) -> some View {
-        let label = Label { Text("Open", bundle: .module) } icon: { Icon.glyphChevron.image }
-        switch open {
-        case let .route(route): NavigationLink(value: route) { label }
-        case let .action(action): Button(action: action) { label }
-        case nil: EmptyView()
-        }
-        Button {
-            exporting = MomentExportModel(ids: [id], library: library, exactPlace: moviePreferences?.value.exactPlaceInFiles ?? false)
-        } label: {
-            Label { Text("Share", bundle: .module) } icon: { Icon.glyphShare.image }
-        }
-        let isFavorite = library.moment(id)?.isFavorite == true
-        Button { library.toggleFavorite(id) } label: {
-            Label { Text("Favorite", bundle: .module) } icon: { (isFavorite ? Icon.glyphHeartFilled : .glyphHeart).image }
         }
     }
 }
@@ -319,25 +327,6 @@ extension MediaLibrary {
     }
 }
 
-/// The held tile, larger, its video playing: the composed picture until the stream is ready.
-private struct TilePreview: View {
-    let id: UUID
-    let still: UIImage?
-    let library: MediaLibrary
-
-    var body: some View {
-        let size = still.map { CGSize(width: 300, height: 300 * $0.size.height / max($0.size.width, 1)) } ?? CGSize(width: 300, height: 400)
-        ZStack {
-            Color(hex: 0xC9B8AA)
-            if let still { Image(uiImage: still).filling() }
-            TileLoop(id: id, still: still, library: library)
-        }
-        .frame(width: size.width, height: min(size.height, 520))
-        .accessibilityElement()
-        .accessibilityIdentifier("tile.preview")
-    }
-}
-
 /// A video tile going round without sound: the main stream where the tile shows it, the selfie left as the composed
 /// picture has it - a still in its window, or its half. Until the stream is ready the picture under it shows.
 struct TileLoop: View {
@@ -357,14 +346,14 @@ struct TileLoop: View {
                     // The tile fills with the format's frame; the main stream has the first half.
                     let canvas = MomentComposition.fitted(aspect: format.aspectRatio, in: bounds, fit: .fill)
                     let half = HalvesArt.halves(canvas.size).first.offsetBy(dx: canvas.minX, dy: canvas.minY)
-                    PlayerLayerView(player: player.main)
+                    PlayerLayerView(player: player.main, fadesIn: true)
                         .frame(width: half.width, height: half.height)
                         .clipped()
                         .position(x: half.midX, y: half.midY)
                 } else {
                     let canvas = MomentComposition.fitted(aspect: video.aspectRatio, in: bounds, fit: .fill)
                     ZStack {
-                        PlayerLayerView(player: player.main)
+                        PlayerLayerView(player: player.main, fadesIn: true)
                             .frame(width: canvas.width, height: canvas.height)
                             .position(x: canvas.midX, y: canvas.midY)
                         if let still, let window = video.timing.window, video.selfiePath != nil {
@@ -415,7 +404,7 @@ struct HeroVideo: View {
                     if player.hasSelfie { half(player.selfie, second.offsetBy(dx: canvas.minX, dy: canvas.minY)) }
                 }
             } else {
-                PlayerLayerView(player: player.main)
+                PlayerLayerView(player: player.main, fadesIn: true)
             }
         }
         .allowsHitTesting(false)
@@ -423,7 +412,7 @@ struct HeroVideo: View {
     }
 
     private func half(_ player: AVPlayer, _ rect: CGRect) -> some View {
-        PlayerLayerView(player: player)
+        PlayerLayerView(player: player, fadesIn: true)
             .frame(width: rect.width, height: rect.height)
             .clipped()
             .position(x: rect.midX, y: rect.midY)
@@ -453,29 +442,40 @@ extension MediaLibrary {
         guard let moment = try? context.fetch(descriptor).first, moment.mediaType == .video,
               let video = ViewerMoment(moment).video, let mainURL = try? store.url(for: video.mainPath) else { return nil }
         if small, let preview = await LoopPreviews.shared.preview(of: video.mainPath, store: store) {
-            if let main = try? await Self.picture(of: preview) { return (video, AVPlayerItem(asset: main.stream), nil) }
+            if let main = try? await Self.picture(of: preview, edits: video.timing.edits) {
+                return (video, await Self.item(main.stream, edits: video.timing.edits, duration: main.duration), nil)
+            }
             // A damaged copy: the original plays, and the next ask makes a new one.
             await LoopPreviews.shared.discard(video.mainPath, store: store)
         }
         // A tile that left while its copy was made doesn't load the original.
         guard !Task.isCancelled else { return nil }
         do {
-            let (main, duration) = try await Self.picture(of: mainURL)
+            let edits = video.timing.edits
+            let (main, duration) = try await Self.picture(of: mainURL, edits: edits)
             var selfie: AVPlayerItem?
-            if withSelfie, let path = video.selfiePath, let selfieURL = try? store.url(for: path) {
+            if withSelfie, let path = video.selfiePath, let selfieURL = try? store.url(for: path),
+               let stream = try? await VideoComposer.selfieStream(selfieURL, offset: video.timing.selfieOffset, mainDuration: duration, edits: edits) {
                 // A selfie that can't be placed leaves the tile its main picture.
-                selfie = (try? await VideoComposer.selfieStream(selfieURL, offset: video.timing.selfieOffset, mainDuration: duration))
-                    .map { AVPlayerItem(asset: $0) }
+                selfie = await Self.item(stream, edits: edits, duration: duration)
             }
-            return (video, AVPlayerItem(asset: main), selfie)
+            return (video, await Self.item(main, edits: edits, duration: duration), selfie)
         } catch {
             return nil
         }
     }
 
-    /// A video's picture alone, and its length: the same as a selfie stream with no offset.
-    private static func picture(of url: URL) async throws -> (stream: AVComposition, duration: CMTime) {
+    /// A video's picture alone, its kept seconds (N13/N23), and its whole length: the same as a selfie stream with no
+    /// offset.
+    private static func picture(of url: URL, edits: MomentEdits?) async throws -> (stream: AVComposition, duration: CMTime) {
         let duration = try await AVURLAsset(url: url).load(.duration)
-        return (try await VideoComposer.selfieStream(url, offset: 0, mainDuration: duration), duration)
+        return (try await VideoComposer.selfieStream(url, offset: 0, mainDuration: duration, edits: edits), duration)
+    }
+
+    /// N25: with the moment's look.
+    @MainActor private static func item(_ asset: AVAsset, edits: MomentEdits?, duration: CMTime) async -> AVPlayerItem {
+        let item = AVPlayerItem(asset: asset)
+        item.videoComposition = await VideoComposer.lookComposition(for: asset, edits: edits, duration: duration.seconds)
+        return item
     }
 }

@@ -27,10 +27,14 @@ final class EditMomentModel: Identifiable, PlaceChoosing {
 
     let id: UUID
     let library: MediaLibrary
+    /// N27: a vault moment is deleted from its card only (for good, with its own question).
+    let isInVault: Bool
     let captured: CaptureTime
     let mediaType: MediaType
     /// What it has as saved, for the delete sheet (M15).
-    let parts: MomentParts
+    private(set) var parts: MomentParts
+    /// N2: both cameras' files while the moment shows both, out of the vault: the Cameras row.
+    private(set) var cameras: KeepingCamera?
     private(set) var thumbnail: UIImage?
     var caption: String
     var note: String
@@ -57,7 +61,7 @@ final class EditMomentModel: Identifiable, PlaceChoosing {
     private let originalCollections: Set<UUID>
     private let originalTags: [String]
     private let originalMood: Mood?
-    private let thumbnailPath: String?
+    private var thumbnailPath: String?
     private let voiceServices: VoiceServices
     private let places: PlaceServices
     private var transcription: Task<Void, Never>?
@@ -81,12 +85,14 @@ final class EditMomentModel: Identifiable, PlaceChoosing {
         guard let moment = try? library.context.fetch(descriptor).first, moment.deletedAt == nil else { return nil }
         self.id = id
         self.library = library
+        isInVault = moment.isInVault
         voiceServices = voice
         self.places = places
         captured = MomentSummary(moment).captured
         mediaType = moment.mediaType
         parts = MomentParts(moment)
         thumbnailPath = moment.media.first { $0.role == .thumbnail }?.relativePath
+        cameras = Self.cameras(moment)
         let place = moment.location.map {
             ReviewPlace(label: $0.placeLabel, latitude: $0.latitude, longitude: $0.longitude, precision: $0.precision, source: $0.source)
         }
@@ -103,12 +109,29 @@ final class EditMomentModel: Identifiable, PlaceChoosing {
         mood = originalMood
         originalCollections = Set(moment.memberships.compactMap(\.collection?.id))
         collectionIDs = originalCollections
+        originalLook = moment.edits.look.flatMap { $0.isNone ? nil : $0 }
+        look = originalLook
+    }
+
+    // MARK: Look (N25)
+
+    /// FX02: drawn over the pictures from Save on; the files stay as they are.
+    var look: VideoLook?
+    private(set) var originalLook: VideoLook?
+    /// Photos and videos have a look; written moments don't.
+    var hasLook: Bool { mediaType == .photo || mediaType == .video }
+
+    /// The main camera as it is now (Trim may have cut it), at its first kept second, for the Look tiles.
+    func lookPicture() async -> UIImage? {
+        guard let moment = fetchMoment(), let main = MomentTrimmer.main(of: moment),
+              let url = try? library.store.url(for: main.relativePath) else { return nil }
+        return await ReviewModel.still(url, maxPixelSize: 600, at: moment.mediaType == .video ? moment.edits.trim?.start ?? 0 : 0)
     }
 
     var hasChanges: Bool {
         caption != original.caption || note != original.note || isFavorite != original.isFavorite
             || (placeWasChosen && place != original.place) || voice != original.voice || collectionIDs != originalCollections
-            || tags != originalTags || mood != originalMood
+            || tags != originalTags || mood != originalMood || look != originalLook
     }
 
     /// P8.11: a written moment keeps words in the body, or its mood (P3c: a mood alone).
@@ -120,6 +143,72 @@ final class EditMomentModel: Identifiable, PlaceChoosing {
         guard thumbnail == nil, let path = thumbnailPath, let url = try? library.store.url(for: path),
               let image = try? await library.thumbnails.thumbnail(for: url, maxPixelSize: 400) else { return }
         thumbnail = UIImage(cgImage: image)
+    }
+
+    // MARK: Cameras (N2)
+
+    private static func cameras(_ moment: Moment) -> KeepingCamera? {
+        guard CameraSplit.canSplit(moment), let both = CameraSplit.cameras(of: moment) else { return nil }
+        return KeepingCamera(id: moment.id, mainPath: both.main.relativePath, selfiePath: both.selfie.relativePath)
+    }
+
+    /// The two cameras' pictures for the sheet.
+    func cameraImages() async -> (main: UIImage?, selfie: UIImage?) {
+        func image(_ path: String?) async -> UIImage? {
+            guard let path, let url = try? library.store.url(for: path),
+                  let image = try? await library.thumbnails.thumbnail(for: url, maxPixelSize: 600) else { return nil }
+            return UIImage(cgImage: image)
+        }
+        return await (image(cameras?.mainPath), image(cameras?.selfiePath))
+    }
+
+    /// The other camera goes to Recently deleted at once, like Delete moment; the rest waits for Save.
+    func keepOneCamera(deleting camera: CameraSplit.Camera) async {
+        var descriptor = FetchDescriptor<Moment>(predicate: #Predicate { $0.id == id })
+        descriptor.fetchLimit = 1
+        guard let moment = try? library.context.fetch(descriptor).first else { return }
+        do {
+            try await CameraSplit(library: library).delete(camera, of: moment)
+        } catch {
+            logger.error("Keeping one camera failed: \(error.localizedDescription, privacy: .public)")
+            return
+        }
+        cameras = Self.cameras(moment)
+        parts = MomentParts(moment)
+        thumbnailPath = moment.media.first { $0.role == .thumbnail }?.relativePath
+        thumbnail = nil
+        await loadThumbnail()
+    }
+
+    // MARK: Trim (N13)
+
+    /// A trim is still being kept: Trim waits for it.
+    private(set) var isTrimming = false
+
+    /// What Trim opens with; nil for a photo and in the vault.
+    func trimSession() -> TrimSession? {
+        guard mediaType == .video, !isTrimming, let moment = fetchMoment() else { return nil }
+        return TrimSession(ViewerMoment(moment), store: library.store)
+    }
+
+    /// At once, like Keep one camera; the rest waits for Save.
+    func trim(with trim: TrimModel, cut: Bool) async {
+        guard !isTrimming, let moment = fetchMoment() else { return }
+        isTrimming = true
+        defer { isTrimming = false }
+        await MomentTrimmer(library: library).apply(trim, cut: cut, to: moment)
+        // A cut can take the selfie with it.
+        cameras = Self.cameras(moment)
+        parts = MomentParts(moment)
+        thumbnailPath = moment.media.first { $0.role == .thumbnail }?.relativePath
+        thumbnail = nil
+        await loadThumbnail()
+    }
+
+    private func fetchMoment() -> Moment? {
+        var descriptor = FetchDescriptor<Moment>(predicate: #Predicate { $0.id == id })
+        descriptor.fetchLimit = 1
+        return try? library.context.fetch(descriptor).first
     }
 
     // MARK: Place
@@ -277,6 +366,11 @@ final class EditMomentModel: Identifiable, PlaceChoosing {
             moment.isFavorite = isFavorite
             moment.tags = tags
             moment.mood = mood
+            if look != originalLook {
+                var edits = moment.edits
+                edits.look = look
+                moment.edits = edits
+            }
             if placeWasChosen, place != original.place {
                 if let location = moment.location { library.context.delete(location) }
                 moment.location = place.map {
@@ -311,6 +405,11 @@ final class EditMomentModel: Identifiable, PlaceChoosing {
         for path in replaced {
             try? library.store.remove(path)
             try? library.store.remove(LoopPreviews.path(for: path))
+        }
+        // N25: grids and sharing show the new look.
+        if look != originalLook {
+            originalLook = look
+            await MomentPictures(library: library).refresh(ViewerMoment(moment))
         }
         if case let .recorded(recorded) = voice {
             try? FileManager.default.removeItem(at: recorded.url)

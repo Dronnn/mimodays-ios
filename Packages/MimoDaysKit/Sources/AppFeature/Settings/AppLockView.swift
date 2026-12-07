@@ -2,12 +2,42 @@ import DesignSystem
 import SwiftUI
 import UIKit
 
-/// L02: what covers MimoDays while it's locked.
+/// L02: what covers MimoDays while it's locked. N27 PL04: with the pattern, the pad once Face ID (if asked) is done.
 struct AppLockView: View {
     let biometry: AppLock.Biometry
+    /// Set when the lock screen waits for the pattern.
+    var pattern: PatternLock?
+    /// Face ID came first ("Face ID, then pattern").
+    var afterFaceID = false
+    var patternOpened: () -> Void = {}
+    var patternGone: () -> Void = {}
     let unlock: () -> Void
 
     var body: some View {
+        if let pattern {
+            VStack(spacing: 0) {
+                Spacer(minLength: 24)
+                PatternCheckView(
+                    lock: pattern,
+                    title: Text("MimoDays is locked", bundle: .module, comment: "N27 PL04: the lock screen's title over the pattern"),
+                    prompt: afterFaceID && biometry != .passcode
+                        ? Text("\(biometry.name) ✓  Now draw your pattern.", bundle: .module, comment: "N27 PL04: Face ID passed, the pattern is next, e.g. 'Face ID ✓  Now draw your pattern.'")
+                        : Text("Draw your pattern.", bundle: .module, comment: "N27 PL04: under the title over the dots"),
+                    gone: patternGone,
+                    opened: patternOpened
+                )
+                .padding(.horizontal, 20)
+                Spacer(minLength: 24)
+                Spacer(minLength: 24)
+            }
+            .frame(maxWidth: .infinity)
+            .background(ColorToken.canvas.color.ignoresSafeArea())
+        } else {
+            faceIDScreen
+        }
+    }
+
+    private var faceIDScreen: some View {
         VStack(spacing: 0) {
             Spacer()
             Icon.glyphLock.image
@@ -78,8 +108,7 @@ struct AppLockWindow: UIViewRepresentable {
         }
 
         private func lockScreen() -> AnyView {
-            let lock = lock
-            return AnyView(AppLockView(biometry: lock.biometry) { Task { await lock.unlock() } }.appLanguage())
+            AnyView(AppLockScreen(lock: lock).appLanguage())
         }
 
         func update(isLocked: Bool) {
@@ -97,10 +126,31 @@ struct AppLockWindow: UIViewRepresentable {
                 }
                 (window_.rootViewController as? UIHostingController<AnyView>)?.rootView = lockScreen()
                 window_.makeKeyAndVisible()
-            } else {
+            } else if !window_.isHidden {
+                // Only when the lock goes: the vault's window may be the key one.
                 window_.isHidden = true
                 window?.makeKey()
             }
+        }
+    }
+}
+
+/// The lock screen following the lock: Face ID first, then the pad when the pattern is asked for too.
+private struct AppLockScreen: View {
+    let lock: AppLock
+
+    var body: some View {
+        AppLockView(
+            biometry: lock.biometry,
+            pattern: lock.waitsForPattern ? lock.pattern : nil,
+            afterFaceID: lock.unlockWith.usesFaceID,
+            patternOpened: { lock.patternOpened() },
+            patternGone: { Task { await lock.patternWent() } },
+            unlock: { Task { await lock.unlock() } }
+        )
+        // R11: gone while away (picked up on coming back), not only at a draw.
+        .onChange(of: lock.pattern?.isSet) { _, isSet in
+            if isSet != true { Task { await lock.patternWent() } }
         }
     }
 }

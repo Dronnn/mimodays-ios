@@ -132,18 +132,16 @@ final class TodayUITests: XCTestCase {
         XCTAssertTrue(tab(0).isSelected)
     }
 
-    /// U10-U15: Mosaic in the header shows the Mosaic; a piece opens its Memory Card, back returns to the Mosaic;
-    /// Today in the header shows Today again. The Mosaic passes the accessibility audit.
+    /// N28, U13-U15: Today has no Mosaic switch; Memories' timeline is the Mosaic, with the line for the months; a
+    /// piece opens its Memory Card and back returns to Memories. The Mosaic passes the accessibility audit.
     @MainActor
-    func testTheHomeSwitchesToTheMosaicAndBack() throws {
+    func testMemoriesShowsTheMosaic() throws {
         launch(.populated)
-        let mosaicSwitch = app.buttons["home.mosaic"]
-        XCTAssertTrue(mosaicSwitch.waitForExistence(timeout: 10))
-        XCTAssertTrue(app.buttons["home.today"].isSelected)
-        mosaicSwitch.tap()
+        XCTAssertTrue(app.buttons["capture"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["home.mosaic"].exists)
+        tab(1).tap()
         let piece = app.buttons.matching(identifier: "mosaic.piece").firstMatch
         XCTAssertTrue(piece.waitForExistence(timeout: 10))
-        XCTAssertTrue(mosaicSwitch.isSelected)
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "U13"
         shot.lifetime = .keepAlways
@@ -153,14 +151,10 @@ final class TodayUITests: XCTestCase {
         piece.tap()
         let back = app.buttons["viewer.back"]
         XCTAssertTrue(back.waitForExistence(timeout: 10))
-        XCTAssertTrue(back.staticTexts["Mosaic"].exists || back.label.contains("Back"))
+        XCTAssertTrue(back.staticTexts["Memories"].exists || back.label.contains("Back"))
         // The Mosaic's card swaps and turns over as everywhere else.
         app.swapAndFlipTheCard()
         back.tap()
         XCTAssertTrue(piece.waitForExistence(timeout: 5))
-
-        app.buttons["home.today"].tap()
-        XCTAssertTrue(app.buttons["home.today"].isSelected)
-        XCTAssertTrue(app.buttons["capture"].waitForExistence(timeout: 5))
     }
 }

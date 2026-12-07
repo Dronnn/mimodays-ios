@@ -9,10 +9,12 @@ import Foundation
 /// 2026-11-15): two on iPad portrait, three in landscape, each block going to the lane that ends highest.
 enum MosaicLayout {
     /// What the layout needs of a moment.
-    struct Moment: Equatable {
+    struct Moment: Hashable {
         let id: UUID
         /// A favorite or a video: it takes the block's larger piece.
         let prefersLarge: Bool
+        /// Its day (`localDay`): a block with no day the block before it lacks gets no label.
+        var day = 0
     }
 
     struct Tile: Equatable {
@@ -23,9 +25,17 @@ enum MosaicLayout {
         let tilt: Double
     }
 
+    /// A block's moments and the place of its label above it (N28: the days it shows). Only blocks that bring a new
+    /// day have one: "December 4" once, not over every block of the 4th (Andrew, 2026-12-05).
+    struct BlockSlot: Equatable {
+        let ids: [UUID]
+        let label: CGRect
+    }
+
     struct Chapter: Equatable {
         let tiles: [Tile]
         let height: CGFloat
+        var blocks: [BlockSlot] = []
     }
 
     static let margin: CGFloat = 12
@@ -93,14 +103,16 @@ enum MosaicLayout {
         return blocks
     }
 
-    /// The month laid out across `width` points.
-    static func chapter(_ moments: [Moment], width: CGFloat) -> Chapter {
+    /// The month laid out across `width` points; `labelHeight` above each block for the label of its days.
+    static func chapter(_ moments: [Moment], width: CGFloat, labelHeight: CGFloat = 0) -> Chapter {
         let count = lanes(width: width)
         let lane = max(0, (width - 2 * margin - CGFloat(count - 1) * gap) / CGFloat(count))
         let unit = max(0, (lane - 2 * gap) / 3)
         var tiles: [Tile] = []
+        var slots: [BlockSlot] = []
         var tops = [CGFloat](repeating: 0, count: count)
         var index = 0
+        var previousDays: Set<Int> = []
         for block in blocks(moments) {
             // The lane that ends highest, the leading one on a tie.
             let column = tops.indices.min { tops[$0] < tops[$1] } ?? 0
@@ -111,13 +123,19 @@ enum MosaicLayout {
             if let large = members.firstIndex(where: \.prefersLarge), large > 0 {
                 members.insert(members.remove(at: large), at: 0)
             }
+            let days = Set(members.map(\.day))
+            defer { previousDays = days }
+            if labelHeight > 0, !days.isSubset(of: previousDays) {
+                slots.append(BlockSlot(ids: members.map(\.id), label: CGRect(x: left, y: tops[column], width: lane, height: labelHeight)))
+                tops[column] += labelHeight
+            }
             let (cells, height) = cells(block, unit: unit)
             for (member, cell) in zip(members, cells) {
                 tiles.append(tile(member.id, in: cell.offsetBy(dx: left, dy: tops[column])))
             }
             tops[column] += height + blockGap
         }
-        return Chapter(tiles: tiles, height: max(0, (tops.max() ?? 0) - blockGap))
+        return Chapter(tiles: tiles, height: max(0, (tops.max() ?? 0) - blockGap), blocks: slots)
     }
 
     /// The block's cells, larger piece first, and its height.

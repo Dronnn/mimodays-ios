@@ -14,13 +14,25 @@ struct PersistenceTests {
         Moment(capturedAt: Date(timeIntervalSince1970: 1_794_412_920), timeZoneID: "America/Los_Angeles", localDay: day, origin: origin, mediaType: type)
     }
 
-    @Test func schemaHoldsEveryEntityOfBothVersions() {
+    @Test func schemaHoldsEveryEntityOfEveryVersion() {
         #expect(SchemaV1.models.count == 15)
         #expect(SchemaV1.versionIdentifier == Schema.Version(1, 0, 0))
         #expect(SchemaV2.models.count == 16)
         #expect(SchemaV2.versionIdentifier == Schema.Version(2, 0, 0))
-        #expect(MimoDaysMigrationPlan.schemas.count == 2)
-        #expect(MimoDaysMigrationPlan.stages.count == 1)
+        #expect(SchemaV3.models.count == 17)
+        #expect(SchemaV3.versionIdentifier == Schema.Version(3, 0, 0))
+        #expect(SchemaV4.models.count == 17)
+        #expect(SchemaV4.versionIdentifier == Schema.Version(4, 0, 0))
+        #expect(SchemaV5.models.count == 17)
+        #expect(SchemaV5.versionIdentifier == Schema.Version(5, 0, 0))
+        #expect(SchemaV6.models.count == 17)
+        #expect(SchemaV6.versionIdentifier == Schema.Version(6, 0, 0))
+        #expect(SchemaV7.models.count == 18)
+        #expect(SchemaV7.versionIdentifier == Schema.Version(7, 0, 0))
+        #expect(SchemaV8.models.count == 18)
+        #expect(SchemaV8.versionIdentifier == Schema.Version(8, 0, 0))
+        #expect(MimoDaysMigrationPlan.schemas.count == 8)
+        #expect(MimoDaysMigrationPlan.stages.count == 7)
     }
 
     /// A 1.0.5 store on disk opens in 1.0.7 with everything kept: no moment hidden, no repeat link, no mood.

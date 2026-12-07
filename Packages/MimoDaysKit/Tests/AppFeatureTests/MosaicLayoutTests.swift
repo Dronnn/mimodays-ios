@@ -5,9 +5,13 @@ import Testing
 
 /// E.4: the Mosaic's month layout (U13, U16).
 struct MosaicLayoutTests {
-    private func moments(_ count: Int, large: Set<Int> = []) -> [MosaicLayout.Moment] {
+    /// Each moment on a day of its own unless `sameDay`.
+    private func moments(_ count: Int, large: Set<Int> = [], sameDay: Bool = false) -> [MosaicLayout.Moment] {
         (0..<count).map { index in
-            MosaicLayout.Moment(id: UUID(uuidString: String(format: "00000000-0000-0000-0000-%012d", index + 1))!, prefersLarge: large.contains(index))
+            MosaicLayout.Moment(
+                id: UUID(uuidString: String(format: "00000000-0000-0000-0000-%012d", index + 1))!, prefersLarge: large.contains(index),
+                day: sameDay ? 20_261_204 : 20_261_231 - index
+            )
         }
     }
 
@@ -24,6 +28,36 @@ struct MosaicLayoutTests {
             #expect(chapter.tiles.count == count)
             #expect(MosaicLayout.blocks(month).map(\.count).reduce(0, +) == count)
         }
+    }
+
+    /// N28: every block gets a label above it in its lane, the pieces below it; nothing overlaps.
+    @Test func eachBlockHasItsLabelAboveIt() {
+        let month = moments(17, large: [3])
+        let plain = MosaicLayout.chapter(month, width: 402)
+        let labeled = MosaicLayout.chapter(month, width: 402, labelHeight: 20)
+        #expect(plain.blocks.isEmpty)
+        #expect(labeled.blocks.map(\.ids.count) == MosaicLayout.blocks(month).map(\.count))
+        #expect(labeled.blocks.flatMap(\.ids).sorted { $0.uuidString < $1.uuidString } == month.map(\.id))
+        #expect(labeled.height == plain.height + 20 * CGFloat(labeled.blocks.count))
+        let frames = Dictionary(uniqueKeysWithValues: labeled.tiles.map { ($0.id, $0.frame) })
+        for slot in labeled.blocks {
+            #expect(slot.label.height == 20)
+            for id in slot.ids { #expect(frames[id]!.minY >= slot.label.maxY) }
+        }
+        // On iPad the blocks go side by side, each label in its own lane.
+        let wide = MosaicLayout.chapter(month, width: 1024, labelHeight: 20)
+        #expect(Set(wide.blocks.map(\.label.minX)).count == MosaicLayout.lanes(width: 1024))
+    }
+
+    /// A day's label once: blocks that bring no new day go without one and take no room for it.
+    @Test func aDayIsLabeledOnce() {
+        let month = moments(9, sameDay: true)
+        let plain = MosaicLayout.chapter(month, width: 402)
+        let labeled = MosaicLayout.chapter(month, width: 402, labelHeight: 20)
+        #expect(MosaicLayout.blocks(month).count > 1)
+        #expect(labeled.blocks.count == 1)
+        #expect(labeled.blocks[0].ids == Array(labeled.tiles.prefix(labeled.blocks[0].ids.count)).map(\.id))
+        #expect(labeled.height == plain.height + 20)
     }
 
     @Test func onlyAMonthOfOneHasASinglePiece() {
@@ -172,5 +206,49 @@ struct TileMotionTests {
 
     @Test func aTileCopyIsNamedAfterItsVideo() {
         #expect(LoopPreviews.path(for: "originals/c4/c4949e7f.mov") == "cache/loops/c4949e7f.mp4")
+    }
+}
+
+/// N28: the days over a Mosaic block, in the month's own date format.
+@MainActor
+struct MosaicDaysLabelTests {
+    @Test func oneDayOrSeveralInTheirLanguage() {
+        #expect(MosaicMonths.days([20260204], locale: Locale(identifier: "ru")) == "4 февраля")
+        #expect(MosaicMonths.days([20260204, 20260202, 20260204], locale: Locale(identifier: "ru")) == "2, 4 февраля")
+        #expect(MosaicMonths.days([20260204, 20260202], locale: Locale(identifier: "en")) == "February 2, 4")
+        #expect(MosaicMonths.days([20260204, 20260202], locale: Locale(identifier: "de")) == "2., 4. Februar")
+        #expect(MosaicMonths.days([20260204, 20260202], locale: Locale(identifier: "ja")) == "2月2、4日")
+        #expect(MosaicMonths.days([]).isEmpty)
+    }
+
+    @Test func theLineMarksEachYearOnce() {
+        #expect(MonthScrubber.month(at: -5, track: 100, count: 5) == 0)
+        #expect(MonthScrubber.month(at: 49, track: 100, count: 5) == 2)
+        #expect(MonthScrubber.month(at: 500, track: 100, count: 5) == 4)
+    }
+
+    /// §X8 C: the date tab goes down with the block of days across the top edge, never back up as the list scrolls
+    /// down, and names the month at the top.
+    @MainActor @Test func theDateTabFollowsTheBlockAtTheTop() {
+        let progress = ScrollProgress()
+        progress.months = [202612, 202611, 202610, 202609]
+        #expect(progress.value == 0)
+        // The second of November's two blocks, halfway through.
+        progress.row(202611_00, blocks: 2, at: CGRect(x: 0, y: -400, width: 400, height: 200))
+        progress.row(202611_01, blocks: 2, at: CGRect(x: 0, y: -100, width: 400, height: 200))
+        progress.row(202610_00, blocks: 1, at: CGRect(x: 0, y: 100, width: 400, height: 300))
+        progress.scrolled(toBottom: 5000, visible: 800)
+        #expect(progress.month == 202611)
+        #expect(abs(progress.value - (1 + 1.5 / 2) / 4) < 0.002)
+        var last = progress.value
+        for y in stride(from: 100.0, through: -290, by: -15) {
+            progress.row(202611_01, blocks: 2, at: CGRect(x: 0, y: y - 200, width: 400, height: 200))
+            progress.row(202610_00, blocks: 1, at: CGRect(x: 0, y: y, width: 400, height: 300))
+            #expect(progress.value >= last)
+            last = progress.value
+        }
+        #expect(progress.month == 202610)
+        progress.scrolled(toBottom: 0, visible: 800)
+        #expect(progress.value == 1, "the very bottom")
     }
 }

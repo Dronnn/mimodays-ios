@@ -135,6 +135,9 @@ struct CapturePressurePolicyTests {
 
     @Test func reliefNeverRaisesTheFrameRateAboveTheBudget() {
         #expect(Policy.response(to: .nominal, setup: .dual, isRecording: false, frameRateCap: 24).frameRate == 24)
+        #expect(Policy.response(to: .nominal, setup: .dual, isRecording: false).frameRate == 30)
+        #expect(Policy.response(to: .fair, setup: .single(.back), isRecording: false, frameRateCap: 60).frameRate == 60)
+        #expect(Policy.response(to: .serious, setup: .single(.back), isRecording: false, frameRateCap: 60).frameRate == 24)
         #expect(Policy.response(to: .critical, setup: .dual, isRecording: false, frameRateCap: 24).frameRate == 15)
     }
 
@@ -158,7 +161,9 @@ struct CapturePressurePolicyTests {
             .init(virtualBack: false, width: 1920), .init(virtualBack: false, width: 1280), .init(virtualBack: false, width: 640),
         ])
         #expect(Policy.dualTiers(hasVirtualPair: false, maxWidth: 1280) == [.init(virtualBack: false, width: 1280), .init(virtualBack: false, width: 640)])
-        #expect(Policy.dualFrameRates == Policy.dualFrameRates.sorted(by: >))
+        #expect(Policy.dualFrameRates(upTo: 30) == [30, 24, 15])
+        // N23: 60 fps first where it's asked for, then the usual rates.
+        #expect(Policy.dualFrameRates(upTo: 60) == [60, 30, 24, 15])
     }
 
     @Test func dualFormatsStepDown() {

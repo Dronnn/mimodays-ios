@@ -20,6 +20,10 @@ struct CaptureResult: Codable, Equatable, Sendable {
     var format = CaptureFormat.portrait
     /// H.8: halves when the two cameras shared the frame; nil is the window.
     var arrangement: PiPLayout.Arrangement?
+    /// TX04: the words, stickers and effects placed on the camera, their seconds from the video's start; nil: none.
+    var pieces: [MoviePlan.Overlay]?
+    /// N23: frames a second a Slow-mo clip was filmed at; nil for anything else.
+    var frameRate: Int?
 
     /// Both cameras in halves: only with a selfie, and never on 1:1.
     var isHalves: Bool { arrangement == .halves && selfieURL != nil && format != .square }
@@ -99,8 +103,24 @@ final class CameraModel {
     private var startingByItself: Task<Void, Never>?
     private(set) var setup: CameraSetup?
     var mode: CameraSettings.Mode {
-        didSet { if mode != oldValue { Task { await refreshMicrophone() } } }
+        didSet {
+            guard mode != oldValue else { return }
+            if mode == .slowMo || oldValue == .slowMo {
+                Task { await applySlowMotion() }
+            } else {
+                Task { await refreshMicrophone() }
+            }
+        }
     }
+    /// N23 (SM01): the slow-motion rates the rear camera has; none hides Slow-mo.
+    private(set) var slowRates: [Int] = []
+    /// The rates the camera filming Slow-mo now has: the chip switches between them.
+    private(set) var cameraSlowRates: [Int] = []
+    /// The rate Slow-mo films at now; nil outside it.
+    private(set) var slowRate: Int?
+    /// The rate the chip was last set to; the camera's most when it has less.
+    private var wantedSlowRate = 240
+    private var slowPosition = CameraPosition.back
     /// The last torch change asked for; each waits for the one before, so they reach the camera in order.
     private var torch: Task<Void, Never>?
     /// The selfie window is shown and captured (dual setups only).
@@ -126,6 +146,7 @@ final class CameraModel {
     var settings: CameraSettings {
         didSet {
             store.save(settings)
+            if settings.usesSelfie != oldValue.usesSelfie { showsSelfie = settings.usesSelfie }
             if settings.recordsSound != oldValue.recordsSound { Task { await refreshMicrophone() } }
             // P3.4: from the next take, between takes.
             if settings.videoSize != oldValue.videoSize {
@@ -133,6 +154,9 @@ final class CameraModel {
                     await engine.setVideoSize(size)
                     await self?.refreshReducedWidth()
                 }
+            }
+            if settings.videoFrameRate != oldValue.videoFrameRate {
+                Task { [engine, rate = settings.videoFrameRate] in await engine.setFrameRate(rate) }
             }
             if isRecording, settings.flash != oldValue.flash { setTorch(settings.flash) }
             if settings.backLens != oldValue.backLens, phase != .starting {
@@ -180,6 +204,7 @@ final class CameraModel {
         self.onCapture = onCapture
         let settings = store.load()
         self.settings = settings
+        showsSelfie = settings.usesSelfie
         mode = settings.opensIn
     }
 
@@ -246,7 +271,7 @@ final class CameraModel {
         if case .failed = phase { return .unavailable }
         if let interruption { return .interrupted(interruption) }
         if let failure { return failure == .lowStorage ? .lowStorage : .captureFailed }
-        if mode == .video, settings.recordsSound, microphone.needsSettings { return .microphoneOff }
+        if mode.records, settings.recordsSound, microphone.needsSettings { return .microphoneOff }
         return nil
     }
 
@@ -263,7 +288,7 @@ final class CameraModel {
                 // The microphone joins before the cameras start: added to a running camera, it held the first
                 // recording up to 0.8 s on an iPhone 16 Pro (P8.18).
                 microphone = await microphoneStatus()
-                try? await engine.setMicrophone(mode == .video && microphoneOn)
+                try? await engine.setMicrophone(mode.records && microphoneOn)
             }
             // A setup change reported while starting (heat dropped the selfie camera) is newer than what start saw.
             let changes = setupChanges
@@ -272,7 +297,7 @@ final class CameraModel {
                 started = try await engine.start()
             } catch {
                 // A microphone the cameras couldn't take mustn't cost the camera: it starts without, as before.
-                guard mode == .video, microphoneOn else { throw error }
+                guard mode.records, microphoneOn else { throw error }
                 try? await engine.setMicrophone(false)
                 started = try await engine.start()
             }
@@ -282,6 +307,7 @@ final class CameraModel {
                 return
             }
             if setupChanges == changes { setup = started }
+            slowRates = await engine.slowMotionRates(for: .back)
             lenses = await engine.backLenses()
             await refreshZoom()
             await refreshReducedWidth()
@@ -314,6 +340,9 @@ final class CameraModel {
     }
 
     private var isClosed = false
+    /// P6.1: the Lock Screen camera keeps a photo or video that finishes as it's swiped away; the app's camera drops
+    /// it, as Close means not this one.
+    var keepsLateCaptures = false
 
     func stop() async {
         holds?.cancel()
@@ -339,6 +368,15 @@ final class CameraModel {
     func flip() async {
         guard phase == .ready else { return }
         showsSingleCameraNote = false
+        // N23: Slow-mo films with the other camera, at the most it has up to the rate chosen.
+        if mode == .slowMo {
+            // A camera that can't film slowly isn't switched to: Slow-mo would film at normal speed.
+            guard await !engine.slowMotionRates(for: slowPosition.other).isEmpty else { return }
+            slowPosition = slowPosition.other
+            await applySlowMotion()
+            focusMark = nil
+            return
+        }
         if setup == .dual {
             isSwapped.toggle()
             // The lock's mark goes with the swap, so every lock goes too: no camera stays held without a sign of it,
@@ -354,8 +392,42 @@ final class CameraModel {
         focusMark = nil
     }
 
+    // MARK: Slow motion (N23)
+
+    /// The fps chip: 120 ⇄ 240 where the camera has both.
+    func nextSlowRate() {
+        guard cameraSlowRates.count > 1, let slowRate else { return }
+        wantedSlowRate = cameraSlowRates.first { $0 != slowRate } ?? slowRate
+        Task { await applySlowMotion() }
+    }
+
+    /// Into Slow-mo, a new rate or camera in it, or back to normal video; a camera that can't leaves Video.
+    private func applySlowMotion() async {
+        guard phase == .ready else { return }
+        let rates = mode == .slowMo ? await engine.slowMotionRates(for: slowPosition) : []
+        let wanted = rates.first { $0 <= wantedSlowRate } ?? rates.last
+        do {
+            let (changed, rate) = try await engine.setSlowMotion(mode == .slowMo ? wanted : nil, on: slowPosition)
+            setup = changed
+            slowRate = rate
+            cameraSlowRates = rates
+            // Normal video comes back with the selfie window it had.
+            if mode != .slowMo { slowPosition = .back }
+        } catch {
+            slowRate = nil
+            cameraSlowRates = []
+            if mode == .slowMo { mode = .video }
+            // The engine went back to normal video; a camera closed meanwhile stays off.
+            if !isClosed { setup = (try? await engine.start()) ?? setup }
+        }
+        showsSingleCameraNote = false
+        await refreshZoom()
+        await refreshMicrophone()
+    }
+
     func toggleSelfie() {
-        guard canToggleSelfie, !isRecording else { return }
+        // N30: switched off in the settings, the selfie camera stays off until it's switched on there.
+        guard canToggleSelfie, settings.usesSelfie, !isRecording else { return }
         showsSelfie.toggle()
     }
 
@@ -396,14 +468,45 @@ final class CameraModel {
         if startingByItself != nil { cancelStartByItself() }
         switch (mode, phase) {
         case (.photo, .ready) where canCapture: await takePhoto()
-        case (.video, .ready) where canCapture: await record()
-        case (.video, .recording):
-            // Stop can come while the recording is still starting (torch, microphone): it's kept for it.
-            stopsRecording = true
-            if case .recording(startedAt: nil) = phase { stoppedBeforeItBegan = true }
-            await engine.stopRecording()
+        case (.video, .ready) where canCapture, (.slowMo, .ready) where canCapture: await record()
+        case (_, .recording) where !isHoldRecording: await stopRecording()
         default: break
         }
+    }
+
+    /// Plan-5 P1.1 (Andrew, 2026-12-04): the shutter held past `holdDelay`, in photo or video mode, records a video
+    /// until it is let go, then the usual Review. At most a minute. A tap is the shutter as before.
+    static let holdDelay = Duration.milliseconds(300)
+    private(set) var isHoldRecording = false
+
+    func holdBegan() async {
+        guard canCapture else { return }
+        if startingByItself != nil { cancelStartByItself() }
+        isHoldRecording = true
+        await record(length: .long)
+        isHoldRecording = false
+        // Photo mode keeps no microphone running once the held video is done.
+        if mode == .photo { await refreshMicrophone() }
+    }
+
+    /// VoiceOver's "Record video" on the shutter in photo mode: the held video, stopped with the Stop button.
+    func recordVideo() async {
+        guard canCapture else { return }
+        if startingByItself != nil { cancelStartByItself() }
+        await record(length: .long)
+        if mode == .photo { await refreshMicrophone() }
+    }
+
+    func holdEnded() async {
+        guard isHoldRecording, isRecording else { return }
+        await stopRecording()
+    }
+
+    /// Stop can come while the recording is still starting (torch, microphone): it's kept for it.
+    private func stopRecording() async {
+        stopsRecording = true
+        if case .recording(startedAt: nil) = phase { stoppedBeforeItBegan = true }
+        await engine.stopRecording()
     }
 
     /// Stop was tapped for the recording now starting or running.
@@ -432,12 +535,12 @@ final class CameraModel {
         }
     }
 
-    private func record() async {
+    private func record(length: CameraSettings.VideoLength? = nil) async {
         let capturedAt = now
         // The big camera as it was at the shutter: heat dropping the front camera as the clip ends resets the swap.
         let shot = shot
         // The length chosen at the shutter, not one picked while the torch and microphone start.
-        recordingLength = settings.videoLength
+        recordingLength = length ?? settings.videoLength
         let limit = recordingLength.duration
         phase = .recording(startedAt: nil)
         stopsRecording = false
@@ -474,7 +577,7 @@ final class CameraModel {
     }
 
     private func deliver(_ capture: CaptureResult) {
-        guard !isClosed else {
+        guard !isClosed || keepsLateCaptures else {
             capture.discardFiles()
             return
         }
@@ -529,10 +632,28 @@ final class CameraModel {
     private var now: CaptureTime { CaptureTime(instant: clock.now(), timeZone: .current) }
 
     private func result(_ media: CaptureResult.Media, selfie: URL?, at time: CaptureTime, as shot: Shot) -> CaptureResult {
-        CaptureResult(
+        var length: Double?
+        if case let .video(video) = media { length = video.duration }
+        // TX04 shows only held upright: held sideways, the shot takes none (they stay for the next one).
+        let placed = pieces.taken(length: length)
+        let taken = hold.isLandscape ? [] : placed
+        return CaptureResult(
             media: media, window: selfie == nil ? nil : shot.window, capturedAt: time, format: shot.format,
-            arrangement: selfie != nil && shot.halves ? .halves : nil
+            arrangement: selfie != nil && shot.halves ? .halves : nil, pieces: taken.isEmpty ? nil : taken,
+            frameRate: mode == .slowMo ? slowRate : nil
         )
+    }
+
+    /// TX04: what's placed over the picture.
+    let pieces = CameraPieces()
+
+    /// Seconds into the recording now; nil when not recording.
+    var pieceSeconds: Double? { recordingSeconds(at: clock.now()) }
+
+    /// Seconds since the recording began; nil when not recording.
+    func recordingSeconds(at date: Date) -> Double? {
+        guard case let .recording(startedAt?) = phase else { return nil }
+        return max(date.timeIntervalSince(startedAt), 0)
     }
 
     private func arranged(_ video: CapturedVideo, as shot: Shot) -> CapturedVideo {
@@ -630,7 +751,7 @@ final class CameraModel {
     func refreshMicrophone() async {
         guard phase != .starting else { return }
         microphone = await microphoneStatus()
-        try? await engine.setMicrophone(mode == .video && microphoneOn)
+        try? await engine.setMicrophone(mode.records && microphoneOn)
     }
 
     private func listenForHolds() {

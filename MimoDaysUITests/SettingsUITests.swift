@@ -60,7 +60,7 @@ final class SettingsUITests: XCTestCase {
         app.launchArguments = LaunchConfiguration(isUITesting: true, skipsOnboarding: true, seed: .populated, permissions: .granted).arguments
         app.launch()
         app.tabBars.firstMatch.buttons.element(boundBy: 1).tap()
-        let tile = app.descendants(matching: .any).matching(identifier: "memories.tile").firstMatch
+        let tile = app.descendants(matching: .any).matching(identifier: "mosaic.piece").firstMatch
         XCTAssertTrue(tile.waitForExistence(timeout: 20))
         tile.tap()
         let delete = app.buttons["viewer.delete"]

@@ -18,6 +18,8 @@ struct MemoryCardPage: View {
     /// Moves to the next (+1) or previous (-1) moment (VoiceOver).
     let step: (Int) -> Void
     @State private var playback: ViewerVideoPlayer?
+    /// N13: Trim is open.
+    @State private var trimming: TrimSession?
     /// Viewing only (Andrew, 2026-11-15): every card opens as recorded.
     @State private var swapped = false
     @State private var controlsShown = true
@@ -72,7 +74,8 @@ struct MemoryCardPage: View {
             VStack(alignment: .leading, spacing: 0) {
                 twoSided(card)
                     .padding(.horizontal, side)
-                if let voice = moment.voice, !flip.showsBack {
+                // A voice note alone plays from its own front (P2.3 §X1 VN04).
+                if let voice = moment.voice, !flip.showsBack, moment.paperFace != .voice {
                     // A little wider than the card: 370 pt under a 359 pt one (U20).
                     VoicePill(model: model, id: moment.id, voice: voice, onPhoto: false)
                         .padding(.horizontal, -5.5)
@@ -85,15 +88,20 @@ struct MemoryCardPage: View {
         .sensoryFeedback(.impact(weight: .light), trigger: flip.showsBack)
         .onChange(of: flip.showsBack) { _, back in playback?.isOnBack = back }
         .onChange(of: model.playingVoice == moment.id) { _, playing in playback?.isDucked = playing }
-        .task(id: isCurrent) {
+        // A trim plays the new seconds: the player starts again.
+        .task(id: PlaybackKey(isCurrent: isCurrent, edits: moment.video?.timing.edits, path: moment.video?.mainPath)) {
             guard isCurrent else {
                 playback?.stop()
                 playback = nil
                 return
             }
+            // A new trim: the old player goes.
+            playback?.stop()
+            playback = nil
             // A swipe on while the streams load cancels this: the card left behind stays silent.
-            guard moment.mediaType == .video, playback == nil, let items = await model.playerItems(moment.id), !Task.isCancelled else { return }
-            let player = ViewerVideoPlayer(duration: moment.video?.timing.duration ?? 0)
+            guard moment.mediaType == .video, let items = await model.playerItems(moment.id), !Task.isCancelled else { return }
+            let player = ViewerVideoPlayer(duration: moment.video?.timing.timeline.duration ?? 0)
+            player.timeline = moment.video?.timing.timeline
             player.isOnBack = flip.showsBack
             playback = player
             await player.load(main: items.main, selfie: items.selfie)
@@ -108,6 +116,11 @@ struct MemoryCardPage: View {
             playback?.stop()
             playback = nil
         }
+        .fullScreenCover(item: $trimming) { session in
+            MomentTrimView(model: session.model, video: session.video) { trim, cut in
+                Task { await model.trim(session.id, with: trim, cut: cut) }
+            }
+        }
     }
 
     // MARK: The card
@@ -119,23 +132,25 @@ struct MemoryCardPage: View {
         return ZStack {
             Group {
                 if moment.mediaType == .text {
-                    PaperCardFront(moment: moment, size: card, cornerOnRight: cornerOnRight, actions: cardActions)
+                    PaperCardFront(moment: moment, size: card, cornerOnRight: cornerOnRight, actions: cardActions, model: model)
                 } else {
                     MemoryCardFront(
                         pictures: MemoryCardFront.Pictures(
                             main: model.image(moment.mainPath), selfie: model.image(moment.selfiePath),
-                            isVideo: moment.mediaType == .video, duration: moment.video?.timing.duration ?? 0
+                            isVideo: moment.mediaType == .video, duration: moment.video?.timing.timeline.duration ?? 0
                         ),
                         playback: playback, size: card, window: window,
-                        swapped: swapped, cornerOnRight: cornerOnRight, controlsShown: $controlsShown,
-                        actions: cardActions
+                        // N13: outside the selfie's own seconds the main camera fills the card.
+                        swapped: swapped && playback?.selfieShown != false, cornerOnRight: cornerOnRight, controlsShown: $controlsShown,
+                        actions: cardActions, pieces: moment.video?.timing.pieces ?? moment.photo?.pieces ?? []
                     )
                     .overlay {
                         // EE06: a Live Photo's still first, its motion on request.
                         if let path = moment.motionPath {
                             LivePhotoPlayback(
                                 url: model.url(path).flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil },
-                                isCurrent: isCurrent && !showsBack
+                                isCurrent: isCurrent && !showsBack,
+                                look: moment.look
                             )
                         }
                     }
@@ -144,7 +159,10 @@ struct MemoryCardPage: View {
             .modifier(CardFace(angle: reduceMotion ? (showsBack ? 180 : 0) : flip.angle, isBack: false))
             .allowsHitTesting(!showsBack)
             .accessibilityHidden(showsBack)
-            MemoryCardBack(model: model, moment: moment, playback: playback, size: card, cornerOnRight: cornerOnRight, edit: edit, actions: cardActions)
+            MemoryCardBack(
+                model: model, moment: moment, playback: playback, size: card, cornerOnRight: cornerOnRight, edit: edit, actions: cardActions,
+                trim: model.trimSession(moment.id) == nil ? nil : { trimming = model.trimSession(moment.id) }
+            )
                 .modifier(CardFace(angle: reduceMotion ? (showsBack ? 180 : 0) : flip.angle, isBack: true))
                 .allowsHitTesting(showsBack)
                 .accessibilityHidden(!showsBack)
@@ -230,6 +248,13 @@ struct MemoryCardPage: View {
 }
 
 /// What VoiceOver can do on a card (U25): flip it, swap its cameras, go to the next or previous moment.
+/// What the card's player plays: on screen, and the video as it's kept.
+private struct PlaybackKey: Hashable {
+    let isCurrent: Bool
+    let edits: MomentEdits?
+    let path: String?
+}
+
 struct MemoryCardActions {
     let flip: () -> Void
     /// Nil on a one-camera moment and on the back: no Swap cameras then.

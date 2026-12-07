@@ -60,6 +60,10 @@ struct MovieEditorView: View {
         case card
         /// U53: into the item at this index.
         case transition(Int)
+        /// TX02: a word, a sticker, confetti or fireworks.
+        case addOver
+        /// TX03: typing a word (nil: a new one).
+        case word(UUID?)
 
         var id: Self { self }
     }
@@ -86,6 +90,12 @@ struct MovieEditorView: View {
             case .clip: ClipSheet(model: model)
             case .card: CardSheet(model: model)
             case let .transition(index): TransitionSheet(model: model, index: index)
+            case .addOver: AddOverSheet(model: model, word: { self.sheet = .word(nil) })
+            case let .word(id):
+                let overlay = model.project.overlays.first { $0.id == id }
+                WordSheet(initial: overlay.map { WordSheet.Word(text: $0.text, font: $0.font, color: $0.color, backing: $0.backing) } ?? .init()) {
+                    model.commitWord(id, text: $0.text, font: $0.font, color: $0.color, backing: $0.backing)
+                }
             }
         }
         // Playback moves the selection on: a sheet edits the item it opened for, so playing stops.
@@ -96,23 +106,18 @@ struct MovieEditorView: View {
             if case let .success(url) = result { model.setMusic(from: url) }
         }
         .confirmationDialog(Text("Music", bundle: .module), isPresented: $musicOptions, titleVisibility: .hidden) {
+            // N29: music and voices join the ones there; Remove takes the piece picked on its lane.
+            Button { choosingMusic = true } label: {
+                Text("Choose music", bundle: .module, comment: "Movie editor (F09): menu action that picks a music file for the movie")
+            }
+            Button(action: recordVoice) {
+                Text("Record voice", bundle: .module, comment: "Movie editor (F09): menu action that records the person's voice over the whole movie")
+            }
             switch model.track?.kind {
-            case nil:
-                Button { choosingMusic = true } label: {
-                    Text("Choose music", bundle: .module, comment: "Movie editor (F09): menu action that picks a music file for the movie")
-                }
-                Button(action: recordVoice) {
-                    Text("Record voice", bundle: .module, comment: "Movie editor (F09): menu action that records the person's voice over the whole movie")
-                }
+            case nil: EmptyView()
             case .soundtrack:
-                Button { choosingMusic = true } label: { Text("Choose another file", bundle: .module) }
-                Button(action: recordVoice) { Text("Record voice", bundle: .module) }
                 Button(role: .destructive, action: model.removeTrack) { Text("Remove music", bundle: .module) }
             case .voiceover:
-                Button(action: recordVoice) {
-                    Text("Movie voice: record again", bundle: .module, comment: "Movie editor (F09): menu action that records the voice over the movie again, replacing the old one. English: Record again")
-                }
-                Button { choosingMusic = true } label: { Text("Choose music", bundle: .module) }
                 Button(role: .destructive, action: model.removeTrack) {
                     Text("Remove your voice", bundle: .module, comment: "Movie editor (F09): menu action that takes the recorded voice out of the movie")
                 }
@@ -143,6 +148,10 @@ struct MovieEditorView: View {
             guard phase == .background, let take = model.voiceover else { return }
             model.finishVoiceover(take)
             voiceover = nil
+        }
+        // The full-screen preview plays the movie the editor built: the word or sticker picked is let go, so it's in it.
+        .onChange(of: previewing) { _, on in
+            if on { model.selectOverlay(nil) }
         }
         .fullScreenCover(isPresented: $previewing) {
             MoviePreviewView(model: model, export: {
@@ -310,8 +319,20 @@ struct MovieEditorView: View {
                     .accessibilityAddTraits(.isButton)
                     .accessibilityAction { previewing = true }
                     .accessibilityIdentifier("editor.stage")
-                    .overlay { if sheet == .clip { windowHandle(size) } }
+                    // N35 (Andrew, 2026-12-05): the window moves by hand right on the picture, as on the camera, while
+                    // the movie stands still on Clips; its dashed outline shows in the clip's sheet and while it moves.
+                    .overlay {
+                        if sheet == .clip || (sheet == nil && model.tool == .clips && !model.isPlaying) {
+                            windowHandle(size, outlined: sheet == .clip)
+                        }
+                    }
                     .overlay(alignment: .bottom) { if let lead = model.leadProgress { leadBadge(lead) } }
+                    // TX01: the picked word or sticker, moved and turned by hand right on the picture.
+                    .overlay {
+                        if sheet == nil, model.editingOverlayID != nil, let overlay = model.selectedOverlay {
+                            OverlayHandle(model: model, overlay: overlay, size: size) { sheet = .word($0) }
+                        }
+                    }
                 if model.failed {
                     Text("This movie can't play right now.", bundle: .module)
                         .textStyle(.pageIntro)
@@ -351,14 +372,17 @@ struct MovieEditorView: View {
 
     /// U52: the clip's window as the movie draws it, dashed in coral; drag to move it, pinch to resize.
     @ViewBuilder
-    private func windowHandle(_ stage: CGSize) -> some View {
+    private func windowHandle(_ stage: CGSize, outlined: Bool) -> some View {
         if let plan = model.selectedPlan, plan.selfieURL != nil, [nil, .window, .swapped].contains(plan.layout) {
             let canvas = model.project.aspectRatio.renderSize(MovieEditorModel.previewResolution)
             let scale = stage.width / canvas.width
             let picture = MovieComposer.pictureRect(source: plan.pictureSize ?? canvas, canvas: canvas, fit: model.project.fit)
             if let rect = movingWindow ?? MovieComposer.windowRect(window: plan.window, placement: plan.placement, picture: picture, canvas: canvas) {
                 SelfieWindowShape()
-                    .stroke(ColorToken.actionCoral.color, style: StrokeStyle(lineWidth: 2, dash: [7, 5]))
+                    .stroke(
+                        ColorToken.actionCoral.color.opacity(outlined || movingWindow != nil ? 1 : 0),
+                        style: StrokeStyle(lineWidth: 2, dash: [7, 5])
+                    )
                     .frame(width: rect.width * scale, height: rect.height * scale)
                     .rotationEffect(.degrees(-5.4))
                     .contentShape(Rectangle())
@@ -488,10 +512,12 @@ struct MovieEditorView: View {
         switch model.tool {
         case .clips: ClipsPanel(model: model, open: { sheet = $0 })
         case .shape: ShapePanel(model: model)
+        case .look: LookPanel(model: model)
         case .text: CaptionsPanel(model: model, title: { sheet = .title }, addCard: {
                 model.addCard()
                 sheet = .card
             })
+        case .effects: EffectsPanel(model: model, add: { sheet = .addOver }, edit: { sheet = .word($0) })
         case .audio: AudioPanel(model: model, music: { musicOptions = true })
         }
     }
@@ -534,7 +560,9 @@ extension MovieEditorModel.Tool {
         switch self {
         case .clips: .glyphScissors
         case .shape: .glyphCrop
+        case .look: .glyphLook
         case .text: .glyphText
+        case .effects: .glyphSparkle
         case .audio: .glyphMusic
         }
     }
@@ -543,7 +571,9 @@ extension MovieEditorModel.Tool {
         switch self {
         case .clips: Text("Clips", bundle: .module)
         case .shape: Text("Shape", bundle: .module)
+        case .look: Text("Look", bundle: .module)
         case .text: Text("Text", bundle: .module, comment: "Editor tool: captions and text cards")
+        case .effects: Text("Effects", bundle: .module, comment: "Editor tool: words, stickers, confetti and fireworks over the movie")
         case .audio: Text("Audio", bundle: .module)
         }
     }
@@ -726,6 +756,59 @@ struct ShapePanel: View {
                     .padding(.top, 10)
             }
         }
+    }
+}
+
+/// FX01: the whole movie's look or the picked clip's own, its strength, and what wins.
+struct LookPanel: View {
+    let model: MovieEditorModel
+    @State private var forClip = false
+    @State private var dragging = false
+    @State private var picture: UIImage?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SegmentedControl(selection: $forClip, options: [false, true], labelSize: 15) { clip in
+                clip ? Text("This clip", bundle: .module) : Text("Whole movie", bundle: .module)
+            }
+            .padding(.horizontal, 20)
+            .accessibilityIdentifier("editor.lookScope")
+            LookPicker(
+                look: Binding(
+                    get: { forClip ? model.clipLook : model.movieLook },
+                    set: { model.setLook($0, forClip: forClip, dragging: dragging) }
+                ),
+                picture: picture, compact: true
+            ) { began in
+                dragging = began
+                if began { model.beginLookChange() } else { model.endLookChange() }
+            }
+            .padding(.top, 10)
+            // A written moment or a text card is paper: no look on it.
+            .disabled(forClip && model.selectedPlan?.isCard != false)
+            Text("A clip's own look wins over the whole movie's. Captions, stickers and effects keep their colours.", bundle: .module)
+                .textStyle(.rowCaption)
+                .foregroundStyle(ColorToken.textSecondary.color)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 20)
+                .padding(.top, 14)
+        }
+        // The tiles show the picked clip.
+        .task(id: pictureKey) {
+            guard let plan = model.selectedPlan, !plan.isCard, let url = plan.mainURL else { return picture = nil }
+            var at = 0.0
+            if case let .video(start, _, _) = plan.media { at = start }
+            let still = await ReviewModel.still(url, maxPixelSize: 400, at: at)
+            if !Task.isCancelled { picture = still }
+        }
+    }
+
+    /// The picked clip's file and where it starts: a new trim shows a new frame.
+    private var pictureKey: String {
+        guard let plan = model.selectedPlan else { return "" }
+        var at = 0.0
+        if case let .video(start, _, _) = plan.media { at = start }
+        return "\(plan.mainURL?.path ?? "")@\(at)"
     }
 }
 

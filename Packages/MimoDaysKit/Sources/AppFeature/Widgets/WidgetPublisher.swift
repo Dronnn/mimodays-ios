@@ -51,7 +51,7 @@ struct WidgetPublisher {
             .map { WidgetContent.dayKey($0, calendar: calendar) }
         // Each day's own earlier years: a week across New Year has days of two years.
         let keys = days.flatMap { day in (1...100).map { (day / 10_000 - $0) * 10_000 + day % 10_000 } }
-        let candidates = visibility.visible(fetch(#Predicate { $0.deletedAt == nil && keys.contains($0.localDay) }, limit: nil))
+        let candidates = visibility.visible(fetch(#Predicate { $0.deletedAt == nil && !$0.isInVault && keys.contains($0.localDay) }, limit: nil))
         // The nearest earlier year with moments on the day's month and day, as Today's On this day.
         let onThisDay = days.compactMap { today -> WidgetPayload.Day? in
             let year = today / 10_000
@@ -64,7 +64,7 @@ struct WidgetPublisher {
         // N14.4: this month's moments, hidden ones too (a count shows nothing of them).
         let month = days[0] / 100
         let monthMoments = (try? context.fetchCount(FetchDescriptor<Moment>(
-            predicate: #Predicate { $0.deletedAt == nil && $0.localDay > month * 100 && $0.localDay < month * 100 + 100 }
+            predicate: #Predicate { $0.deletedAt == nil && !$0.isInVault && $0.localDay > month * 100 && $0.localDay < month * 100 + 100 }
         ))) ?? 0
         return WidgetPayload(
             showsPhotos: showsPhotos, language: language, firstDay: days[0], lastDay: days[days.count - 1],
@@ -75,7 +75,7 @@ struct WidgetPublisher {
 
     /// A sample of the archive, read by offset so a big archive isn't loaded whole.
     private func randomPool(_ visibility: MemoryVisibility) -> [Moment] {
-        let alive = #Predicate<Moment> { $0.deletedAt == nil }
+        let alive = #Predicate<Moment> { $0.deletedAt == nil && !$0.isInVault }
         let count = (try? context.fetchCount(FetchDescriptor(predicate: alive))) ?? 0
         guard count > 0 else { return [] }
         let offsets = count <= Self.randomPool * 2 ? Array(0..<count) : Array((0..<count).shuffled().prefix(Self.randomPool * 2))
@@ -84,7 +84,7 @@ struct WidgetPublisher {
             var descriptor = FetchDescriptor(predicate: alive, sortBy: [SortDescriptor(\.capturedAt)])
             descriptor.fetchOffset = offset
             descriptor.fetchLimit = 1
-            if let moment = try? context.fetch(descriptor).first, !visibility.isHidden(moment) { picked.append(moment) }
+            if let moment = try? context.fetch(descriptor).first, !visibility.visible([moment]).isEmpty { picked.append(moment) }
         }
         return picked
     }

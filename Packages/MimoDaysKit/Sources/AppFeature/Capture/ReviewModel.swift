@@ -58,6 +58,70 @@ final class ReviewModel {
         didSet { keepDraft() }
     }
 
+    /// N13 (TR01): the ends from Trim; N25 (FX02) the look; nil: as taken.
+    var edits: MomentEdits? {
+        didSet {
+            keepDraft()
+            if edits?.look != oldValue?.look { showLook() }
+            // The preview plays the new seconds.
+            let duration = video?.duration ?? 0
+            if EditTimeline(edits: edits, duration: duration) != EditTimeline(edits: oldValue, duration: duration), playback != nil {
+                stopPlayback()
+                Task { await startPlayback() }
+            }
+        }
+    }
+
+    /// N25 (FX02): the look drawn over the take; the files stay as they are.
+    var look: VideoLook? {
+        get { edits?.look }
+        set {
+            var changed = edits ?? MomentEdits()
+            changed.look = newValue.flatMap { $0.isNone ? nil : $0 }
+            edits = changed.isEmpty ? nil : changed
+        }
+    }
+
+    /// The stills in the look; the plain ones until they're drawn.
+    private(set) var lookedMain: UIImage?
+    private(set) var lookedSelfie: UIImage?
+    var shownMain: UIImage? { look == nil ? main : lookedMain ?? main }
+    var shownSelfie: UIImage? { look == nil ? selfie : lookedSelfie ?? selfie }
+    @ObservationIgnored let liveLook = LiveLook()
+    @ObservationIgnored private var lookTask: Task<Void, Never>?
+
+    private func showLook() {
+        liveLook.current = look
+        // A paused video draws its frame again in the new look.
+        if let playback, !playback.isPlaying {
+            // A fresh composition: the player can't keep the frame it drew in the old look.
+            for item in [playback.main.currentItem, playback.selfie.currentItem].compactMap(\.self) {
+                item.videoComposition = item.videoComposition?.mutableCopy() as? AVVideoComposition
+            }
+            playback.main.seek(to: playback.main.currentTime(), toleranceBefore: .zero, toleranceAfter: .zero)
+            playback.selfie.seek(to: playback.selfie.currentTime(), toleranceBefore: .zero, toleranceAfter: .zero)
+        }
+        lookTask?.cancel()
+        guard let look else {
+            lookedMain = nil
+            lookedSelfie = nil
+            return
+        }
+        let main = main?.cgImage, selfie = selfie?.cgImage
+        lookTask = Task {
+            let (lookedMain, lookedSelfie) = await Task.detached(priority: .userInitiated) {
+                (main.map { LookFilter.image($0, look: look) }, selfie.map { LookFilter.image($0, look: look) })
+            }.value
+            guard !Task.isCancelled else { return }
+            self.lookedMain = lookedMain.map { UIImage(cgImage: $0) }
+            self.lookedSelfie = lookedSelfie.map { UIImage(cgImage: $0) }
+        }
+    }
+    /// N13: Keep the whole video was off: Save cuts the files to the ends.
+    var cutsOnSave = false {
+        didSet { keepDraft() }
+    }
+
     /// C11; nil means no place.
     var place: ReviewPlace? {
         didSet { keepDraft() }
@@ -122,6 +186,8 @@ final class ReviewModel {
         fillsPlace = true
         momentID = UUID()
         window = capture.window ?? CameraSettings.SelfieWindow()
+        // N23: a Slow-mo clip plays its middle half slowly until the person moves the ends.
+        edits = capture.frameRate.map { MomentEdits(frameRate: Double($0)) }
         drafts?.claim.writer = self
         keepDraft()
     }
@@ -144,6 +210,8 @@ final class ReviewModel {
         caption = draft.caption
         note = draft.note
         voice = draft.voice
+        edits = draft.edits
+        cutsOnSave = draft.cutsOnSave ?? false
         drafts?.claim.writer = self
         if let voice = draft.voice {
             voiceLevels = VoiceWaveform.read(voice.url, bars: Self.voiceBars)?.levels ?? []
@@ -171,7 +239,7 @@ final class ReviewModel {
         drafts.save(ReviewDraft(
             capture: capture, caption: caption, note: note, window: window, promptID: promptID, repeatOf: repeatOf,
             tags: tags.isEmpty ? nil : tags, mood: mood, voice: voice, place: place, placeWasChosen: placeWasChosen,
-            momentID: momentID
+            momentID: momentID, edits: edits, cutsOnSave: cutsOnSave ? true : nil
         ))
     }
 
@@ -343,22 +411,32 @@ final class ReviewModel {
         if let selfieURL = capture.selfieURL {
             selfie = await Self.still(selfieURL, maxPixelSize: 600, at: max(0, -(video?.selfieOffset ?? 0)))
         }
+        // A draft reopened with a look.
+        if look != nil { showLook() }
     }
 
     /// Plays a video on the card from the start, with sound, once both streams are ready.
     func startPlayback() async {
         guard autoplays, let video, playback == nil else { return }
-        let player = ViewerVideoPlayer(duration: video.duration)
+        let timeline = EditTimeline(edits: edits, duration: video.duration)
+        let player = ViewerVideoPlayer(duration: timeline.duration)
+        player.timeline = timeline
         playback = player
         let main = AVURLAsset(url: video.mainURL)
         var selfie: AVPlayerItem?
         if let selfieURL = video.selfieURL, let duration = try? await main.load(.duration),
-           let stream = try? await VideoComposer.selfieStream(selfieURL, offset: video.selfieOffset, mainDuration: duration) {
+           let stream = try? await VideoComposer.selfieStream(selfieURL, offset: video.selfieOffset, mainDuration: duration, edits: edits) {
             selfie = AVPlayerItem(asset: stream)
+            selfie?.videoComposition = await VideoComposer.liveLookComposition(for: stream, edits: edits, duration: duration.seconds, look: liveLook)
         }
         // The voice note pauses whenever the video starts, however it was started.
         player.willPlay = { [weak self] in self?.pauseVoice() }
-        await player.load(main: AVPlayerItem(asset: main), selfie: selfie)
+        // N13: the kept seconds.
+        let played = (try? await VideoComposer.mainStream(video.mainURL, edits: edits)) ?? main
+        let mainItem = AVPlayerItem(asset: played)
+        // N25: the look as Look sets it, without starting again.
+        mainItem.videoComposition = await VideoComposer.liveLookComposition(for: played, edits: edits, duration: video.duration, look: liveLook)
+        await player.load(main: mainItem, selfie: selfie)
         // Saved or retaken meanwhile: this player is done with.
         guard playback === player else { return player.stop() }
         // Not over a voice note playing or being recorded: its audio session stays as it is.
@@ -375,7 +453,7 @@ final class ReviewModel {
     var momentDraft: MomentDraft {
         MomentDraft(
             capture: capture, caption: caption, note: note, window: hasSelfie ? windowFrame : nil, promptID: promptID, voice: voice,
-            place: place, repeatOf: repeatOf, tags: tags, mood: mood, momentID: momentID
+            place: place, repeatOf: repeatOf, tags: tags, mood: mood, momentID: momentID, edits: edits
         )
     }
 
@@ -388,18 +466,42 @@ final class ReviewModel {
         drafts?.clear()
     }
 
+    /// N13 (TR01): what Trim opens with; nil for a photo.
+    func trimSession() -> TrimSession? {
+        guard let video else { return nil }
+        var asFilmed = timing(video)
+        asFilmed.pieces = nil
+        let model = TrimModel(duration: video.duration, hasSelfie: video.selfieURL != nil, edits: edits)
+        // Opened again, the switch is as it was left.
+        model.keepsWhole = !cutsOnSave
+        return TrimSession(
+            id: momentID,
+            model: model,
+            video: MomentTrimView.Video(mainURL: video.mainURL, selfieURL: video.selfieURL, timing: asFilmed, pixelSize: .zero)
+        )
+    }
+
+    /// Trim's Done.
+    func trim(with model: TrimModel, cut: Bool) {
+        let kept = model.edits(edits ?? MomentEdits())
+        cutsOnSave = cut && !model.isWhole
+        edits = kept.isEmpty ? nil : kept
+    }
+
     /// What a saved video needs to play composed again.
     func timing(_ video: CapturedVideo) -> VideoTiming {
         VideoTiming(
             duration: video.duration, selfieOffset: video.selfieOffset, hasAudio: video.hasAudio,
             mainPosition: video.mainPosition, window: video.selfieURL == nil ? nil : windowFrame,
-            halves: capture.isHalves ? capture.format : nil
+            halves: capture.isHalves ? capture.format : nil, pieces: capture.pieces
         )
     }
 
     /// An upright still of a photo, or of a video at `seconds`.
     nonisolated static func still(_ url: URL, maxPixelSize: Int, at seconds: TimeInterval) async -> UIImage? {
-        if let image = await ImageDecoding.thumbnail(url, maxPixelSize: maxPixelSize) {
+        // Decoded now, on the decoding queue: a lazy image would be decoded wherever it is first drawn or encoded,
+        // e.g. on the main thread writing a thumbnail, where the simulator's software HEIC decoder hung (CI 2026-12-04).
+        if let image = await ImageDecoding.thumbnail(url, maxPixelSize: maxPixelSize, cacheImmediately: true) {
             return UIImage(cgImage: image)
         }
         let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))

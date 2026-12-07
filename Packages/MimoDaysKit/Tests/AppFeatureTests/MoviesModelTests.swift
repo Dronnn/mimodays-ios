@@ -169,13 +169,15 @@ struct MoviesModelTests {
         #expect(model.canContinue)
     }
 
+    /// One moment is a movie (Andrew, 2026-12-05); F16 is only for a source with none.
     @Test func tooFewMomentsShowF16() async throws {
-        try await save([20261003, 20261004, 20261005])
+        try await save([20261003])
         let model = wizard()
         model.source = .lastMonth
+        #expect(model.loadCandidates() && model.candidates.count == 1)
+        model.source = .lastYear
         #expect(!model.loadCandidates())
-        #expect(model.candidates.count == 3)
-        #expect(model.notEnoughCount == "Last month has 3 moments.")
+        #expect(model.notEnoughCount == "Last year has 0 moments.")
     }
 
     // MARK: F04, F05
@@ -215,13 +217,14 @@ struct MoviesModelTests {
         #expect(project.orderedClips.compactMap(\.moment?.id) == [ids[1], ids[3], ids[0], ids[5], ids[4]])
     }
 
-    @Test func fewerThanFivePickedCantBeBuilt() async throws {
-        let ids = try await save([20261001, 20261002, 20261003, 20261004, 20261005])
+    @Test func oneMomentPickedCanBeBuiltNoneCant() async throws {
+        let ids = try await save([20261001, 20261002])
         let model = wizard()
         #expect(model.loadCandidates())
         model.pickAutomatically()
-        #expect(model.canBuild)
         model.toggle(ids[0])
+        #expect(model.picked == [ids[1]] && model.canBuild)
+        model.toggle(ids[1])
         #expect(!model.canBuild)
     }
 

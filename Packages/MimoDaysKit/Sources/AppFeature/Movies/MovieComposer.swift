@@ -44,6 +44,8 @@ enum MovieComposer {
     static let voiceDip = 0.3
     /// Volume changes glide this long, so they don't click.
     static let volumeGlide = 0.15
+    /// N29: music or a voice-over changing level from one clip to the next, slow enough to hear as a fade.
+    static let trackGlide = 0.8
     private static let timescale: CMTimeScale = 600
 
     static func compose(_ plan: MoviePlan, renderSize: CGSize) async throws -> Composed {
@@ -65,12 +67,17 @@ enum MovieComposer {
 
         var instructions: [MovieClipInstruction] = []
         /// The clips' sound level over time: (when, volume), in order.
-        var soundLevels: [(CMTime, Double)] = []
+        var soundLevels: [Level] = []
+        // N29: the voice comments' and the track's levels clip by clip.
+        var voiceLevels: [Level] = []
+        var trackLevels: [Level] = []
         var cards: [Int: CardRaster] = [:]
         let pool = CardRaster.Pool()
         var cursor = CMTime.zero
         // The title opens the first clip; a text card before it speaks for itself.
         let titled = plan.clips.firstIndex { !$0.isCard }
+        // N20/N26: every piece on the movie's time, a moment's own where its clip plays.
+        let placed = plan.placedOverlays
         for (index, clip) in plan.clips.enumerated() {
             // A newer edit cancels this build: stop before reading the rest of the timeline (rev-library).
             try Task.checkCancellation()
@@ -97,13 +104,21 @@ enum MovieComposer {
                 let asset = AVURLAsset(url: mainURL)
                 guard let source = try await asset.loadTracks(withMediaType: .video).first else { throw Failure.compositionFailed }
                 // N11: a trimmed or short day of "One second per day" plays its trim, sound too, then holds.
-                let sourceRange = CMTimeRange(start: time(start), duration: time(clip.shown ?? clip.duration))
+                let sourceRange = CMTimeRange(start: time(start), duration: time(clip.sourceLength))
                 let picture = sourceRange.intersection(try await source.load(.timeRange))
                 guard picture.duration > .zero else { throw Failure.compositionFailed }
                 try mainTrack.insertTimeRange(picture, of: source, at: cursor)
+                // N23: the slow part stretched on every track the clip has, in the movie's time.
+                // Only over frames the main track has: a file can run a frame past its video.
+                let slowRange = clip.slow
+                    .map { CMTimeRange(start: cursor + time($0.start) - picture.start, duration: time($0.duration)).intersection(CMTimeRange(start: cursor, duration: picture.duration)) }
+                    .flatMap { $0.duration > .zero ? $0 : nil }
+                let stretched = slowRange.map { CMTimeMultiplyByFloat64($0.duration, multiplier: clip.slowFactor) } ?? .zero
+                let stretch = slowRange.map { stretched - $0.duration } ?? .zero
+                if let slowRange { mainTrack.scaleTimeRange(slowRange, toDuration: stretched) }
                 // Video shorter than the clip's time (a short one in "One second per day", or a file whose length runs
                 // a frame past its video) plays at its speed, then its last frame holds for the rest, not black.
-                try Self.holdLastFrame(of: picture, from: source, in: mainTrack, at: cursor + picture.duration, until: cursor + length)
+                try Self.holdLastFrame(of: picture, from: source, in: mainTrack, at: cursor + picture.duration + stretch, until: cursor + length)
                 var selfieOrientation = CGImagePropertyOrientation.up
                 var selfieTrackID: CMPersistentTrackID?
                 // Each asset stays in a local: a track holds its asset weakly, and inserting from a track whose
@@ -113,10 +128,19 @@ enum MovieComposer {
                 // it, in the preview and the export alike.
                 if let selfieAsset, let selfie = (try? await selfieAsset.loadTracks(withMediaType: .video))?.first,
                    let selfieRange = try? await selfie.load(.timeRange),
-                   let (part, at) = selfiePart(mainStart: start, length: clip.shown ?? clip.duration, offset: selfieOffset, selfieLength: selfieRange.duration.seconds),
+                   let (part, at) = selfiePart(
+                       mainStart: start, length: clip.sourceLength, offset: selfieOffset, selfieLength: selfieRange.duration.seconds,
+                       span: clip.selfieSpan
+                   ),
                    (try? selfieTrack.insertTimeRange(part, of: selfie, at: cursor + at)) != nil {
                     selfieOrientation = .init((try? await selfie.load(.preferredTransform)) ?? .identity)
                     selfieTrackID = selfieTrack.trackID
+                    // The selfie slows with the picture over the whole slow part, blank or not, so what follows stays in
+                    // step with it.
+                    if let slowRange {
+                        Self.reach(selfieTrack, to: slowRange.end)
+                        selfieTrack.scaleTimeRange(slowRange, toDuration: stretched)
+                    }
                     // N11: in a trimmed or short day the selfie holds with the main picture when it ran to the trim's end
                     // (within a frame); elsewhere it plays as recorded.
                     if let shown = clip.shown, at + part.duration >= time(shown - 1.0 / 30) {
@@ -127,6 +151,12 @@ enum MovieComposer {
                     let available = try await audio.load(.timeRange)
                     let part = sourceRange.intersection(available)
                     if part.duration > .zero { try soundTrack.insertTimeRange(part, of: audio, at: cursor + (part.start - sourceRange.start)) }
+                    // Silent while it plays slowly (SM02), then in step again.
+                    if let slowRange {
+                        Self.reach(soundTrack, to: slowRange.end)
+                        soundTrack.removeTimeRange(slowRange)
+                        soundTrack.insertEmptyTimeRange(CMTimeRange(start: slowRange.start, duration: stretched))
+                    }
                 }
                 // U52/U53: the clip's own level; silent while a voice comment leads, dipped while one plays.
                 let level = plan.clipSoundLevel * clip.volume
@@ -139,14 +169,18 @@ enum MovieComposer {
                 }
                 let edges = Set([cursor, audibleFrom, voiceRange?.start, voiceRange?.end].compactMap(\.self).filter { $0 < cursor + length })
                 for edge in edges.sorted() {
-                    let volume = edge < audibleFrom ? 0 : voiceRange.map { $0.containsTime(edge) } == true ? level * voiceDip : level
-                    soundLevels.append((edge, volume))
+                    // A comment turned all the way down dips nothing.
+                    let dips = clip.voiceVolume > 0 && voiceRange.map { $0.containsTime(edge) } == true
+                    let volume = edge < audibleFrom ? 0 : dips ? level * voiceDip : level
+                    soundLevels.append(Level(at: edge, volume: volume))
                 }
                 video = .init(
                     mainTrackID: mainTrack.trackID, selfieTrackID: selfieTrackID,
                     mainOrientation: .init(try await source.load(.preferredTransform)), selfieOrientation: selfieOrientation
                 )
             }
+            trackLevels.append(Level(at: cursor, volume: clip.trackVolume, glide: trackGlide))
+            if clip.voiceURL != nil { voiceLevels.append(Level(at: voiceAt, volume: plan.voiceNoteLevel * clip.voiceVolume, glide: 0)) }
             let voiceAsset = clip.voiceURL.map { AVURLAsset(url: $0) }
             if let voiceAsset, let voice = (try? await voiceAsset.loadTracks(withMediaType: .audio))?.first,
                let available = try? await voice.load(.timeRange) {
@@ -160,21 +194,25 @@ enum MovieComposer {
             instructions.append(MovieClipInstruction(
                 timeRange: range, clip: clip, index: index, video: video, canvas: renderSize, fit: plan.fit,
                 fadeIn: index > 0 && clip.transition == .fade, fadeOut: next?.transition == .fade, title: index == titled ? plan.title : nil,
-                card: cards[index], lead: clip.lead, backdrop: lead == nil ? nil : cards[index - 1], typefaces: typefaces
+                card: cards[index], lead: clip.lead, backdrop: lead == nil ? nil : cards[index - 1], typefaces: typefaces,
+                overlays: placed.filter { $0.start < (range.start + range.duration).seconds && $0.end > range.start.seconds }
             ))
             cursor = cursor + length
         }
-        // F09's music or voice: from where it starts (music at once), as long as the movie or the file, music fading in
-        // and out.
-        let musicAsset = plan.music.map { AVURLAsset(url: $0.url) }
-        var musicRamp: CMTimeRange?
-        if let musicAsset, let song = (try? await musicAsset.loadTracks(withMediaType: .audio))?.first,
-           let available = try? await song.load(.timeRange),
-           let musicTrack = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) {
-            let start = CMTimeMinimum(time(plan.music?.start ?? 0), cursor)
+        // F09's music and voices (N29: every piece, each on a track of its own): from where it starts, as long as the
+        // movie or the file, music fading in and out.
+        var musicRamps: [CMPersistentTrackID: (ramp: CMTimeRange, music: MoviePlan.Music)] = [:]
+        // Each file's asset lives as long as the composition is made from it.
+        let musicAssets = plan.music.map { AVURLAsset(url: $0.url) }
+        for (music, asset) in zip(plan.music, musicAssets) {
+            guard let song = (try? await asset.loadTracks(withMediaType: .audio))?.first,
+                  let available = try? await song.load(.timeRange),
+                  let musicTrack = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)
+            else { continue }
+            let start = CMTimeMinimum(time(music.start), cursor)
             let played = CMTimeRange(start: available.start, duration: CMTimeMinimum(available.duration, cursor - start))
             if played.duration > .zero, (try? musicTrack.insertTimeRange(played, of: song, at: start)) != nil {
-                musicRamp = CMTimeRange(start: start, duration: played.duration)
+                musicRamps[musicTrack.trackID] = (CMTimeRange(start: start, duration: played.duration), music)
             }
             if musicTrack.segments.allSatisfy(\.isEmpty) { composition.removeTrack(musicTrack) }
         }
@@ -194,35 +232,59 @@ enum MovieComposer {
             let parameters = AVMutableAudioMixInputParameters(track: track)
             switch track.trackID {
             case soundTrack.trackID: glide(parameters, through: soundLevels)
-            case voiceTrack.trackID: parameters.setVolume(Float(plan.voiceNoteLevel), at: .zero)
+            case voiceTrack.trackID: glide(parameters, through: voiceLevels)
             default:
-                guard let ramp = musicRamp, let music = plan.music else { break }
-                let gain = music.gain
-                guard music.fades else {
-                    parameters.setVolume(Float(gain), at: .zero)
-                    break
-                }
-                let fade = CMTimeMinimum(time(musicFadeSeconds), CMTimeMultiplyByFloat64(ramp.duration, multiplier: 0.5))
-                parameters.setVolumeRamp(fromStartVolume: 0, toEndVolume: Float(gain), timeRange: CMTimeRange(start: ramp.start, duration: fade))
-                parameters.setVolumeRamp(fromStartVolume: Float(gain), toEndVolume: 0, timeRange: CMTimeRange(start: ramp.end - fade, duration: fade))
+                guard let (ramp, music) = musicRamps[track.trackID] else { break }
+                glide(parameters, through: Self.trackLevels(trackLevels, gain: music.gain, fades: music.fades, over: ramp))
             }
             return parameters
         }
         return Composed(asset: composition, videoComposition: videoComposition, audioMix: audioMix)
     }
 
-    /// Volume steps as short glides; one closer than a glide to the next is set at once.
-    private static func glide(_ parameters: AVMutableAudioMixInputParameters, through levels: [(CMTime, Double)]) {
+    /// A volume from a time on, reached in `glide` seconds.
+    struct Level {
+        var at: CMTime
+        var volume: Double
+        var glide = volumeGlide
+    }
+
+    /// N29: the track at its gain times each clip's level, gliding from clip to clip; music fades in from silence and
+    /// out to it, a voice starts and stops at its level.
+    static func trackLevels(_ clips: [Level], gain: Double, fades: Bool, over ramp: CMTimeRange) -> [Level] {
+        let fade = fades ? CMTimeMinimum(time(musicFadeSeconds), CMTimeMultiplyByFloat64(ramp.duration, multiplier: 0.5)) : .zero
+        let fadeOut = ramp.end - fade
+        // The clip playing when the track starts sets its first level.
+        let first = clips.last { $0.at <= ramp.start }?.volume ?? clips.first?.volume ?? 1
+        var levels = fades ? [Level(at: ramp.start, volume: 0)] : []
+        levels.append(Level(at: ramp.start, volume: gain * first, glide: fade.seconds))
+        // A clip starting inside the fade-out is heard at its own level first: the fade starts a glide after it, from
+        // there (a muted clip before it no longer silences it).
+        var fadeStart = fadeOut
+        if fades, let last = clips.map(\.at).filter({ $0 > ramp.start && $0 < ramp.end }).max(), last >= fadeOut {
+            fadeStart = CMTimeMinimum(last + time(volumeGlide), ramp.end)
+        }
+        for clip in clips where clip.at > ramp.start && clip.at < (fades ? fadeStart : ramp.end) {
+            levels.append(Level(at: clip.at, volume: gain * clip.volume, glide: clip.glide))
+        }
+        if fades { levels.append(Level(at: fadeStart, volume: 0, glide: (ramp.end - fadeStart).seconds)) }
+        return levels
+    }
+
+    /// Volume steps as glides; one closer than its glide to the next gets there by then.
+    private static func glide(_ parameters: AVMutableAudioMixInputParameters, through levels: [Level]) {
         var volume: Double?
-        for (index, (at, level)) in levels.enumerated() {
+        for (index, step) in levels.enumerated() {
+            let (at, level) = (step.at, step.volume)
             defer { volume = level }
             guard let from = volume else {
                 parameters.setVolume(Float(level), at: at)
                 continue
             }
             guard from != level else { continue }
-            let next = levels.indices.contains(index + 1) ? levels[index + 1].0 : .positiveInfinity
-            let length = CMTimeMinimum(time(volumeGlide), next - at)
+            // The next step that changes it: one at the same level leaves this glide alone.
+            let next = levels[(index + 1)...].first { $0.volume != level }?.at ?? .positiveInfinity
+            let length = CMTimeMinimum(time(step.glide), next - at)
             if length > .zero {
                 parameters.setVolumeRamp(fromStartVolume: Float(from), toEndVolume: Float(level), timeRange: CMTimeRange(start: at, duration: length))
             } else {
@@ -251,6 +313,7 @@ enum MovieComposer {
     private static func firstFrame(after index: Int, in plan: MoviePlan, canvas: CGSize) async -> CGImage? {
         guard let clip = plan.clips.dropFirst(index + 1).first(where: { !$0.isCard }), let url = clip.mainURL else { return nil }
         let pixels = Int(max(canvas.width, canvas.height))
+        let frame: CGImage?
         switch clip.media {
         case let .video(start, _, _):
             let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
@@ -258,10 +321,12 @@ enum MovieComposer {
             generator.maximumSize = CGSize(width: pixels, height: pixels)
             generator.requestedTimeToleranceBefore = .zero
             generator.requestedTimeToleranceAfter = time(0.1)
-            return try? await generator.image(at: time(start)).image
+            frame = try? await generator.image(at: time(start)).image
         case .photo, .card:
-            return ImageDecoding.thumbnailNow(url, maxPixelSize: pixels)
+            frame = ImageDecoding.thumbnailNow(url, maxPixelSize: pixels)
         }
+        // N25: in the next clip's look, as it plays right after.
+        return frame.map { LookFilter.image($0, look: clip.look) }
     }
 
     /// `Editor / Text card`: the words in the heading face, centred, on paper, on plum, or on the next clip's first frame
@@ -388,6 +453,12 @@ enum MovieComposer {
         CMTime(seconds: seconds, preferredTimescale: timescale)
     }
 
+    /// N23: a track that ends before `time` runs blank up to it, so a slow part can be stretched or silenced whole.
+    private static func reach(_ track: AVMutableCompositionTrack, to time: CMTime) {
+        let end = track.timeRange.end
+        if end < time { track.insertEmptyTimeRange(CMTimeRange(start: end, end: time)) }
+    }
+
     /// The part of the selfie stream that plays with `length` seconds of the main stream from `mainStart`, and
     /// how far into the clip it begins. Selfie second s is main second s + offset.
     /// The frame on screen at `range`'s end, stretched from `at` to `until`; nothing when there's no gap. A millisecond
@@ -403,9 +474,10 @@ enum MovieComposer {
 
     static let heldSlice = CMTime(value: 1, timescale: 1000)
 
-    static func selfiePart(mainStart: Double, length: Double, offset: Double, selfieLength: Double) -> (CMTimeRange, CMTime)? {
-        let from = max(mainStart - offset, 0)
-        let to = min(mainStart + length - offset, selfieLength)
+    /// `span` (N13): only the selfie's own seconds, in the main video's.
+    static func selfiePart(mainStart: Double, length: Double, offset: Double, selfieLength: Double, span: TimeSpan? = nil) -> (CMTimeRange, CMTime)? {
+        let from = max(max(mainStart, span?.start ?? mainStart) - offset, 0)
+        let to = min(min(mainStart + length, span?.end ?? mainStart + length) - offset, selfieLength)
         guard to > from else { return nil }
         return (CMTimeRange(start: time(from), end: time(to)), time(from + offset - mainStart))
     }
@@ -486,13 +558,16 @@ final class MovieClipInstruction: NSObject, AVVideoCompositionInstructionProtoco
     private let backdropRaster: CardRaster?
     /// The faces for the title and captions, fixed when the movie starts.
     let typefaces: Typefaces
+    /// N20/N26: the pieces over the picture at some time in this clip.
+    let overlays: [MoviePlan.Overlay]
 
     init(
         timeRange: CMTimeRange, clip: MoviePlan.Clip, index: Int, video: Video?, canvas: CGSize, fit: MovieFit,
         fadeIn: Bool, fadeOut: Bool, title: String? = nil, card: CardRaster? = nil, lead: Double? = nil, backdrop: CardRaster? = nil,
-        typefaces: Typefaces = .latin
+        typefaces: Typefaces = .latin, overlays: [MoviePlan.Overlay] = []
     ) {
         self.typefaces = typefaces
+        self.overlays = overlays
         self.title = title
         cardRaster = card
         self.lead = lead
@@ -539,6 +614,8 @@ final class MovieCompositor: NSObject, AVVideoCompositing, @unchecked Sendable {
 
     private let context = CIContext(options: [.cacheIntermediates: false])
     private let current = OSAllocatedUnfairLock<Look?>(initialState: nil)
+    /// N20: each word and sticker drawn once at the frame's size, kept while the movie plays.
+    private let pieces = PieceRenderer()
 
     let sourcePixelBufferAttributes: [String: any Sendable]? = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
     let requiredPixelBufferAttributesForRenderContext: [String: any Sendable] = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
@@ -564,6 +641,12 @@ final class MovieCompositor: NSObject, AVVideoCompositing, @unchecked Sendable {
         } else {
             picture = look.picture
             selfie = look.selfie
+        }
+
+        // N25: the look on the cameras; captions, stickers and effects keep their colours.
+        if let filter = instruction.clip.look {
+            picture = picture.map { LookFilter.apply(filter, to: $0, at: seconds) }
+            selfie = selfie.map { LookFilter.apply(filter, to: $0, at: seconds) }
         }
 
         // U52: which camera is the picture and which goes in the window.
@@ -611,6 +694,10 @@ final class MovieCompositor: NSObject, AVVideoCompositing, @unchecked Sendable {
                 frame = title.applyingFilter("CIColorMatrix", parameters: ["inputAVector": CIVector(x: 0, y: 0, z: 0, w: alpha)]).composited(over: frame)
             }
         }
+        let now = request.compositionTime.seconds
+        for overlay in instruction.overlays where overlay.isShown(at: now) {
+            frame = draw(overlay, at: now, over: frame, canvas: canvas, typefaces: instruction.typefaces)
+        }
         let emergence = instruction.emergence(at: seconds)
         if emergence < 1 {
             let backdrop = (instruction.backdrop ?? CIImage(color: .black)).cropped(to: bounds)
@@ -627,6 +714,10 @@ final class MovieCompositor: NSObject, AVVideoCompositing, @unchecked Sendable {
         }
         context.render(frame.cropped(to: bounds), to: output, bounds: bounds, colorSpace: CGColorSpace(name: CGColorSpace.sRGB))
         request.finish(withComposedVideoFrame: output)
+    }
+
+    private func draw(_ overlay: MoviePlan.Overlay, at now: Double, over frame: CIImage, canvas: CGSize, typefaces: Typefaces) -> CIImage {
+        pieces.draw(overlay, at: now, over: frame, canvas: canvas, typefaces: typefaces)
     }
 
     /// U52 "Side by side": the two cameras each filling half the frame, top and bottom (side by side when wide).

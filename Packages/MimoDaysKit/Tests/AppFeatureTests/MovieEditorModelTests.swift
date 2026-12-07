@@ -77,6 +77,226 @@ struct MovieEditorModelTests {
         #expect(!model.canUndo)
     }
 
+    /// R12: a movie made with a clip that's taken out is a draft again: it would keep showing that moment.
+    @Test func removingAClipFromAMadeMovieMakesItADraft() async throws {
+        let ids = try await save(3)
+        let model = try editor(ids)
+        let file = try store.store(Data("movie".utf8), in: .derived, fileExtension: "mp4")
+        model.project.render = MovieRender(relativePath: file.relativePath, renderedAt: .now, duration: 3, resolution: .p1080, byteCount: file.byteCount)
+        model.project.status = .rendered
+        model.select(1)
+        model.remove()
+        #expect(model.project.render == nil && model.project.status == .draft)
+        model.undo()
+        #expect(model.project.render?.relativePath == file.relativePath && model.project.status == .rendered)
+        model.select(1)
+        model.replace(with: ids[0])
+        #expect(model.project.render == nil && model.project.status == .draft)
+    }
+
+    // MARK: N25 (FX01)
+
+    @Test func aClipsOwnLookWinsOverTheMoviesWhichWinsOverTheMoments() async throws {
+        let ids = try await save(3)
+        let model = try editor(ids)
+        let moment = try #require(model.clips[2].moment)
+        moment.edits = MomentEdits(look: VideoLook(kind: .warm))
+        model.setLook(VideoLook(kind: .cold), forClip: false, dragging: false)
+        #expect(model.plan.clips.map(\.look?.kind) == [.cold, .cold, .cold])
+        model.select(1)
+        model.setLook(nil, forClip: true, dragging: false)
+        model.select(0)
+        model.setLook(VideoLook(kind: .oldFilm, strength: 0.4), forClip: true, dragging: false)
+        #expect(model.plan.clips.map(\.look?.kind) == [.oldFilm, nil, .cold])
+        #expect(model.plan.clips[0].look?.strength == 0.4)
+        // Picking the movie's own look on a clip makes it follow the movie again.
+        model.select(1)
+        model.setLook(VideoLook(kind: .cold), forClip: true, dragging: false)
+        #expect(model.selectedClip?.videoLook == nil)
+        model.undo()
+        model.undo()
+        model.undo()
+        model.undo()
+        #expect(model.project.videoLook == nil && model.plan.clips.map(\.look?.kind) == [nil, nil, .warm], "the moment's own look when the movie has none")
+    }
+
+    // MARK: N20/N26 (§X7)
+
+    @Test func aStickerLandsAtThePlayheadForThreeSecondsAndUndoTakesItAway() async throws {
+        let model = try editor(try await save(5))
+        model.seek(to: 4)
+        let sticker = try #require(model.addOverlay(.sticker, sticker: .heart))
+        #expect(sticker.start == 4 && sticker.duration == 3)
+        #expect(model.selectedOverlayID == sticker.id)
+        #expect(model.plan.overlays.map(\.id) == [sticker.id])
+        model.undo()
+        #expect(model.project.overlays.isEmpty && model.selectedOverlayID == nil && model.plan.overlays.isEmpty)
+    }
+
+    @Test func aPieceNearTheEndIsShortenedToFit() async throws {
+        let model = try editor(try await save(2))
+        model.seek(to: model.duration - 1)
+        let confetti = try #require(model.addOverlay(.confetti))
+        #expect(abs(confetti.start + confetti.duration - model.duration) < 0.001)
+        #expect(confetti.duration >= MovieEditorModel.shortestOverlay)
+    }
+
+    @Test func aPieceInAVeryShortMovieLastsTheWholeMovie() async throws {
+        let model = try editor(try await save(1))
+        let sticker = try #require(model.addOverlay(.sticker, sticker: .sun))
+        #expect(sticker.start == 0 && sticker.duration <= model.duration + 0.001)
+        model.timeOverlay(start: 0, duration: 0)
+        #expect(sticker.duration == min(MovieEditorModel.shortestOverlay, model.duration))
+    }
+
+    @Test func aTypedWordIsOneUndoStepAndAnEmptyOneIsntMade() async throws {
+        let model = try editor(try await save(3))
+        model.commitWord(nil, text: "  ", font: .hand, color: .coral, backing: .plate)
+        #expect(model.project.overlays.isEmpty && !model.canUndo)
+        model.commitWord(nil, text: "Hooray!", font: .hand, color: .coral, backing: .plate)
+        let word = try #require(model.selectedOverlay)
+        #expect((word.text, word.font, word.color, word.backing) == ("Hooray!", .hand, .coral, .plate))
+        model.commitWord(word.id, text: "Yay", font: .bold, color: .sun, backing: .outline)
+        #expect(word.text == "Yay" && word.font == .bold)
+        model.undo()
+        #expect(model.selectedOverlay?.text == "Hooray!")
+        model.undo()
+        #expect(model.project.overlays.isEmpty && !model.canUndo)
+    }
+
+    @Test func emptyingAWordRemovesIt() async throws {
+        let model = try editor(try await save(3))
+        model.commitWord(nil, text: "Hi", font: .bold, color: .sun, backing: .outline)
+        let id = try #require(model.selectedOverlayID)
+        model.commitWord(id, text: "", font: .bold, color: .sun, backing: .outline)
+        #expect(model.project.overlays.isEmpty)
+        model.undo()
+        #expect(model.selectedOverlay?.text == "Hi")
+    }
+
+    @Test func movingTurningAndRetimingKeepThePieceOnThePictureAndInTheMovie() async throws {
+        let model = try editor(try await save(3))
+        let sticker = try #require(model.addOverlay(.sticker, sticker: .star))
+        model.beginOverlayChange()
+        model.placeOverlay(center: CGPoint(x: 1.4, y: -0.2), scale: 9, rotation: 400)
+        model.endOverlayChange()
+        #expect((sticker.centerX, sticker.centerY, sticker.scale, sticker.rotation) == (1, 0, 5, 40))
+        model.beginOverlayChange()
+        model.timeOverlay(start: -3, duration: 0.1)
+        model.endOverlayChange()
+        #expect(sticker.start == 0 && sticker.duration == MovieEditorModel.shortestOverlay)
+        model.timeOverlay(start: model.duration, duration: 2)
+        #expect(abs(sticker.start + sticker.duration - model.duration) < 0.001)
+        model.undo()
+        model.undo()
+        // Undo puts the piece back as it was, picked.
+        let back = try #require(model.selectedOverlay)
+        #expect(back.id == sticker.id)
+        #expect((back.centerX, back.centerY, back.scale, back.rotation) == (0.5, 0.4, 1, 0))
+    }
+
+    @Test func thePickedWordIsLeftOutOfTheMovieWhileEffectsIsOpen() async throws {
+        let model = try editor(try await save(3))
+        model.commitWord(nil, text: "Hi", font: .bold, color: .sun, backing: .outline)
+        let fireworks = try #require(model.addOverlay(.fireworks))
+        let word = try #require(model.overlays.first { $0.kind == .text })
+        model.tool = .effects
+        model.selectOverlay(word.id)
+        #expect(model.plan.overlays.map(\.id) == [fireworks.id])
+        model.selectOverlay(fireworks.id)
+        #expect(Set(model.plan.overlays.map(\.id)) == [word.id, fireworks.id])
+        model.selectOverlay(word.id)
+        model.tool = .clips
+        #expect(model.plan.overlays.count == 2)
+    }
+
+    // MARK: TX04: pieces filmed on the camera
+
+    private func piece(_ kind: OverlayKind, start: Double, duration: Double) -> MoviePlan.Overlay {
+        MoviePlan.Overlay(
+            id: UUID(), kind: kind, text: kind == .text ? "Hi" : "", sticker: kind == .sticker ? .star : nil, font: .bold, color: .sun,
+            backing: .outline, start: start, duration: duration, centerX: 0.3, centerY: 0.6, scale: 1.2, rotation: 10
+        )
+    }
+
+    private func moment(_ id: UUID) throws -> Moment {
+        try #require(try context.fetch(FetchDescriptor<Moment>(predicate: #Predicate { $0.id == id })).first)
+    }
+
+    @Test func aMomentsPiecesComeIntoTheMovieAndRideWithItsClip() async throws {
+        let ids = try await save(4)
+        try moment(ids[2]).pieces = [piece(.sticker, start: 0, duration: 99)]
+        let model = try editor(ids)
+        let overlay = try #require(model.project.overlays.first)
+        #expect(overlay.momentID == ids[2] && overlay.sticker == .star && overlay.scale == 1.2)
+        let placed = try #require(model.plan.placedOverlays.first)
+        #expect(placed.start == model.starts[2] && abs(placed.end - (model.starts[2] + model.plan.clips[2].duration)) < 0.001)
+        model.move(from: 2, to: 0)
+        #expect(model.plan.placedOverlays.first?.start == 0)
+        #expect(model.overlays.map(\.id) == [overlay.id])
+    }
+
+    @Test func aMomentsPiecesComeOnceAndGoWhenItsClipIsReplaced() async throws {
+        let ids = try await save(4)
+        try moment(ids[1]).pieces = [piece(.text, start: 0, duration: 99), piece(.confetti, start: 0, duration: 99)]
+        try moment(ids[3]).pieces = [piece(.fireworks, start: 0, duration: 99)]
+        let project = try movies.create(
+            title: "Twice", source: MovieSourceRule(kind: .selection, momentIDs: ids), length: .full, aspectRatio: .portrait9x16, fit: .fill,
+            momentIDs: [ids[0], ids[1], ids[1]]
+        )
+        #expect(project.overlays.count == 2)
+        let model = MovieEditorModel(project: project, library: library, clock: clock)
+        model.select(1)
+        model.replace(with: ids[3])
+        // Another clip of the moment stays: its pieces stay; the new moment's come in.
+        #expect(Set(model.project.overlays.map(\.kind)) == [.text, .confetti, .fireworks])
+        model.select(2)
+        model.replace(with: ids[2])
+        #expect(model.project.overlays.map(\.kind) == [.fireworks])
+        model.undo()
+        #expect(model.project.overlays.count == 3)
+    }
+
+    @Test func movingAFilmedPieceInTimeKeepsItWhereItWasPut() async throws {
+        let ids = try await save(3)
+        try moment(ids[1]).pieces = [piece(.sticker, start: 0, duration: 99)]
+        let model = try editor(ids)
+        let overlay = try #require(model.project.overlays.first)
+        model.selectOverlay(overlay.id)
+        model.beginOverlayChange()
+        model.timeOverlay(start: 0.5, duration: 1)
+        model.endOverlayChange()
+        #expect(overlay.momentID == nil && overlay.start == 0.5)
+        model.undo()
+        #expect(model.project.overlays.first?.momentID == ids[1])
+    }
+
+    @Test func movingAFilmedPieceOnThePictureKeepsItWhereItPlays() async throws {
+        let ids = try await save(3)
+        try moment(ids[1]).pieces = [piece(.sticker, start: 0, duration: 99)]
+        let model = try editor(ids)
+        let overlay = try #require(model.project.overlays.first)
+        let before = try #require(model.placed(overlay))
+        model.selectOverlay(overlay.id)
+        model.beginOverlayChange()
+        model.placeOverlay(rotation: 30)
+        model.endOverlayChange()
+        #expect(overlay.momentID == nil && overlay.start == before.start && overlay.duration == before.duration)
+        #expect(overlay.rotation == 30)
+    }
+
+    @Test func undoKeepsAFilmedPieceItsClipTrimmedAway() async throws {
+        let ids = try await save(2)
+        try moment(ids[1]).pieces = [piece(.sticker, start: 0, duration: 99), piece(.text, start: 50, duration: 1)]
+        let model = try editor(ids)
+        #expect(model.project.overlays.count == 2 && model.overlays.count == 1)
+        let shown = try #require(model.overlays.first)
+        model.selectOverlay(shown.id)
+        model.setOverlayColor(.sky)
+        model.undo()
+        #expect(model.project.overlays.count == 2)
+    }
+
     @Test func theLastClipCantBeRemoved() async throws {
         let ids = try await save(1)
         let model = try editor(ids)
@@ -264,14 +484,15 @@ struct MovieEditorModelTests {
         return url
     }
 
-    @Test func aRecordedVoiceBecomesTheMoviesTrackInPlaceOfMusic() async throws {
+    /// N29: a recorded voice joins the music; both play, the voice is the piece picked.
+    @Test func aRecordedVoiceJoinsTheMusic() async throws {
         let ids = try await save(2)
         let model = try editor(ids)
         model.setMusic(from: try song())
         let music = try #require(model.track).relativePath
         let recorded = try recordedVoice()
         model.addVoiceover(at: recorded)
-        #expect(model.project.audioTracks.count == 1, "one track under the movie")
+        #expect(model.project.audioTracks.count == 2, "the music stays")
         let track = try #require(model.track)
         #expect(track.kind == .voiceover && track.startOffset == 0 && track.name == nil)
         #expect(track.gain == MovieEditorModel.voiceoverGain)
@@ -279,20 +500,43 @@ struct MovieEditorModelTests {
         #expect(store.fileExists(track.relativePath) && !FileManager.default.fileExists(atPath: recorded.path()), "moved in")
         // The movie plays it, as it is: no fades over the first and last words.
         // It keeps the moments it was recorded over, so a clip that breaks later moves it with its pictures.
-        #expect(Set(model.project.audioTracks.first?.recordedOver ?? []) == Set(ids))
-        #expect(model.plan.music == MoviePlan.Music(
+        #expect(Set(track.recordedOver ?? []) == Set(ids))
+        #expect(model.plan.music.contains(MoviePlan.Music(
             url: try store.url(for: track.relativePath), gain: MovieEditorModel.voiceoverGain, fades: false, recordedOver: Set(ids)
-        ))
-        // Its level is the person's to set, one Undo step for the drag.
+        )))
+        #expect(model.plan.music.contains { $0.url == (try? store.url(for: music)) && $0.fades })
+        // Its level is the person's to set, one Undo step for the drag; the music's stays.
         model.beginLevelChange()
         model.setTrackLevel(0.3)
         model.endLevelChange()
-        #expect(model.track?.gain == 0.3 && model.plan.music?.gain == 0.3)
+        #expect(model.track?.gain == 0.3 && model.plan.music.map(\.gain).sorted() == [0.3, MovieEditorModel.musicGain])
         model.undo()
         #expect(model.track?.gain == MovieEditorModel.voiceoverGain)
-        // Undo brings the music back; its file stayed for that.
+        // Undo takes the voice out; the music, its file kept, is what's left.
         model.undo()
+        #expect(model.project.audioTracks.count == 1)
         #expect(model.track?.kind == .soundtrack && model.track?.relativePath == music && store.fileExists(music))
+    }
+
+    /// N29: a piece dragged along its lane plays from there; the whole drag is one Undo step; it can't leave the movie.
+    @Test func aPieceMovesInTimeAsOneStep() async throws {
+        let ids = try await save(2)
+        let model = try editor(ids)
+        await model.settled()
+        model.setMusic(from: try song())
+        let piece = try #require(model.track)
+        model.beginLevelChange()
+        model.moveTrack(piece.id, to: 0.5)
+        model.moveTrack(piece.id, to: 1)
+        model.endLevelChange()
+        await model.settled()
+        #expect(piece.startOffset == 1 && model.plan.music.first?.start == 1 && model.plannedStart(of: piece) == 1)
+        model.moveTrack(piece.id, to: -3)
+        #expect(piece.startOffset == 0)
+        model.moveTrack(piece.id, to: 1_000)
+        #expect(piece.startOffset == model.duration - MovieEditorModel.shortestVoiceover)
+        model.undo()
+        #expect(model.track?.startOffset == 0)
     }
 
     /// P5.3: no room for a take: none starts, and the editor says why.
@@ -313,33 +557,54 @@ struct MovieEditorModelTests {
     }
 
     /// P5.3: the voice's band runs where it was recorded, from its start for its length; a song's spans the movie.
+    /// N29: Undo puts the pick back too, so Remove never takes a piece the person didn't pick.
+    @Test func undoPicksThePieceThatWasPicked() async throws {
+        let ids = try await save(2)
+        let model = try editor(ids)
+        await model.settled()
+        model.setMusic(from: try song())
+        let first = try #require(model.track)
+        model.addVoiceover(at: try recordedVoice(), startingAt: 1)
+        model.selectTrack(first.id)
+        model.addVoiceover(at: try recordedVoice(), startingAt: 0.5)
+        model.undo()
+        #expect(model.project.audioTracks.count == 2 && model.track?.id == first.id)
+    }
+
+    /// N29: overlapping pieces take a row each; one starting where another ends shares its row.
+    @Test func overlappingPiecesTakeARowEach() {
+        #expect(MovieTimeline.rows([(0, 100), (50, 120), (100, 160), (130, 200)]) == [0, 1, 0, 1])
+        #expect(MovieTimeline.rows([(0, 40), (0, 40), (0, 40)]) == [0, 1, 2])
+    }
+
     @Test func theVoicesBandRunsWhereItWasRecorded() async throws {
         let ids = try await save(2)
         let model = try editor(ids)
         await model.settled()
         model.setMusic(from: try song())
-        #expect(await model.voiceLength() == nil)
         model.addVoiceover(at: try recordedVoice(seconds: 1.5), startingAt: 1)
-        let length = try #require(await model.voiceLength())
+        let voice = try #require(model.track)
+        let length = try #require(await model.length(of: voice))
         #expect(abs(length - 1.5) < 0.1)
-        #expect(model.track?.startOffset == 1)
+        #expect(voice.startOffset == 1)
         let first = try #require(model.plan.clips.first).duration
         let start = try #require(model.position(at: 1))
         #expect(start.index == 0 && abs(start.fraction - 1 / first) < 0.001)
     }
 
-    @Test func recordingAgainReplacesTheVoiceAndTheOldFileGoesOnceNothingUsesIt() async throws {
+    @Test func recordingAgainAddsAVoiceAndTheFilesGoOnceNothingUsesThem() async throws {
         let ids = try await save(2)
         let model = try editor(ids)
         model.addVoiceover(at: try recordedVoice())
         let first = try #require(model.track).relativePath
         model.addVoiceover(at: try recordedVoice(seconds: 1))
         let second = try #require(model.track).relativePath
-        #expect(first != second && model.project.audioTracks.count == 1)
-        // Undo can still bring the first one back while the editor is open.
-        #expect(store.fileExists(first))
+        #expect(first != second && model.project.audioTracks.count == 2)
+        // Remove takes the picked one, then the other; Undo could still bring them back while the editor is open.
         model.removeTrack()
-        #expect(model.track == nil && model.plan.music == nil)
+        #expect(model.track?.relativePath == first && store.fileExists(second))
+        model.removeTrack()
+        #expect(model.track == nil && model.plan.music.isEmpty)
         model.close()
         OrphanFiles.remove(context: context, store: store)
         #expect(!store.fileExists(first) && !store.fileExists(second))
@@ -361,6 +626,14 @@ struct MovieEditorModelTests {
         #expect(model.track == nil, "only the first recording was a step")
     }
 
+    private static func playerState(_ model: MovieEditorModel) -> String {
+        let player = model.player
+        let item = player.currentItem
+        return "time control \(player.timeControlStatus.rawValue), waiting for \(player.reasonForWaitingToPlay?.rawValue ?? "-"), "
+            + "item \(item.map { "\($0.status.rawValue) \($0.error.map(String.init(describing:)) ?? "")" } ?? "none"), "
+            + "at \(player.currentTime().seconds) of \(model.duration), audio \(AVAudioSession.sharedInstance().category.rawValue)"
+    }
+
     @Test func theMoviePlaysFromTheStartAndTheVoiceRecordsFromWhereItMoves() async throws {
         let ids = try await save(2, videos: [0])
         let recorderClock = TestDateProvider()
@@ -370,7 +643,10 @@ struct MovieEditorModelTests {
         let take = try #require(model.newVoiceover())
         #expect(model.player.isMuted && !model.isPlaying, "getting ready: silent, so its sound isn't recorded into the voice")
         #expect(model.newVoiceover() == nil, "one take at a time")
-        #expect(await model.startVoiceover(take))
+        let began = ContinuousClock.now
+        let started = await model.startVoiceover(take)
+        // Seen red on CI only (2026-12): what the player was doing, and how long it took to give up.
+        #expect(started, "after \(ContinuousClock.now - began): \(Self.playerState(model))")
         #expect(model.isPlaying && model.player.isMuted && model.player.timeControlStatus == .playing)
         // The microphone records what's left of the movie from where it was when it started.
         #expect(take.limit > 0 && take.limit <= model.duration)
@@ -380,7 +656,7 @@ struct MovieEditorModelTests {
         let track = try #require(model.track)
         #expect(track.kind == .voiceover && store.fileExists(track.relativePath))
         #expect(abs(track.startOffset - (model.duration - take.limit)) < 0.001)
-        #expect(model.plan.music?.start == track.startOffset)
+        #expect(model.plan.music.first?.start == track.startOffset)
         // The sheet going away later finishes nothing more, and the take can't start again.
         model.finishVoiceover(take)
         #expect(await model.startVoiceover(take) == false)
@@ -501,7 +777,7 @@ struct MovieEditorModelTests {
         let ids = try await save(2)
         let model = try editor(ids)
         model.addVoiceover(at: try recordedVoice(), startingAt: 0.25)
-        #expect(model.track?.startOffset == 0.25 && model.plan.music?.start == 0.25)
+        #expect(model.track?.startOffset == 0.25 && model.plan.music.first?.start == 0.25)
         model.removeTrack()
         model.undo()
         #expect(model.track?.startOffset == 0.25, "Undo puts it back where it was")

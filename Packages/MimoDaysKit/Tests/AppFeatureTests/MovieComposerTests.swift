@@ -109,6 +109,9 @@ struct MovieComposerTests {
         let early = try #require(MovieComposer.selfiePart(mainStart: 1, length: 2, offset: -0.5, selfieLength: 4))
         #expect(abs(early.0.start.seconds - 1.5) < 0.01 && abs(early.0.duration.seconds - 2) < 0.01 && early.1.seconds == 0)
         #expect(MovieComposer.selfiePart(mainStart: 0, length: 1, offset: 2, selfieLength: 3) == nil)
+        // N13: only the selfie's own seconds.
+        let own = try #require(MovieComposer.selfiePart(mainStart: 0, length: 3, offset: 0, selfieLength: 3, span: TimeSpan(start: 1, end: 2)))
+        #expect(own.0.start.seconds == 1 && own.0.duration.seconds == 1 && own.1.seconds == 1)
     }
 
     // MARK: Plan
@@ -360,7 +363,7 @@ struct MovieComposerTests {
         let voice = try store.store(copyOf: Fixture.voiceNote.url, in: .originals, fileExtension: "m4a")
         project.audioTracks.append(MovieAudioTrack(kind: .voiceover, relativePath: voice.relativePath, gain: 0.6))
         let plan = MoviePlan(project, store: store)
-        #expect(plan.music == MoviePlan.Music(url: try store.url(for: voice.relativePath), gain: 0.6, fades: false))
+        #expect(plan.music == [MoviePlan.Music(url: try store.url(for: voice.relativePath), gain: 0.6, fades: false)])
         let composed = try await MovieComposer.compose(plan, renderSize: portrait)
         let track = try #require(composed.asset.tracks(withMediaType: .audio).first)
         #expect(composed.asset.tracks(withMediaType: .audio).count == 1, "photos only: the voice is the sound")
@@ -375,6 +378,25 @@ struct MovieComposerTests {
         }
     }
 
+    /// N29: two music pieces and a voice play at once, each on its own track from where it starts, none replacing another.
+    @Test func everyPieceOfMusicAndVoicePlaysFromItsOwnStart() async throws {
+        let ids = try await save(2)
+        let project = try project(ids)
+        let voice = try store.store(copyOf: Fixture.voiceNote.url, in: .originals, fileExtension: "m4a")
+        let song = try store.store(copyOf: Fixture.voiceNote.url, in: .originals, fileExtension: "m4a")
+        project.audioTracks.append(MovieAudioTrack(kind: .soundtrack, relativePath: song.relativePath, startOffset: 1, gain: 0.5))
+        project.audioTracks.append(MovieAudioTrack(kind: .voiceover, relativePath: voice.relativePath, startOffset: 0.5, gain: 0.6))
+        project.audioTracks.append(MovieAudioTrack(kind: .soundtrack, relativePath: song.relativePath, startOffset: 0, gain: 0.4))
+        let plan = MoviePlan(project, store: store)
+        #expect(plan.music.map(\.start) == [0, 0.5, 1], "in the order they start")
+        let composed = try await MovieComposer.compose(plan, renderSize: portrait)
+        let tracks = composed.asset.tracks(withMediaType: .audio)
+        #expect(tracks.count == 3, "photos only: one track per piece")
+        let starts = tracks.compactMap { $0.segments.first { !$0.isEmpty }?.timeMapping.target.start.seconds }.sorted()
+        #expect(starts.count == 3 && abs(starts[0]) < 0.01 && abs(starts[1] - 0.5) < 0.01 && abs(starts[2] - 1) < 0.01)
+        #expect(composed.audioMix.inputParameters.count == 3)
+    }
+
     /// F09: a voice whose microphone started part way into the movie plays from there, and stops with the movie.
     @Test func theVoicePlaysFromWhereItWasRecorded() async throws {
         let ids = try await save(2)
@@ -382,7 +404,7 @@ struct MovieComposerTests {
         let voice = try store.store(copyOf: Fixture.voiceNote.url, in: .originals, fileExtension: "m4a")
         project.audioTracks.append(MovieAudioTrack(kind: .voiceover, relativePath: voice.relativePath, startOffset: 0.5))
         let plan = MoviePlan(project, store: store)
-        #expect(plan.music?.start == 0.5)
+        #expect(plan.music.first?.start == 0.5)
         let composed = try await MovieComposer.compose(plan, renderSize: portrait)
         let track = try #require(composed.asset.tracks(withMediaType: .audio).first)
         let segment = try #require(track.segments.first { !$0.isEmpty })
@@ -545,6 +567,55 @@ struct MovieComposerTests {
         #expect(abs(dark.r - 0x4B) < 8 && abs(dark.g - 0x29) < 8 && abs(dark.b - 0x38) < 8, "plum: \(dark)")
     }
 
+    /// N20 (§X7): a sticker shows only in its own seconds, where it was put, turned and grown; the clips it spans each
+    /// carry it.
+    @Test func aStickerShowsInItsSecondsWhereItWasPut() async throws {
+        let project = try project(try await save(2))
+        let heart = MovieOverlay(project: project, kind: .sticker, start: 1, duration: 2.5)
+        heart.sticker = .heart
+        heart.centerX = 0.5
+        heart.centerY = 0.5
+        heart.scale = 1.5
+        heart.rotation = 30
+        context.insert(heart)
+        let plan = MoviePlan(project, store: store)
+        #expect(plan.overlays.map(\.id) == [heart.id])
+        let composed = try await MovieComposer.compose(plan, renderSize: portrait)
+        let carried = composed.videoComposition.instructions.compactMap { $0 as? MovieClipInstruction }.map(\.overlays.count)
+        #expect(carried == [1, 1], "1-3.5 s spans both 2.5 s clips")
+        let centre = (Int(portrait.width / 2), Int(portrait.height / 2))
+        let coral = (r: 0xF0, g: 0x6E, b: 0x45)
+        func isCoral(_ p: (r: Int, g: Int, b: Int)) -> Bool { abs(p.r - coral.r) < 12 && abs(p.g - coral.g) < 12 && abs(p.b - coral.b) < 12 }
+        #expect(!isCoral(pixel(try await frame(composed, at: 0.5), centre.0, centre.1)), "before its start")
+        let shown = pixel(try await frame(composed, at: 1.5), centre.0, centre.1)
+        #expect(isCoral(shown), "the heart over the middle: \(shown)")
+        #expect(isCoral(pixel(try await frame(composed, at: 3), centre.0, centre.1)), "over the second clip too")
+        #expect(!isCoral(pixel(try await frame(composed, at: 4), centre.0, centre.1)), "after its end")
+    }
+
+    /// N26: confetti falls over the whole frame in its seconds and leaves the picture as it was outside them.
+    @Test func confettiFallsOverThePictureInItsSeconds() async throws {
+        let ids = try await save(1)
+        let plain = try await MovieComposer.compose(MoviePlan(try project(ids), store: store), renderSize: portrait)
+        let project = try project(ids)
+        context.insert(MovieOverlay(project: project, kind: .confetti, start: 0.5, duration: 1.5))
+        let festive = try await MovieComposer.compose(MoviePlan(project, store: store), renderSize: portrait)
+        func changed(at seconds: Double) async throws -> Int {
+            let a = try await frame(plain, at: seconds), b = try await frame(festive, at: seconds)
+            var count = 0
+            for x in stride(from: 4, to: Int(portrait.width), by: 9) {
+                for y in stride(from: 4, to: Int(portrait.height), by: 9) {
+                    let p = pixel(a, x, y), q = pixel(b, x, y)
+                    if abs(p.r - q.r) + abs(p.g - q.g) + abs(p.b - q.b) > 60 { count += 1 }
+                }
+            }
+            return count
+        }
+        #expect(try await changed(at: 0.2) == 0)
+        #expect(try await changed(at: 1.4) > 5, "paper all over")
+        #expect(try await changed(at: 2.3) == 0)
+    }
+
     @Test func atmosphereHoldsThePictureBackThenFadesItIn() async throws {
         let ids = try await save(2)
         let project = try project(ids)
@@ -670,26 +741,112 @@ struct MovieVoiceAnchorTests {
     private func plan(voiceAt start: Double, recordedOver: Set<UUID>?) -> MoviePlan {
         MoviePlan(
             clips: [clip(a, 2), clip(b, 3), clip(c, 4)], aspectRatio: .portrait9x16, fit: .fill,
-            music: .init(url: URL(filePath: "/dev/null"), gain: 1, fades: false, start: start, recordedOver: recordedOver)
+            music: [.init(url: URL(filePath: "/dev/null"), gain: 1, fades: false, start: start, recordedOver: recordedOver)]
         )
     }
 
     @Test func aClipThatBrokeBeforeTheVoiceTakesItsTimeWithIt() {
         let left = plan(voiceAt: 6, recordedOver: [a, b, c]).leavingOut([b])
         #expect(left.clips.map(\.momentID) == [a, c])
-        #expect(left.music?.start == 3)
+        #expect(left.music.first?.start == 3)
     }
 
     @Test func aVoiceThatStartedInTheBrokenClipStartsWhereItWas() {
-        #expect(plan(voiceAt: 3.5, recordedOver: [a, b, c]).leavingOut([b]).music?.start == 2)
+        #expect(plan(voiceAt: 3.5, recordedOver: [a, b, c]).leavingOut([b]).music.first?.start == 2)
     }
 
     @Test func aClipBrokenAlreadyWhenTheVoiceWasRecordedOrAfterItMovesNothing() {
-        #expect(plan(voiceAt: 6, recordedOver: [a, c]).leavingOut([b]).music?.start == 6)
-        #expect(plan(voiceAt: 3, recordedOver: [a, b, c]).leavingOut([c]).music?.start == 3)
+        #expect(plan(voiceAt: 6, recordedOver: [a, c]).leavingOut([b]).music.first?.start == 6)
+        #expect(plan(voiceAt: 3, recordedOver: [a, b, c]).leavingOut([c]).music.first?.start == 3)
     }
 
     @Test func musicAndOlderVoicesStayPut() {
-        #expect(plan(voiceAt: 6, recordedOver: nil).leavingOut([a, b]).music?.start == 6)
+        #expect(plan(voiceAt: 6, recordedOver: nil).leavingOut([a, b]).music.first?.start == 6)
+    }
+
+    /// N29: music loud under the first clip, quiet under the second, loud again under the third: it fades in from
+    /// silence, glides between the clips' levels and fades out.
+    @Test func musicFollowsEachClipsLevel() {
+        let t = { (s: Double) in CMTime(seconds: s, preferredTimescale: 600) }
+        let clips = [
+            MovieComposer.Level(at: t(0), volume: 1, glide: MovieComposer.trackGlide),
+            MovieComposer.Level(at: t(4), volume: 0.2, glide: MovieComposer.trackGlide),
+            MovieComposer.Level(at: t(8), volume: 1, glide: MovieComposer.trackGlide),
+        ]
+        let levels = MovieComposer.trackLevels(clips, gain: 0.5, fades: true, over: CMTimeRange(start: .zero, duration: t(12)))
+        #expect(levels.map(\.at.seconds) == [0, 0, 4, 8, 10.5])
+        #expect(levels.map(\.volume) == [0, 0.5, 0.1, 0.5, 0])
+        #expect(levels[2].glide == MovieComposer.trackGlide && levels[4].glide == MovieComposer.musicFadeSeconds)
+        // A voice starts and stops at its level; one starting under the second clip takes that clip's.
+        let voice = MovieComposer.trackLevels(clips, gain: 1, fades: false, over: CMTimeRange(start: t(5), duration: t(7)))
+        #expect(voice.map(\.volume) == [0.2, 1])
+        // The last clip starts inside the fade-out after a muted one: it's heard, then fades from its own level.
+        let late = [MovieComposer.Level(at: t(0), volume: 0), MovieComposer.Level(at: t(11), volume: 1)]
+        let end = MovieComposer.trackLevels(late, gain: 1, fades: true, over: CMTimeRange(start: .zero, duration: t(12)))
+        #expect(end.map(\.volume) == [0, 0, 1, 0])
+        #expect(end.map(\.at.seconds) == [0, 0, 11, 11.15])
+    }
+}
+
+/// TX04: a moment's pieces in the movie: in its clip's seconds and on its picture.
+struct MoviePiecePlacementTests {
+    private let a = UUID(), b = UUID()
+
+    private func video(_ id: UUID, from start: Double, lasts: Double, shown: Double? = nil, picture: CGSize? = nil) -> MoviePlan.Clip {
+        var clip = MoviePlan.Clip(
+            momentID: id, media: .video(start: start, selfieOffset: 0, hasAudio: false), mainURL: URL(filePath: "/dev/null"), selfieURL: nil,
+            window: nil, placement: nil, layout: nil, duration: lasts, transition: .cut, atmosphere: nil, caption: nil, voiceURL: nil, soundOn: true
+        )
+        clip.shown = shown
+        clip.pictureSize = picture
+        return clip
+    }
+
+    private func sticker(of id: UUID, from start: Double, lasts: Double) -> MoviePlan.Overlay {
+        var piece = MoviePlan.Overlay(
+            id: UUID(), kind: .sticker, text: "", sticker: .star, font: .bold, color: .sun, backing: .outline,
+            start: start, duration: lasts, centerX: 0.5, centerY: 0.25, scale: 1, rotation: 0
+        )
+        piece.momentID = id
+        return piece
+    }
+
+    @Test func aPieceTrimmedOutOfTheFirstClipPlaysInTheNextOneThatShowsIt() throws {
+        let plan = MoviePlan(clips: [video(a, from: 0, lasts: 1), video(b, from: 0, lasts: 2), video(a, from: 4, lasts: 3)], aspectRatio: .portrait9x16, fit: .fill)
+        let placed = try #require(plan.place(sticker(of: a, from: 5, lasts: 1)))
+        #expect(placed.start == 4 && placed.duration == 1)
+    }
+
+    @Test func aPieceOnAHeldLastFrameHoldsWithIt() throws {
+        let plan = MoviePlan(clips: [video(a, from: 0, lasts: 1, shown: 0.4)], aspectRatio: .portrait9x16, fit: .fill)
+        // Put on at 0.6 s: the clip never plays that second.
+        #expect(plan.place(sticker(of: a, from: 0.6, lasts: 5)) == nil)
+        // On from 0.2 s to the end: through the held frame.
+        let held = try #require(plan.place(sticker(of: a, from: 0.2, lasts: 5)))
+        #expect(abs(held.start - 0.2) < 0.001 && abs(held.end - 1) < 0.001)
+    }
+
+    @Test func aSquareMomentsPieceStaysOnTheSquareTheCameraShowed() throws {
+        var clip = video(a, from: 0, lasts: 3, picture: CGSize(width: 1080, height: 1920))
+        clip.format = .square
+        let plan = MoviePlan(clips: [clip], aspectRatio: .portrait9x16, fit: .fill)
+        let placed = try #require(plan.place(sticker(of: a, from: 0, lasts: 3)))
+        // The square is the picture's middle 1080 x 1080.
+        let square: Double = 1080 / 1920
+        #expect(abs(placed.centerY - (0.5 - square / 2 + 0.25 * square)) < 0.0001)
+        #expect(abs(placed.scale - 1) < 0.0001)
+    }
+
+    @Test func aLandscapeMomentsPieceStaysOnItsPictureInAPortraitMovie() throws {
+        let plan = MoviePlan(
+            clips: [video(a, from: 0, lasts: 3, picture: CGSize(width: 1920, height: 1080))], aspectRatio: .portrait9x16, fit: .showAll
+        )
+        let placed = try #require(plan.place(sticker(of: a, from: 0, lasts: 3)))
+        // The picture is the middle band: 1080 x 607.5 of 1080 x 1920.
+        #expect(placed.centerX == 0.5)
+        let band: Double = 607.5 / 1920
+        let expected: Double = 0.5 - band / 2 + 0.25 * band
+        #expect(abs(placed.centerY - expected) < 0.0001)
+        #expect(abs(placed.scale - 607.5 / 1080) < 0.0001)
     }
 }

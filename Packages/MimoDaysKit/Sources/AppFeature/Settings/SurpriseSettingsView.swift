@@ -47,6 +47,18 @@ struct SurpriseSettingsView: View {
                     }
                     .padding(.horizontal, 16)
                     .padding(.top, 20)
+                    DataCard {
+                        DataToggleRow(
+                            title: Text("Show on the Lock Screen", bundle: .module, comment: "Surprises settings (N14.5): the open surprise as a Live Activity"),
+                            isOn: Binding { model.showsLiveActivity } set: { isOn in Task { await model.setShowsLiveActivity(isOn) } }
+                        )
+                        .accessibilityIdentifier("surprises.liveActivity")
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 18)
+                    DataNote(text: Text("While a surprise is open, the Lock Screen and the Dynamic Island show how long is left.", bundle: .module, comment: "Surprises settings (N14.5): under Show on the Lock Screen"))
+                        .padding(.horizontal, 22)
+                        .padding(.top, 10)
                     fallbackCard
                         .padding(.horizontal, 16)
                         .padding(.top, 18)

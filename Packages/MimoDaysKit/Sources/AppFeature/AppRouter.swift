@@ -46,6 +46,8 @@ public enum Route: Equatable, Sendable {
     case write
     /// P3c §W7: Log a mood on Today, a new one each time.
     case logMood
+    /// P2.3 §X1: a voice note as a moment of its own on Today, a new one each time.
+    case recordVoice
     /// P8.2 Random memory: its Memory Card.
     case memory(UUID)
     /// P8.2 On this day.
@@ -76,6 +78,8 @@ public struct WriteRequest: Equatable, Identifiable, Sendable {
     public var prompt: String?
     /// P3c §W7: Log a mood instead of Write a moment.
     public var logsMood = false
+    /// P2.3 §X1: a voice moment instead of Write a moment.
+    public var recordsVoice = false
 }
 
 public struct CaptureRequest: Equatable, Identifiable, Sendable {
@@ -157,6 +161,7 @@ public final class AppRouter {
         if writing != nil {
             if case .write = route { return }
             if case .logMood = route { return }
+            if case .recordVoice = route { return }
             held = route
             return
         }
@@ -208,6 +213,11 @@ public final class AppRouter {
             newMovie = nil
             selectedTab = .today
             writing = WriteRequest(logsMood: true)
+        case .recordVoice:
+            isSettingsPresented = false
+            newMovie = nil
+            selectedTab = .today
+            writing = WriteRequest(recordsVoice: true)
         }
     }
 

@@ -136,6 +136,9 @@ struct CollectionsView: View {
 struct CollectionCard: View {
     let summary: CollectionSummary
     let cover: UIImage?
+    @Environment(\.locksOpen) private var locksOpen
+    /// N31 CL01: a locked collection keeps its name; its cover and count stay closed until the locks are open.
+    private var isCovered: Bool { summary.isLocked && !locksOpen }
 
     var body: some View {
         // Spacing measured on M11: name 9 pt under the cover, count 20 pt under the name, 19 pt to the next cover.
@@ -148,7 +151,13 @@ struct CollectionCard: View {
                     .rotationEffect(.degrees(8))
                     .offset(x: 10, y: -9)
                 Color(hex: 0xC9B8AA)
-                    .overlay { if let cover { Image(uiImage: cover).filling() } }
+                    .overlay {
+                        if isCovered {
+                            LockedCover(discSize: 52)
+                        } else if let cover {
+                            Image(uiImage: cover).filling()
+                        }
+                    }
                     .clipShape(DayCardBlob())
                     .rotationEffect(.degrees(-1.5))
             }
@@ -159,7 +168,9 @@ struct CollectionCard: View {
                 .textStyle(.rowTitle)
                 .foregroundStyle(ColorToken.textPrimary.color)
                 .lineLimit(2)
-            Text("\(summary.count) moments", bundle: .module)
+            Group {
+                if isCovered { Text("Locked", bundle: .module) } else { Text("\(summary.count) moments", bundle: .module) }
+            }
                 .textStyle(.rowCaption)
                 .foregroundStyle(ColorToken.textSecondary.color)
                 .padding(.top, -2)
@@ -318,6 +329,8 @@ struct CollectionPickerSheet: View {
     }
 
     private func fetch() {
-        collections = (try? library.context.fetch(FetchDescriptor<MomentCollection>(sortBy: [SortDescriptor(\.sortOrder)]))) ?? []
+        collections = (try? library.context.fetch(FetchDescriptor<MomentCollection>(
+            predicate: #Predicate { !$0.isInVault }, sortBy: [SortDescriptor(\.sortOrder)]
+        ))) ?? []
     }
 }

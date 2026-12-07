@@ -1,3 +1,5 @@
+@preconcurrency import AVFoundation
+import AVKit
 import Core
 import DesignSystem
 import Persistence
@@ -8,6 +10,8 @@ import SwiftUI
 struct CameraView: View {
     @State var model: CameraModel
     let onClose: () -> Void
+    /// P6.1: the Lock Screen camera has no Close; a swipe up leaves it.
+    let closes: Bool
     /// U01: the latest moment, bottom left; nil before the first one.
     let lastCapture: LastCapture?
     @State private var showsSettings = false
@@ -19,6 +23,13 @@ struct CameraView: View {
     @State private var chipHeight: CGFloat?
     /// C06c, our explainer before the microphone prompt.
     @State private var asker = PermissionAsker()
+    /// TX03 from the camera: a new word (nil id) or one placed, typed again.
+    @State private var typing: Typing?
+
+    struct Typing: Identifiable {
+        var pieceID: UUID?
+        var id: String { pieceID?.uuidString ?? "new" }
+    }
     @Environment(\.permissions) private var permissions
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -28,8 +39,12 @@ struct CameraView: View {
     /// Snapshots set the window's turn; the app reads it from the scene.
     private let fixedWindowHold: DeviceHold?
 
-    init(model: CameraModel, adjustsSelfie: Bool = false, windowHold: DeviceHold? = nil, lastCapture: LastCapture? = nil, onClose: @escaping () -> Void) {
+    init(
+        model: CameraModel, adjustsSelfie: Bool = false, windowHold: DeviceHold? = nil, lastCapture: LastCapture? = nil, closes: Bool = true,
+        onClose: @escaping () -> Void
+    ) {
         _model = State(initialValue: model)
+        self.closes = closes
         self.lastCapture = lastCapture
         _adjustsSelfie = State(initialValue: adjustsSelfie)
         _windowHold = State(initialValue: windowHold ?? .upright)
@@ -73,17 +88,31 @@ struct CameraView: View {
         .statusBarHidden(model.layoutHold.isLandscape || followsWindow)
         .task { await model.start() }
         .onDisappear { model.close() }
+        // P6.1: the volume and Camera Control buttons are the shutter too; the Lock Screen camera needs them.
+        .onCameraCaptureEvent { event in
+            if event.phase == .ended { Task { await model.shutter() } }
+        }
         // P8.20: a minute's recording outlasts the auto-lock, which would stop it.
         .keepsScreenOn(model.isRecording)
         .sheet(isPresented: $showsSettings, onDismiss: explainMicrophone) {
-            CameraSettingsSheet(settings: $model.settings, lenses: model.lenses, chooseLens: model.chooseBackLens, reducedWidth: model.reducedWidth)
+            CameraSettingsSheet(settings: $model.settings, lenses: model.lenses, chooseLens: model.chooseBackLens, reducedWidth: model.reducedWidth, hasSelfie: model.canToggleSelfie)
         }
         .sheet(isPresented: $adjustsSelfie, onDismiss: explainMicrophone) {
             SelfieWindowSheet(placement: $model.settings.selfieWindow)
         }
+        .sheet(item: $typing) { typing in
+            let placed = model.pieces.all.first { $0.id == typing.pieceID }
+            WordSheet(initial: placed.map { WordSheet.Word(text: $0.text, font: $0.font, color: $0.color, backing: $0.backing) } ?? .init()) { word in
+                if let id = typing.pieceID {
+                    model.pieces.setWord(id, word, at: model.pieceSeconds)
+                } else if !word.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    model.pieces.add(.text, word: word, at: model.pieceSeconds)
+                }
+            }
+        }
         // First time in Video with sound on and the microphone not asked yet (Andrew, 2026-11-13). Sound turned on in
         // the camera's sheet waits for it to close: the explainer can't be shown over it.
-        .onChange(of: model.mode == .video && model.settings.recordsSound, initial: true) { explainMicrophone() }
+        .onChange(of: model.mode.records && model.settings.recordsSound, initial: true) { explainMicrophone() }
         .permissionExplainers(asker)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("camera")
@@ -91,13 +120,13 @@ struct CameraView: View {
 
     /// Our explainer, then the system prompt, once Video wants sound and iOS hasn't asked yet.
     private func explainMicrophone() {
-        guard model.mode == .video, model.settings.recordsSound, !showsSettings, !adjustsSelfie else { return }
+        guard model.mode.records, model.settings.recordsSound, !showsSettings, !adjustsSelfie else { return }
         Task {
             guard await permissions.status(of: .microphone) == .notDetermined else { return }
             _ = await asker.request(.microphone, screen: .microphone, using: permissions)
             // Asked as the camera's cover was still coming in, the explainer can be dropped: once more, after it.
             if asker.wasDropped, await permissions.status(of: .microphone) == .notDetermined,
-               model.mode == .video, model.settings.recordsSound, !showsSettings, !adjustsSelfie {
+               model.mode.records, model.settings.recordsSound, !showsSettings, !adjustsSelfie {
                 _ = await asker.request(.microphone, screen: .microphone, using: permissions)
             }
             await model.refreshMicrophone()
@@ -139,11 +168,16 @@ struct CameraView: View {
                 if !fills {
                     FormatMask(frame: turn.rect(shape))
                 }
+                if placesPieces(turn), !model.pieces.all.isEmpty {
+                    let frame = turn.rect(shape)
+                    CameraPiecesLayer(model: model, size: frame.size) { typing = Typing(pieceID: $0) }
+                        .position(x: frame.midX, y: frame.midY)
+                }
                 overPreview(turn, chrome, shape: shape, windowArea: windowArea, insideShape: !fills && windowArea == shape)
                     .id(turnIdentity)
                     .transition(.opacity)
                 if let seconds = model.countdown {
-                    StartByItselfCountdown(seconds: seconds, total: model.countdownLength, isVideo: model.mode == .video, notNow: model.cancelStartByItself)
+                    StartByItselfCountdown(seconds: seconds, total: model.countdownLength, isVideo: model.mode.records, notNow: model.cancelStartByItself)
                         .transition(.opacity)
                 }
             }
@@ -191,10 +225,17 @@ struct CameraView: View {
                 RecordingPill(model: model)
                     .rotationEffect(spin(turn))
                     .turned(chrome.timer, turn, direction: direction)
+                // TX04: words, stickers and effects while filming too.
+                if placesPieces(turn) {
+                    effectsButton.turned(chrome.button(.more), turn, direction: direction)
+                    tray(chrome, turn, direction)
+                }
                 FormatLockedChip(format: model.format)
                     .rotationEffect(spin(turn))
                     .turned(chrome.lockChip, turn, direction: direction)
-                zoomLabel(turn, chrome.zoomLabel(above: chrome.lockChip), direction, spins: true)
+                if !(model.pieces.isOpen && placesPieces(turn)) {
+                    zoomLabel(turn, chrome.zoomLabel(above: chrome.lockChip), direction, spins: true)
+                }
             } else {
                 buttons(turn, chrome, direction)
                 if model.isSurprise {
@@ -212,28 +253,62 @@ struct CameraView: View {
         .animation(.easeInOut(duration: 0.2), value: model.needsRotation)
     }
 
+    /// The 10/30/60 s picker under the format picker: Video, no note.
+    private var showsDuration: Bool { model.notice == nil && !model.showsSingleCameraNote && model.mode.records }
+
+    /// TX04 is drawn upright: pieces are placed while the phone is held the format's way up.
+    private func placesPieces(_ turn: CameraTurn) -> Bool { !turn.hold.isLandscape && !model.needsRotation }
+
+    private var effectsButton: some View {
+        RoundButton(
+            icon: .glyphSparkle, label: Text("Effects", bundle: .module), id: "camera.effects", isOn: model.pieces.isOpen, highlights: true
+        ) {
+            withAnimation(.easeInOut(duration: 0.2)) { model.pieces.isOpen.toggle() }
+        }
+    }
+
+    /// TX04's tray, standing on the format picker.
+    @ViewBuilder
+    private func tray(_ chrome: CameraChrome, _ turn: CameraTurn, _ direction: LayoutDirection) -> some View {
+        if model.pieces.isOpen {
+            let picker = chrome.formatPicker(withDuration: !model.recordingHasBegun && showsDuration)
+            CameraPiecesTray(model: model) { typing = Typing(pieceID: nil) }
+                .turned(
+                    CGRect(x: 12, y: picker.minY - 14 - CameraPiecesTray.height, width: turn.size.width - 24, height: CameraPiecesTray.height),
+                    turn, direction: direction
+                )
+                .transition(.opacity)
+        }
+    }
+
     @ViewBuilder
     private func buttons(_ turn: CameraTurn, _ chrome: CameraChrome, _ direction: LayoutDirection) -> some View {
-        RoundButton(icon: .glyphClose, label: Text("Close", bundle: .module), id: "capture.close", action: onClose)
-            .turned(chrome.button(.close), turn, direction: direction)
+        if closes {
+            RoundButton(icon: .glyphClose, label: Text("Close", bundle: .module), id: "capture.close", action: onClose)
+                .turned(chrome.button(.close), turn, direction: direction)
+        }
+        if placesPieces(turn) {
+            effectsButton.turned(chrome.button(.effects), turn, direction: direction)
+        }
         RoundButton(
             icon: model.settings.flash.icon, label: Text("Flash", bundle: .module), id: "camera.flash",
             value: model.settings.flash.label
         ) { model.nextFlash() }
             .turned(chrome.button(.flash), turn, direction: direction)
         Group {
-            if model.mode == .video {
+            if model.mode.records {
                 RoundButton(
                     icon: model.microphoneOn ? .glyphSpeaker : .glyphMute,
                     label: Text("Sound", bundle: .module), id: "camera.sound", isOn: model.microphoneOn
                 ) { model.toggleSound() }
+                    .disabled(model.isRecording)
             } else {
                 RoundButton(
                     icon: .glyphPiP, label: Text("Selfie window", bundle: .module), id: "camera.selfie",
                     isOn: model.selfiePosition != nil
                 ) { model.toggleSelfie() }
-                    .disabled(!model.canToggleSelfie)
-                    .opacity(model.canToggleSelfie ? 1 : 0.4)
+                    .disabled(!model.canToggleSelfie || !model.settings.usesSelfie)
+                    .opacity(model.canToggleSelfie && model.settings.usesSelfie ? 1 : 0.4)
             }
         }
         .turned(chrome.button(.middle), turn, direction: direction)
@@ -241,25 +316,40 @@ struct CameraView: View {
             showsSettings = true
         }
         .turned(chrome.button(.more), turn, direction: direction)
+        if model.mode == .slowMo, let rate = model.slowRate {
+            // SM01: the rate, under •••; it switches 120 ⇄ 240 where the camera has both.
+            let more = chrome.button(.more)
+            SlowRateChip(rate: rate, switches: model.cameraSlowRates.count > 1) { model.nextSlowRate() }
+                .disabled(model.isRecording)
+                .turned(CGRect(x: more.maxX - 96, y: more.maxY + 12, width: 96, height: 36), turn, direction: direction)
+        }
     }
 
     /// The notes stand on the format picker; the 10/30/60 s picker shows in Video when there's no note.
     @ViewBuilder
     private func pickersAndNotes(_ turn: CameraTurn, _ chrome: CameraChrome, _ direction: LayoutDirection) -> some View {
         let sideways = turn.hold.isLandscape
-        let withDuration = model.notice == nil && !model.showsSingleCameraNote && model.mode == .video
+        let withDuration = showsDuration
         let picker = chrome.formatPicker(withDuration: withDuration)
         let zoom = chrome.zoomLabel(above: picker)
         // The notes stand on the zoom label when it shows.
         let base = showsZoomLabel ? zoom : picker
-        if let notice = model.notice {
+        if model.pieces.isOpen, placesPieces(turn) {
+            // TX04: the tray takes the notes' and the zoom label's place.
+            tray(chrome, turn, direction)
+        } else if let notice = model.notice {
             CameraNote(notice)
-                .turned(chrome.note(above: base, gap: model.mode == .video ? 17 : 20), turn, alignment: .bottom, direction: direction)
+                .turned(chrome.note(above: base, gap: model.mode.records ? 17 : 20), turn, alignment: .bottom, direction: direction)
+        } else if model.mode == .slowMo, !model.isRecording {
+            CameraNote(icon: .glyphInfo, text: Text("Slow-mo films with one camera", bundle: .module, comment: "Camera (SM01): note in Slow-mo mode"), id: "camera.slowMoNote")
+                .turned(chrome.note(above: base, gap: 17), turn, alignment: .bottom, direction: direction)
         } else if model.showsSingleCameraNote {
             CameraNote(icon: .glyphInfo, text: Text("This iPhone can use one camera at a time. Tap ↻ to switch between you and the world.", bundle: .module), id: "camera.singleNote")
                 .turned(chrome.note(above: base, gap: 20), turn, alignment: .bottom, direction: direction)
         }
-        zoomLabel(turn, zoom, direction, spins: false)
+        if !(model.pieces.isOpen && placesPieces(turn)) {
+            zoomLabel(turn, zoom, direction, spins: false)
+        }
         FormatPicker(selection: model.format) { format in
             withAnimation(.easeInOut(duration: 0.3)) { model.setFormat(format) }
         }
@@ -290,7 +380,17 @@ struct CameraView: View {
             let sideways = turn.hold.isLandscape
             let direction = layoutDirection
             ZStack {
-                if model.isRecording {
+                // A held shutter (plan-5 P1.1) stays the same view while it records, so letting go still reaches it.
+                if !model.isRecording || model.isHoldRecording {
+                    ShutterButton(model: model) { Task { await model.shutter() } }
+                        .disabled(!model.canCapture && !model.isHoldRecording)
+                        .opacity(model.needsRotation && !model.isHoldRecording ? 0.35 : 1)
+                        .accessibilityHint(model.needsRotation ? rotateHint : Text(verbatim: ""))
+                        .turned(bar.shutter(84), turn, direction: direction)
+                }
+                if model.isHoldRecording {
+                    // Only the held shutter while it records: nothing else to tap.
+                } else if model.isRecording {
                     if !sideways {
                         Text("Tap to stop", bundle: .module)
                             .textStyle(.hand)
@@ -301,13 +401,8 @@ struct CameraView: View {
                     RecordButton(model: model)
                         .turned(bar.shutter(92), turn, direction: direction)
                 } else {
-                    ModeSwitch(mode: $model.mode, isVertical: sideways)
+                    ModeSwitch(mode: $model.mode, showsSlowMo: !model.slowRates.isEmpty, isVertical: sideways)
                         .turned(bar.modeSwitch, turn, alignment: sideways ? .center : .top, direction: direction)
-                    ShutterButton(mode: model.mode) { Task { await model.shutter() } }
-                        .disabled(!model.canCapture)
-                        .opacity(model.needsRotation ? 0.35 : 1)
-                        .accessibilityHint(model.needsRotation ? rotateHint : Text(verbatim: ""))
-                        .turned(bar.shutter(84), turn, direction: direction)
                     if let lastCapture {
                         LastCaptureButton(capture: lastCapture)
                             .turned(bar.lastCapture, turn, direction: direction)
@@ -346,8 +441,15 @@ private struct RoundButton: View {
     var isOn: Bool?
     /// Says more than on or off (the flash's Auto).
     var value: Text?
+    /// On shows as a coral disc (TX04's Effects).
+    var highlights = false
     let action: () -> Void
     @Environment(\.colorSchemeContrast) private var contrast
+
+    private var scrim: Color {
+        if highlights, isOn == true { return CameraPalette.coral }
+        return contrast == .increased ? CameraPalette.controlScrimIncreased : CameraPalette.controlScrim
+    }
 
     var body: some View {
         Button(action: action) {
@@ -355,7 +457,7 @@ private struct RoundButton: View {
                 .frame(width: 24, height: 24)
                 .foregroundStyle(CameraPalette.cream)
                 .frame(width: 40, height: 40)
-                .background(contrast == .increased ? CameraPalette.controlScrimIncreased : CameraPalette.controlScrim, in: Circle())
+                .background(scrim, in: Circle())
                 .frame(width: Size.minimumTapTarget, height: Size.minimumTapTarget)
                 .contentShape(Rectangle())
         }
@@ -414,23 +516,88 @@ private struct FlipButton: View {
     }
 }
 
-/// 84 pt ring with a cream (photo) or coral (video) disk.
+/// 84 pt ring with a cream (photo) or coral (video) disk. A tap is the shutter; held past `CameraModel.holdDelay` it
+/// records a video until let go (plan-5 P1.1), the ring filling up to the minute as the stop button's does.
 private struct ShutterButton: View {
-    let mode: CameraSettings.Mode
-    let action: () -> Void
+    let model: CameraModel
+    let tap: () -> Void
+    @State private var press: Task<Void, Never>?
+    @State private var held = false
+    /// The finger went off the shutter before the hold began: nothing is taken.
+    @State private var slidOff = false
+    /// Reset by SwiftUI also when the touch is cancelled, so a hold always ends.
+    @GestureState private var pressing = false
+    @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
-        Button(action: action) {
+        TimelineView(.periodic(from: .now, by: model.isHoldRecording ? 0.1 : 3600)) { context in
             ZStack {
                 Circle().strokeBorder(CameraPalette.cream, lineWidth: 4)
+                if model.isHoldRecording {
+                    Circle()
+                        .trim(from: 0, to: model.recordingProgress(at: context.date))
+                        .stroke(CameraPalette.coral, style: StrokeStyle(lineWidth: 4.5, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                        .padding(2)
+                }
                 Circle()
-                    .fill(mode == .photo ? CameraPalette.cream : CameraPalette.coral)
+                    .fill(model.mode == .photo && !model.isHoldRecording ? CameraPalette.cream : CameraPalette.coral)
                     .frame(width: 66, height: 66)
+                    .scaleEffect(model.isHoldRecording ? 0.8 : 1)
             }
             .frame(width: 84, height: 84)
+            .contentShape(Circle())
+            // Dimmed as a disabled button is.
+            .opacity(isEnabled ? 1 : 0.5)
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(mode == .photo ? Text("Take photo", bundle: .module) : Text("Record video", bundle: .module))
+        .gesture(
+            DragGesture(minimumDistance: 0)
+                .updating($pressing) { _, pressing, _ in pressing = true }
+                .onChanged { value in
+                    // A finger that slides off before the hold began takes nothing (20 pt of slack past the ring, as
+                    // system buttons allow); once recording, it may wander.
+                    if !held, hypot(value.location.x - 42, value.location.y - 42) > 62 { slidOff = true; press?.cancel() }
+                }
+                .onEnded { _ in
+                    if !held, !slidOff { press?.cancel(); tap() }
+                }
+        )
+        .onChange(of: pressing) { _, isPressing in
+            if isPressing {
+                slidOff = false
+                press = Task {
+                    try? await Task.sleep(for: CameraModel.holdDelay)
+                    guard !Task.isCancelled, !slidOff else { return }
+                    held = true
+                    // Its own task: letting go cancels the timer, never the recording.
+                    Task { await model.holdBegan() }
+                }
+            } else {
+                // Let go, or the touch was cancelled: the timer stops, and a held recording stops with it.
+                press?.cancel()
+                press = nil
+                if held { Task { await model.holdEnded() } }
+                held = false
+            }
+        }
+        .onDisappear {
+            // Gone mid-touch: no hold starts later, and one under way stops.
+            press?.cancel()
+            press = nil
+            if held { Task { await model.holdEnded() } }
+            held = false
+        }
+        .animation(.easeOut(duration: 0.15), value: model.isHoldRecording)
+        .accessibilityElement()
+        .accessibilityAddTraits(.isButton)
+        .accessibilityLabel(model.mode == .photo ? Text("Take photo", bundle: .module) : Text("Record video", bundle: .module))
+        .accessibilityAction { tap() }
+        .accessibilityActions {
+            // The held video without holding: started here, stopped with the Stop button.
+            if model.mode == .photo {
+                Button { Task { await model.recordVideo() } } label: { Text("Record video", bundle: .module) }
+            }
+        }
         .accessibilityIdentifier("camera.shutter")
     }
 }
@@ -493,6 +660,8 @@ private struct RecordingPill: View {
 /// PHOTO / VIDEO with a coral dot under the active one.
 private struct ModeSwitch: View {
     @Binding var mode: CameraSettings.Mode
+    /// N23 (SM01): Slow-mo third, on iPhones that film 120 fps or more.
+    var showsSlowMo = false
     /// Sideways (U04): one over the other in the shutter's column, without the dot.
     var isVertical = false
 
@@ -502,6 +671,7 @@ private struct ModeSwitch: View {
             VStack(spacing: 0) {
                 item(.photo, CameraSettings.Mode.photo.label, id: "camera.mode.photo")
                 item(.video, CameraSettings.Mode.video.label, id: "camera.mode.video")
+                if showsSlowMo { item(.slowMo, CameraSettings.Mode.slowMo.label, id: "camera.mode.slowMo") }
             }
         } else {
             HStack(alignment: .top, spacing: 0) {
@@ -510,6 +680,10 @@ private struct ModeSwitch: View {
                     .padding(.trailing, 16)
                     .frame(minWidth: 90, alignment: .leading)
                 item(.video, CameraSettings.Mode.video.label, id: "camera.mode.video")
+                if showsSlowMo {
+                    item(.slowMo, CameraSettings.Mode.slowMo.label, id: "camera.mode.slowMo")
+                        .padding(.leading, 28)
+                }
             }
             .frame(minWidth: 160, alignment: .leading)
         }
@@ -537,6 +711,33 @@ private struct ModeSwitch: View {
         .buttonStyle(.plain)
         .accessibilityAddTraits(mode == value ? .isSelected : [])
         .accessibilityIdentifier(id)
+    }
+}
+
+/// SM01: "240 fps" in sun on a dark pill; a tap switches to the camera's other rate.
+private struct SlowRateChip: View {
+    let rate: Int
+    let switches: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text("\(rate) fps", bundle: .module, comment: "Camera (SM01): the slow-motion rate chip, e.g. '240 fps'")
+                .textStyle(TextStyle(.body, size: 15, weight: 800, relativeTo: .subheadline, maximumScale: 1.3))
+                .monospacedDigit()
+                .foregroundStyle(Color(hex: 0xFFD166))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .frame(width: 96, height: 36)
+                .background(CameraPalette.background.opacity(0.7), in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .allowsHitTesting(switches)
+        .accessibilityLabel(Text("Slow-motion rate", bundle: .module))
+        .accessibilityValue(Text("\(rate) fps", bundle: .module))
+        .accessibilityHint(switches ? Text("Switches between 120 and 240 frames a second", bundle: .module) : Text(verbatim: ""))
+        .accessibilityIdentifier("camera.slowRate")
     }
 }
 
@@ -686,8 +887,50 @@ struct CameraPreview: UIViewRepresentable {
             // On a swap the other preview may already have taken this view's old layer.
             if let hosted, hosted.superlayer === self.layer { hosted.removeFromSuperlayer() }
             hosted = layer
-            if let layer { self.layer.addSublayer(layer) }
+            if let layer {
+                self.layer.addSublayer(layer)
+                fadeInWhenRunning(layer)
+            }
             setNeedsLayout()
+        }
+
+        private var started: (any NSObjectProtocol)?
+
+        /// B1 (Andrew, 2026-12-05): a camera that is still starting shows its picture with a short fade, not a jump.
+        private func fadeInWhenRunning(_ layer: CALayer) {
+            stopWaiting()
+            guard let session = (layer as? AVCaptureVideoPreviewLayer)?.session, !session.isRunning else {
+                layer.opacity = 1
+                return
+            }
+            layer.opacity = 0
+            started = NotificationCenter.default.addObserver(forName: AVCaptureSession.didStartRunningNotification, object: session, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.fadeIn(after: 0.12) }
+            }
+            // Started between the check and the observer: it would never say so.
+            if session.isRunning { fadeIn(after: 0.12) }
+            // Started meanwhile, or never says so: the picture shows anyway.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.fadeIn(after: 0) }
+        }
+
+        private func fadeIn(after delay: CFTimeInterval) {
+            stopWaiting()
+            guard let hosted, hosted.opacity == 0 else { return }
+            let fade = CABasicAnimation(keyPath: "opacity")
+            fade.fromValue = 0
+            fade.toValue = 1
+            // The first frames land a moment after the session starts.
+            fade.beginTime = CACurrentMediaTime() + delay
+            fade.duration = 0.4
+            fade.fillMode = .backwards
+            fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            hosted.opacity = 1
+            hosted.add(fade, forKey: "fadeIn")
+        }
+
+        private func stopWaiting() {
+            if let started { NotificationCenter.default.removeObserver(started) }
+            started = nil
         }
 
         override func layoutSubviews() {

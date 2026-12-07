@@ -10,9 +10,11 @@ import Persistence
 struct BackupDocument: Codable, Equatable {
     static let format = "MimoDays backup"
     /// Raise when a reader of this version couldn't restore the new layout.
-    static let currentVersion = 2
+    static let currentVersion = 3
     /// 1.0.5 reads version 1. A backup with nothing hidden, no mood and no Then & Now stays at 1 so it still restores
     /// there; with any of them it is 2, which 1.0.5 refuses rather than bring hidden moments back into memories.
+    /// N27 (1.0.9): with a locked moment, day or collection, anything in the vault, or 1.0.9's edits it is 3, which
+    /// 1.0.7-1.0.8 refuse rather than show them open or lose them.
     static let firstVersion = 1
     static let manifestPath = "manifest.json"
     static let mediaFolder = "media"
@@ -21,7 +23,7 @@ struct BackupDocument: Codable, Equatable {
     var formatVersion = Self.currentVersion
     var archiveID = UUID()
     var createdAt: Date
-    var schemaVersion = SchemaV2.versionIdentifier.description
+    var schemaVersion = SchemaV8.versionIdentifier.description
     /// Store-relative path -> checksum and size.
     var files: [String: FileEntry] = [:]
     var moments: [MomentRecord] = []
@@ -29,6 +31,8 @@ struct BackupDocument: Codable, Equatable {
     var movies: [MovieRecord] = []
     /// P8.3: days hidden from memories (`Moment.localDay` keys). Missing in version 1.
     var hiddenDays: [Int]?
+    /// N27: days under the pattern (`Moment.localDay` keys). Missing before version 3.
+    var lockedDays: [Int]?
 
     /// The lowest version that can restore everything in it.
     var neededVersion: Int {
@@ -37,7 +41,22 @@ struct BackupDocument: Codable, Equatable {
             || movies.contains { $0.sourceRule.kind == .oneSecondPerDay }
             || moments.contains { $0.media.contains { $0.role == MediaRole.livePhotoMotion.rawValue } }
             || moments.contains { $0.mediaType == MediaType.text.rawValue }
-        return usesNewFields ? Self.currentVersion : Self.firstVersion
+        // 1.0.7-1.0.8 would show a locked collection open and drop 1.0.9's edits, pieces, looks and levels: they refuse it.
+        let usesLock = !(lockedDays ?? []).isEmpty || moments.contains { $0.isLocked == true || $0.isInVault == true }
+            || collections.contains { $0.isLocked == true || $0.isInVault == true }
+        // A video's own 30 or 60 fps alone is nothing an older version loses.
+        let usesEdits = moments.contains { record in
+            guard record.pieces == nil else { return true }
+            guard var edits = record.edits.flatMap({ try? JSONDecoder().decode(MomentEdits.self, from: $0) }) else { return false }
+            if !edits.isSlowMotion { edits.frameRate = nil }
+            return !edits.isEmpty
+        }
+            || movies.contains { movie in
+                movie.videoLook != nil || !(movie.overlays ?? []).isEmpty
+                    || movie.clips.contains { $0.videoLook != nil || ($0.voiceNoteVolume ?? 1) != 1 || ($0.trackVolume ?? 1) != 1 }
+            }
+        if usesLock || usesEdits { return 3 }
+        return usesNewFields ? 2 : Self.firstVersion
     }
 
     struct FileEntry: Codable, Equatable {
@@ -68,15 +87,24 @@ struct BackupDocument: Codable, Equatable {
         var location: LocationRecord?
         /// Version 2 (P8.3, P8.8, P8.10); missing when unset.
         var isHiddenFromMemories: Bool?
+        /// N27, version 3.
+        var isLocked: Bool?
+        var isInVault: Bool?
         var repeatOf: UUID?
         var mood: String?
+        /// N20/N26 (TX04): the pieces placed on the camera, as the moment keeps them; missing when none.
+        var pieces: Data?
+        /// N13/N23/N25: trimmed ends, look, slow part, as the moment keeps them; missing when none.
+        var edits: Data?
 
         /// Every file the moment needs.
         var paths: [String] { media.map(\.path) + voiceNotes.map(\.path) }
-        /// Something to show: at least one camera file, or a written moment's words (P8.11). A record without either
-        /// (a damaged or hand-made manifest) is no moment to restore.
+        /// Something to show: at least one camera file, or a written moment's words (P8.11), its voice note (P2.3) or
+        /// its mood. A record without any (a damaged or hand-made manifest) is no moment to restore.
         var hasContent: Bool {
-            if mediaType == MediaType.text.rawValue { return !(note ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            if mediaType == MediaType.text.rawValue {
+                return !(note ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !voiceNotes.isEmpty || mood.flatMap(Mood.init(rawValue:)) != nil
+            }
             return media.contains { $0.role == MediaRole.rearSource.rawValue || $0.role == MediaRole.frontSource.rawValue }
         }
 
@@ -137,6 +165,9 @@ struct BackupDocument: Codable, Equatable {
         var sortOrder: Int
         var createdAt: Date
         var members: [MemberRecord]
+        /// N31; absent in backups from before 1.0.9.
+        var isLocked: Bool?
+        var isInVault: Bool?
     }
 
     struct MemberRecord: Codable, Equatable {
@@ -169,6 +200,10 @@ struct BackupDocument: Codable, Equatable {
         var audioTracks: [AudioTrackRecord]
         /// Missing in archives from before text cards.
         var textCards: [TextCardRecord]?
+        /// N20/N26; missing in archives from before 1.0.9.
+        var overlays: [OverlayRecord]?
+        /// N25; missing in archives from before 1.0.9.
+        var videoLook: VideoLook?
     }
 
     struct ClipRecord: Codable, Equatable {
@@ -185,6 +220,11 @@ struct BackupDocument: Codable, Equatable {
         var cameraLayout: String?
         var pipFrame: PiPLayout?
         var atmosphere: MovieAtmosphere?
+        /// N29; nil in backups from before 1.0.9.
+        var voiceNoteVolume: Double?
+        var trackVolume: Double?
+        /// N25; missing in archives from before 1.0.9.
+        var videoLook: VideoLook?
     }
 
     struct TextCardRecord: Codable, Equatable {
@@ -196,6 +236,24 @@ struct BackupDocument: Codable, Equatable {
         var transition: String
         var atmosphere: MovieAtmosphere?
         var voiceNoteID: UUID?
+    }
+
+    struct OverlayRecord: Codable, Equatable {
+        var id: UUID
+        var kind: String
+        var text: String
+        var sticker: String?
+        var font: String
+        var color: String
+        var backing: String
+        var start: Double
+        var duration: Double
+        var centerX: Double
+        var centerY: Double
+        var scale: Double
+        var rotation: Double
+        /// Placed on the camera: the moment whose clip it rides with.
+        var momentID: UUID?
     }
 
     struct AudioTrackRecord: Codable, Equatable {
@@ -244,8 +302,12 @@ extension BackupDocument.MomentRecord {
         pipLayout = moment.pipLayout
         captureFormat = moment.captureFormatRaw
         isHiddenFromMemories = moment.isHiddenFromMemories ? true : nil
+        isLocked = moment.isLocked ? true : nil
+        isInVault = moment.isInVault ? true : nil
         repeatOf = moment.repeatOfMomentID
         mood = moment.moodRaw
+        pieces = moment.piecesData
+        edits = moment.editsData
         createdAt = moment.createdAt
         modifiedAt = moment.modifiedAt
         media = moment.media.sorted { $0.roleRaw < $1.roleRaw }.map {
@@ -280,7 +342,11 @@ extension BackupDocument.MomentRecord {
         moment.pipLayout = pipLayout
         moment.captureFormatRaw = captureFormat ?? CaptureFormat.portrait.rawValue
         moment.isHiddenFromMemories = isHiddenFromMemories ?? false
+        moment.isLocked = isLocked ?? false
+        moment.isInVault = isInVault ?? false
         moment.repeatOfMomentID = repeatOf
+        moment.piecesData = pieces
+        moment.editsData = edits
         moment.moodRaw = mood
         moment.modifiedAt = modifiedAt
         moment.media = media.map {
@@ -318,6 +384,8 @@ extension BackupDocument.CollectionRecord {
             return .init(momentID: moment.id, position: membership.position, addedAt: membership.addedAt)
         }
         .sorted { $0.position < $1.position }
+        isLocked = collection.isLocked
+        isInVault = collection.isInVault
     }
 }
 
@@ -338,6 +406,7 @@ extension BackupDocument.MovieRecord {
         clipSoundLevel = project.clipSoundLevel
         voiceNoteLevel = project.voiceNoteLevel
         selectionSeed = project.selectionSeed
+        videoLook = project.videoLook
         render = includesRender ? project.render : nil
         createdAt = project.createdAt
         updatedAt = project.updatedAt
@@ -347,13 +416,21 @@ extension BackupDocument.MovieRecord {
                 momentID: moment.id, position: clip.position, trimStart: clip.trimStart, trimEnd: clip.trimEnd, crop: clip.crop,
                 selfiePlacement: clip.selfiePlacementRaw, transition: clip.transitionRaw, clipAudio: clip.clipAudioRaw,
                 clipVolume: clip.clipVolume, includesVoiceNote: clip.includesVoiceNote, cameraLayout: clip.cameraLayoutRaw,
-                pipFrame: clip.pipFrame, atmosphere: clip.atmosphere
+                pipFrame: clip.pipFrame, atmosphere: clip.atmosphere, voiceNoteVolume: clip.voiceNoteVolume,
+                trackVolume: clip.trackVolume, videoLook: clip.videoLook
             )
         }
         textCards = project.textCards.sorted { $0.position < $1.position }.map {
             .init(
                 id: $0.id, position: $0.position, text: $0.text, look: $0.lookRaw, duration: $0.duration, transition: $0.transitionRaw,
                 atmosphere: $0.atmosphere, voiceNoteID: $0.voiceNoteID
+            )
+        }
+        overlays = project.overlays.sorted { ($0.start, $0.id.uuidString) < ($1.start, $1.id.uuidString) }.map {
+            .init(
+                id: $0.id, kind: $0.kindRaw, text: $0.text, sticker: $0.stickerRaw, font: $0.fontRaw, color: $0.colorRaw,
+                backing: $0.backingRaw, start: $0.start, duration: $0.duration, centerX: $0.centerX, centerY: $0.centerY,
+                scale: $0.scale, rotation: $0.rotation, momentID: $0.momentID
             )
         }
         audioTracks = project.audioTracks.map {

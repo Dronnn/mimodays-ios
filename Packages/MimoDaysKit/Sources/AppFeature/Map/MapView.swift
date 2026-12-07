@@ -22,7 +22,11 @@ struct MapScreen: View {
 
 private struct MapHost: View {
     @State var model: MapModel
-    var body: some View { MapView(model: model) }
+    @Environment(\.locksOpen) private var locksOpen
+    var body: some View {
+        MapView(model: model)
+            .onChange(of: locksOpen, initial: true) { _, open in model.locksOpen = open }
+    }
 }
 
 /// P01: the title, filters and settings, the date chip, the map with photo markers and Recent places.
@@ -634,7 +638,7 @@ struct RecentPlacesPanel: View {
             Color(hex: 0xC9B8AA)
                 .overlay {
                     if place.moments.first?.item.mediaType == .text {
-                        PaperTileFace(mood: place.moments.first?.item.paperMood)
+                        PaperTileFace(face: place.moments.first?.item.paperFace)
                     } else if let id = place.moments.first?.id, let image = model.images[id] {
                         Image(uiImage: image).filling()
                     }
@@ -1001,7 +1005,7 @@ struct PlacePreview: View {
         Color(hex: 0xC9B8AA)
             .overlay {
                 if moment.item.mediaType == .text {
-                    PaperTileFace(mood: moment.item.paperMood)
+                    PaperTileFace(face: moment.item.paperFace)
                 } else if let image = model.images[moment.id] {
                     Image(uiImage: image).filling()
                 }

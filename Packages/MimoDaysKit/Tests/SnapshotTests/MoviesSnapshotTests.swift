@@ -129,9 +129,8 @@ struct MoviesSnapshotTests {
         assertScreenSnapshots(of: page(DatesStep(model: model, path: .constant([]))), variants: variants)
     }
 
-    /// F16: last month has 3 moments.
+    /// F16: last month has no moments; one would already make a movie.
     @Test func tooFew() async throws {
-        try await save([20261003, 20261010, 20261020])
         let model = wizard()
         _ = model.loadCandidates()
         assertScreenSnapshots(of: page(SourceStep(model: model, path: .constant([]), close: {}, tooFew: true)), variants: variants)

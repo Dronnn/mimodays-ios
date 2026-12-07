@@ -28,8 +28,22 @@ struct CollectionView: View {
     @State private var renames = false
     @State private var newTitle = ""
     @State private var confirmsDelete = false
+    @Environment(\.locksOpen) private var locksOpen
+    @Environment(PatternLock.self) private var pattern: PatternLock?
 
     var body: some View {
+        // N31 CL03: a locked collection opens with the pattern (or Face ID), as a locked moment does.
+        if model.isLocked && !locksOpen {
+            LockedMomentPage(title: Text(model.title))
+                .background(ColorToken.canvas.color.ignoresSafeArea())
+                .task { model.refresh() }
+                .onChange(of: model.exists) { if !model.exists { dismiss() } }
+        } else {
+            content
+        }
+    }
+
+    private var content: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 Color(hex: 0x9C8573)
@@ -89,6 +103,21 @@ struct CollectionView: View {
                         newTitle = model.title
                         renames = true
                     } label: { Text("Rename", bundle: .module) }
+                    // N31 CL02: with a pattern set, the whole collection locks, or goes to the vault.
+                    if pattern?.isSet == true {
+                        Button { model.setLocked(!model.isLocked) } label: {
+                            Label {
+                                model.isLocked
+                                    ? Text("Unlock this collection", bundle: .module, comment: "N31: collection ••• menu, opens a locked collection for good")
+                                    : Text("Lock this collection", bundle: .module, comment: "N31: collection ••• menu, its moments are covered everywhere and left off the map")
+                            } icon: { Icon.glyphLock.image }
+                        }
+                        .accessibilityIdentifier("collection.lock")
+                        Button(action: model.moveToVault) {
+                            Label { Text("Move to the vault", bundle: .module) } icon: { Icon.glyphArchive.image }
+                        }
+                        .accessibilityIdentifier("collection.vault")
+                    }
                     Button(role: .destructive) { confirmsDelete = true } label: { Text("Delete collection", bundle: .module) }
                 } label: {
                     Icon.glyphMore.image.foregroundStyle(ColorToken.textPrimary.color)
@@ -201,13 +230,11 @@ struct AddMomentsSheet: View {
     }
 
     private func fetch() {
-        var descriptor = FetchDescriptor<Moment>(predicate: #Predicate { $0.deletedAt == nil }, sortBy: [SortDescriptor(\.capturedAt, order: .reverse)])
-        descriptor.propertiesToFetch = [\.id, \.localDay, \.capturedAt, \.timeZoneID, \.mediaTypeRaw, \.originRaw, \.isFavorite]
+        var descriptor = FetchDescriptor<Moment>(predicate: #Predicate { $0.deletedAt == nil && !$0.isInVault }, sortBy: [SortDescriptor(\.capturedAt, order: .reverse)])
+        descriptor.propertiesToFetch = [\.id, \.localDay, \.capturedAt, \.timeZoneID, \.mediaTypeRaw, \.originRaw, \.isFavorite, \.isLocked]
+        let locks = MomentLocks(context: library.context)
         items = ((try? library.context.fetch(descriptor)) ?? []).filter { !excluded.contains($0.id) }.map {
-            MemoryItem(
-                id: $0.id, localDay: $0.localDay, capturedAt: $0.capturedAt, timeZoneID: $0.timeZoneID,
-                mediaType: $0.mediaType, origin: $0.origin, isFavorite: $0.isFavorite, paperMood: $0.paperMood
-            )
+            MemoryItem($0, locks: locks)
         }
     }
 

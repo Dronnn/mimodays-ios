@@ -35,10 +35,12 @@ public struct RootView: View {
     private let celebrations: CelebrationLog?
     @State private var today: TodayModel
     @State private var memories: MemoriesModel
-    /// The home's other side (U13): its own tiles, always newest first.
+    /// Memories' Mosaic (N28): its own tiles, the main picture and the selfie apart.
     @State private var mosaic: MemoriesModel
-    /// U16: which home side shows, and the turn between them.
-    @State private var home: Home
+    /// N27 PL11: the vault's own Mosaic.
+    @State private var vault: MemoriesModel
+    /// N27: the vault's window, while it's up.
+    @State private var vaultStage: VaultStage?
     /// U40: Mosaic pieces grow into their Memory Card; the stack's destinations need it too.
     @Namespace private var mosaicZoom
     /// C12 toast after a save.
@@ -50,6 +52,8 @@ public struct RootView: View {
     @State private var resumedLaunch = false
     /// P8.2: a widget's memory was gone or hidden by the time it opened.
     @State private var memoryGone = false
+    /// P5.1: Journaling Suggestions' facts that didn't save, offered again.
+    @State private var unsavedFacts: [JournalingPick.Fact] = []
     /// A notification tap or link that came while App Lock was on: opened once unlocked.
     @State private var heldRoute: Route?
     /// N14.2: the held camera came from a surprise's or a control's opening, so it may still start by itself.
@@ -98,11 +102,18 @@ public struct RootView: View {
         memories.newestFirst = memoriesPreferences.value.newestFirst
         CaptureTime.followsDeviceTimeZone = memoriesPreferences.value.days == .thisIPhone
         _memories = State(initialValue: memories)
-        _mosaic = State(initialValue: MemoriesModel(
+        let mosaic = MemoriesModel(
             context: dependencies.modelContainer.mainContext, store: dependencies.momentSaver.store, thumbnails: dependencies.thumbnails,
             separatesWindow: true
-        ))
-        _home = State(initialValue: Home(preferences: dependencies.homePreferences))
+        )
+        mosaic.newestFirst = memoriesPreferences.value.newestFirst
+        _mosaic = State(initialValue: mosaic)
+        let vault = MemoriesModel(
+            context: dependencies.modelContainer.mainContext, store: dependencies.momentSaver.store, thumbnails: dependencies.thumbnails,
+            separatesWindow: true
+        )
+        vault.showsVault = true
+        _vault = State(initialValue: vault)
         let flow = Self.onboardingFlow(context: dependencies.modelContainer.mainContext, permissions: dependencies.permissions, surprises: surprises, celebrations: dependencies.celebrations)
         let showsOnboarding = !dependencies.skipsOnboarding && !flow.isCompleted
         _onboarding = State(initialValue: showsOnboarding ? flow : nil)
@@ -112,6 +123,52 @@ public struct RootView: View {
         // A new install (or an onboarding not finished before the update) meets the new pages instead.
         if showsOnboarding { whatsNew.markSeen() }
         _showsWhatsNew = State(initialValue: !showsOnboarding && whatsNew.value.isDue)
+    }
+
+    /// Everything a screen may read, for the app's window and the vault's.
+    private var appEnvironment: AppEnvironment {
+        AppEnvironment(apply: { [self] content in AnyView(applyEnvironment(content)) })
+    }
+
+    private func applyEnvironment(_ content: some View) -> some View {
+        content
+            .environment(\.statusBarOnTop, statusBarOnTop)
+            .environment(router)
+            .environment(\.permissions, permissions)
+            .environment(\.camera, camera)
+            .environment(\.momentSaver, momentSaver)
+            .environment(memoriesPreferences)
+            .environment(moviePreferences)
+            .environment(movieExports)
+            .environment(shrinks)
+            .environment(privacyPreferences)
+            .environment(appearancePreferences)
+            .environment(appLock)
+            .environment(appLock.pattern)
+            .environment(appLock.session)
+            // Without a pattern (a backup restored on a new iPhone) nothing could open them: open.
+        .environment(\.locksOpen, appLock.session.isOpen || appLock.pattern?.isSet != true)
+            .environment(\.appEraser, eraser)
+            .environment(\.tipStore, tipStore)
+            .environment(\.celebrations, celebrations)
+            .environment(\.didEraseEverything, startOver)
+            .environment(\.replayOnboarding, replayOnboarding)
+            .environment(\.mediaLibrary, memories.library)
+    }
+
+    /// N27: what the vault's window shows.
+    private var vaultContent: AnyView {
+        guard let stage = vaultStage, let pattern = appLock.pattern else { return AnyView(EmptyView()) }
+        let thisYear = Calendar.current.component(.year, from: Date())
+        return AnyView(
+            applyEnvironment(
+                VaultRoot(
+                    stage: stage, faceIDPassed: privacyPreferences.value.unlockWith == .faceIDThenPattern, pattern: pattern, model: vault,
+                    thisYear: thisYear, opened: { vaultStage = .open }, close: { vaultStage = nil }
+                )
+            )
+            .appLanguage()
+        )
     }
 
     public var body: some View {
@@ -133,24 +190,9 @@ public struct RootView: View {
             }
         }
         .onGeometryChange(for: Bool.self, of: { $0.safeAreaInsets.top > 0 }) { statusBarOnTop = $0 }
-        .environment(\.statusBarOnTop, statusBarOnTop)
-        .environment(router)
-        .environment(\.permissions, permissions)
-        .environment(\.camera, camera)
-        .environment(\.momentSaver, momentSaver)
-        .environment(memoriesPreferences)
-        .environment(moviePreferences)
-        .environment(movieExports)
-        .environment(shrinks)
-        .environment(privacyPreferences)
-        .environment(appearancePreferences)
-        .environment(appLock)
-        .environment(\.appEraser, eraser)
-        .environment(\.tipStore, tipStore)
-        .environment(\.celebrations, celebrations)
-        .environment(\.didEraseEverything, startOver)
-        .environment(\.replayOnboarding, replayOnboarding)
-        .environment(\.mediaLibrary, memories.library)
+        .modifier(appEnvironment)
+        // N27 PL10/PL11: the vault in its own window over everything, sheets too, under the lock screen.
+        .background(VaultWindow(isShown: vaultStage != nil, content: vaultContent))
         // S05: the lock screen sits in its own window, over sheets too.
         .background(AppLockWindow(lock: appLock, isLocked: appLock.isLocked || appLock.isCovered))
         // The language chosen in Settings › Appearance, at once, for every screen and sheet.
@@ -187,16 +229,46 @@ public struct RootView: View {
             Task { await surprises.languageChanged() }
             publishWidgets()
         }
+        // N27 PL10: a shake anywhere opens the vault; shake-to-undo makes way for it.
+        .onReceive(NotificationCenter.default.publisher(for: .mimoDaysShake)) { _ in openVault() }
+        .onChange(of: shakeOpensVault, initial: true) { _, opens in UIApplication.shared.applicationSupportsShakeToEdit = !opens }
         // P8.2: App Lock and Show photos in widgets reach the widgets at once.
         .onChange(of: privacyPreferences.value.appLock) { publishWidgets() }
         .onChange(of: privacyPreferences.value.widgetPhotos) { publishWidgets() }
         .alert(Text("This memory is no longer available.", bundle: .module), isPresented: $memoryGone) {}
+        // R4: no pattern on this device for what's locked or in the vault: nothing changed, said once per launch.
+        .alert(
+            Text("Your pattern isn't on this iPhone yet", bundle: .module, comment: "N27 R4: alert when this device has no pattern but locked moments or the vault (a new iPhone before iCloud Keychain brings it, or a backup restored)"),
+            isPresented: Binding(get: { appLock.pattern?.showsNoPatternNotice == true }, set: { if !$0 { appLock.pattern?.showsNoPatternNotice = false } })
+        ) {
+            Button(role: .cancel) {} label: { Text("OK", bundle: .module) }
+            Button { router.open(.settings) } label: { Text("Set pattern", bundle: .module) }
+                .keyboardShortcut(.defaultAction)
+        } message: {
+            Text(
+                "Until iCloud Keychain brings it, your locked moments are open here and Face ID or your passcode stands in for the pattern. Nothing was changed. You can also set a new pattern in Settings › Privacy & App Lock.",
+                bundle: .module, comment: "N27 R4: what happens while this device has no pattern"
+            )
+        }
+        .alert(Text("This moment didn't save", bundle: .module), isPresented: Binding(get: { !unsavedFacts.isEmpty }, set: { if !$0 { unsavedFacts = [] } })) {
+            Button(role: .cancel) {} label: { Text("Not now", bundle: .module) }
+            Button {
+                let facts = unsavedFacts
+                Task { @MainActor in
+                    // After the alert has gone, so a second one can come.
+                    if saveFacts(facts) { savedKind = .today; showsSavedToast = true }
+                }
+            } label: { Text("Try again", bundle: .module) }
+                .keyboardShortcut(.defaultAction)
+        }
         // S09: Memories follows a change at once.
         .onChange(of: memoriesPreferences.value.opensIn) { _, mode in memories.mode = mode.memoriesMode }
         .onChange(of: memoriesPreferences.value.newestFirst) { _, newestFirst in
             memories.newestFirst = newestFirst
+            mosaic.newestFirst = newestFirst
             memories.scrolledRow = nil
             memories.refresh()
+            mosaic.refresh()
         }
         .onChange(of: memoriesPreferences.value.days) { _, days in
             CaptureTime.followsDeviceTimeZone = days == .thisIPhone
@@ -205,12 +277,17 @@ public struct RootView: View {
         .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .background {
                 appLock.didEnterBackground()
+                // N27: the vault locks when MimoDays leaves.
+                vaultStage = nil
                 // rev-app 10: iOS may wake the app to plan surprises ahead while it isn't opened.
                 SurpriseBackgroundRefresh.schedule()
                 // What changed while open (new, deleted, hidden moments) reaches the widgets.
                 publishWidgets()
             }
             guard phase == .active else { return }
+            // R5, R11: the pattern may have come from iCloud Keychain, or gone, while MimoDays was away.
+            appLock.pattern?.refresh()
+            appLock.pattern?.noteIfUnguarded(in: memories.library.context)
             Task {
                 await appLock.didBecomeActive()
                 // Held for a lock that didn't come after all.
@@ -227,6 +304,8 @@ public struct RootView: View {
             if memoriesPreferences.value.days == .thisIPhone { relabelDays(.thisIPhone) }
         }
         .onReceive(NotificationCenter.default.publisher(for: CameraShortcut.requested)) { _ in openCameraShortcut() }
+        // P6.1: what was taken on the Lock Screen comes in as moments.
+        .onAppear { LockedCaptureIntake.start(saver: momentSaver) }
         // A new, edited, deleted or hidden moment reaches the widgets at once, not only when the app leaves (a reload
         // asked for in the background waits for iOS); a burst of saves writes the shelf once.
         .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { _ in
@@ -291,7 +370,6 @@ public struct RootView: View {
         router.moviesPath = []
         router.todayPath = NavigationPath()
         router.selectedTab = .today
-        home.reset()
         memories.refresh()
         mosaic.refresh()
         Task { await today.refresh() }
@@ -299,15 +377,31 @@ public struct RootView: View {
         onboarding = Self.onboardingFlow(context: memories.library.context, permissions: permissions, surprises: surprises, celebrations: celebrations)
     }
 
+    /// Journaling Suggestions' facts as moments; true when any saved. One that didn't is offered again.
+    private func saveFacts(_ facts: [JournalingPick.Fact]) -> Bool {
+        let privacy = camera.places.privacy()
+        let unsaved = facts.filter { (try? momentSaver.saveText($0.draft(now: .now, privacy: privacy))) == nil }
+        unsavedFacts = unsaved
+        return unsaved.count < facts.count
+    }
+
     /// DD04 has gone: what its Continue chose opens now.
     private func journalingDismissed() {
         let next = journalingNext
         journalingNext = nil
         switch next {
-        case let .importPhoto(photo):
-            let model = PhotoImportModel(library: memories.library, saver: momentSaver, lookup: camera.places.lookup)
-            model.start([JournalingPhotoItem(photo: photo)])
-            journalingImport = model
+        case let .add(media, facts):
+            // P5.1 DD05: each fact a moment in words (a mood a mood moment) at once; the photos and videos through
+            // the import review.
+            let saved = saveFacts(facts)
+            if !media.isEmpty {
+                let model = PhotoImportModel(library: memories.library, saver: momentSaver, lookup: camera.places.lookup)
+                model.start(media.map(JournalingMediaItem.init))
+                journalingImport = model
+            } else if saved {
+                savedKind = .today
+                showsSavedToast = true
+            }
         case let .write(prompt):
             router.writing = WriteRequest(prompt: prompt)
         case .chooseAgain:
@@ -434,9 +528,45 @@ public struct RootView: View {
         }
     }
 
+    /// N27: there's a vault to open by shaking.
+    private var shakeOpensVault: Bool {
+        privacyPreferences.value.shakeOpensVault && appLock.pattern?.isSet == true
+    }
+
+    /// N27 PL10a/b: "Face ID, then pattern" asks Face ID over the blur first; otherwise the pad at once. R4: with no
+    /// pattern on this device, a vault with moments in it opens with Face ID or the passcode.
+    private func openVault() {
+        let noPattern = appLock.pattern?.isSet != true && privacyPreferences.value.shakeOpensVault && vaultHasAnything
+        guard shakeOpensVault || noPattern, onboarding == nil, vaultStage == nil, !appLock.isLocked, !appLock.isCovered else { return }
+        // Its pad has no countdown of its own: a wait that's over ends here.
+        appLock.pattern?.waitEnded()
+        guard noPattern || appLock.unlockWith == .faceIDThenPattern else {
+            vaultStage = .pattern
+            return
+        }
+        vaultStage = .faceID
+        Task {
+            let reason = String(appLocalized: "Open the vault", bundle: .module, comment: "Why Face ID is asked for: to open the vault (N27)")
+            // R2: no passcode passes this step; the pattern (when there is one) still follows.
+            let confirmed = await appLock.confirm(reason, orNoPasscode: true)
+            // Closed meanwhile (MimoDays went to the background): stays closed.
+            guard vaultStage == .faceID else { return }
+            // A pattern that came from iCloud Keychain during Face ID is drawn now (R5).
+            appLock.pattern?.refresh()
+            vaultStage = confirmed ? (appLock.pattern?.isSet != true ? .open : .pattern) : nil
+        }
+    }
+
+    private var vaultHasAnything: Bool {
+        let context = memories.library.context
+        let moments = (try? context.fetchCount(FetchDescriptor<Moment>(predicate: #Predicate { $0.isInVault && $0.deletedAt == nil }))) ?? 0
+        let collections = (try? context.fetchCount(FetchDescriptor<MomentCollection>(predicate: #Predicate { $0.isInVault }))) ?? 0
+        return moments + collections > 0
+    }
+
     private func isShowable(_ id: UUID) -> Bool {
         let context = memories.library.context
-        guard let moment = try? context.fetch(FetchDescriptor<Moment>(predicate: #Predicate { $0.id == id && $0.deletedAt == nil })).first
+        guard let moment = try? context.fetch(FetchDescriptor<Moment>(predicate: #Predicate { $0.id == id && $0.deletedAt == nil && !$0.isInVault })).first
         else { return false }
         return !MemoryVisibility(context: context).isHidden(moment)
     }
@@ -454,7 +584,9 @@ public struct RootView: View {
     /// DG.1: the latest moment for the camera's thumbnail; a tap closes the camera and opens it on Today.
     private var lastCapture: LastCapture? {
         guard let latest = today.latest else { return nil }
-        let image = today.image(latest.thumbnailPath, TodayModel.tilePixels) ?? today.image(latest.picturePath, TodayModel.heroPixels)
+        // R12: a locked one shows no picture while the locks are closed.
+        let hidden = latest.isLocked && !appLock.session.isOpen && appLock.pattern?.isSet == true
+        let image = hidden ? nil : today.image(latest.thumbnailPath, TodayModel.tilePixels) ?? today.image(latest.picturePath, TodayModel.heroPixels)
         return LastCapture(image: image) { [router, today] in
             // A tap on the last capture wins over a link that waited for the camera to close.
             router.held = nil
@@ -476,17 +608,18 @@ public struct RootView: View {
                         NavigationStack(path: $router.moviesPath) { MoviesScreen() }
                     } else if tab == .today {
                         // The camera's last capture opens on Today.
-                        NavigationStack(path: $router.todayPath) { HomeView(today: today, mosaic: mosaic) }
-                            .environment(\.mosaicZoom, mosaicZoom)
+                        NavigationStack(path: $router.todayPath) { TodayView(model: today) }
+                            .tileMotionScreen(.today)
                     } else {
                         NavigationStack {
                             switch tab {
-                            case .memories: MemoriesView(model: memories)
+                            case .memories: MemoriesView(model: memories, mosaic: mosaic)
                             case .map: MapScreen()
                             case .today, .movies: EmptyView()
                             }
                         }
-                        .environment(\.mosaicZoom, nil)
+                        // A Mosaic piece grows into its Memory Card (U40).
+                        .environment(\.mosaicZoom, tab == .memories ? mosaicZoom : nil)
                         // H.9: the pages pushed on the tab move as it does.
                         .tileMotionScreen(tab == .map ? .map : .memories)
                     }
@@ -497,7 +630,6 @@ public struct RootView: View {
         }
         .tabViewStyle(.sidebarAdaptable)
         .tint(ColorToken.textLink.color)
-        .environment(home)
         .sheet(isPresented: $router.isSettingsPresented) {
             SettingsScreen(surprises: surprises)
         }
@@ -509,7 +641,19 @@ public struct RootView: View {
             }
         }
         .sheet(item: $router.writing, onDismiss: coverDismissed) { request in
-            if request.logsMood {
+            if request.recordsVoice {
+                // As a mood: nothing is kept on disk but the voice note's temporary file, gone on Cancel.
+                VoiceMomentView(model: WriteMomentModel(
+                    kind: .voice, now: CaptureTime(instant: .now, timeZone: .current), drafts: nil, places: camera.places, voice: camera.voice
+                )) { moment in
+                    if moment.voiceNotes.first?.transcript == nil {
+                        let id = moment.id, transcriber = camera.voice.transcriber, saver = momentSaver
+                        Task { await SavedTranscripts.fill(id, context: saver.context, store: saver.store, transcriber: transcriber) }
+                    }
+                    savedKind = .today
+                    showsSavedToast = true
+                }
+            } else if request.logsMood {
                 // A mood is one tap: nothing is kept on disk, and the words being written elsewhere stay untouched.
                 LogMoodView(model: WriteMomentModel(kind: .mood, now: CaptureTime(instant: .now, timeZone: .current), drafts: nil, places: camera.places)) { _ in
                     savedKind = .today
@@ -525,7 +669,7 @@ public struct RootView: View {
                 }
             }
         }
-        // P8.12: Apple's picker, DD04, then the photo's import review or Write a moment; closing returns to Today.
+        // P8.12, P5.1: Apple's picker, DD04, then the moments, the import review or Write a moment; closing returns to Today.
         .journalingPicker(isPresented: $router.isPickingJournaling, fixture: journalingFixture) { load in
             journaling = JournalingModel(load: load)
         }
@@ -571,6 +715,7 @@ struct CaptureFlowView: View {
     @Environment(\.permissions) private var permissions
     @Environment(\.camera) private var services
     @Environment(\.momentSaver) private var saver
+    @Environment(\.mediaLibrary) private var library
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
@@ -661,6 +806,18 @@ struct CaptureFlowView: View {
         // Words not worked out yet come later, into the saved note: Save doesn't wait for them.
         review.cancelTranscription()
         let moment = try await saver.save(review.momentDraft)
+        // N13: Keep the whole video was off. The moment is saved either way; a cut that fails keeps the ends.
+        if review.cutsOnSave, let edits = review.edits, let library {
+            do {
+                try await MomentTrimmer(library: library).cut(moment, to: edits)
+            } catch {
+                Logger(subsystem: "MimoDays", category: "Trim").error("Cutting on save failed: \(error.localizedDescription, privacy: .public)")
+                if review.look != nil { await MomentPictures(library: library).refresh(ViewerMoment(moment)) }
+            }
+        } else if review.look != nil, let library {
+            // N25: the pictures grids and sharing show, in the look.
+            await MomentPictures(library: library).refresh(ViewerMoment(moment))
+        }
         if moment.voiceNotes.first?.transcript == nil, !moment.voiceNotes.isEmpty {
             let id = moment.id, transcriber = (services ?? .simulated).voice.transcriber
             Task { await SavedTranscripts.fill(id, context: saver.context, store: saver.store, transcriber: transcriber) }

@@ -263,7 +263,7 @@ struct MemoriesModelTests {
         let day = model().dayModel(20261111)
         await day.refresh()
         #expect(day.moments.map(\.id) == [morning, evening])
-        #expect(day.places.isEmpty)
+        #expect(day.places(locksOpen: true).isEmpty)
         #expect(day.image(day.moments.first?.mainPath) != nil)
     }
 

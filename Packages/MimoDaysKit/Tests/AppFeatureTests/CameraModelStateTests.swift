@@ -85,6 +85,22 @@ struct CameraModelStateTests {
         #expect(photo.selfieURL == nil && result.window == nil)
     }
 
+    /// N30: the Selfie camera switch off films with the main camera alone, and the next camera opens that way too.
+    @Test func theSelfieCameraSwitchedOffFilmsWithOneCamera() async throws {
+        let captures = Captures()
+        let model = await camera(mode: .video, captures: captures)
+        model.settings.usesSelfie = false
+        #expect(model.selfiePosition == nil)
+        await model.shutter()
+        try await eventually { model.recordingHasBegun }
+        await model.shutter()
+        let result = try #require(captures.results.first)
+        guard case let .video(video) = result.media else { Issue.record("not a video"); return }
+        #expect(video.selfieURL == nil && result.window == nil)
+        model.settings.usesSelfie = true
+        #expect(model.selfiePosition == .front)
+    }
+
     @Test func recordingStopsOnTheSecondTapAndLocksTheControls() async throws {
         let captures = Captures()
         let model = await camera(mode: .video, captures: captures)
@@ -138,5 +154,36 @@ struct CameraModelStateTests {
         try await eventually { model.setup == .single(.back) }
         #expect(model.setup == .single(.back))
         #expect(!model.isSwapped && model.mainPosition == .back)
+    }
+
+    // MARK: N23 (SM01)
+
+    @Test func slowMoIsOnlyWhereTheCameraFilmsFastEnough() async {
+        let model = await camera(mode: .video)
+        #expect(model.slowRates.isEmpty)
+        let fast = await camera(SimulatedCaptureEngine(slowRates: [240, 120]), mode: .video)
+        #expect(fast.slowRates == [240, 120])
+    }
+
+    @Test func slowMoFilmsOneCameraAndTheClipKnowsItsRate() async throws {
+        let captures = Captures()
+        let engine = SimulatedCaptureEngine(slowRates: [240, 120])
+        let model = await camera(engine, mode: .video, captures: captures)
+        model.mode = .slowMo
+        try await eventually { model.slowRate == 240 }
+        #expect(model.setup == .single(.back) && model.slowRate == 240)
+        model.nextSlowRate()
+        try await eventually { model.slowRate == 120 }
+        #expect(model.slowRate == 120)
+        let recording = Task { await model.shutter() }
+        try await eventually { model.recordingHasBegun }
+        await model.shutter()
+        await recording.value
+        try await eventually { !captures.results.isEmpty }
+        #expect(captures.results.first?.frameRate == 120)
+        #expect(ReviewModel(capture: try #require(captures.results.first)).edits?.frameRate == 120)
+        model.mode = .video
+        try await eventually { model.slowRate == nil && model.setup == .dual }
+        #expect(model.setup == .dual && model.slowRate == nil)
     }
 }

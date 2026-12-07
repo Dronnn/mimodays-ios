@@ -79,6 +79,21 @@ final class MapModel {
     private(set) var unlocatedCount = 0
     private(set) var isLoaded = false
     private(set) var images: [UUID: UIImage] = [:]
+    /// N27: the locked moments, read with the places.
+    private var locked: Set<UUID> = []
+    /// N27: the pattern was drawn: locked moments' pictures show until MimoDays is left.
+    var locksOpen = false {
+        didSet {
+            guard locksOpen != oldValue else { return }
+            // A locked collection's moments come onto the map with the pattern and leave it without (N31).
+            refresh()
+            if locksOpen {
+                for id in locked { Task { await load(id, again: true) } }
+            } else {
+                for id in locked { images[id] = nil }
+            }
+        }
+    }
     /// A video's length, read with its picture (P02's `Badge / Video`).
     private(set) var durations: [UUID: Double] = [:]
     /// The thumbnail each picture was read from.
@@ -131,20 +146,25 @@ final class MapModel {
         var descriptor = FetchDescriptor<MomentLocation>(predicate: #Predicate { $0.latitude != nil && $0.longitude != nil })
         descriptor.relationshipKeyPathsForPrefetching = [\.moment]
         do {
+            let locks = MomentLocks(context: library.context)
+            // Placed, shown or not: what "Add places" counts is only what has none.
+            var placed = 0
             moments = try library.context.fetch(descriptor).compactMap { location -> MapMoment? in
-                guard let moment = location.moment, moment.deletedAt == nil,
+                guard let moment = location.moment, moment.deletedAt == nil && !moment.isInVault,
                       let latitude = location.latitude, let longitude = location.longitude else { return nil }
+                placed += 1
+                guard locksOpen || !locks.isLockedWithItsCollection(moment) else { return nil }
                 return MapMoment(
-                    item: MemoryItem(
-                        id: moment.id, localDay: moment.localDay, capturedAt: moment.capturedAt, timeZoneID: moment.timeZoneID,
-                        mediaType: moment.mediaType, origin: moment.origin, isFavorite: moment.isFavorite, paperMood: moment.paperMood
-                    ),
+                    item: MemoryItem(moment, locks: locks),
                     latitude: latitude, longitude: longitude, place: location.placeLabel
                 )
             }
             .sorted { $0.item.capturedAt > $1.item.capturedAt }
-            let alive = try library.context.fetchCount(FetchDescriptor<Moment>(predicate: #Predicate { $0.deletedAt == nil }))
-            unlocatedCount = alive - moments.count
+            locked = Set(moments.filter(\.item.isLocked).map(\.id))
+            // A moment locked since its picture was read loses it.
+            if !locksOpen { for id in locked { images[id] = nil } }
+            let alive = try library.context.fetchCount(FetchDescriptor<Moment>(predicate: #Predicate { $0.deletedAt == nil && !$0.isInVault }))
+            unlocatedCount = alive - placed
             readCollection()
         } catch {
             logger.error("Reading the map failed: \(error.localizedDescription, privacy: .public)")
@@ -159,6 +179,8 @@ final class MapModel {
         var descriptor = FetchDescriptor<Moment>(predicate: #Predicate { $0.id == id })
         descriptor.fetchLimit = 1
         guard let moment = try? library.context.fetch(descriptor).first else { return }
+        // N27: a locked moment's picture never shows on the map, its pin stays plain.
+        guard locksOpen || !locked.contains(id) else { return }
         if moment.mediaType == .video { durations[id] = moment.media.compactMap(\.duration).max() }
         guard let path = moment.media.first(where: { $0.role == .thumbnail })?.relativePath,
               let url = try? library.store.url(for: path),

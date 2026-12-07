@@ -411,8 +411,8 @@ struct SourceStep: View {
                 .padding(.top, 18)
                 .accessibilityAddTraits(.isHeader)
             Text(verbatim: model.notEnoughCount + " " + String(
-                appLocalized: "A movie needs at least 5 so it doesn't feel stretched. We never repeat or pad clips.",
-                bundle: .module, comment: "New movie (F16): after the sentence with the moment count"
+                appLocalized: "Capture a moment, and it can become a movie.",
+                bundle: .module, comment: "New movie (F16): after the sentence with the moment count; a movie needs only one moment now"
             ))
             .textStyle(.emptyBody)
             .foregroundStyle(ColorToken.textBody.color)
@@ -961,7 +961,8 @@ struct MomentsStep: View {
     @State private var showsAll = true
 
     var body: some View {
-        let shown = showsAll ? model.items : model.items.filter { model.picked.contains($0.id) }
+        // The newest first, as Memories shows them (Andrew, 2026-12-05); the movie still runs oldest to newest.
+        let shown = Array((showsAll ? model.items : model.items.filter { model.picked.contains($0.id) }).reversed())
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 WizardHeader(step: 3, question: Text("Which moments?", bundle: .module))

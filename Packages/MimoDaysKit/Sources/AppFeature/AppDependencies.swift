@@ -3,6 +3,7 @@ import Foundation
 import Persistence
 import ShareFeature
 import SwiftData
+import UIKit
 import UserNotifications
 
 /// Everything one launch shares, built once by the app and handed to `RootView`.
@@ -33,11 +34,11 @@ public final class AppDependencies {
     let movieExports: MovieExportCenter
     let privacyPreferences: PrivacyPreferences
     let appearancePreferences: AppearancePreferences
-    /// U16: the home side last shown, and whether the flip hint was shown.
-    let homePreferences: HomePreferences
     /// §V17 LL03: shown once after the 1.0.7 update.
     let whatsNewPreferences: WhatsNewPreferences
     let appLock: AppLock
+    /// N27: the pattern for App Lock, locked moments and the vault.
+    let patternLock: PatternLock
     /// S08 Delete all data.
     let eraser: AppEraser
     /// D01: StoreKit, or fixed US prices in UI tests.
@@ -98,16 +99,15 @@ public final class AppDependencies {
         let privacyPreferences = PrivacyPreferences.privacy(configuration.isUITesting ? nil : .standard)
         self.privacyPreferences = privacyPreferences
         appearancePreferences = .appearance(configuration.isUITesting ? nil : .standard)
-        let homePreferences = HomePreferences.home(configuration.isUITesting ? nil : .standard)
-        self.homePreferences = homePreferences
         whatsNewPreferences = configuration.isUITesting
             ? .whatsNew(nil, seen: !configuration.showsWhatsNew) : .whatsNew(.standard, seen: false)
         // UI tests keep notification requests in memory so nothing is left on the simulator.
         let notifications: any NotificationScheduler = configuration.isUITesting
             ? InMemoryNotificationScheduler() : SystemNotificationScheduler()
+        let activities: LiveSurpriseActivities? = configuration.isUITesting ? nil : LiveSurpriseActivities()
         surprises = SurpriseCoordinator(
             context: modelContainer.mainContext, notifications: notifications, permissions: permissions,
-            defaults: configuration.isUITesting ? nil : .standard
+            defaults: configuration.isUITesting ? nil : .standard, activities: activities
         )
         // The simulator has no cameras; UI tests can ask for the simulated one on devices too.
         #if targetEnvironment(simulator)
@@ -127,7 +127,7 @@ public final class AppDependencies {
             makeEngine: { @MainActor () -> any CaptureEngine in
                 simulatedCamera
                     ? SimulatedCaptureEngine(footage: footage)
-                    : AVCaptureEngine(videoSize: cameraSettings.load().videoSize)
+                    : AVCaptureEngine(videoSize: cameraSettings.load().videoSize, frameRate: cameraSettings.load().videoFrameRate)
             },
             // The simulator has no motion data; there the sensor follows the device orientation, which UI tests can set.
             makeOrientation: { MotionOrientationSensor() },
@@ -142,18 +142,28 @@ public final class AppDependencies {
         let moviePreferences = self.moviePreferences
         let appearancePreferences = self.appearancePreferences
         let surprises = self.surprises
+        let patternLock = configuration.isUITesting
+            ? PatternLock(keeper: MemoryPatternKeeper(), defaults: nil)
+            : PatternLock(protectedDataAvailable: { UIApplication.shared.isProtectedDataAvailable })
+        self.patternLock = patternLock
+        // R4: nothing guards what's locked here (a new phone before its pattern came, a restore): say so, change nothing.
+        patternLock.noteIfUnguarded(in: modelContainer.mainContext)
         eraser = AppEraser(
-            context: modelContainer.mainContext, store: momentSaver.store, notifications: notifications, drafts: camera.drafts,
+            context: modelContainer.mainContext, store: momentSaver.store, notifications: notifications, activities: activities,
+            drafts: camera.drafts,
             resetSettings: {
                 memoriesPreferences.reset()
                 moviePreferences.reset()
                 privacyPreferences.reset()
                 appearancePreferences.reset()
-                homePreferences.reset()
+                // N28: the home's Today | Mosaic side, kept by 1.0.8 and earlier.
+                UserDefaults.standard.removeObject(forKey: "homeSettings")
                 cameraSettings.save(CameraSettings())
                 UserDefaults.standard.removeObject(forKey: BackupReminder.key)
                 UserDefaults.standard.removeObject(forKey: MoviesModel.dismissedKey)
                 surprises.resetSettings()
+                // The pattern is theirs on every device (iCloud Keychain): only this iPhone's tries go.
+                patternLock.forgetTries()
             },
             writing: camera.writing,
             temporaryDirectory: FileManager.default.temporaryDirectory
@@ -197,7 +207,10 @@ public final class AppDependencies {
         )
         // After the sweep above: a run iOS ended goes on from the video it stopped at.
         shrinks.resumeIfNeeded()
-        appLock = AppLock(settings: { privacyPreferences.value })
+        appLock = AppLock(
+            settings: { privacyPreferences.value }, pattern: patternLock,
+            authenticateOrNoPasscode: { await AppLock.deviceOwner($0, orNoPasscode: true) }
+        )
         if configuration.isUITesting {
             tipStore = SampleTipStore()
             tipTransactions = nil

@@ -54,6 +54,29 @@ struct VoiceNoteTests {
         #expect(review.voice?.transcript == "Look, the first snow")
     }
 
+    /// P2.3: a pause doesn't count towards the minute; the take goes on in the same file.
+    @Test func aPausedRecordingGoesOnWithoutCountingThePause() async throws {
+        let review = try await review()
+        defer { review.discard() }
+        let recording = try review.makeVoiceRecording()
+        #expect(recording.start())
+        clock.now += 10
+        recording.tick()
+        recording.togglePause()
+        #expect(recording.isPaused)
+        clock.now += 300
+        recording.tick()
+        #expect(!recording.isFinished && abs(recording.elapsed - 10) < 0.01)
+        recording.togglePause()
+        #expect(!recording.isPaused)
+        clock.now += 5
+        recording.tick()
+        #expect(abs(recording.elapsed - 15) < 0.01)
+        clock.now += 60
+        recording.tick()
+        #expect(recording.isFinished && recording.elapsed == ReviewModel.voiceLimit)
+    }
+
     @Test func recordingStopsByItselfAtOneMinute() async throws {
         let review = try await review()
         defer { review.discard() }

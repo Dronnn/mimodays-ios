@@ -106,6 +106,10 @@ struct MovieStoreTests {
         card.transition = .fade
         card.voiceNoteID = UUID()
         project.textCards.append(card)
+        let sticker = MovieOverlay(project: project, kind: .sticker, start: 2)
+        sticker.sticker = .balloon
+        sticker.rotation = 20
+        project.overlays.append(sticker)
         try movies.attach(try render("movie"), to: project)
 
         let copy = try movies.duplicate(project)
@@ -123,6 +127,9 @@ struct MovieStoreTests {
         #expect(copy.textCards.count == 1 && copiedCard.id != card.id)
         #expect(copiedCard.text == "The end" && copiedCard.look == .overClip && copiedCard.duration == 2 && copiedCard.position == 2)
         #expect(copiedCard.transition == .fade && copiedCard.voiceNoteID == card.voiceNoteID)
+        let copiedSticker = try #require(copy.overlays.first)
+        #expect(copy.overlays.count == 1 && copiedSticker.id != sticker.id)
+        #expect(copiedSticker.sticker == .balloon && copiedSticker.rotation == 20 && copiedSticker.start == 2)
         #expect(copy.orderedClips.compactMap(\.moment?.id) == project.orderedClips.compactMap(\.moment?.id))
     }
 
@@ -164,4 +171,49 @@ struct MovieStoreTests {
         try DeletionStore(context: context, store: store, now: { now }).deleteForever([ids[1]])
         #expect(project.orderedClips.count == 2)
     }
+
+    /// N27 R12: a locked moment never makes the cover, and one moved into the vault takes the movie's render with it.
+    @Test func lockedMomentsAreNoCoverAndTheVaultTakesTheRender() async throws {
+        let ids = try await save(2)
+        let project = try movies.create(title: "November", source: rule, length: .quick, aspectRatio: .portrait9x16, fit: .fill, momentIDs: ids)
+        try movies.attach(try render("movie"), to: project)
+        let first = try #require(project.orderedClips.first?.moment)
+        first.isLocked = true
+        let locks = MomentLocks(context: context)
+        #expect(MovieStore.coverID(of: project, locks: locks) == ids[1] && MovieStore.hasLocked(project, locks: locks))
+        try MomentVault.move([ids[1]], intoVault: true, in: context)
+        #expect(project.render == nil && project.status == .draft)
+        #expect(MovieStore.coverID(of: project, locks: locks) == nil)
+    }
+
+    /// N27 R12: a render still holds a locked moment that's since in Recently deleted: it still asks for the pattern.
+    @Test func aRenderKeepsAskingForADeletedLockedMoment() async throws {
+        let ids = try await save(2)
+        let project = try movies.create(title: "December", source: rule, length: .quick, aspectRatio: .portrait9x16, fit: .fill, momentIDs: ids)
+        let first = try #require(project.orderedClips.first?.moment)
+        first.isLocked = true
+        try DeletionStore(context: context, store: store, now: { now }).moveToRecentlyDeleted([ids[0]])
+        let locks = MomentLocks(context: context)
+        #expect(!MovieStore.hasLocked(project, locks: locks), "a draft shows only what's live")
+        try movies.attach(try render("movie"), to: project)
+        #expect(MovieStore.hasLocked(project, locks: locks))
+    }
+
+    /// R12: put back from Recently deleted into a collection in the vault, a movie made with it is a draft again.
+    @Test func aMomentPutBackIntoTheVaultTakesTheRender() async throws {
+        let ids = try await save(2)
+        let project = try movies.create(title: "December", source: rule, length: .quick, aspectRatio: .portrait9x16, fit: .fill, momentIDs: ids)
+        try movies.attach(try render("movie"), to: project)
+        let first = try #require(project.orderedClips.first?.moment)
+        let collection = MomentCollection(title: "Italy", sortOrder: 0)
+        context.insert(collection)
+        context.insert(CollectionMembership(collection: collection, moment: first, position: 0))
+        let deletion = DeletionStore(context: context, store: store, now: { now })
+        try deletion.moveToRecentlyDeleted([first.id])
+        try MomentVault.move(collection, intoVault: true, in: context)
+        #expect(project.render != nil)
+        try deletion.recover([first.id])
+        #expect(first.isInVault && project.render == nil)
+    }
+
 }

@@ -112,7 +112,8 @@ struct MomentExporter {
                     duration: media.duration ?? 0, selfieOffset: selfie?.startOffset ?? 0, hasAudio: media.hasAudio,
                     mainPosition: media.role == .frontSource ? .front : .back,
                     window: selfie == nil ? nil : moment.pipLayout?.windowFrame(in: MomentComposition.formatCrop(pixelSize, moment.captureFormat).size),
-                    halves: selfie != nil && moment.pipLayout?.isHalves == true ? moment.captureFormat : nil, format: moment.captureFormat
+                    halves: selfie != nil && moment.pipLayout?.isHalves == true ? moment.captureFormat : nil, format: moment.captureFormat,
+                    pieces: moment.pieces, edits: moment.edits.isEmpty ? nil : moment.edits
                 )
                 pictures.append((.composedVideo(main: main, selfie: url(summary.selfiePath), timing: timing), "", "mp4"))
             } else if !isVideo {

@@ -6,8 +6,11 @@ import SwiftUI
 struct PrivacySettingsScreen: View {
     @Environment(PrivacyPreferences.self) private var preferences: PrivacyPreferences?
     @Environment(AppLock.self) private var lock: AppLock?
+    @Environment(PatternLock.self) private var pattern: PatternLock?
     @Environment(\.mediaLibrary) private var library
     @State private var placeCount = 0
+    @State private var setsPattern = false
+    @State private var confirmsFaceIDForLocked = false
 
     var body: some View {
         if let preferences, let lock, let library {
@@ -15,6 +18,12 @@ struct PrivacySettingsScreen: View {
             PrivacySettingsView(
                 settings: $preferences.value,
                 biometry: lock.biometry,
+                unlockWith: lock.unlockWith,
+                patternGrid: pattern?.grid,
+                setPattern: {
+                    Task { if await lock.confirmsNewPattern(pattern, in: library.context) { setsPattern = true } }
+                },
+                turnOnFaceIDForLocked: { confirmsFaceIDForLocked = true },
                 placeCount: placeCount,
                 turnOnLock: {
                     await lock.confirm(String(appLocalized: "Turn on App Lock", bundle: .module, comment: "Why Face ID is asked for: to turn App Lock on"))
@@ -29,6 +38,23 @@ struct PrivacySettingsScreen: View {
                 }
             )
             .onAppear { placeCount = PlaceEraser.count(library.context) }
+            // N27: letting Face ID open locked moments asks for the pattern first.
+            .fullScreenCover(isPresented: $confirmsFaceIDForLocked) {
+                if let pattern {
+                    PatternGate(lock: pattern, title: Text("Draw your pattern", bundle: .module)) { opened in
+                        if opened { preferences.value.lockedOpenWithFaceID = true }
+                        confirmsFaceIDForLocked = false
+                    }
+                    .appLanguage()
+                }
+            }
+            .fullScreenCover(isPresented: $setsPattern) {
+                PatternSetupView { new in
+                    if let new { pattern?.setFirst(new) }
+                    setsPattern = false
+                }
+                .appLanguage()
+            }
         }
     }
 }
@@ -37,6 +63,11 @@ struct PrivacySettingsScreen: View {
 struct PrivacySettingsView: View {
     @Binding var settings: PrivacySettings
     let biometry: AppLock.Biometry
+    var unlockWith = PrivacySettings.UnlockMethod.faceID
+    /// The pattern's grid; nil when there's none.
+    var patternGrid: Int?
+    var setPattern: () -> Void = {}
+    var turnOnFaceIDForLocked: () -> Void = {}
     let placeCount: Int
     let turnOnLock: () async -> Bool
     let removePlaces: () -> Void
@@ -50,8 +81,13 @@ struct PrivacySettingsView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     sectionLabel(Text("App Lock", bundle: .module))
                     DataCard {
-                        DataToggleRow(title: Text("Lock with \(biometry.name)", bundle: .module, comment: "S05's App Lock switch, e.g. 'Lock with Face ID'"), isOn: lockBinding)
+                        DataToggleRow(title: Text("Lock MimoDays", bundle: .module, comment: "S05's App Lock switch"), isOn: lockBinding)
                             .accessibilityIdentifier("privacySettings.appLock")
+                        DataSeparator()
+                        NavigationLink(value: SettingsRoute.unlockWith) {
+                            SettingsValueRow(title: Text("Unlock with", bundle: .module), value: unlockWith.title(biometry))
+                        }
+                        .accessibilityIdentifier("privacySettings.unlockWith")
                         DataSeparator()
                         Menu {
                             Picker(selection: $settings.lockAfter) {
@@ -72,6 +108,8 @@ struct PrivacySettingsView: View {
                     ))
                     .padding(.horizontal, 22)
                     .padding(.top, 12)
+                    patternSection
+                    vaultSection
                     // P8.2 (AA03, AA04): photos in widgets are opt-in; App Lock keeps them off.
                     sectionLabel(Text("Widgets", bundle: .module))
                         .padding(.top, 26)
@@ -156,6 +194,58 @@ struct PrivacySettingsView: View {
         }
     }
 
+    /// N27 PL01: the pattern, and whether locked moments open with Face ID too.
+    @ViewBuilder private var patternSection: some View {
+        sectionLabel(Text("Pattern", bundle: .module, comment: "N27 PL01: section title in Privacy"))
+            .padding(.top, 26)
+        DataCard {
+            if let patternGrid {
+                NavigationLink(value: SettingsRoute.pattern) {
+                    SettingsValueRow(
+                        title: Text("Pattern", bundle: .module, comment: "N27 PL01: the row opening the pattern's page"),
+                        value: Text("\(patternGrid) × \(patternGrid)", bundle: .module, comment: "N27 PL02: a grid size, e.g. '3 × 3'")
+                    )
+                }
+                .accessibilityIdentifier("privacySettings.pattern")
+                DataSeparator()
+                DataToggleRow(title: Text("Locked moments open with \(biometry.title)", bundle: .module, comment: "N27 PL01: switch, e.g. 'Locked moments open with Face ID'"), isOn: lockedFaceIDBinding)
+                    .accessibilityIdentifier("privacySettings.lockedOpenWithFaceID")
+            } else {
+                Button(action: setPattern) {
+                    SettingsValueRow(title: Text("Set pattern", bundle: .module, comment: "N27 PL01: the row setting a pattern when there's none"), value: Text("Off", bundle: .module))
+                }
+                .accessibilityIdentifier("privacySettings.setPattern")
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 6)
+        DataNote(text: Text(
+            "Locked moments and the vault open with your pattern. It keeps them from a casual look; it isn't encryption. A forgotten pattern can't be reset.",
+            bundle: .module, comment: "N27 PL01: under the pattern rows"
+        ))
+        .padding(.horizontal, 22)
+        .padding(.top, 12)
+    }
+
+    /// N27 PL01: shaking opens the vault; there's a vault only with a pattern.
+    @ViewBuilder private var vaultSection: some View {
+        sectionLabel(Text("Vault", bundle: .module, comment: "N27 PL01: section title in Privacy"))
+            .padding(.top, 26)
+        DataCard {
+            // R4: open with no pattern too, or a vault from another device couldn't be reached with shaking off.
+            DataToggleRow(title: Text("Shake to open the vault", bundle: .module, comment: "N27 PL01: switch"), isOn: $settings.shakeOpensVault)
+                .accessibilityIdentifier("privacySettings.shakeOpensVault")
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 6)
+        DataNote(text: Text(
+            "Shake your iPhone anywhere in MimoDays, then draw your pattern. The vault shows nowhere else: not in Today, Memories, search, widgets, movies or counts.",
+            bundle: .module, comment: "N27 PL01: under Shake to open the vault"
+        ))
+        .padding(.horizontal, 22)
+        .padding(.top, 12)
+    }
+
     /// Turning App Lock on asks for Face ID first, so nobody locks themselves out.
     private var lockBinding: Binding<Bool> {
         Binding {
@@ -170,6 +260,12 @@ struct PrivacySettingsView: View {
                 settings.appLock = true
                 settings.widgetPhotos = false
             }
+        }
+    }
+
+    private var lockedFaceIDBinding: Binding<Bool> {
+        Binding { settings.lockedOpenWithFaceID } set: { isOn in
+            if isOn { turnOnFaceIDForLocked() } else { settings.lockedOpenWithFaceID = false }
         }
     }
 

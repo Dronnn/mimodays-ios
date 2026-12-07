@@ -51,7 +51,7 @@ struct CameraChrome {
     let topInset: CGFloat
     let isRightToLeft: Bool
 
-    enum Button: CaseIterable { case close, flash, middle, more }
+    enum Button: CaseIterable { case close, flash, effects, middle, more }
 
     /// The top inset the controls are placed under when nothing is above the screen (iPhone Duo's outer display
     /// keeps the status bar on the side): the buttons keep clear of the edge.
@@ -90,15 +90,18 @@ struct CameraChrome {
             let y: CGFloat = switch button {
             case .close: 24
             case .flash: 96
+            case .effects: 168
             case .middle: size.height - 136
             case .more: size.height - 64
             }
             return sided(CGRect(x: 20, y: y, width: side, height: side))
         }
         let x: CGFloat = switch button {
+        // TX04: five across, Effects in the middle.
         case .close: 16
-        case .flash: size.width / 2 - 83
-        case .middle: size.width / 2 + 43
+        case .flash: size.width / 2 - 100
+        case .effects: size.width / 2 - side / 2
+        case .middle: size.width / 2 + 60
         case .more: size.width - 16 - side
         }
         return sided(CGRect(x: x, y: topInset - 8, width: side, height: side))

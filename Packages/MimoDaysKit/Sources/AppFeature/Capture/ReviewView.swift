@@ -22,6 +22,10 @@ struct ReviewView: View {
     @State private var choosesPlace = false
     @State private var editsTags = false
     @State private var choosesMood = false
+    /// N13 (TR01).
+    @State private var trimming: TrimSession?
+    /// N25 (FX02).
+    @State private var choosesLook = false
     @Environment(\.mediaLibrary) private var library
     /// GG03: when the moment captured again was taken; read once.
     @State private var repeating: CaptureTime?
@@ -82,7 +86,7 @@ struct ReviewView: View {
             NoteEditorView(model: model)
         }
         .sheet(item: $recording) { recording in
-            VoiceRecordingSheet(recording: recording) { model.addVoice(at: $0.url, recordedAt: $0.startedAt) }
+            VoiceRecordingSheet(recording: recording, canPause: true) { model.addVoice(at: $0.url, recordedAt: $0.startedAt) }
         }
         .sheet(isPresented: $choosesPlace) {
             PlaceSheet(model: model, showsCurrent: locationAllowed)
@@ -92,6 +96,12 @@ struct ReviewView: View {
         }
         .sheet(isPresented: $choosesMood) {
             MoodPickerSheet(mood: $model.mood)
+        }
+        .sheet(isPresented: $choosesLook) {
+            LookSheet(look: $model.look, picture: model.main)
+        }
+        .fullScreenCover(item: $trimming) { session in
+            MomentTrimView(model: session.model, video: session.video) { trim, cut in model.trim(with: trim, cut: cut) }
         }
         .permissionExplainers(asker)
         .sheet(isPresented: $microphoneOff) {
@@ -145,7 +155,7 @@ struct ReviewView: View {
                     .frame(height: Self.retakeRow)
                 MemoryCardFront(
                     pictures: MemoryCardFront.Pictures(
-                        main: model.main, selfie: model.selfie, isVideo: model.video != nil,
+                        main: model.shownMain, selfie: model.shownSelfie, isVideo: model.video != nil,
                         duration: model.video?.duration ?? 0, id: "review.media"
                     ),
                     playback: model.playback, size: card,
@@ -155,7 +165,8 @@ struct ReviewView: View {
                             move: { model.window = $0 }, swap: { swap() }, halves: model.capture.isHalves
                         )
                         : nil,
-                    swapped: swapped, cornerOnRight: nil, controlsShown: $controlsShown, actions: nil
+                    swapped: swapped, cornerOnRight: nil, controlsShown: $controlsShown, actions: nil,
+                    pieces: model.capture.pieces ?? []
                 )
                 .background {
                     MemoryCardOutline()
@@ -262,10 +273,22 @@ struct ReviewView: View {
         }
     }
 
-    /// Place, Voice note (until there is one: then its card shows above), Note, then Tags (each tag once there are
-    /// some) and Mood (CC01, CC02).
+    /// Trim on a video (TR01), Look (FX02), Place, Voice note (until there is one: then its card shows above), Note, then Tags
+    /// (each tag once there are some) and Mood (CC01, CC02).
     @ViewBuilder
     private var chips: some View {
+        if model.video != nil {
+            ReviewChip(icon: .glyphScissors, title: trimTitle, isFilled: model.edits?.trim != nil || model.edits?.selfieTrim != nil) {
+                trimming = model.trimSession()
+            }
+            .accessibilityIdentifier("review.trim")
+        }
+        ReviewChip(icon: .glyphLook, title: model.look?.kind.name ?? Text("Look", bundle: .module), isFilled: model.look != nil) {
+            choosesLook = true
+        }
+        .accessibilityLabel(Text("Look", bundle: .module))
+        .accessibilityValue(model.look?.kind.name ?? Text("None", bundle: .module))
+        .accessibilityIdentifier("review.look")
         ReviewChip(icon: .glyphPin, title: placeTitle, action: choosePlace)
             .accessibilityLabel(Text("Place", bundle: .module))
             .accessibilityValue(model.place.map { $0.label.map { Text($0) } ?? Text("Current location", bundle: .module) } ?? Text("None", bundle: .module))
@@ -297,6 +320,15 @@ struct ReviewView: View {
         .accessibilityLabel(Text("Mood", bundle: .module))
         .accessibilityValue(model.mood?.name ?? Text("None", bundle: .module))
         .accessibilityIdentifier("review.mood")
+    }
+
+    /// "Trim"; "Trimmed · 4 s" once the ends moved.
+    private var trimTitle: Text {
+        guard let video = model.video, let edits = model.edits, edits.trim != nil || edits.selfieTrim != nil else {
+            return Text("Trim", bundle: .module)
+        }
+        let kept = EditTimeline(edits: edits, duration: video.duration).kept.duration
+        return Text("Trimmed · \(TrimModel.seconds(kept)) s", bundle: .module, comment: "Review chip (TR01): the video's kept seconds")
     }
 
     /// The place's name; "Place" until there is one.
@@ -333,6 +365,15 @@ struct ReviewView: View {
 
     private var panel: some View {
         VStack(alignment: .leading, spacing: 0) {
+            if let video = model.video, let slow = model.edits?.slowSpan(duration: video.duration) {
+                SlowPartBar(duration: video.duration, slow: slow) { span in
+                    var edits = model.edits ?? MomentEdits()
+                    edits.slowPart = span
+                    model.edits = edits
+                }
+                .disabled(isSaving)
+                .padding(.top, 16)
+            }
             CaptionField(text: $model.caption, isFocused: $editsCaption)
                 // What is typed while the moment saves would be dropped with Review: nothing changes until it fails.
                 .disabled(isSaving)
@@ -348,6 +389,14 @@ struct ReviewView: View {
             ChipFlow(spacing: 8, lineSpacing: 2) { chips }
             .disabled(isSaving)
             .padding(.top, 14)
+            if model.video?.soundLost == true {
+                Text("Recorded without sound: the microphone was busy.", bundle: .module, comment: "Review: sound was on, but another app or a call held the microphone")
+                    .textStyle(.reviewMeta)
+                    .foregroundStyle(ColorToken.textBody.color)
+                    .padding(.leading, 2)
+                    .padding(.top, 18)
+                    .accessibilityIdentifier("review.soundLost")
+            }
             timeLine
                 .textStyle(.reviewMeta)
                 .foregroundStyle(ColorToken.textBody.color)
@@ -576,5 +625,37 @@ private struct RetakeButton: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("review.retake")
+    }
+}
+
+/// SM02: the part of a Slow-mo clip that plays slowly, between sun-yellow ends; the rest plays at normal speed. The
+/// ends are kept with the moment, the file isn't changed.
+struct SlowPartBar: View {
+    let duration: Double
+    let slow: TimeSpan
+    let change: (TimeSpan) -> Void
+    @State private var start: Double?
+    @State private var end: Double?
+
+    var body: some View {
+        let from = start ?? slow.start, to = end ?? slow.end
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Plays slowly from \(TrimModel.clock(from)) to \(TrimModel.clock(to))", bundle: .module, comment: "Review (SM02): over the slow part's ends")
+                .textStyle(.reviewMeta)
+                .monospacedDigit()
+                .foregroundStyle(ColorToken.textBody.color)
+                .accessibilityIdentifier("review.slowPart")
+            TrimRange(
+                start: Binding(get: { from }, set: { start = $0 }),
+                end: Binding(get: { to }, set: { end = $0 }),
+                length: duration, shortest: min(0.5, duration), frames: [], tint: Color(hex: 0xF2A93B)
+            ) {
+                change(TimeSpan(start: start ?? slow.start, end: end ?? slow.end))
+                start = nil
+                end = nil
+            }
+            .frame(height: 36)
+        }
+        .padding(.horizontal, 4)
     }
 }

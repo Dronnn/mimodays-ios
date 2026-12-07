@@ -39,7 +39,7 @@ final class MemoriesUITests: XCTestCase {
     func testSavedMomentsAreInTheTimeline() {
         launch(.populated)
         // A year ago may still be below the fold, where the lazy list hasn't made it yet.
-        let tiles = app.descendants(matching: .any).matching(identifier: "memories.tile")
+        let tiles = app.descendants(matching: .any).matching(identifier: "mosaic.piece")
         let all = expectation(for: NSPredicate(format: "count >= 3"), evaluatedWith: tiles)
         wait(for: [all], timeout: 20)
     }
@@ -86,7 +86,7 @@ final class MemoriesUITests: XCTestCase {
     @MainActor
     func testATileOpensTheViewer() {
         launch(.populated)
-        let tile = app.descendants(matching: .any).matching(identifier: "memories.tile").firstMatch
+        let tile = app.descendants(matching: .any).matching(identifier: "mosaic.piece").firstMatch
         XCTAssertTrue(tile.waitForExistence(timeout: 20))
         tile.tap()
         let favorite = app.buttons["viewer.favorite"]
@@ -107,7 +107,7 @@ final class MemoriesUITests: XCTestCase {
     @MainActor
     func testTheCardFlipsOverAndBackAndASwipeStillMovesOn() throws {
         launch(.populated)
-        let tile = app.descendants(matching: .any).matching(identifier: "memories.tile").firstMatch
+        let tile = app.descendants(matching: .any).matching(identifier: "mosaic.piece").firstMatch
         XCTAssertTrue(tile.waitForExistence(timeout: 20))
         tile.tap()
         XCTAssertNotNil(onScreen("viewer.media"))
@@ -136,7 +136,7 @@ final class MemoriesUITests: XCTestCase {
     @MainActor
     func testEditingAddsACaption() {
         launch(.populated)
-        let tile = app.descendants(matching: .any).matching(identifier: "memories.tile").firstMatch
+        let tile = app.descendants(matching: .any).matching(identifier: "mosaic.piece").firstMatch
         XCTAssertTrue(tile.waitForExistence(timeout: 20))
         tile.tap()
         let edit = app.buttons["viewer.edit"]
@@ -193,7 +193,7 @@ final class MemoriesUITests: XCTestCase {
         chip.tap()
         XCTAssertTrue(app.staticTexts["No favorites yet"].waitForExistence(timeout: 5))
         app.navigationBars.buttons.firstMatch.tap()
-        let tile = app.descendants(matching: .any).matching(identifier: "memories.tile").firstMatch
+        let tile = app.descendants(matching: .any).matching(identifier: "mosaic.piece").firstMatch
         XCTAssertTrue(tile.waitForExistence(timeout: 10))
         tile.tap()
         let favorite = app.buttons["viewer.favorite"]
@@ -238,7 +238,7 @@ final class MemoriesUITests: XCTestCase {
     @MainActor
     func testADeletedMomentCanBeRecovered() {
         launch(.populated)
-        let tile = app.descendants(matching: .any).matching(identifier: "memories.tile").firstMatch
+        let tile = app.descendants(matching: .any).matching(identifier: "mosaic.piece").firstMatch
         XCTAssertTrue(tile.waitForExistence(timeout: 20))
         tile.tap()
         let delete = app.buttons["viewer.delete"]
@@ -273,7 +273,7 @@ final class MemoriesUITests: XCTestCase {
         let select = app.buttons["memories.select"]
         XCTAssertTrue(select.waitForExistence(timeout: 20))
         select.tap()
-        let tiles = app.descendants(matching: .any).matching(identifier: "memories.tile")
+        let tiles = app.descendants(matching: .any).matching(identifier: "mosaic.piece")
         XCTAssertTrue(tiles.firstMatch.waitForExistence(timeout: 5))
         let before = tiles.count
         tiles.element(boundBy: 0).tap()
@@ -296,7 +296,7 @@ final class MemoriesUITests: XCTestCase {
         let select = app.buttons["memories.select"]
         XCTAssertTrue(select.waitForExistence(timeout: 20))
         select.tap()
-        let tiles = app.descendants(matching: .any).matching(identifier: "memories.tile")
+        let tiles = app.descendants(matching: .any).matching(identifier: "mosaic.piece")
         XCTAssertTrue(tiles.firstMatch.waitForExistence(timeout: 5))
         tiles.element(boundBy: 0).tap()
         tiles.element(boundBy: 1).tap()
@@ -343,7 +343,7 @@ final class MemoriesUITests: XCTestCase {
     @MainActor
     func testHidingAMomentAndADayFromMemories() {
         launch(.populated)
-        let tile = app.descendants(matching: .any).matching(identifier: "memories.tile").firstMatch
+        let tile = app.descendants(matching: .any).matching(identifier: "mosaic.piece").firstMatch
         XCTAssertTrue(tile.waitForExistence(timeout: 20))
         tile.tap()
         let more = app.buttons["viewer.more"]

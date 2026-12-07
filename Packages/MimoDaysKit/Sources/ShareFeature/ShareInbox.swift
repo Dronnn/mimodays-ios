@@ -34,11 +34,14 @@ public struct ShareInbox: Sendable {
         public var timeZone: TimeZone { timeZoneID.flatMap(TimeZone.init(identifier:)) ?? .current }
     }
 
-    /// A Save taken out of the inbox: its files moved to tmp, ready for the import.
+    /// A Save copied out of the inbox: its files in tmp, ready for the import. The Save stays in the inbox until
+    /// `remove` after the import, so one never brought in (MimoDays ended, no space) comes in next time.
     public struct Taken: Sendable {
         public var delivery: Delivery
         public var files: [PickedFile]
         public var texts: [String]
+        /// Every file of the Save was copied.
+        public var isWhole = true
     }
 
     public let directory: URL
@@ -98,19 +101,26 @@ public struct ShareInbox: Sendable {
         .sorted { $0.sharedAt < $1.sharedAt }
     }
 
-    /// Moves a Save's files to `tmp` (the import's own folder) and removes it from the inbox, so a crash or a second
-    /// opening never brings it in twice. Files that are gone are left out.
+    /// Copies a Save's files to `tmp` (the import's own folder); the Save stays in the inbox until `remove`. A second
+    /// import of the same files is skipped by the import (files already here), and its texts go with `removeTexts`.
     public func take(_ delivery: Delivery, into target: (String) throws -> URL = PickedFile.target(extension:)) -> Taken {
         let folder = directory.appending(path: delivery.id.uuidString, directoryHint: .isDirectory)
         var files: [PickedFile] = []
         var texts: [String] = []
+        var isWhole = true
         func move(_ name: String) -> URL? {
             let source = folder.appending(path: name)
-            guard let destination = try? target((name as NSString).pathExtension) else { return nil }
+            // Gone is left out: a Save never waits for a file that isn't there.
+            guard FileManager.default.fileExists(atPath: source.path(percentEncoded: false)) else { return nil }
+            guard let destination = try? target((name as NSString).pathExtension) else {
+                isWhole = false
+                return nil
+            }
             do {
-                try FileManager.default.moveItem(at: source, to: destination)
+                try FileManager.default.copyItem(at: source, to: destination)
                 return destination
             } catch {
+                isWhole = false
                 Self.logger.error("A shared file couldn't be taken: \(error.localizedDescription, privacy: .public)")
                 return nil
             }
@@ -127,8 +137,21 @@ public struct ShareInbox: Sendable {
                 texts.append(text)
             }
         }
-        try? FileManager.default.removeItem(at: folder)
-        return Taken(delivery: delivery, files: files, texts: texts)
+        return Taken(delivery: delivery, files: files, texts: texts, isWhole: isWhole)
+    }
+
+    /// The Save came in: it leaves the inbox.
+    public func remove(_ delivery: Delivery) {
+        try? FileManager.default.removeItem(at: directory.appending(path: delivery.id.uuidString, directoryHint: .isDirectory))
+    }
+
+    /// Its texts came in: a Save brought in again (its files failed) doesn't bring them twice.
+    public func removeTexts(_ delivery: Delivery) {
+        var rest = delivery
+        rest.items.removeAll { if case .text = $0 { true } else { false } }
+        guard rest.items != delivery.items, let data = try? JSONEncoder().encode(rest) else { return }
+        let url = directory.appending(path: delivery.id.uuidString, directoryHint: .isDirectory).appending(path: Self.manifest)
+        try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
 
     /// Saves that never finished and are older than a day (the extension was killed mid-copy) go.

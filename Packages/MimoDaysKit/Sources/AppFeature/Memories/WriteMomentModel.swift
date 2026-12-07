@@ -42,11 +42,14 @@ struct WritingDraftStore: Sendable {
 @MainActor
 @Observable
 final class WriteMomentModel: Identifiable, PlaceChoosing {
-    /// Words (II01), or just a mood (P3c §W7 MD02), saved as a written moment with no body.
-    enum Kind { case words, mood }
+    /// Words (II01), or just a mood (P3c §W7 MD02) or a voice note (P2.3 §X1 VN02), saved as a written moment with no
+    /// body.
+    enum Kind { case words, mood, voice }
 
     let id = UUID()
     let kind: Kind
+    /// The voice moment's voice note (`.voice` only).
+    let take: VoiceTake?
     private(set) var draft: TextMomentDraft {
         didSet { if !isFinished { drafts?.save(draft) } }
     }
@@ -88,9 +91,10 @@ final class WriteMomentModel: Identifiable, PlaceChoosing {
     /// from now on (P8.12).
     init(
         kind: Kind = .words, draft: TextMomentDraft? = nil, now: CaptureTime, drafts: WritingDraftStore?, places: PlaceServices = .simulated,
-        prompt: String? = nil
+        prompt: String? = nil, voice: VoiceServices = .simulated
     ) {
         self.kind = kind
+        take = kind == .voice ? VoiceTake(services: voice) : nil
         var start = draft ?? TextMomentDraft(capturedAt: now)
         if let prompt { start.prompt = prompt }
         self.draft = start
@@ -107,6 +111,7 @@ final class WriteMomentModel: Identifiable, PlaceChoosing {
         switch kind {
         case .words: TextMoment.canSave(draft)
         case .mood: draft.mood != nil
+        case .voice: take?.voice != nil
         }
     }
 
@@ -114,7 +119,7 @@ final class WriteMomentModel: Identifiable, PlaceChoosing {
     var hasEdits: Bool {
         !TextMoment.cleaned(draft.body, limit: TextMoment.bodyLimit).isEmpty
             || !TextMoment.cleaned(draft.caption, limit: TextMoment.captionLimit).isEmpty
-            || !draft.tags.isEmpty || draft.mood != nil || (draft.placeWasChosen && draft.place != nil)
+            || !draft.tags.isEmpty || draft.mood != nil || (draft.placeWasChosen && draft.place != nil) || take?.voice != nil
     }
 
     func save(with saver: MomentSaver) throws -> Moment {
@@ -125,7 +130,19 @@ final class WriteMomentModel: Identifiable, PlaceChoosing {
         return moment
     }
 
+    /// P2.3: the voice moment with its voice note; the words not worked out yet come into it later.
+    func saveVoice(with saver: MomentSaver) async throws -> Moment {
+        guard let take, let voice = take.voice else { throw SaveError.failed }
+        take.stopVoice()
+        take.cancelTranscription()
+        let moment = try await saver.saveVoice(draft, voice: voice)
+        take.discard()
+        finish()
+        return moment
+    }
+
     func discard() {
+        take?.discard()
         finish()
     }
 

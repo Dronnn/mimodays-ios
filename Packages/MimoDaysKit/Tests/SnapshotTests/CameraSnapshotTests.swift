@@ -91,10 +91,46 @@ struct CameraSnapshotTests {
         )
     }
 
+    /// N23 SM01: Slow-mo third, the 240 fps chip under •••, one camera and the note saying so.
+    @Test func slowMo() async {
+        var settings = CameraSettings()
+        settings.opensIn = .video
+        let model = CameraModel(
+            engine: SimulatedCaptureEngine(slowRates: [240, 120]), store: InMemoryCameraSettingsStore(settings), isSurprise: false,
+            microphoneStatus: { .granted }, onCapture: { _ in }
+        )
+        await model.start()
+        model.mode = .slowMo
+        for _ in 0..<50 where model.slowRate == nil { try? await Task.sleep(for: .milliseconds(20)) }
+        assertScreenSnapshots(
+            of: screen(model, last: true),
+            variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhoneCompact, .light), SnapshotVariant(.iPhone, .light, language: "ru")]
+        )
+    }
+
     /// 7.5 s into a 10 s clip: "00:07 / 00:10".
     @Test func recording() async {
         let model = await camera(mode: .video)
         model.phase = .recording(startedAt: Date().addingTimeInterval(-7.5))
+        assertScreenSnapshots(of: screen(model), variants: [SnapshotVariant(.iPhone, .light)])
+    }
+
+    /// TX04: the tray open, a word picked and a sticker over the picture (confetti moves with the clock: not here).
+    @Test func effects() async {
+        let model = await camera()
+        model.pieces.isOpen = true
+        let star = model.pieces.add(.sticker, sticker: .star, at: nil)
+        model.pieces.place(star, PiecePlacement(center: CGPoint(x: 0.75, y: 0.62), scale: 1, rotation: -14), at: nil)
+        model.pieces.add(.text, word: WordSheet.Word(text: "Hooray!", font: .bold, color: .sun, backing: .outline), at: nil)
+        assertScreenSnapshots(of: screen(model), variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .light, language: "ar")])
+    }
+
+    /// TX04 while filming: the Effects button where More was, the tray over the bottom.
+    @Test func effectsWhileRecording() async {
+        let model = await camera(mode: .video)
+        model.phase = .recording(startedAt: Date().addingTimeInterval(-7.5))
+        model.pieces.isOpen = true
+        model.pieces.add(.sticker, sticker: .heart, at: 7.5)
         assertScreenSnapshots(of: screen(model), variants: [SnapshotVariant(.iPhone, .light)])
     }
 
@@ -266,7 +302,7 @@ struct CameraSnapshotTests {
 private struct CameraSettingsSheetPreview: View {
     var reducedWidth: Int32?
     @State private var settings = CameraSettings()
-    var body: some View { CameraSettingsSheet(settings: $settings, lenses: [.ultraWide, .wide, .telephoto], reducedWidth: reducedWidth) }
+    var body: some View { CameraSettingsSheet(settings: $settings, lenses: [.ultraWide, .wide, .telephoto], reducedWidth: reducedWidth, hasSelfie: true) }
 }
 
 private struct SelfieWindowSheetPreview: View {

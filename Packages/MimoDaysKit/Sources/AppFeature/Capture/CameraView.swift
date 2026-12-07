@@ -301,6 +301,7 @@ struct CameraView: View {
                     icon: model.microphoneOn ? .glyphSpeaker : .glyphMute,
                     label: Text("Sound", bundle: .module), id: "camera.sound", isOn: model.microphoneOn
                 ) { model.toggleSound() }
+                    .disabled(model.isRecording)
             } else {
                 RoundButton(
                     icon: .glyphPiP, label: Text("Selfie window", bundle: .module), id: "camera.selfie",

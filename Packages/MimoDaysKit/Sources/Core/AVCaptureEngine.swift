@@ -468,6 +468,8 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
     public func setMicrophone(_ enabled: Bool) async throws {
         try await onQueue {
             self.wantsMicrophone = enabled
+            // Never under a take: the microphone pulled out of a recording ends it, its file lost. Done when it ends.
+            guard self.recording == nil else { return }
             if enabled { try self.addMicrophone() } else { self.removeMicrophone() }
         }
     }
@@ -631,6 +633,9 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
                     self.queue.async {
                         self.recording = nil
                         self.setSmoothAutoFocus(false)
+                        // Sound switched during the take: now.
+                        if self.wantsMicrophone, self.microphone == nil { try? self.addMicrophone() }
+                        if !self.wantsMicrophone, self.microphone != nil { self.removeMicrophone() }
                         if self.resizesAfterRecording {
                             self.resizesAfterRecording = false
                             self.reconfigureForSize()

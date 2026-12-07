@@ -119,6 +119,9 @@ final class MovieEditorModel {
         var overlays: [OverlayState] = []
         /// The piece over the picture picked then.
         var selectedOverlayID: UUID?
+        /// The made movie then: Undo of a removed or replaced clip brings it back.
+        var render: MovieRender?
+        var status: MovieStatus = .draft
     }
 
     /// A music piece or a voice-over (F09, N29: as many as the person likes).
@@ -299,12 +302,7 @@ final class MovieEditorModel {
             switch item {
             case let .clip(clip):
                 library.context.delete(clip)
-                // R12: the movie made with it isn't this movie any more and would keep showing that moment, locked
-                // later or not: a draft again, made anew at the next export.
-                if project.render != nil {
-                    project.render = nil
-                    project.status = .draft
-                }
+                forgetRender()
             case let .card(card): library.context.delete(card)
             }
             renumber(items.filter { $0.id != item.id })
@@ -374,6 +372,7 @@ final class MovieEditorModel {
                 for overlay in project.overlays where overlay.momentID == old { library.context.delete(overlay) }
             }
             clip.moment = moment
+            forgetRender()
             clip.trimStart = nil
             clip.trimEnd = nil
             clip.crop = nil
@@ -1032,11 +1031,17 @@ final class MovieEditorModel {
                 )
             },
             overlays: overlayStates,
-            selectedOverlayID: selectedOverlayID
+            selectedOverlayID: selectedOverlayID,
+            render: project.render, status: project.status
         )
     }
 
     private func apply(_ snapshot: Snapshot) {
+        // Undo brings back a movie a removed clip took; it never takes away one exported since.
+        if project.render == nil, let render = snapshot.render {
+            project.render = render
+            project.status = snapshot.status
+        }
         project.title = snapshot.title
         project.aspectRatio = snapshot.aspectRatio
         project.fit = snapshot.fit
@@ -1110,6 +1115,14 @@ final class MovieEditorModel {
         pushUndo()
         change()
         saved()
+    }
+
+    /// R12: a clip taken out or replaced: the movie made isn't this movie any more and would keep showing that moment,
+    /// locked later or not; a draft again, made anew at the next export (Undo brings it back).
+    private func forgetRender() {
+        guard project.render != nil else { return }
+        project.render = nil
+        project.status = .draft
     }
 
     private func renumber(_ order: [Item]) {

@@ -87,6 +87,11 @@ struct MovieEditorModelTests {
         model.select(1)
         model.remove()
         #expect(model.project.render == nil && model.project.status == .draft)
+        model.undo()
+        #expect(model.project.render?.relativePath == file.relativePath && model.project.status == .rendered)
+        model.select(1)
+        model.replace(with: ids[0])
+        #expect(model.project.render == nil && model.project.status == .draft)
     }
 
     // MARK: N25 (FX01)

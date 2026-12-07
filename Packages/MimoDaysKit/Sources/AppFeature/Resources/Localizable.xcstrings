@@ -232249,6 +232249,834 @@
           }
         }
       }
+    },
+    "Looks and slow motion" : {
+      "comment" : "What's new 1.0.9 row title",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المظاهر والتصوير البطيء"
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Стылі і запаволеная здымка"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stile und Zeitlupe"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Looks and slow motion"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estilos y cámara lenta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Styles et ralenti"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מראה והילוך איטי"
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Տեսքեր և դանդաղ շարժում"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stili e slow motion"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スタイルとスローモーション"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "იერები და ნელი მოძრაობა"
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Көріністер мен баяу қозғалыс"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "스타일과 슬로 모션"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stijlen en slow motion"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wyglądy i zwolnione tempo"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visuais e câmera lenta"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Виды и замедленная съёмка"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stilar och slow motion"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Görünümler ve ağır çekim"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вигляди й уповільнене відео"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "样式与慢动作"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "樣式與慢動作"
+          }
+        }
+      }
+    },
+    "Trim after you take it" : {
+      "comment" : "What's new 1.0.9 row title",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "القص بعد التصوير"
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Абрэж пасля здымкі"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach der Aufnahme kürzen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trim after you take it"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recorta después de grabar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couper après le tournage"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "קיצוץ אחרי הצילום"
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Կտրիր նկարելուց հետո"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taglia dopo aver girato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "撮影後にトリミング"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "შემოჭერი გადაღების შემდეგ"
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Түсірген соң қию"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "촬영 후 다듬기"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Knip bij na het opnemen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przytnij po nagraniu"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aparar depois de gravar"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Обрезать после съёмки"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trimma efteråt"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çektikten sonra kırp"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Обрізати після зйомки"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拍完再修剪"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拍完再裁剪"
+          }
+        }
+      }
+    },
+    "Jump through the months" : {
+      "comment" : "What's new 1.0.9 row title",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تنقّل بين الأشهر"
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пераскоквай па месяцах"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Durch die Monate springen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jump through the months"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salta entre los meses"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sauter d’un mois à l’autre"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "דילוג בין החודשים"
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Անցիր ամիսների միջև"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salta tra i mesi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "月をすばやく移動"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "გადახტი თვეებს შორის"
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Айлар арасында секір"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "달을 넘나들기"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spring door de maanden"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skacz po miesiącach"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pular entre os meses"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Листать месяцы"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoppa mellan månaderna"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aylar arasında atla"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перегортати місяці"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在月份之间跳转"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在月份之間跳轉"
+          }
+        }
+      }
+    },
+    "Old film, warm, black and white and more; slow motion at 120 or 240 fps, and stabilization." : {
+      "comment" : "What's new 1.0.9 row: video looks, slow motion, stabilization",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فيلم قديم، دافئ، أبيض وأسود والمزيد؛ تصوير بطيء بـ 120 أو 240 إطارًا في الثانية، وتثبيت."
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Стары фільм, цёплы, чорна-белы і многае іншае; запаволеная здымка з 120 або 240 кадр/с і стабілізацыя."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alter Film, warm, Schwarzweiß und mehr; Zeitlupe mit 120 oder 240 fps und Stabilisierung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Old film, warm, black and white and more; slow motion at 120 or 240 fps, and stabilization."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Película antigua, cálido, blanco y negro y más; cámara lenta a 120 o 240 fps y estabilización."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vieux film, chaud, noir et blanc et plus encore : ralenti à 120 ou 240 fps, et stabilisation."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "סרט ישן, חם, שחור־לבן ועוד; הילוך איטי ב־120 או 240 fps וייצוב."
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Հին ֆիլմ, տաք, սև ու սպիտակ և ավելին․ դանդաղ շարժում՝ 120 կամ 240 կադր/վրկ, և կայունացում։"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vecchia pellicola, caldo, bianco e nero e altro; slow motion a 120 o 240 fps e stabilizzazione."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "旧フィルム、暖色、モノクロなど。120または240fpsのスローモーションと手ぶれ補正。"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ძველი ფილმი, თბილი, შავ-თეთრი და სხვა; ნელი მოძრაობა 120 ან 240 fps-ზე და სტაბილიზაცია."
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ескі фильм, жылы, ақ-қара және т.б.; 120 немесе 240 fps баяу қозғалыс және тұрақтандыру."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오래된 필름, 따뜻한 색, 흑백 등. 120 또는 240fps 슬로 모션과 흔들림 보정."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oude film, warm, zwart-wit en meer; slow motion met 120 of 240 fps, en stabilisatie."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stara taśma, ciepły, czarno-biały i więcej; zwolnione tempo 120 lub 240 fps i stabilizacja."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filme antigo, quente, preto e branco e mais; câmera lenta em 120 ou 240 fps, e estabilização."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Старая плёнка, тёплый, чёрно-белый и не только; замедленная съёмка 120 или 240 кадров/с и стабилизация."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gammal film, varmt, svartvitt och mer; slow motion i 120 eller 240 fps, och stabilisering."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eski film, sıcak, siyah beyaz ve daha fazlası; 120 veya 240 fps ağır çekim ve sabitleme."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Стара плівка, теплий, чорно-білий та інші; уповільнене відео 120 або 240 кадрів/с і стабілізація."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "老电影、暖色、黑白等等；120 或 240 fps 的慢动作，还有防抖。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "老電影、暖色、黑白等等；120 或 240 fps 的慢動作，還有防手震。"
+          }
+        }
+      }
+    },
+    "Cut a video's ends any time later. Journaling Suggestions bring in everything they hold." : {
+      "comment" : "What's new 1.0.9 row: trim after capture, Journaling Suggestions take everything",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اقصص بداية الفيديو ونهايته في أي وقت لاحق. اقتراحات اليوميات تجلب كل ما تحمله."
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Абрэж пачатак і канец відэа калі заўгодна пазней. Прапановы для дзённіка прыносяць усё, што ў іх ёсць."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schneide Anfang und Ende eines Videos jederzeit später ab. Journaling-Vorschläge bringen alles mit, was in ihnen steckt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cut a video's ends any time later. Journaling Suggestions bring in everything they hold."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recorta el principio y el final de un vídeo cuando quieras. Las sugerencias de diario traen todo lo que contienen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coupe le début et la fin d’une vidéo à tout moment. Les suggestions de journal apportent tout ce qu’elles contiennent."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "קצץ את ההתחלה ואת הסוף של סרטון מתי שתרצה. הצעות ליומן מביאות את כל מה שיש בהן."
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Կտրիր տեսանյութի սկիզբն ու վերջը ցանկացած ժամանակ ավելի ուշ։ Օրագրի առաջարկները բերում են այն ամենը, ինչ պարունակում են։"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taglia l’inizio e la fine di un video in qualsiasi momento successivo. I suggerimenti per il diario portano tutto ciò che contengono."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "あとからいつでも動画の最初と最後をカット。ジャーナルの提案は中身をすべて取り込みます。"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "მოგვიანებით ნებისმიერ დროს შემოჭერი ვიდეოს დასაწყისი და დასასრული. დღიურის შეთავაზებები ყველაფერს მოიტანს, რასაც შეიცავს."
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Кейін кез келген уақытта бейненің басы мен соңын қию. Күнделік ұсыныстары өзіндегінің бәрін әкеледі."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "나중에 언제든 영상 앞뒤를 자를 수 있어요. 저널링 제안은 담긴 내용을 모두 가져와요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Knip het begin en eind van een video later altijd bij. Dagboeksuggesties halen alles binnen wat ze bevatten."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przytnij początek i koniec wideo w dowolnym momencie później. Sugestie dziennika wnoszą wszystko, co zawierają."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corte o início e o fim de um vídeo quando quiser. As Sugestões de Diário trazem tudo o que têm."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Обрезай начало и конец видео когда угодно потом. Предложения для Дневника приносят всё, что в них есть."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trimma början och slutet på en video när som helst senare. Dagboksförslag tar in allt de innehåller."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir videonun başını ve sonunu daha sonra istediğin zaman kırp. Günlük Önerileri içerdikleri her şeyi getirir."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Обрізай початок і кінець відео будь-коли пізніше. Пропозиції для щоденника приносять усе, що в них є."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "之后随时可以剪掉视频的开头和结尾。日记建议会带来它所包含的一切。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "之後隨時可以裁掉影片的開頭和結尾。日記建議會帶來它所包含的一切。"
+          }
+        }
+      }
+    },
+    "A date tab on the Mosaic, and smoother scrolling." : {
+      "comment" : "What's new 1.0.9 row: the Mosaic's date tab, smoother scrolling",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تبويب تواريخ في الفسيفساء، وتمرير أكثر سلاسة."
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закладка дат у мазаіцы і плаўнейшае прагортванне."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Datumsreiter im Mosaik und flüssigeres Scrollen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A date tab on the Mosaic, and smoother scrolling."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una pestaña de fechas en el mosaico y un desplazamiento más fluido."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un onglet de dates dans la mosaïque, et un défilement plus fluide."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לשונית תאריכים בפסיפס, וגלילה חלקה יותר."
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ամսաթվի ներդիր խճանկարում, և ավելի սահուն ոլորում։"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una scheda data sul Mosaico e uno scorrimento più fluido."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "モザイクの日付タブと、なめらかなスクロール。"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "თარიღის ჩანართი მოზაიკაზე და უფრო გლუვი სქროლვა."
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Мозаикадағы күн қойындысы және тегісірек жылжыту."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "모자이크의 날짜 탭, 더 부드러워진 스크롤."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Een datumtab op het Mozaïek, en soepeler scrollen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zakładka daty na Mozaice i płynniejsze przewijanie."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uma aba de data no Mosaico, e rolagem mais suave."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вкладка даты в «Мозаике» и более плавная прокрутка."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En datumflik i Mosaiken, och mjukare skrollning."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mozaik’te bir tarih sekmesi ve daha akıcı kaydırma."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вкладка дати в «Мозаїці» й плавніше прокручування."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拼贴上的日期标签，还有更顺滑的滚动。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拼貼上的日期標籤，還有更順暢的捲動。"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

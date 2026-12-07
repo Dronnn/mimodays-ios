@@ -92,13 +92,15 @@ struct WhatsNewRelease: Sendable {
 /// R03: what each release brought, newest first; the newest is the one shown after an update. P9.3 (§X10): Help keeps
 /// every release, back to the first one in the App Store, 1.0.5.
 enum WhatsNewItem: CaseIterable {
-    case wordsOnVideos, movieSound, privateMoments, lockScreenCamera, moreWaysToTake
+    case wordsOnVideos, movieSound, privateMoments, lockScreenCamera, moreWaysToTake, looksAndSlowMotion, trimLater, monthsOnTheMosaic
     case shortVideo, yearMovie, everyMoment, mosaicStill, celebrations
     case quickCamera, homeWidgets, wordMoments, fromPhotos, tagsAndMood, thenNow
     case surprises, bothCameras, dayByDay, movies, onlyYours
 
     static let releases: [WhatsNewRelease] = [
-        WhatsNewRelease(version: "1.0.9", year: 2026, month: 12, items: [.wordsOnVideos, .movieSound, .privateMoments, .lockScreenCamera, .moreWaysToTake]),
+        WhatsNewRelease(version: "1.0.9", year: 2026, month: 12, items: [
+            .wordsOnVideos, .movieSound, .privateMoments, .lockScreenCamera, .moreWaysToTake, .looksAndSlowMotion, .trimLater, .monthsOnTheMosaic,
+        ]),
         WhatsNewRelease(version: "1.0.8", year: 2026, month: 12, items: [.shortVideo, .yearMovie, .everyMoment, .mosaicStill, .celebrations]),
         WhatsNewRelease(version: "1.0.7", year: 2026, month: 11, items: [.quickCamera, .homeWidgets, .wordMoments, .fromPhotos, .tagsAndMood, .thenNow]),
         WhatsNewRelease(version: "1.0.5", year: 2026, month: 11, items: [.surprises, .bothCameras, .dayByDay, .movies, .onlyYours]),
@@ -111,6 +113,9 @@ enum WhatsNewItem: CaseIterable {
         case .privateMoments: .glyphLock
         case .lockScreenCamera: .glyphCamera
         case .moreWaysToTake: .glyphMic
+        case .looksAndSlowMotion: .glyphLook
+        case .trimLater: .glyphScissors
+        case .monthsOnTheMosaic: .glyphCalendar
         case .shortVideo: .glyphCamera
         case .yearMovie: .glyphFilm
         case .everyMoment: .glyphPhotos
@@ -137,6 +142,9 @@ enum WhatsNewItem: CaseIterable {
         case .privateMoments: Self.words("Lock what's private", comment: "What's new 1.0.9 row title")
         case .lockScreenCamera: Self.words("The camera on the Lock Screen", comment: "What's new 1.0.9 row title")
         case .moreWaysToTake: Self.words("More ways to take a moment", comment: "What's new 1.0.9 row title")
+        case .looksAndSlowMotion: Self.words("Looks and slow motion", comment: "What's new 1.0.9 row title")
+        case .trimLater: Self.words("Trim after you take it", comment: "What's new 1.0.9 row title")
+        case .monthsOnTheMosaic: Self.words("Jump through the months", comment: "What's new 1.0.9 row title")
         case .shortVideo: Self.words("Even shorter videos", comment: "What's new 1.0.8 row title")
         case .yearMovie: Self.words("Your year as one movie", comment: "What's new 1.0.8 row title")
         case .everyMoment: Self.words("Every moment in movies", comment: "What's new 1.0.8 row title")
@@ -163,6 +171,9 @@ enum WhatsNewItem: CaseIterable {
         case .privateMoments: Self.words("Lock moments, days and collections with a pattern or Face ID. The hidden vault shows nowhere until you open it.", comment: "What's new 1.0.9 row: locks and the hidden vault")
         case .lockScreenCamera: Self.words("Take a moment without unlocking. It comes into MimoDays when you open it.", comment: "What's new 1.0.9 row: the Lock Screen camera")
         case .moreWaysToTake: Self.words("Hold the shutter to film, keep just your voice, or only one of the two cameras.", comment: "What's new 1.0.9 row: hold to record, voice moments, one camera")
+        case .looksAndSlowMotion: Self.words("Old film, warm, black and white and more; slow motion at 120 or 240 fps, and stabilization.", comment: "What's new 1.0.9 row: video looks, slow motion, stabilization")
+        case .trimLater: Self.words("Cut a video's ends any time later. Journaling Suggestions bring in everything they hold.", comment: "What's new 1.0.9 row: trim after capture, Journaling Suggestions take everything")
+        case .monthsOnTheMosaic: Self.words("A date tab on the Mosaic, and smoother scrolling.", comment: "What's new 1.0.9 row: the Mosaic's date tab, smoother scrolling")
         case .shortVideo: Self.words("A 1, 2, 3 or 5 second button next to 10 s. Pick it in Camera settings.", comment: "What's new 1.0.8 row: the short video button")
         case .yearMovie: Self.words("From New Year's Eve, MimoDays offers your year, one second a day.", comment: "What's new 1.0.8 row: the year movie")
         case .everyMoment: Self.words("Photos and moments in words join movies too.", comment: "What's new 1.0.8 row: movies take every kind of moment")

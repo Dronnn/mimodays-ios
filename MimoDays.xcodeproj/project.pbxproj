@@ -590,7 +590,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 24;
+				CURRENT_PROJECT_VERSION = 25;
 				DEVELOPMENT_TEAM = FP287HDXWV;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = MimoDaysCapture/Info.plist;
@@ -622,7 +622,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 24;
+				CURRENT_PROJECT_VERSION = 25;
 				DEVELOPMENT_TEAM = FP287HDXWV;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = MimoDaysCapture/Info.plist;
@@ -655,7 +655,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = MimoDaysWidgets/MimoDaysWidgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 24;
+				CURRENT_PROJECT_VERSION = 25;
 				DEVELOPMENT_TEAM = FP287HDXWV;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = MimoDaysWidgets/Info.plist;
@@ -689,7 +689,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = MimoDaysWidgets/MimoDaysWidgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 24;
+				CURRENT_PROJECT_VERSION = 25;
 				DEVELOPMENT_TEAM = FP287HDXWV;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = MimoDaysWidgets/Info.plist;
@@ -808,7 +808,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = MimoDaysShare/MimoDaysShare.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 24;
+				CURRENT_PROJECT_VERSION = 25;
 				DEVELOPMENT_TEAM = FP287HDXWV;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = MimoDaysShare/Info.plist;
@@ -842,7 +842,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = MimoDaysShare/MimoDaysShare.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 24;
+				CURRENT_PROJECT_VERSION = 25;
 				DEVELOPMENT_TEAM = FP287HDXWV;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = MimoDaysShare/Info.plist;
@@ -956,7 +956,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = MimoDays/MimoDays.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 24;
+				CURRENT_PROJECT_VERSION = 25;
 				DEVELOPMENT_TEAM = FP287HDXWV;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -1001,7 +1001,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = MimoDays/MimoDays.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 24;
+				CURRENT_PROJECT_VERSION = 25;
 				DEVELOPMENT_TEAM = FP287HDXWV;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;

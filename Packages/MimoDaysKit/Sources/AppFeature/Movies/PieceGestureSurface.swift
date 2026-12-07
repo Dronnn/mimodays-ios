@@ -5,14 +5,29 @@ import UIKit
 /// anywhere drag, resize and turn it, all at once, as in Stories. SwiftUI's drag and pinch took turns (Andrew's device,
 /// 2026-12-07), so this uses UIKit's recognizers, which run together.
 struct PieceGestureSurface: UIViewRepresentable {
-    /// Where a one-finger drag or a tap on the piece counts, in the surface's points.
-    var pieceFrame: CGRect
+    /// Where a one-finger drag or a tap on the piece counts.
+    var piece: Piece
     /// The gesture so far: how far it moved, how much it grew, how far it turned.
     let changed: (Change) -> Void
     /// All fingers up: the gesture as it ended.
     let ended: (Change) -> Void
     /// A tap; `onPiece` when it landed on the piece.
     let tapped: (_ onPiece: Bool) -> Void
+
+    /// The piece as drawn, in the surface's points: its middle, size and turn (clockwise).
+    struct Piece {
+        var center: CGPoint
+        var size: CGSize
+        var rotation: Angle
+
+        /// On the turned piece, with a little room around it for a finger.
+        func contains(_ point: CGPoint) -> Bool {
+            let dx = point.x - center.x, dy = point.y - center.y
+            let angle = -rotation.radians
+            let x = dx * cos(angle) - dy * sin(angle), y = dx * sin(angle) + dy * cos(angle)
+            return abs(x) <= size.width / 2 + 12 && abs(y) <= size.height / 2 + 12
+        }
+    }
 
     struct Change: Equatable {
         var moved: CGSize = .zero
@@ -37,7 +52,6 @@ struct PieceGestureSurface: UIViewRepresentable {
             recognizer.delegate = coordinator
             view.addGestureRecognizer(recognizer)
         }
-        coordinator.panRecognizer = pan
         return view
     }
 
@@ -47,35 +61,46 @@ struct PieceGestureSurface: UIViewRepresentable {
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         var surface: PieceGestureSurface?
-        weak var panRecognizer: UIPanGestureRecognizer?
         private var change = Change()
         private var active: Set<ObjectIdentifier> = []
 
-        /// A finger added or lifted moves the middle of the touches: the drag goes on from where it was, no jump.
+        /// Where each part of the gesture starts from: a finger added or lifted, a second pinch or turn, goes on from
+        /// where the piece is, no jump.
         private var panBase = CGSize.zero
         private var panTouches = 0
+        private var zoomBase: CGFloat = 1
+        private var turnBase = Angle.zero
+        /// One finger moves the piece only from on it; with two it moves from anywhere.
+        private var panHolds = false
 
         @objc func pan(_ recognizer: UIPanGestureRecognizer) {
+            if recognizer.state == .began {
+                panHolds = surface?.piece.contains(recognizer.location(in: recognizer.view)) == true
+            }
+            if recognizer.numberOfTouches >= 2 { panHolds = true }
             if recognizer.state == .began || recognizer.numberOfTouches != panTouches {
-                if recognizer.state != .began { panBase = change.moved }
+                panBase = change.moved
                 recognizer.setTranslation(.zero, in: recognizer.view)
                 panTouches = recognizer.numberOfTouches
             }
+            guard panHolds || recognizer.state != .changed else { return }
             let step = recognizer.translation(in: recognizer.view)
             update(recognizer) { $0.moved = CGSize(width: self.panBase.width + step.x, height: self.panBase.height + step.y) }
         }
 
         @objc func pinch(_ recognizer: UIPinchGestureRecognizer) {
-            update(recognizer) { $0.zoom = recognizer.scale }
+            if recognizer.state == .began { zoomBase = change.zoom }
+            update(recognizer) { $0.zoom = self.zoomBase * recognizer.scale }
         }
 
         @objc func rotate(_ recognizer: UIRotationGestureRecognizer) {
-            update(recognizer) { $0.turn = .radians(Double(recognizer.rotation)) }
+            if recognizer.state == .began { turnBase = change.turn }
+            update(recognizer) { $0.turn = self.turnBase + .radians(Double(recognizer.rotation)) }
         }
 
         @objc func tap(_ recognizer: UITapGestureRecognizer) {
             guard let surface else { return }
-            surface.tapped(surface.pieceFrame.insetBy(dx: -12, dy: -12).contains(recognizer.location(in: recognizer.view)))
+            surface.tapped(surface.piece.contains(recognizer.location(in: recognizer.view)))
         }
 
         /// Each recognizer keeps its last value until every finger is up; then the whole gesture ends at once.
@@ -92,6 +117,9 @@ struct PieceGestureSurface: UIViewRepresentable {
                 change = Change()
                 panBase = .zero
                 panTouches = 0
+                zoomBase = 1
+                turnBase = .zero
+                panHolds = false
                 surface?.ended(done)
             default:
                 break
@@ -100,12 +128,6 @@ struct PieceGestureSurface: UIViewRepresentable {
 
         func gestureRecognizer(_: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith _: UIGestureRecognizer) -> Bool {
             true
-        }
-
-        /// One finger moves the piece only from on it; two fingers work anywhere on the picture.
-        func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
-            guard recognizer === panRecognizer, let surface, recognizer.numberOfTouches < 2 else { return true }
-            return surface.pieceFrame.insetBy(dx: -12, dy: -12).contains(recognizer.location(in: recognizer.view))
         }
     }
 }

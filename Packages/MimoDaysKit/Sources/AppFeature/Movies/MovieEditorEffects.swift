@@ -182,10 +182,11 @@ struct PieceHandle: View {
                     .accessibilityIdentifier("piece.handle")
                 // Only while the piece is there to see.
                 if isEditing {
-                    // The piece's turned frame, as a square around its middle, for where a finger counts as on it.
-                    let reach = max(side.width, side.height) * zoom
                     PieceGestureSurface(
-                        pieceFrame: CGRect(x: placed.center.x * size.width - reach / 2, y: placed.center.y * size.height - reach / 2, width: reach, height: reach)
+                        piece: PieceGestureSurface.Piece(
+                            center: CGPoint(x: placed.center.x * size.width, y: placed.center.y * size.height),
+                            size: CGSize(width: side.width * zoom, height: side.height * zoom), rotation: .degrees(placed.rotation)
+                        )
                     ) { gesture = $0 } ended: { done in
                         commit(placement(done))
                         gesture = PieceGestureSurface.Change()

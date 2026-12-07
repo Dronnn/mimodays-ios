@@ -41769,139 +41769,139 @@
         }
       }
     },
-    "A forgotten pattern can't be recovered. The pattern locks the screen; it doesn't encrypt the files on your iPhone." : {
+    "The pattern keeps moments from a casual look; it isn't encryption. It doesn't lock your iPhone's files or MimoDays backups. A forgotten pattern can't be recovered." : {
       "comment" : "Help. Must not promise encryption",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "لا يمكن استعادة النمط إذا نسيته. يقفل النمط الشاشة فقط، ولا يجعل ملفات iPhone نفسها غير قابلة للقراءة."
+            "value" : "النمط يحمي اللحظات من نظرة عابرة، لكنه ليس تشفيرًا. لا يقفل ملفات iPhone ولا نسخ MimoDays الاحتياطية. لا يمكن استعادة نمط منسي."
           }
         },
         "be" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Забыты графічны ключ нельга аднавіць. Графічны ключ блакуе толькі экран; самі файлы на iPhone ён не робіць нечытэльнымі."
+            "value" : "Графічны ключ абараняе моменты ад выпадковага позірку, але гэта не шыфраванне. Ён не блакуе файлы на iPhone і рэзервовыя копіі MimoDays. Забыты ключ аднавіць нельга."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ein vergessenes Muster lässt sich nicht wiederherstellen. Das Muster sperrt nur den Bildschirm; es macht die Dateien auf deinem iPhone selbst nicht unlesbar."
+            "value" : "Das Muster schützt Momente vor einem flüchtigen Blick; Verschlüsselung ist es nicht. Es sperrt weder die Dateien auf deinem iPhone noch MimoDays-Backups. Ein vergessenes Muster lässt sich nicht wiederherstellen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A forgotten pattern can't be recovered. The pattern locks the screen; it doesn't encrypt the files on your iPhone."
+            "value" : "The pattern keeps moments from a casual look; it isn't encryption. It doesn't lock your iPhone's files or MimoDays backups. A forgotten pattern can't be recovered."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un patrón olvidado no se puede recuperar. El patrón solo bloquea la pantalla; no vuelve ilegibles los archivos de tu iPhone."
+            "value" : "El patrón mantiene los momentos a salvo de una mirada casual, pero no es cifrado. No bloquea los archivos de tu iPhone ni las copias de seguridad de MimoDays. Un patrón olvidado no se puede recuperar."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un schéma oublié ne peut pas être récupéré. Le schéma verrouille seulement l’écran ; il ne rend pas illisibles les fichiers de ton iPhone eux-mêmes."
+            "value" : "Le schéma protège les moments d’un simple regard, mais ce n’est pas du chiffrement. Il ne verrouille pas les fichiers de ton iPhone ni les sauvegardes MimoDays. Un schéma oublié ne peut pas être récupéré."
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "לא ניתן לשחזר תבנית שנשכחה. התבנית נועלת רק את המסך; היא אינה הופכת את הקבצים עצמם ב-iPhone לבלתי קריאים."
+            "value" : "התבנית מגנה על הרגעים מפני מבט חטוף, אבל זו לא הצפנה. היא לא נועלת את הקבצים ב-iPhone או גיבויים של MimoDays. אי אפשר לשחזר תבנית שנשכחה."
           }
         },
         "hy" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Մոռացված նախշը չի կարելի վերականգնել։ Նախշը կողպում է միայն էկրանը. այն չի դարձնում iPhone-ի ֆայլերն ինքնին չընթեռնելի։"
+            "value" : "Նախշը պահերը պաշտպանում է պատահական հայացքից, բայց դա գաղտնագրում չէ։ Այն չի կողպում iPhone-ի ֆայլերը կամ MimoDays-ի պահուստային պատճենները։ Մոռացված նախշը հնարավոր չէ վերականգնել։"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Una sequenza dimenticata non si può recuperare. La sequenza blocca solo lo schermo; non rende illeggibili i file sul tuo iPhone."
+            "value" : "La sequenza protegge i momenti da uno sguardo distratto, ma non è cifratura. Non blocca i file del tuo iPhone né i backup di MimoDays. Una sequenza dimenticata non si può recuperare."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "パターンを忘れると復旧できません。パターンは画面をロックするだけで、iPhone上のファイル自体を読めなくするわけではありません。"
+            "value" : "パターンは瞬間をふとした視線から守るだけで、暗号化ではありません。iPhoneのファイルやMimoDaysのバックアップをロックするものではありません。忘れたパターンは復旧できません。"
           }
         },
         "ka" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "დავიწყებული ნიმუშის აღდგენა შეუძლებელია. ნიმუში მხოლოდ ეკრანს კეტავს; ის iPhone-ზე არსებულ ფაილებს თავად არ ხდის წაუკითხავად."
+            "value" : "ნიმუში მომენტებს შემთხვევითი მზერისგან იცავს, მაგრამ ეს დაშიფვრა არ არის. ის არ კეტავს iPhone-ის ფაილებს ან MimoDays-ის სარეზერვო ასლებს. დავიწყებული ნიმუშის აღდგენა შეუძლებელია."
           }
         },
         "kk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ұмытылған үлгіні қалпына келтіру мүмкін емес. Үлгі тек экранды құлыптайды; ол iPhone-дағы файлдардың өзін оқыла алмайтын етпейді."
+            "value" : "Үлгі сәттерді кездейсоқ көзқарастан қорғайды, бірақ бұл шифрлау емес. Ол iPhone-дағы файлдарды немесе MimoDays сақтық көшірмелерін құлыптамайды. Ұмытылған үлгіні қалпына келтіру мүмкін емес."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "잊어버린 패턴은 복구할 수 없어요. 패턴은 화면만 잠글 뿐, iPhone의 파일 자체를 읽을 수 없게 만들지는 않아요."
+            "value" : "패턴은 순간을 스치는 시선에서 지켜 줄 뿐, 암호화가 아니에요. iPhone의 파일이나 MimoDays 백업을 잠그지 않아요. 잊어버린 패턴은 복구할 수 없어요."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Een vergeten patroon kun je niet herstellen. Het patroon vergrendelt alleen het scherm; het maakt de bestanden op je iPhone zelf niet onleesbaar."
+            "value" : "Het patroon houdt momenten uit een vluchtige blik, maar het is geen versleuteling. Het vergrendelt je iPhone-bestanden en MimoDays-back-ups niet. Een vergeten patroon kun je niet herstellen."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zapomnianego wzoru nie da się odzyskać. Wzór blokuje tylko ekran; sam nie sprawia, że pliki na iPhone stają się nieczytelne."
+            "value" : "Wzór chroni momenty przed przypadkowym spojrzeniem, ale to nie szyfrowanie. Nie blokuje plików na twoim iPhone ani kopii zapasowych MimoDays. Zapomnianego wzoru nie da się odzyskać."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Um padrão esquecido não pode ser recuperado. O padrão bloqueia apenas a tela; ele não torna ilegíveis os arquivos no seu iPhone."
+            "value" : "O padrão protege os momentos de um olhar casual, mas não é criptografia. Ele não bloqueia os arquivos do seu iPhone nem os backups do MimoDays. Um padrão esquecido não pode ser recuperado."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Забытый графический ключ восстановить нельзя. Ключ закрывает только экран: файлы на iPhone он не шифрует."
+            "value" : "Графический ключ защищает моменты от случайного взгляда, но это не шифрование. Он не блокирует файлы на iPhone и резервные копии MimoDays. Забытый ключ восстановить нельзя."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ett glömt mönster går inte att återställa. Mönstret låser bara skärmen; det gör inte själva filerna på din iPhone oläsliga."
+            "value" : "Mönstret skyddar ögonblick från en hastig blick, men det är inte kryptering. Det låser inte filerna på din iPhone eller MimoDays-säkerhetskopior. Ett glömt mönster går inte att återställa."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Unutulan bir desen kurtarılamaz. Desen yalnızca ekranı kilitler; iPhone'undaki dosyaları okunamaz hâle getirmez."
+            "value" : "Desen anları şöyle bir bakıştan korur, ama şifreleme değildir. iPhone'undaki dosyaları veya MimoDays yedeklerini kilitlemez. Unutulan desen kurtarılamaz."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Забутий графічний ключ не можна відновити. Графічний ключ блокує лише екран; самі файли на iPhone він не робить нечитабельними."
+            "value" : "Графічний ключ захищає моменти від випадкового погляду, але це не шифрування. Він не блокує файли на iPhone чи резервні копії MimoDays. Забутий ключ відновити не можна."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "忘记图案后无法恢复。图案只锁定屏幕；它不会让 iPhone 上的文件本身变得无法读取。"
+            "value" : "图案只是挡住无意的一瞥，并不是加密。它不会锁住 iPhone 上的文件，也不会锁住 MimoDays 的备份。忘记的图案无法找回。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "忘記圖形後無法復原。圖形只鎖定螢幕；它不會讓 iPhone 上的檔案本身變得無法讀取。"
+            "value" : "圖形只是擋住無意的一瞥，並不是加密。它不會鎖住 iPhone 上的檔案，也不會鎖住 MimoDays 的備份。忘記的圖形無法找回。"
           }
         }
       }
@@ -90867,139 +90867,139 @@
         }
       }
     },
-    "Forget your pattern and your locked moments and the vault stay closed for good. MimoDays has no account and can't reset it." : {
+    "The pattern keeps moments from a casual look; it isn't encryption. Forget it and MimoDays can't reset it: there's no account." : {
       "comment" : "N27 PL03: the warning card's text",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "إذا نسيت نمطك، ستبقى لحظاتك المقفلة والخزنة مغلقة إلى الأبد. ليس لدى MimoDays حساب ولا يمكن إعادة تعيينه."
+            "value" : "النمط يحمي اللحظات من نظرة عابرة، لكنه ليس تشفيرًا. عند نسيانه، لا يستطيع MimoDays إعادة تعيينه: لا يوجد حساب."
           }
         },
         "be" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Калі ты забудеш свой графічны ключ, твае заблакаваныя моманты і тайнік застануцца закрытымі на заўсёды. У MimoDays няма ўліковага запісу, і яго нельга скінуць."
+            "value" : "Графічны ключ абараняе моманты ад выпадковага позірку, але гэта не шыфраванне. Забудзеш яго — MimoDays не зможа яго скінуць: уліковага запісу няма."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vergisst du dein Muster, bleiben deine gesperrten Momente und der Tresor für immer geschlossen. MimoDays hat kein Konto und kann es nicht zurücksetzen."
+            "value" : "Das Muster schützt Momente vor einem flüchtigen Blick; Verschlüsselung ist es nicht. Vergisst du es, kann MimoDays es nicht zurücksetzen: Es gibt kein Konto."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Forget your pattern and your locked moments and the vault stay closed for good. MimoDays has no account and can't reset it."
+            "value" : "The pattern keeps moments from a casual look; it isn't encryption. Forget it and MimoDays can't reset it: there's no account."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Si olvidas tu patrón, tus momentos bloqueados y la caja fuerte quedarán cerrados para siempre. MimoDays no tiene cuenta y no puede restablecerlo."
+            "value" : "El patrón mantiene los momentos a salvo de una mirada casual, pero no es cifrado. Si lo olvidas, MimoDays no puede restablecerlo: no hay cuenta."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Si tu oublies ton schéma, tes moments verrouillés et le coffre resteront fermés pour toujours. MimoDays n’a pas de compte et ne peut pas le réinitialiser."
+            "value" : "Le schéma protège les moments d’un simple regard, mais ce n’est pas du chiffrement. Si tu l’oublies, MimoDays ne peut pas le réinitialiser : il n’y a pas de compte."
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "אם תשכח את התבנית שלך, הרגעים הנעולים שלך והכספת יישארו סגורים לתמיד. ל-MimoDays אין חשבון והוא לא יכול לאפס אותה."
+            "value" : "התבנית מגנה על הרגעים מפני מבט חטוף, אבל זו לא הצפנה. אם שוכחים אותה, MimoDays לא יכול לאפס אותה: אין חשבון."
           }
         },
         "hy" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Եթե մոռանաս քո նախշը, քո կողպված պահերը և պահոցը կմնան փակ հավիտյան։ MimoDays-ը հաշիվ չունի և չի կարող այն վերականգնել։"
+            "value" : "Նախշը պահերը պաշտպանում է պատահական հայացքից, բայց դա գաղտնագրում չէ։ Եթե մոռանաս այն, MimoDays-ը չի կարող զրոյացնել այն. հաշիվ չկա։"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se dimentichi la tua sequenza, i tuoi momenti bloccati e la cassaforte resteranno chiusi per sempre. MimoDays non ha un account e non può reimpostarla."
+            "value" : "La sequenza protegge i momenti da uno sguardo distratto, ma non è cifratura. Se la dimentichi, MimoDays non può reimpostarla: non c’è un account."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "パターンを忘れると、ロックされた瞬間も金庫もずっと閉じたままになります。MimoDaysにアカウントはなく、リセットもできません。"
+            "value" : "パターンは瞬間をふとした視線から守るだけで、暗号化ではありません。忘れるとMimoDaysでもリセットできません。アカウントがないからです。"
           }
         },
         "ka" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "თუ დაგავიწყდება შენი ნიმუში, შენი ჩაკეტილი მომენტები და სეიფი სამუდამოდ ჩაკეტილი დარჩება. MimoDays-ს ანგარიში არ აქვს და მისი განულება არ შეუძლია."
+            "value" : "ნიმუში მომენტებს შემთხვევითი მზერისგან იცავს, მაგრამ ეს დაშიფვრა არ არის. თუ დაგავიწყდება, MimoDays-ს მისი განულება არ შეუძლია: ანგარიში არ არსებობს."
           }
         },
         "kk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Үлгіңді ұмытсаң, құлыпталған сәттерің мен сейфің мәңгі жабық қалады. MimoDays-те есептік жазба жоқ және оны қалпына келтіре алмайды."
+            "value" : "Үлгі сәттерді кездейсоқ көзқарастан қорғайды, бірақ бұл шифрлау емес. Ұмытсаң, MimoDays оны нөлдей алмайды: есептік жазба жоқ."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "패턴을 잊으면 잠긴 순간도 금고도 영원히 닫힌 채로 남아요. MimoDays에는 계정이 없어 재설정할 수 없어요."
+            "value" : "패턴은 순간을 스치는 시선에서 지켜 줄 뿐, 암호화가 아니에요. 잊으면 MimoDays에서도 재설정할 수 없어요: 계정이 없으니까요."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Als je je patroon vergeet, blijven je vergrendelde momenten en de kluis voor altijd gesloten. MimoDays heeft geen account en kan het niet resetten."
+            "value" : "Het patroon beschermt momenten tegen een vluchtige blik, maar het is geen versleuteling. Vergeet je het, dan kan MimoDays het niet resetten: er is geen account."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jeśli zapomnisz wzoru, twoje zablokowane momenty i sejf pozostaną zamknięte na zawsze. MimoDays nie ma konta i nie może go zresetować."
+            "value" : "Wzór chroni momenty przed przypadkowym spojrzeniem, ale to nie szyfrowanie. Jeśli go zapomnisz, MimoDays nie może go zresetować: nie ma konta."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se você esquecer seu padrão, seus momentos bloqueados e o cofre ficarão fechados para sempre. O MimoDays não tem conta e não pode redefini-lo."
+            "value" : "O padrão protege os momentos de um olhar casual, mas não é criptografia. Se você esquecer, o MimoDays não pode redefini-lo: não há conta."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Забудешь графический ключ, и заблокированные моменты и тайник останутся закрытыми навсегда. У MimoDays нет аккаунта, сбросить ключ нельзя."
+            "value" : "Графический ключ защищает моменты от случайного взгляда, но это не шифрование. Забудешь его — MimoDays не сможет его сбросить: аккаунта нет."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Om du glömmer ditt mönster förblir dina låsta ögonblick och kassaskåpet stängda för evigt. MimoDays har inget konto och kan inte återställa det."
+            "value" : "Mönstret skyddar ögonblick från en hastig blick, men det är inte kryptering. Glömmer du det kan MimoDays inte återställa det: det finns inget konto."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Desenini unutursan kilitli anların ve kasa sonsuza dek kapalı kalır. MimoDays'in hesabı yok ve onu sıfırlayamaz."
+            "value" : "Desen anları şöyle bir bakıştan korur, ama şifreleme değildir. Unutursan MimoDays onu sıfırlayamaz: hesap yok."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Якщо ти забудеш графічний ключ, твої заблоковані моменти та схованка назавжди залишаться закритими. У MimoDays немає облікового запису, і його не можна скинути."
+            "value" : "Графічний ключ захищає моменти від випадкового погляду, але це не шифрування. Забудеш його — MimoDays не зможе його скинути: облікового запису немає."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "如果你忘了图案，你锁定的瞬间和保险箱将永远无法打开。MimoDays 没有账户，也无法重置。"
+            "value" : "图案只是挡住无意的一瞥，并不是加密。如果忘了，MimoDays 也无法重置：这里没有账户。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "如果你忘了圖形，你鎖定的瞬間和保險箱將永遠無法開啟。MimoDays 沒有帳戶，也無法重設。"
+            "value" : "圖形只是擋住無意的一瞥，並不是加密。如果忘了，MimoDays 也無法重設：這裡沒有帳戶。"
           }
         }
       }
@@ -109520,139 +109520,139 @@
         }
       }
     },
-    "Locked moments and the vault open with your pattern. Forget it and they stay closed for good: no one can get it back." : {
+    "Locked moments and the vault open with your pattern. It keeps them from a casual look; it isn't encryption. A forgotten pattern can't be reset." : {
       "comment" : "N27 PL01: under the pattern rows",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "تُفتح اللحظات المقفلة والخزنة بنمطك. إذا نسيته، فستبقى مغلقة إلى الأبد: لا أحد يستطيع استرجاعه."
+            "value" : "تُفتح اللحظات المقفلة والخزنة بنمطك. يحميها من نظرة عابرة، لكنه ليس تشفيرًا. لا يمكن إعادة تعيين نمط منسي."
           }
         },
         "be" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Заблакаваныя моманты і тайнік адкрываюцца тваім графічным ключом. Забудзь яго — і яны застануцца закрытымі назаўсёды: ніхто не зможа яго вярнуць."
+            "value" : "Заблакаваныя моманты і тайнік адкрываюцца тваім графічным ключом. Ён абараняе іх ад выпадковага позірку, але гэта не шыфраванне. Забыты ключ скінуць нельга."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gesperrte Momente und der Tresor öffnen sich mit deinem Muster. Vergisst du es, bleiben sie für immer geschlossen: Niemand kann es zurückbekommen."
+            "value" : "Gesperrte Momente und der Tresor öffnen sich mit deinem Muster. Es schützt sie vor einem flüchtigen Blick; Verschlüsselung ist es nicht. Ein vergessenes Muster lässt sich nicht zurücksetzen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Locked moments and the vault open with your pattern. Forget it and they stay closed for good: no one can get it back."
+            "value" : "Locked moments and the vault open with your pattern. It keeps them from a casual look; it isn't encryption. A forgotten pattern can't be reset."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los momentos bloqueados y la caja fuerte se abren con tu patrón. Si lo olvidas, quedarán cerrados para siempre: nadie puede recuperarlo."
+            "value" : "Los momentos bloqueados y la caja fuerte se abren con tu patrón. Así quedan a salvo de una mirada casual, pero no es cifrado. Un patrón olvidado no se puede restablecer."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les moments verrouillés et le coffre s’ouvrent avec ton schéma. Si tu l’oublies, ils resteront fermés pour toujours : personne ne peut le récupérer."
+            "value" : "Les moments verrouillés et le coffre s’ouvrent avec ton schéma. Il les protège d’un simple regard, mais ce n’est pas du chiffrement. Un schéma oublié ne peut pas être réinitialisé."
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "הרגעים הנעולים והכספת נפתחים עם התבנית שלך. אם תשכח אותה, הם יישארו סגורים לתמיד: אף אחד לא יכול להחזיר אותה."
+            "value" : "הרגעים הנעולים והכספת נפתחים עם התבנית שלך. היא מגנה עליהם מפני מבט חטוף, אבל זו לא הצפנה. אי אפשר לאפס תבנית שנשכחה."
           }
         },
         "hy" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Կողպված պահերը և պահոցը բացվում են քո նախշով։ Եթե մոռանաս այն, դրանք կմնան փակ հավիտյան: ոչ ոք չի կարող այն վերադարձնել։"
+            "value" : "Կողպված պահերը և պահոցը բացվում են քո նախշով։ Այն պաշտպանում է դրանք պատահական հայացքից, բայց դա գաղտնագրում չէ։ Մոռացված նախշը հնարավոր չէ զրոյացնել։"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I momenti bloccati e la cassaforte si aprono con la tua sequenza. Se la dimentichi, resteranno chiusi per sempre: nessuno può recuperarla."
+            "value" : "I momenti bloccati e la cassaforte si aprono con la tua sequenza. La sequenza li protegge da uno sguardo distratto, ma non è cifratura. Una sequenza dimenticata non si può reimpostare."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ロックされた瞬間と金庫は、パターンで開きます。パターンを忘れると、ずっと閉じたままになります。だれも取り戻せません。"
+            "value" : "ロックされた瞬間と金庫はパターンで開きます。パターンはふとした視線から守るだけで、暗号化ではありません。忘れたパターンはリセットできません。"
           }
         },
         "ka" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ჩაკეტილი მომენტები და სეიფი შენი ნიმუშით იღება. თუ დაგავიწყდება, ისინი სამუდამოდ ჩაკეტილი დარჩება: ვერავინ დააბრუნებს მას."
+            "value" : "ჩაკეტილი მომენტები და სეიფი შენი ნიმუშით იღება. ის მათ შემთხვევითი მზერისგან იცავს, მაგრამ ეს დაშიფვრა არ არის. დავიწყებული ნიმუშის განულება შეუძლებელია."
           }
         },
         "kk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Құлыпталған сәттер мен сейф үлгіңмен ашылады. Ұмытсаң, олар мәңгі жабық қалады: ешкім оны қайтара алмайды."
+            "value" : "Құлыпталған сәттер мен сейф үлгіңмен ашылады. Ол оларды кездейсоқ көзқарастан қорғайды, бірақ бұл шифрлау емес. Ұмытылған үлгіні нөлдеу мүмкін емес."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "잠긴 순간과 금고는 패턴으로 열립니다. 패턴을 잊으면 영원히 닫힌 채로 남아요: 아무도 되찾을 수 없어요."
+            "value" : "잠긴 순간과 금고는 패턴으로 열립니다. 패턴은 스치는 시선에서 지켜 줄 뿐, 암호화가 아니에요. 잊어버린 패턴은 재설정할 수 없어요."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vergrendelde momenten en de kluis openen met je patroon. Vergeet je het, dan blijven ze voor altijd gesloten: niemand kan het terughalen."
+            "value" : "Vergrendelde momenten en de kluis openen met je patroon. Het beschermt ze tegen een vluchtige blik, maar het is geen versleuteling. Een vergeten patroon kun je niet resetten."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zablokowane momenty i sejf otwierają się twoim wzorem. Jeśli go zapomnisz, pozostaną zamknięte na zawsze: nikt go nie odzyska."
+            "value" : "Zablokowane momenty i sejf otwierają się twoim wzorem. Chroni je przed przypadkowym spojrzeniem, ale to nie szyfrowanie. Zapomnianego wzoru nie da się zresetować."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Momentos bloqueados e o cofre abrem com seu padrão. Se você o esquecer, ficarão fechados para sempre: ninguém pode recuperá-lo."
+            "value" : "Momentos bloqueados e o cofre abrem com seu padrão. Ele os protege de um olhar casual, mas não é criptografia. Um padrão esquecido não pode ser redefinido."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Заблокированные моменты и тайник открываются твоим графическим ключом. Забудешь его — и они навсегда останутся закрытыми: никто не сможет его вернуть."
+            "value" : "Заблокированные моменты и тайник открываются твоим графическим ключом. Он защищает их от случайного взгляда, но это не шифрование. Забытый ключ сбросить нельзя."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Låsta ögonblick och kassaskåpet öppnas med ditt mönster. Glömmer du det förblir de stängda för evigt: ingen kan få tillbaka det."
+            "value" : "Låsta ögonblick och kassaskåpet öppnas med ditt mönster. Det skyddar dem från en hastig blick, men det är inte kryptering. Ett glömt mönster går inte att återställa."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kilitli anlar ve kasa deseninle açılır. Onu unutursan sonsuza dek kapalı kalırlar: kimse onu geri alamaz."
+            "value" : "Kilitli anlar ve kasa deseninle açılır. Desen onları şöyle bir bakıştan korur, ama şifreleme değildir. Unutulan desen sıfırlanamaz."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Заблоковані моменти та схованка відкриваються твоїм графічним ключем. Забудеш його — і вони назавжди залишаться закритими: ніхто не зможе його повернути."
+            "value" : "Заблоковані моменти та схованка відкриваються твоїм графічним ключем. Він захищає їх від випадкового погляду, але це не шифрування. Забутий ключ скинути не можна."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "锁定的瞬间和保险箱用你的图案打开。如果忘了，它们将永远无法打开：谁也找不回来。"
+            "value" : "锁定的瞬间和保险箱用你的图案打开。它只是挡住无意的一瞥，并不是加密。忘记的图案无法重置。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "鎖定的瞬間和保險箱用你的圖形開啟。如果忘了，它們將永遠無法開啟：無人能夠找回。"
+            "value" : "鎖定的瞬間和保險箱用你的圖形開啟。它只是擋住無意的一瞥，並不是加密。忘記的圖形無法重設。"
           }
         }
       }
@@ -128204,139 +128204,139 @@
         }
       }
     },
-    "No one can get it back" : {
+    "A lock, not encryption" : {
       "comment" : "N27 PL03: the warning card's title",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "لا أحد يستطيع استرجاعه"
+            "value" : "قفل، لا تشفير"
           }
         },
         "be" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ніхто не зможа яго вярнуць"
+            "value" : "Гэта замок, а не шыфраванне"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Niemand kann es zurückbekommen"
+            "value" : "Eine Sperre, keine Verschlüsselung"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No one can get it back"
+            "value" : "A lock, not encryption"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nadie puede recuperarlo"
+            "value" : "Un bloqueo, no cifrado"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Personne ne peut le récupérer"
+            "value" : "Un verrou, pas du chiffrement"
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "אף אחד לא יכול להחזיר אותו"
+            "value" : "נעילה, לא הצפנה"
           }
         },
         "hy" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ոչ ոք չի կարող այն վերադարձնել"
+            "value" : "Կողպեք, ոչ թե գաղտնագրում"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nessuno può recuperarla"
+            "value" : "Un blocco, non cifratura"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "だれも取り戻せません"
+            "value" : "ロックであって、暗号化ではありません"
           }
         },
         "ka" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ვერავინ დააბრუნებს მას"
+            "value" : "საკეტი და არა დაშიფვრა"
           }
         },
         "kk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ешкім оны қайтара алмайды"
+            "value" : "Құлып, шифрлау емес"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "아무도 되찾을 수 없어요"
+            "value" : "잠금일 뿐, 암호화가 아니에요"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Niemand kan het terughalen"
+            "value" : "Een slot, geen versleuteling"
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nikt go nie odzyska"
+            "value" : "Blokada, nie szyfrowanie"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ninguém pode recuperá-lo"
+            "value" : "Um bloqueio, não criptografia"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Никто не сможет его вернуть"
+            "value" : "Это замок, а не шифрование"
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ingen kan få tillbaka det"
+            "value" : "Ett lås, inte kryptering"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kimse onu geri alamaz"
+            "value" : "Bir kilit, şifreleme değil"
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ніхто не зможе його повернути"
+            "value" : "Це замок, а не шифрування"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "谁也找不回来"
+            "value" : "这是锁，不是加密"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "無人能夠找回"
+            "value" : "這是鎖，不是加密"
           }
         }
       }

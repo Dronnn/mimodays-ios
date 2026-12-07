@@ -195,11 +195,11 @@ struct PatternSetupView: View {
 struct NoRecoveryCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("No one can get it back", bundle: .module, comment: "N27 PL03: the warning card's title")
+            Text("A lock, not encryption", bundle: .module, comment: "N27 PL03: the warning card's title")
                 .textStyle(TextStyle(.body, size: 16.5, weight: 800, relativeTo: .headline))
                 .foregroundStyle(ColorToken.textDestructive.color)
             Text(
-                "Forget your pattern and your locked moments and the vault stay closed for good. MimoDays has no account and can't reset it.",
+                "The pattern keeps moments from a casual look; it isn't encryption. Forget it and MimoDays can't reset it: there's no account.",
                 bundle: .module, comment: "N27 PL03: the warning card's text"
             )
             .textStyle(.sheetBody)

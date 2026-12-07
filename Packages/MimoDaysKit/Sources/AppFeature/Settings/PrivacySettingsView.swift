@@ -220,7 +220,7 @@ struct PrivacySettingsView: View {
         .padding(.horizontal, 16)
         .padding(.top, 6)
         DataNote(text: Text(
-            "Locked moments and the vault open with your pattern. Forget it and they stay closed for good: no one can get it back.",
+            "Locked moments and the vault open with your pattern. It keeps them from a casual look; it isn't encryption. A forgotten pattern can't be reset.",
             bundle: .module, comment: "N27 PL01: under the pattern rows"
         ))
         .padding(.horizontal, 22)

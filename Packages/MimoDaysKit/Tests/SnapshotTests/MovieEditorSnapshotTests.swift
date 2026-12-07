@@ -94,10 +94,10 @@ struct MovieEditorSnapshotTests {
         assertScreenSnapshots(of: page(MovieEditorView(model: model, export: {})), variants: [SnapshotVariant(.iPhone, .light)])
     }
 
-    /// N25 (FX01): Old film on the whole movie.
+    /// N25 (FX01): Old film on the picked clip.
     @Test func look() async throws {
         let model = try await editor(.look)
-        model.setLook(VideoLook(kind: .oldFilm), forClip: false, dragging: false)
+        model.setLook(VideoLook(kind: .oldFilm), forClip: true, dragging: false)
         assertScreenSnapshots(of: page(MovieEditorView(model: model, export: {})), variants: [SnapshotVariant(.iPhone, .light)])
     }
 

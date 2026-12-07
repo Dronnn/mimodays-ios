@@ -759,24 +759,19 @@ struct ShapePanel: View {
     }
 }
 
-/// FX01: the whole movie's look or the picked clip's own, its strength, and what wins.
+/// FX01: the picked clip's own look and its strength. Each clip has its own: one look for the whole movie made every
+/// clip the same (Andrew, 2026-12-07).
 struct LookPanel: View {
     let model: MovieEditorModel
-    @State private var forClip = false
     @State private var dragging = false
     @State private var picture: UIImage?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            SegmentedControl(selection: $forClip, options: [false, true], labelSize: 15) { clip in
-                clip ? Text("This clip", bundle: .module) : Text("Whole movie", bundle: .module)
-            }
-            .padding(.horizontal, 20)
-            .accessibilityIdentifier("editor.lookScope")
             LookPicker(
                 look: Binding(
-                    get: { forClip ? model.clipLook : model.movieLook },
-                    set: { model.setLook($0, forClip: forClip, dragging: dragging) }
+                    get: { model.clipLook },
+                    set: { model.setLook($0, forClip: true, dragging: dragging) }
                 ),
                 picture: picture, compact: true
             ) { began in
@@ -785,8 +780,8 @@ struct LookPanel: View {
             }
             .padding(.top, 10)
             // A written moment or a text card is paper: no look on it.
-            .disabled(forClip && model.selectedPlan?.isCard != false)
-            Text("A clip's own look wins over the whole movie's. Captions, stickers and effects keep their colours.", bundle: .module)
+            .disabled(model.selectedPlan?.isCard != false)
+            Text("Each clip has its own look. Captions, stickers and effects keep their colours.", bundle: .module, comment: "FX01: under the looks in the movie editor")
                 .textStyle(.rowCaption)
                 .foregroundStyle(ColorToken.textSecondary.color)
                 .fixedSize(horizontal: false, vertical: true)

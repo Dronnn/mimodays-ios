@@ -868,139 +868,139 @@
         }
       }
     },
-    "A clip's own look wins over the whole movie's. Captions, stickers and effects keep their colours." : {
+    "Each clip has its own look. Captions, stickers and effects keep their colours." : {
       "comment" : "Movie editor Look tab (FX01): under the strength",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "مظهر المقطع الخاص يتقدّم على مظهر الفيلم كله. تحتفظ التعليقات والملصقات والمؤثرات بألوانها."
+            "value" : "لكل مقطع مظهره الخاص. تحتفظ التعليقات والملصقات والمؤثرات بألوانها."
           }
         },
         "be" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Уласны выгляд кліпа важнейшы за выгляд усяго фільма. Подпісы, стыкеры і эфекты захоўваюць свае колеры."
+            "value" : "Кожны кліп мае ўласны выгляд. Подпісы, стыкеры і эфекты захоўваюць свае колеры."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der eigene Stil eines Clips geht dem des ganzen Films vor. Untertitel, Sticker und Effekte behalten ihre Farben."
+            "value" : "Jeder Clip hat seinen eigenen Stil. Untertitel, Sticker und Effekte behalten ihre Farben."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A clip's own look wins over the whole movie's. Captions, stickers and effects keep their colours."
+            "value" : "Each clip has its own look. Captions, stickers and effects keep their colours."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El estilo propio de un clip manda sobre el de toda la película. Los textos, stickers y efectos conservan sus colores."
+            "value" : "Cada clip tiene su propio estilo. Los textos, stickers y efectos conservan sus colores."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le style propre d'un clip l'emporte sur celui du film. Les légendes, autocollants et effets gardent leurs couleurs."
+            "value" : "Chaque clip a son propre style. Les légendes, autocollants et effets gardent leurs couleurs."
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "המראה של קליפ גובר על המראה של כל הסרט. כיתובים, מדבקות ואפקטים שומרים על הצבעים שלהם."
+            "value" : "לכל קליפ מראה משלו. כיתובים, מדבקות ואפקטים שומרים על הצבעים שלהם."
           }
         },
         "hy" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Տեսահատվածի սեփական տեսքը գերակա է ամբողջ ֆիլմի տեսքից։ Ենթագրերը, սթիքերներն ու էֆեկտները պահում են իրենց գույները։"
+            "value" : "Յուրաքանչյուր տեսահատված ունի իր սեփական տեսքը։ Ենթագրերը, սթիքերներն ու էֆեկտները պահում են իրենց գույները։"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lo stile di una clip vince su quello di tutto il film. Didascalie, sticker ed effetti mantengono i loro colori."
+            "value" : "Ogni clip ha il suo stile. Didascalie, sticker ed effetti mantengono i loro colori."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "クリップ自身のスタイルが映画全体のスタイルより優先。キャプション、ステッカー、エフェクトは元の色のまま。"
+            "value" : "クリップごとに独自のスタイルがある。キャプション、ステッカー、エフェクトは元の色のまま。"
           }
         },
         "ka" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "კლიპის საკუთარი იერი მთელი ფილმის იერზე მაღლა დგას. წარწერები, სტიკერები და ეფექტები ფერებს ინარჩუნებენ."
+            "value" : "თითოეულ კლიპს საკუთარი იერი აქვს. წარწერები, სტიკერები და ეფექტები ფერებს ინარჩუნებენ."
           }
         },
         "kk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Клиптің өз көрінісі бүкіл фильмнің көрінісінен басым. Жазулар, стикерлер мен эффектілер өз түстерін сақтайды."
+            "value" : "Әр клиптің өз көрінісі бар. Жазулар, стикерлер мен эффектілер өз түстерін сақтайды."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "클립의 스타일이 영화 전체의 스타일보다 먼저야. 자막, 스티커, 효과는 원래 색을 유지해."
+            "value" : "클립마다 자기만의 스타일이 있어. 자막, 스티커, 효과는 원래 색을 유지해."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "De eigen stijl van een clip gaat voor die van de hele film. Bijschriften, stickers en effecten houden hun kleuren."
+            "value" : "Elke clip heeft zijn eigen stijl. Bijschriften, stickers en effecten houden hun kleuren."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Własny wygląd klipu ma pierwszeństwo przed wyglądem całego filmu. Podpisy, naklejki i efekty zachowują swoje kolory."
+            "value" : "Każdy klip ma własny wygląd. Podpisy, naklejki i efekty zachowują swoje kolory."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O visual próprio de um clipe vale mais que o do filme inteiro. Legendas, figurinhas e efeitos mantêm suas cores."
+            "value" : "Cada clipe tem seu próprio visual. Legendas, figurinhas e efeitos mantêm suas cores."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Собственный вид клипа важнее вида всего фильма. Подписи, стикеры и эффекты сохраняют свои цвета."
+            "value" : "У каждого клипа собственный вид. Подписи, стикеры и эффекты сохраняют свои цвета."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ett klipps egen stil går före hela filmens. Texter, klistermärken och effekter behåller sina färger."
+            "value" : "Varje klipp har sin egen stil. Texter, klistermärken och effekter behåller sina färger."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bir klibin kendi görünümü tüm filminkinden önce gelir. Altyazılar, çıkartmalar ve efektler renklerini korur."
+            "value" : "Her klibin kendi görünümü var. Altyazılar, çıkartmalar ve efektler renklerini korur."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Власний вигляд кліпу важливіший за вигляд усього фільму. Підписи, стікери й ефекти зберігають свої кольори."
+            "value" : "Кожен кліп має власний вигляд. Підписи, стікери й ефекти зберігають свої кольори."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "片段自己的样式优先于整部影片的样式。字幕、贴纸和特效保持原来的颜色。"
+            "value" : "每个片段都有自己的样式。字幕、贴纸和特效保持原来的颜色。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "片段自己的樣式優先於整部影片的樣式。字幕、貼紙和特效保持原來的顏色。"
+            "value" : "每個片段都有自己的樣式。字幕、貼紙和特效保持原來的顏色。"
           }
         }
       }

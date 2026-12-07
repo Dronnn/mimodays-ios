@@ -103,7 +103,7 @@ struct BackupDocument: Codable, Equatable {
         /// its mood. A record without any (a damaged or hand-made manifest) is no moment to restore.
         var hasContent: Bool {
             if mediaType == MediaType.text.rawValue {
-                return !(note ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !voiceNotes.isEmpty || mood != nil
+                return !(note ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !voiceNotes.isEmpty || mood.flatMap(Mood.init(rawValue:)) != nil
             }
             return media.contains { $0.role == MediaRole.rearSource.rawValue || $0.role == MediaRole.frontSource.rawValue }
         }

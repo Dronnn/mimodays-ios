@@ -442,6 +442,11 @@ struct BackupTests {
         var blank = record
         blank.note = "  "
         #expect(!blank.hasContent)
+        // A mood this version doesn't know is nothing to show either.
+        blank.mood = "unknown"
+        #expect(!blank.hasContent)
+        blank.mood = Mood.calm.rawValue
+        #expect(blank.hasContent)
 
         let empty = try library()
         _ = try restore(url, into: empty)

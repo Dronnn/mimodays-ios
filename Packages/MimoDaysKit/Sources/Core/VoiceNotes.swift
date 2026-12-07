@@ -68,8 +68,12 @@ public final class AVVoiceRecorder: VoiceRecorder {
         }
     }
 
+    /// When a take was last running (read every poll): what closes after a while untouched waits for it.
+    public private(set) static var lastActive = Date.distantPast
+
     public var elapsed: TimeInterval {
         if let recorder, recorder.isRecording {
+            Self.lastActive = Date()
             lastElapsed = min(limit, recorder.currentTime)
             if recorder.currentTime >= limit { stop() }
         }

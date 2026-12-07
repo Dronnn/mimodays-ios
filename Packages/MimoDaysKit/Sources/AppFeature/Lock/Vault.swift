@@ -215,6 +215,7 @@ struct VaultScreen: View {
     @State private var confirmsDelete = false
     /// N31: collections moved here whole, each to move out whole.
     @State private var collections: [MomentCollection] = []
+    @State private var keyboardIsUp = false
     @Environment(\.mediaLibrary) private var library
 
     static let idleLimit: TimeInterval = 60
@@ -256,6 +257,12 @@ struct VaultScreen: View {
             model.refresh()
             fetchCollections()
         }
+        // Typing on the keyboard (its own window) and recording a voice note count as touches: closing would lose them.
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardIsUp = true }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            keyboardIsUp = false
+            VaultWindow.lastTouch = Date()
+        }
         .task {
             model.refresh()
             fetchCollections()
@@ -263,7 +270,8 @@ struct VaultScreen: View {
             // Untouched for a minute: closed.
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(5))
-                if Date().timeIntervalSince(VaultWindow.lastTouch) >= Self.idleLimit { close() }
+                let touched = max(VaultWindow.lastTouch, AVVoiceRecorder.lastActive)
+                if !keyboardIsUp, Date().timeIntervalSince(touched) >= Self.idleLimit { close() }
             }
         }
         .confirmationDialog(

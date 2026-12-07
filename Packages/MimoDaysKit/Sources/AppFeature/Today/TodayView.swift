@@ -703,6 +703,10 @@ struct TodayView: View {
 
     /// "Photo, Today, 2:37 PM, Yerevan, with selfie" (A07).
     private func describe(_ moment: MomentSummary, withSelfie: Bool) -> Text {
+        // N27: covered, it says only that it's locked, with its time; nothing it holds.
+        if moment.isLocked, !locksOpen {
+            return Text("Locked moment", bundle: .module, comment: "N27: VoiceOver name of a locked moment's cover") + Text(verbatim: ", ") + model.timeText(moment.captured)
+        }
         var text = MemoryTile.kind(moment.mediaType, face: moment.paperFace)
         text = text + Text(verbatim: ", ") + model.timeText(moment.captured)
         if let excerpt = moment.excerpt { text = text + Text(verbatim: ", ") + Text(excerpt) }

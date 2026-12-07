@@ -147,10 +147,13 @@ final class MapModel {
         descriptor.relationshipKeyPathsForPrefetching = [\.moment]
         do {
             let locks = MomentLocks(context: library.context)
+            // Placed, shown or not: what "Add places" counts is only what has none.
+            var placed = 0
             moments = try library.context.fetch(descriptor).compactMap { location -> MapMoment? in
                 guard let moment = location.moment, moment.deletedAt == nil && !moment.isInVault,
-                      locksOpen || !locks.isLockedWithItsCollection(moment),
                       let latitude = location.latitude, let longitude = location.longitude else { return nil }
+                placed += 1
+                guard locksOpen || !locks.isLockedWithItsCollection(moment) else { return nil }
                 return MapMoment(
                     item: MemoryItem(moment, locks: locks),
                     latitude: latitude, longitude: longitude, place: location.placeLabel
@@ -161,7 +164,7 @@ final class MapModel {
             // A moment locked since its picture was read loses it.
             if !locksOpen { for id in locked { images[id] = nil } }
             let alive = try library.context.fetchCount(FetchDescriptor<Moment>(predicate: #Predicate { $0.deletedAt == nil && !$0.isInVault }))
-            unlocatedCount = alive - moments.count
+            unlocatedCount = alive - placed
             readCollection()
         } catch {
             logger.error("Reading the map failed: \(error.localizedDescription, privacy: .public)")

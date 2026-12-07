@@ -438,6 +438,10 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
         self.microphone = nil
     }
 
+    /// Sound is on: a microphone that couldn't be added (a slow-motion switch, a call holding it) is tried again at the
+    /// shutter rather than a silent clip saved (on `queue`).
+    private var wantsMicrophone = false
+
     /// The microphone on the session in use, connected to every camera's movie (on `queue`).
     private func addMicrophone() throws {
         guard microphone == nil else { return }
@@ -463,6 +467,7 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
 
     public func setMicrophone(_ enabled: Bool) async throws {
         try await onQueue {
+            self.wantsMicrophone = enabled
             if enabled { try self.addMicrophone() } else { self.removeMicrophone() }
         }
     }
@@ -606,6 +611,9 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
                     return
                 }
                 self.lastInterruption = nil
+                if self.wantsMicrophone, self.microphone == nil {
+                    do { try self.addMicrophone() } catch { Self.logger.error("Microphone at the shutter: \(error.localizedDescription, privacy: .public)") }
+                }
                 // Sound off records none: any sound connection left on an output is switched off for this recording.
                 let hasAudio = self.microphone != nil
                 for (_, movie) in outputs {

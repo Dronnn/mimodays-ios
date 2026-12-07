@@ -27,12 +27,18 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
     private var resizesAfterRecording = false
     /// The main session's previews, for good.
     private let previews: [CameraPosition: AVCaptureVideoPreviewLayer]
-    /// N23: the slow session's own previews, for good.
-    private let slowPreviews: [CameraPosition: AVCaptureVideoPreviewLayer]
+    /// N23: the slow session's own preview, for good. One: a plain session keeps a single preview layer, a second one
+    /// put in its place (Andrew's device log, 2026-12-07: the back camera's slow preview was "unknown to this session",
+    /// so Slow-mo always fell back to video).
+    private let slowPreview: AVCaptureVideoPreviewLayer
+    /// N23: the camera filming in Slow-mo (on `queue`).
+    private var slowPosition = CameraPosition.back
     /// What the screen hosts: the running session's preview (`CameraPreviewContainer`).
     private let containers: [CameraPosition: CameraPreviewContainer]
     /// The running session's previews (on `queue`).
-    private var activePreviews: [CameraPosition: AVCaptureVideoPreviewLayer] { session === mainSession ? previews : slowPreviews }
+    private var activePreviews: [CameraPosition: AVCaptureVideoPreviewLayer] {
+        session === mainSession ? previews : [slowPosition: slowPreview]
+    }
 
     // Touched on `queue` only.
     private var setup: CameraSetup?
@@ -84,7 +90,8 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
         mainSession = session
         let previews = Self.makePreviews(session)
         self.previews = previews
-        slowPreviews = Self.makePreviews(slowSession)
+        slowPreview = AVCaptureVideoPreviewLayer(sessionWithNoConnection: slowSession)
+        slowPreview.videoGravity = .resizeAspectFill
         containers = previews.mapValues(CameraPreviewContainer.init)
         observeSystem()
     }
@@ -98,12 +105,15 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
         })
     }
 
-    /// The screen shows the running session's previews; never a layer moved between sessions (on `queue`).
+    /// The screen shows the running session's previews; never a layer moved between sessions (on `queue`). A camera
+    /// the slow session doesn't film keeps the main one's, which shows nothing while that session stands.
     private func showActivePreviews() {
-        let shown = activePreviews, containers = containers
+        let shown = activePreviews, containers = containers, previews = previews
         DispatchQueue.main.sync {
             MainActor.assumeIsolated {
-                for (position, container) in containers { if let layer = shown[position] { container.show(layer) } }
+                for (position, container) in containers {
+                    if let layer = shown[position] ?? previews[position] { container.show(layer) }
+                }
             }
         }
     }
@@ -388,9 +398,14 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
             self.removeMicrophone()
             self.removeAllCameras()
             let next = rate == nil ? self.mainSession : self.slowSession
+            let turned = rate != nil && self.slowPosition != position
+            if rate != nil { self.slowPosition = position }
             if next !== self.session {
                 if wasRunning { self.session.stopRunning() }
                 self.session = next
+                self.showActivePreviews()
+            } else if turned {
+                // The one slow preview goes to the camera it films now.
                 self.showActivePreviews()
             }
             self.slowRate = rate

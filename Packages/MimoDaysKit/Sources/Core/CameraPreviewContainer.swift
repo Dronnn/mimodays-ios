@@ -30,7 +30,8 @@ public final class CameraPreviewContainer: CALayer {
         guard next !== preview else { return }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        preview.removeFromSuperlayer()
+        // The slow preview may have gone to the other camera's container meanwhile: only one still here is taken out.
+        if preview.superlayer === self { preview.removeFromSuperlayer() }
         next.frame = bounds
         addSublayer(next)
         preview = next

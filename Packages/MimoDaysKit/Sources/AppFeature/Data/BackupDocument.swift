@@ -99,10 +99,12 @@ struct BackupDocument: Codable, Equatable {
 
         /// Every file the moment needs.
         var paths: [String] { media.map(\.path) + voiceNotes.map(\.path) }
-        /// Something to show: at least one camera file, or a written moment's words (P8.11). A record without either
-        /// (a damaged or hand-made manifest) is no moment to restore.
+        /// Something to show: at least one camera file, or a written moment's words (P8.11), its voice note (P2.3) or
+        /// its mood. A record without any (a damaged or hand-made manifest) is no moment to restore.
         var hasContent: Bool {
-            if mediaType == MediaType.text.rawValue { return !(note ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            if mediaType == MediaType.text.rawValue {
+                return !(note ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !voiceNotes.isEmpty || mood != nil
+            }
             return media.contains { $0.role == MediaRole.rearSource.rawValue || $0.role == MediaRole.frontSource.rawValue }
         }
 

@@ -450,6 +450,29 @@ struct BackupTests {
         #expect(records(empty) == records(phone))
     }
 
+    /// A voice moment (P2.3) and a written moment with only a mood come back: they have no words, but they're moments.
+    @Test func aVoiceMomentAndAMoodComeBack() async throws {
+        let phone = try library()
+        _ = try await fill(phone)
+        let saver = MomentSaver(context: phone.context, store: phone.store, clock: clock, freeBytes: { nil })
+        let day = CaptureTime(instant: clock.now().addingTimeInterval(10 * 86_400), timeZone: .gmt)
+        let file = FileManager.default.temporaryDirectory.appending(path: "voice-\(UUID().uuidString).m4a")
+        try Data("voice".utf8).write(to: file)
+        let voice = try await saver.saveVoice(
+            TextMomentDraft(capturedAt: day, caption: "Hello", body: ""),
+            voice: ReviewVoiceNote(url: file, duration: 3, recordedAt: clock.now())
+        )
+        var moodDraft = TextMomentDraft(capturedAt: day, caption: "", body: "")
+        moodDraft.mood = .calm
+        let mood = try saver.saveText(moodDraft)
+        let (url, _) = try backUp(phone)
+        let empty = try library()
+        _ = try restore(url, into: empty)
+        let back = Dictionary(uniqueKeysWithValues: try empty.context.fetch(FetchDescriptor<Moment>()).map { ($0.id, $0) })
+        #expect(back[voice.id]?.voiceNotes.count == 1 && back[voice.id]?.title == "Hello")
+        #expect(back[mood.id]?.mood == .calm)
+    }
+
     /// Adding brings a hidden day only for a day new to this iPhone; replacing brings back every one as backed up.
     @Test func addingKeepsThisIPhonesChoiceForItsOwnDays() async throws {
         let phone = try library()

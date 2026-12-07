@@ -541,8 +541,12 @@ struct MomentPiecesLayer: View {
 
     private var particles: some View {
         let effects = pieces.filter(\.kind.fillsTheFrame)
-        return TimelineView(.animation(minimumInterval: 1 / 30, paused: effects.isEmpty || playback?.isPlaying != true)) { _ in
+        return TimelineView(.animation(minimumInterval: 1 / 30, paused: effects.isEmpty || playback?.isPlaying != true)) { timeline in
+            // The canvas reads the player's clock, so it must use the tick too: a canvas that doesn't is drawn once
+            // and never again (Andrew's device, 2026-12-07: no confetti in Review or a played moment).
+            let tick = timeline.date
             Canvas { canvas, area in
+                _ = tick
                 let now = playback.map { $0.main.currentTime().seconds } ?? (isVideo ? 0 : nil)
                 let half = CGSize(width: area.width / 2, height: area.height / 2)
                 for piece in effects {

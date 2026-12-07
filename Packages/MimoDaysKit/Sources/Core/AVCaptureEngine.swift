@@ -15,7 +15,7 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
     /// Both cameras where the phone can, else one at a time (touched on `queue` once `init` has run).
     private let mainSession: AVCaptureSession
     /// N23 (SM01): a plain session for one camera at 120 or 240 fps, which two cameras at once never reach.
-    private var slowSession: AVCaptureSession?
+    private let slowSession = AVCaptureSession()
     /// N23: the slow-motion rate filmed at now; nil: normal video.
     private var slowRate: Int?
     private var isMultiCam: Bool { session is AVCaptureMultiCamSession }
@@ -25,7 +25,14 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
     private var maxFormatWidth: Int32 { videoSize.maxFormatWidth }
     /// A size asked for during a recording: the cameras change once it ends.
     private var resizesAfterRecording = false
+    /// The main session's previews, for good.
     private let previews: [CameraPosition: AVCaptureVideoPreviewLayer]
+    /// N23: the slow session's own previews, for good.
+    private let slowPreviews: [CameraPosition: AVCaptureVideoPreviewLayer]
+    /// What the screen hosts: the running session's preview (`CameraPreviewContainer`).
+    private let containers: [CameraPosition: CameraPreviewContainer]
+    /// The running session's previews (on `queue`).
+    private var activePreviews: [CameraPosition: AVCaptureVideoPreviewLayer] { session === mainSession ? previews : slowPreviews }
 
     // Touched on `queue` only.
     private var setup: CameraSetup?
@@ -75,12 +82,30 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
         frameRateCap = normalRate
         self.session = session
         mainSession = session
-        previews = Dictionary(uniqueKeysWithValues: CameraPosition.allCases.map { position in
+        let previews = Self.makePreviews(session)
+        self.previews = previews
+        slowPreviews = Self.makePreviews(slowSession)
+        containers = previews.mapValues(CameraPreviewContainer.init)
+        observeSystem()
+    }
+
+    @MainActor
+    private static func makePreviews(_ session: AVCaptureSession) -> [CameraPosition: AVCaptureVideoPreviewLayer] {
+        Dictionary(uniqueKeysWithValues: CameraPosition.allCases.map { position in
             let layer = AVCaptureVideoPreviewLayer(sessionWithNoConnection: session)
             layer.videoGravity = .resizeAspectFill
             return (position, layer)
         })
-        observeSystem()
+    }
+
+    /// The screen shows the running session's previews; never a layer moved between sessions (on `queue`).
+    private func showActivePreviews() {
+        let shown = activePreviews, containers = containers
+        DispatchQueue.main.sync {
+            MainActor.assumeIsolated {
+                for (position, container) in containers { if let layer = shown[position] { container.show(layer) } }
+            }
+        }
     }
 
     deinit {
@@ -362,13 +387,11 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
             // Everything off the session in use: the other one takes the cameras and the microphone.
             self.removeMicrophone()
             self.removeAllCameras()
-            let next = rate == nil ? self.mainSession : self.slowSession ?? AVCaptureSession()
+            let next = rate == nil ? self.mainSession : self.slowSession
             if next !== self.session {
                 if wasRunning { self.session.stopRunning() }
-                if rate != nil { self.slowSession = next }
                 self.session = next
-                let layers = Array(self.previews.values)
-                DispatchQueue.main.sync { for layer in layers { layer.setSessionWithNoConnection(next) } }
+                self.showActivePreviews()
             }
             self.slowRate = rate
             let setup: CameraSetup
@@ -391,8 +414,7 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
                 if self.session !== self.mainSession {
                     self.session.stopRunning()
                     self.session = self.mainSession
-                    let main = self.mainSession, layers = Array(self.previews.values)
-                    DispatchQueue.main.sync { for layer in layers { layer.setSessionWithNoConnection(main) } }
+                    self.showActivePreviews()
                 }
                 self.setup = try? self.configureWithinBudget()
                 if hadMicrophone { try? self.addMicrophone() }
@@ -508,7 +530,7 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
         // Under the lock, so a connection made on the session queue at the same time can't apply an older angle after this.
         previewAngle.withLock { stored in
             stored = angle
-            for preview in previews.values {
+            for preview in Array(previews.values) + containers.values.map(\.preview) {
                 if let connection = preview.connection, connection.isVideoRotationAngleSupported(angle) {
                     connection.videoRotationAngle = angle
                 }
@@ -532,7 +554,7 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
 
     @MainActor
     public func previewLayer(for position: CameraPosition) -> CALayer? {
-        previews[position]
+        containers[position]
     }
 
     // MARK: Photo
@@ -925,7 +947,7 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
                 added.append(output)
                 try connect(AVCaptureConnection(inputPorts: [port], output: output), position)
             }
-            if let preview = previews[position] {
+            if let preview = activePreviews[position] {
                 try connect(AVCaptureConnection(inputPort: port, videoPreviewLayer: preview), position)
             }
             if microphone != nil { try connectMicrophone(to: movie, position) }

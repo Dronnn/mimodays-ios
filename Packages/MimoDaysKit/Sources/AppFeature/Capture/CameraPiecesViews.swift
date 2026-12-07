@@ -74,6 +74,7 @@ struct CameraPiecesTray: View {
     @Environment(\.displayScale) private var displayScale
 
     static let height: CGFloat = 112
+    private static let removeID = "remove"
 
     private var pieces: CameraPieces { model.pieces }
 
@@ -88,58 +89,70 @@ struct CameraPiecesTray: View {
                 .frame(height: 26)
                 .frame(maxWidth: .infinity)
                 .background(CameraPalette.controlScrim, in: Capsule())
-            ScrollView(.horizontal) {
-                HStack(spacing: 8) {
-                    if pieces.selected != nil {
-                        item(Text("Remove", bundle: .module), id: "camera.pieces.remove") {
-                            Icon.glyphTrash.image.resizable().frame(width: 22, height: 22).foregroundStyle(CameraPalette.cream)
-                        } action: {
-                            if let id = pieces.selectedID { pieces.remove(id, at: model.pieceSeconds) }
-                        }
-                    }
-                    item(Text("Text", bundle: .module), id: "camera.pieces.text") {
-                        Text(verbatim: "Aa")
-                            .textStyle(TextStyle(.heading, size: 20, weight: 700, relativeTo: .title3, maximumScale: 1))
-                            .foregroundStyle(CameraPalette.cream)
-                    } action: {
-                        addWord()
-                    }
-                    ForEach(OverlaySticker.allCases, id: \.self) { sticker in
-                        item(sticker.title, id: "camera.pieces.\(sticker)") {
-                            if let image = OverlayArt.sticker(sticker, side: 28 * displayScale) {
-                                Image(decorative: image, scale: displayScale)
+            ScrollViewReader { scroller in
+                ScrollView(.horizontal) {
+                    HStack(spacing: 8) {
+                        if pieces.selected != nil {
+                            item(Text("Remove", bundle: .module), id: "camera.pieces.remove") {
+                                Icon.glyphTrash.image.resizable().frame(width: 22, height: 22).foregroundStyle(CameraPalette.cream)
+                            } action: {
+                                if let id = pieces.selectedID { pieces.remove(id, at: model.pieceSeconds) }
                             }
+                            .id(Self.removeID)
+                        }
+                        item(Text("Text", bundle: .module), id: "camera.pieces.text") {
+                            Text(verbatim: "Aa")
+                                .textStyle(TextStyle(.heading, size: 20, weight: 700, relativeTo: .title3, maximumScale: 1))
+                                .foregroundStyle(CameraPalette.cream)
                         } action: {
-                            pieces.add(.sticker, sticker: sticker, at: model.pieceSeconds)
+                            addWord()
+                        }
+                        ForEach(OverlaySticker.allCases, id: \.self) { sticker in
+                            item(sticker.title, id: "camera.pieces.\(sticker)") {
+                                if let image = OverlayArt.sticker(sticker, side: 28 * displayScale) {
+                                    Image(decorative: image, scale: displayScale)
+                                }
+                            } action: {
+                                pieces.add(.sticker, sticker: sticker, at: model.pieceSeconds)
+                            }
+                        }
+                        effect(.confetti, Text("Confetti", bundle: .module))
+                        effect(.fireworks, Text("Fireworks", bundle: .module))
+                        ForEach([OverlayKind.sparklers, .snow, .hearts], id: \.self) { kind in
+                            effect(kind, kind.effectName)
                         }
                     }
-                    item(Text("Confetti", bundle: .module), id: "camera.pieces.confetti") {
-                        effectIcon(.confetti)
-                    } action: {
-                        pieces.add(.confetti, at: model.pieceSeconds)
-                    }
-                    item(Text("Fireworks", bundle: .module), id: "camera.pieces.fireworks") {
-                        effectIcon(.fireworks)
-                    } action: {
-                        pieces.add(.fireworks, at: model.pieceSeconds)
-                    }
-                    ForEach([OverlayKind.sparklers, .snow, .hearts], id: \.self) { kind in
-                        item(kind.effectName, id: "camera.pieces.\(kind)") {
-                            effectIcon(kind)
-                        } action: {
-                            pieces.add(kind, at: model.pieceSeconds)
-                        }
-                    }
+                    .padding(.horizontal, 8)
                 }
-                .padding(.horizontal, 8)
+                .scrollIndicators(.hidden)
+                .padding(.vertical, 6)
+                .background(CameraPalette.background.opacity(0.72), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                // Remove leads the row: a piece picked with the row scrolled to the effects brings it into view (Andrew's
+                // device, 2026-12-07: the trash showed once and never again).
+                .onChange(of: pieces.selectedID) { _, picked in
+                    guard picked != nil else { return }
+                    withAnimation(.easeInOut(duration: 0.2)) { scroller.scrollTo(Self.removeID, anchor: .leading) }
+                }
             }
-            .scrollIndicators(.hidden)
-            .padding(.vertical, 6)
-            .background(CameraPalette.background.opacity(0.72), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
         .frame(height: Self.height)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("camera.pieces")
+    }
+
+    /// An effect is on or off: a tap puts it over the picture, another takes it away (Andrew's device, 2026-12-07:
+    /// taps added it again and again with no sign, and nothing took them off).
+    private func effect(_ kind: OverlayKind, _ title: Text) -> some View {
+        let on = pieces.shown.filter { $0.kind == kind }
+        return item(title, id: "camera.pieces.\(kind)", isOn: !on.isEmpty) {
+            effectIcon(kind)
+        } action: {
+            if on.isEmpty {
+                pieces.add(kind, at: model.pieceSeconds)
+            } else {
+                for piece in on { pieces.remove(piece.id, at: model.pieceSeconds) }
+            }
+        }
     }
 
     private func effectIcon(_ kind: OverlayKind) -> some View {
@@ -150,12 +163,17 @@ struct CameraPiecesTray: View {
         .frame(width: 30, height: 30)
     }
 
-    private func item(_ title: Text, id: String, @ViewBuilder icon: () -> some View, action: @escaping () -> Void) -> some View {
+    private func item(
+        _ title: Text, id: String, isOn: Bool = false, @ViewBuilder icon: () -> some View, action: @escaping () -> Void
+    ) -> some View {
         Button(action: action) {
             VStack(spacing: 3) {
                 icon()
                     .frame(width: 50, height: 40)
-                    .background(Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .background(Color.white.opacity(isOn ? 0.3 : 0.1), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .overlay {
+                        if isOn { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(CameraPalette.cream, lineWidth: 2) }
+                    }
                 title
                     .textStyle(TextStyle(.body, size: 10, weight: 700, relativeTo: .caption2, maximumScale: 1.2))
                     .foregroundStyle(CameraPalette.cream)
@@ -168,7 +186,7 @@ struct CameraPiecesTray: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
-        .accessibilityAddTraits(.isButton)
+        .accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
         .accessibilityIdentifier(id)
     }
 }

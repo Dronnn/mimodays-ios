@@ -151,7 +151,7 @@ extension CameraPreview.PreviewView {
     /// The camera's own point for a point in this view: the preview layer converts it, taking its fill and mirroring
     /// into account; a layer that isn't a camera's (the simulator) just scales it.
     func devicePoint(_ point: CGPoint) -> CGPoint {
-        if let preview = previewLayer as? AVCaptureVideoPreviewLayer {
+        if let preview = Self.cameraLayer(previewLayer) {
             return preview.captureDevicePointConverted(fromLayerPoint: layer.convert(point, to: preview))
         }
         return CGPoint(x: point.x / max(bounds.width, 1), y: point.y / max(bounds.height, 1))

@@ -896,10 +896,15 @@ struct CameraPreview: UIViewRepresentable {
 
         private var started: (any NSObjectProtocol)?
 
+        /// The camera's own preview inside what the engine hands over; nil in the simulator.
+        static func cameraLayer(_ layer: CALayer?) -> AVCaptureVideoPreviewLayer? {
+            (layer as? CameraPreviewContainer)?.preview ?? layer as? AVCaptureVideoPreviewLayer
+        }
+
         /// B1 (Andrew, 2026-12-05): a camera that is still starting shows its picture with a short fade, not a jump.
         private func fadeInWhenRunning(_ layer: CALayer) {
             stopWaiting()
-            guard let session = (layer as? AVCaptureVideoPreviewLayer)?.session, !session.isRunning else {
+            guard let session = Self.cameraLayer(layer)?.session, !session.isRunning else {
                 layer.opacity = 1
                 return
             }

@@ -214,6 +214,22 @@ struct PatternLockTests {
         #expect(lock.isSet && lock.check([0, 1, 2, 5]) == .right)
     }
 
+    /// R1, R6: on a new iPhone (no kept mark yet) a pattern in the Keychain that can't be read for a moment counts
+    /// as set; a failed read keeps the pad at the pattern's grid.
+    @Test func anUnreadablePatternOnANewIPhoneCountsAsSet() {
+        let other = PatternLock(keeper: keeper, defaults: UserDefaults(suiteName: UUID().uuidString)!, now: { self.time })
+        other.set(Pattern(grid: 4, dots: [0, 1, 2, 3]))
+        keeper.unreadable = true
+        let lock = makeLock(at: time)
+        #expect(lock.isSet)
+        keeper.unreadable = false
+        lock.refresh()
+        #expect(lock.grid == 4)
+        keeper.unreadable = true
+        lock.refresh()
+        #expect(lock.isSet && lock.grid == 4)
+    }
+
     /// S7/R8: Delete All keeps the pattern (theirs on every device) and drops this device's wrong tries.
     @Test func deleteAllKeepsThePattern() {
         let lock = makeLock(at: time)

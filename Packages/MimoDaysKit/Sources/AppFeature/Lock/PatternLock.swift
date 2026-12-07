@@ -115,7 +115,7 @@ final class PatternLock {
         storedGrid = grid
         // Without defaults (tests, UI tests) the Keychain alone says.
         // R6: before the first unlock nothing can be read; counted as set until it can (refresh on coming forward).
-        isKept = !protectedDataAvailable() || (defaults.map { $0.bool(forKey: Self.keptKey) } ?? (grid != nil))
+        isKept = !protectedDataAvailable() || Self.counts(keeper, defaults, read: grid != nil)
         failures = defaults?.integer(forKey: Self.failuresKey) ?? 0
         let wait = defaults?.double(forKey: Self.waitKey) ?? 0
         waitUntil = wait > 0 ? Date(timeIntervalSinceReferenceDate: wait) : nil
@@ -134,14 +134,22 @@ final class PatternLock {
         if let present, !defaults.bool(forKey: syncedKey), keeper.save(present) { defaults.set(true, forKey: syncedKey) }
     }
 
+    /// Set when it was kept here, read now, or there but unreadable for a moment (a new iPhone has no kept mark yet):
+    /// only a Keychain certainly without it counts as none (R1, R6).
+    private static func counts(_ keeper: PatternKeeper, _ defaults: UserDefaults?, read: Bool) -> Bool {
+        guard let defaults else { return read }
+        return read || defaults.bool(forKey: keptKey) || !keeper.isGone
+    }
+
     /// Back in the foreground, or a pattern that couldn't be read: the pattern may have come or gone meanwhile (R5, R11).
     func refresh() {
         // R6: before the first unlock nothing can be read; what was known stays.
         guard protectedDataAvailable() else { return }
         Self.reconcile(keeper, defaults, readable: true)
         let stored = Self.read(keeper)
-        isKept = defaults.map { $0.bool(forKey: Self.keptKey) } ?? (stored != nil)
-        storedGrid = stored?.grid
+        isKept = Self.counts(keeper, defaults, read: stored != nil)
+        // A read that failed for a moment keeps the grid known: the pad stays the pattern's size.
+        if let stored { storedGrid = stored.grid } else if !isKept { storedGrid = nil }
         if !isKept {
             failures = 0
             waitUntil = nil

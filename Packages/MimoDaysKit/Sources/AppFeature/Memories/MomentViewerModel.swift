@@ -331,6 +331,8 @@ final class MomentViewerModel {
             try library.context.save()
             moments[id]?.isFavorite = moment.isFavorite
         } catch {
+            // Not kept: nothing left for the next save to commit.
+            library.context.rollback()
             logger.error("Saving the favourite failed: \(error.localizedDescription, privacy: .public)")
         }
     }

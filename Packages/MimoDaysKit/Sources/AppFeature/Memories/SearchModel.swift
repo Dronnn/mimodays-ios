@@ -88,6 +88,10 @@ final class SearchModel {
     var query = ""
     var filters = SearchFilters()
     private(set) var entries: [SearchEntry] = []
+    /// N27: while the locks are closed a locked moment is found by nothing it holds (words, place, tags, mood):
+    /// finding it would tell what's in it.
+    var locksOpen = false
+    private var searchable: [SearchEntry] { locksOpen ? entries : entries.filter { !$0.item.isLocked } }
     private(set) var isLoaded = false
     private(set) var images: [UUID: UIImage] = [:]
 
@@ -119,21 +123,21 @@ final class SearchModel {
     /// M08b's Tags row (CC07): every tag once, as the most recent moment spells it, most recent first.
     var tagChoices: [String] {
         var seen: Set<String> = []
-        return entries.flatMap(\.tags).filter { seen.insert(Tags.key($0)).inserted }
+        return searchable.flatMap(\.tags).filter { seen.insert(Tags.key($0)).inserted }
     }
 
     /// Something to look for: words or a filter.
     var isSearching: Bool { !Self.words(query).isEmpty || !filters.isEmpty }
 
-    var hits: [SearchHit] { isSearching ? Self.hits(entries, query: query, filters: filters) : [] }
+    var hits: [SearchHit] { isSearching ? Self.hits(searchable, query: query, filters: filters) : [] }
 
-    var places: [PlaceHit] { Self.places(entries, query: query, filters: filters) }
+    var places: [PlaceHit] { Self.places(searchable, query: query, filters: filters) }
 
     /// M09: searching, and neither a place nor a moment matches.
     var findsNothing: Bool { isSearching && isLoaded && hits.isEmpty && places.isEmpty }
 
     /// Moments the current filters leave, before any words (M08b's "Show N moments").
-    var filteredCount: Int { entries.count(where: { Self.passes($0, filters) }) }
+    var filteredCount: Int { searchable.count(where: { Self.passes($0, filters) }) }
 
     /// Every moment, newest first, with its words and collections. Flat reads instead of a fault per moment.
     func refresh() {

@@ -77,6 +77,7 @@ enum SearchMorph: Hashable {
 /// narrowed it stay (M09).
 struct SearchChips: View {
     @Bindable var model: SearchModel
+    @Environment(\.locksOpen) private var locksOpen
     /// Opens M08b.
     let showFilters: () -> Void
 
@@ -113,6 +114,7 @@ struct SearchChips: View {
             .padding(.horizontal, 16)
         }
         .scrollIndicators(.hidden)
+        .onChange(of: locksOpen, initial: true) { model.locksOpen = $1 }
     }
 }
 
@@ -122,13 +124,16 @@ struct SearchResults: View {
     @Environment(\.locksOpen) private var locksOpen
 
     var body: some View {
-        if model.findsNothing {
-            noMatches
-                .padding(.top, 56)
-        } else if model.isSearching {
-            results(model.hits, places: model.places)
-                .tileMotionScreen(.search)
+        Group {
+            if model.findsNothing {
+                noMatches
+                    .padding(.top, 56)
+            } else if model.isSearching {
+                results(model.hits, places: model.places)
+                    .tileMotionScreen(.search)
+            }
         }
+        .onChange(of: locksOpen, initial: true) { model.locksOpen = $1 }
     }
 
     // MARK: Results

@@ -40,10 +40,10 @@ final class DayModel {
         self.thumbnails = thumbnails
     }
 
-    /// The places of the day, each once, in the order they were visited.
-    var places: [String] {
+    /// The places of the day, each once, in the order they were visited; a locked moment's only with the locks open.
+    func places(locksOpen: Bool) -> [String] {
         var seen = Set<String>()
-        return moments.compactMap(\.place).filter { seen.insert($0).inserted }
+        return moments.filter { locksOpen || !$0.isLocked }.compactMap(\.place).filter { seen.insert($0).inserted }
     }
 
     func refresh() async {
@@ -236,7 +236,7 @@ struct DayView: View {
     /// "3 moments · Yerevan".
     private var summary: some View {
         let count = Text("\(model.moments.count) moments", bundle: .module)
-        let places = model.places
+        let places = model.places(locksOpen: locksOpen)
         return Group {
             if places.isEmpty {
                 count

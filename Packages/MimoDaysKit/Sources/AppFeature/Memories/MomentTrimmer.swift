@@ -161,6 +161,12 @@ struct MomentTrimmer {
         stale += composites.map(\.relativePath)
         moment.media.removeAll { media in composites.contains { $0 === media } }
         for media in composites { library.context.delete(media) }
+        // N2: a camera deleted from it no longer fits the cut video: put back, it comes as a moment of its own.
+        let id = moment.id
+        for part in (try? library.context.fetch(FetchDescriptor<Moment>(predicate: #Predicate { $0.splitFromMomentID == id }))) ?? [] {
+            part.splitFromMomentID = nil
+            part.splitLayout = nil
+        }
         moment.modifiedAt = now()
         do {
             try save()

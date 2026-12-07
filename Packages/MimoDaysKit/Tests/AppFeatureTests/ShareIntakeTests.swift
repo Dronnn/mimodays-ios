@@ -19,10 +19,10 @@ struct ShareIntakeTests {
         store = try MediaStore(root: root.appending(path: "Media"))
     }
 
-    private func bringIn(_ inbox: ShareInbox) async -> Bool {
+    private func bringIn(_ inbox: ShareInbox, freeBytes: @escaping @Sendable () -> Int64? = { nil }) async -> Bool {
         await ShareIntake.bringIn(
             inbox, library: MediaLibrary(context: container.mainContext, store: store, thumbnails: ThumbnailPipeline()),
-            saver: MomentSaver(context: container.mainContext, store: store, freeBytes: { nil }), lookup: SimulatedPlaceLookup()
+            saver: MomentSaver(context: container.mainContext, store: store, freeBytes: freeBytes), lookup: SimulatedPlaceLookup()
         )
     }
 
@@ -64,6 +64,23 @@ struct ShareIntakeTests {
         #expect(await bringIn(inbox))
         #expect(try moments().count == 1)
         #expect(try moments().first?.location != nil)
+    }
+
+    @Test func aSaveThatDidntComeInWaitsAndItsTextComesOnce() async throws {
+        let inbox = ShareInbox(directory: root.appending(path: "Inbox"))
+        let photo = root.appending(path: "full.jpg")
+        try PhotoImportTests.photo.write(to: photo)
+        let folder = try inbox.open()
+        try folder.finish(sharedAt: .now, keepsPlace: false, items: [.photo(file: try folder.put(photo), motion: nil, isLivePhoto: false), .text("Rain")])
+
+        // No space: the text comes in, the photo waits.
+        _ = await bringIn(inbox, freeBytes: { 0 })
+        #expect(try moments().map(\.mediaType) == [.text])
+        #expect(inbox.deliveries().first?.items.count == 1)
+
+        #expect(await bringIn(inbox))
+        #expect(try moments().map(\.mediaType).sorted { $0.rawValue < $1.rawValue } == [.photo, .text])
+        #expect(inbox.deliveries().isEmpty)
     }
 
     @Test func noInboxBringsNothing() async {

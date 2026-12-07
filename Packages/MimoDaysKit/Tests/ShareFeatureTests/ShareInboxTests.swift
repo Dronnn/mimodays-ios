@@ -13,7 +13,7 @@ struct ShareInboxTests {
         return url
     }
 
-    @Test func aFinishedSaveIsTakenWithItsFilesOnce() throws {
+    @Test func aFinishedSaveIsTakenWithItsFilesAndLeavesWhenIn() throws {
         let inbox = ShareInbox(directory: root.appending(path: "Inbox"))
         let folder = try inbox.open()
         let still = try folder.put(try file("a.heic", "still"))
@@ -34,7 +34,11 @@ struct ShareInboxTests {
         #expect(!photo.isVideo && photo.isLivePhoto && photo.date == sharedAt)
         #expect(try String(contentsOf: photo.url, encoding: .utf8) == "still")
         #expect(try String(contentsOf: #require(photo.motionURL), encoding: .utf8) == "motion")
-        #expect(taken.files[1].isVideo)
+        #expect(taken.files[1].isVideo && taken.isWhole)
+        // It waits until it came in: its texts go first, then the whole Save.
+        inbox.removeTexts(try #require(deliveries.first))
+        #expect(inbox.deliveries().first?.items.count == 2)
+        inbox.remove(try #require(deliveries.first))
         #expect(inbox.deliveries().isEmpty)
     }
 

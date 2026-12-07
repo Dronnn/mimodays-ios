@@ -618,6 +618,8 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
                 }
                 // Sound off records none: any sound connection left on an output is switched off for this recording.
                 let hasAudio = self.microphone != nil
+                // Sound on, yet no microphone: the take goes on silent rather than being lost, and review says so.
+                let soundLost = self.wantsMicrophone && !hasAudio
                 for (_, movie) in outputs {
                     for connection in movie.connections where connection.inputPorts.contains(where: { $0.mediaType == .audio }) {
                         connection.isEnabled = hasAudio
@@ -646,6 +648,7 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
                         continuation.resume(with: result.map { video in
                             var video = video
                             if video.interruption == .other, let reason = self.lastInterruption { video.interruption = reason }
+                            if soundLost { video.soundLost = true }
                             return video
                         })
                     }

@@ -56,6 +56,8 @@ public struct CapturedVideo: Codable, Equatable, Sendable {
     public var hasAudio: Bool
     /// Why the recording ended early; the part before is kept (C13d). Nil for a stop or the time limit.
     public var interruption: CaptureInterruption?
+    /// Sound was on, yet the microphone couldn't join (another app or a call held it): review says so.
+    public var soundLost: Bool?
 
     public init(
         mainURL: URL, mainPosition: CameraPosition, selfieURL: URL?, duration: TimeInterval,

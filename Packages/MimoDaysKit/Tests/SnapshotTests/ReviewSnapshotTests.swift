@@ -16,7 +16,7 @@ struct ReviewSnapshotTests {
     private let time = CaptureTime(instant: Date(timeIntervalSince1970: 1_794_407_820), timeZone: .gmt)
 
     private func review(
-        video: Bool = false, interruption: CaptureInterruption? = nil, window: CameraSettings.SelfieWindow = .init(),
+        video: Bool = false, interruption: CaptureInterruption? = nil, soundLost: Bool = false, window: CameraSettings.SelfieWindow = .init(),
         format: CaptureFormat = .portrait, halves: Bool = false
     ) async throws -> ReviewModel {
         let engine = SimulatedCaptureEngine()
@@ -26,6 +26,7 @@ struct ReviewSnapshotTests {
         if video {
             var clip = try await engine.record(limit: .seconds(1))
             clip.interruption = interruption
+            if soundLost { clip.soundLost = true }
             clip.duration = 6.2
             media = .video(clip)
         } else {
@@ -308,6 +309,13 @@ struct ReviewSnapshotTests {
         let model = try await review(video: true, interruption: .anotherApp)
         defer { model.discard() }
         assertScreenSnapshots(of: screen(model))
+    }
+
+    /// Sound on, the microphone held by another app: the take is kept silent and review says so.
+    @Test func soundLost() async throws {
+        let model = try await review(video: true, soundLost: true)
+        defer { model.discard() }
+        assertScreenSnapshots(of: screen(model), variants: [SnapshotVariant(.iPhone, .light)])
     }
 
     /// C12 over the canvas, as it shows on Today.

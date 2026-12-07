@@ -389,6 +389,14 @@ struct ReviewView: View {
             ChipFlow(spacing: 8, lineSpacing: 2) { chips }
             .disabled(isSaving)
             .padding(.top, 14)
+            if model.video?.soundLost == true {
+                Text("Recorded without sound: the microphone was busy.", bundle: .module, comment: "Review: sound was on, but another app or a call held the microphone")
+                    .textStyle(.reviewMeta)
+                    .foregroundStyle(ColorToken.textBody.color)
+                    .padding(.leading, 2)
+                    .padding(.top, 18)
+                    .accessibilityIdentifier("review.soundLost")
+            }
             timeLine
                 .textStyle(.reviewMeta)
                 .foregroundStyle(ColorToken.textBody.color)

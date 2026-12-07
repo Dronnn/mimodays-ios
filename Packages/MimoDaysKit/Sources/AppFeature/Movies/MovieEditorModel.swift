@@ -297,7 +297,14 @@ final class MovieEditorModel {
         guard canRemove, let item = selectedItem else { return }
         edit {
             switch item {
-            case let .clip(clip): library.context.delete(clip)
+            case let .clip(clip):
+                library.context.delete(clip)
+                // R12: the movie made with it isn't this movie any more and would keep showing that moment, locked
+                // later or not: a draft again, made anew at the next export.
+                if project.render != nil {
+                    project.render = nil
+                    project.status = .draft
+                }
             case let .card(card): library.context.delete(card)
             }
             renumber(items.filter { $0.id != item.id })

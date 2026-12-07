@@ -77,6 +77,18 @@ struct MovieEditorModelTests {
         #expect(!model.canUndo)
     }
 
+    /// R12: a movie made with a clip that's taken out is a draft again: it would keep showing that moment.
+    @Test func removingAClipFromAMadeMovieMakesItADraft() async throws {
+        let ids = try await save(3)
+        let model = try editor(ids)
+        let file = try store.store(Data("movie".utf8), in: .derived, fileExtension: "mp4")
+        model.project.render = MovieRender(relativePath: file.relativePath, renderedAt: .now, duration: 3, resolution: .p1080, byteCount: file.byteCount)
+        model.project.status = .rendered
+        model.select(1)
+        model.remove()
+        #expect(model.project.render == nil && model.project.status == .draft)
+    }
+
     // MARK: N25 (FX01)
 
     @Test func aClipsOwnLookWinsOverTheMoviesWhichWinsOverTheMoments() async throws {

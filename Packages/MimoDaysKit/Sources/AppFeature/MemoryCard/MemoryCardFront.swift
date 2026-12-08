@@ -346,37 +346,12 @@ struct MemoryCardVideoControls: View {
         let time = min(playback?.time ?? 0, duration)
         VStack(spacing: 0) {
             scrubber(time: time, duration: duration)
-            ZStack {
-                HStack(spacing: 0) {
-                    Text(Duration.seconds(time.rounded()), format: .time(pattern: .minuteSecond))
-                    Spacer(minLength: 8)
-                    Button { playback?.isMuted.toggle() } label: {
-                        (playback?.isMuted == true ? Icon.glyphMute : .glyphSpeaker).image
-                            .resizable()
-                            .frame(width: 24, height: 24)
-                            .frame(width: Size.minimumTapTarget, height: Size.minimumTapTarget)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(Text(playback?.isMuted == true ? "Sound off" : "Sound on", bundle: .module))
-                    Text(Duration.seconds(duration.rounded()), format: .time(pattern: .minuteSecond))
-                        .accessibilityHidden(true)
-                }
-                .textStyle(.scrubTime)
-                // U20: the total ends 32 pt from the card's edge, over the fold's crease.
-                .padding(.leading, foldOnRight == false ? 10 : 0)
-                .padding(.trailing, foldOnRight == true ? 10 : 0)
-                Button { playback?.toggle() } label: {
-                    (playback?.isPlaying == true ? Icon.glyphPause : .glyphPlay).image
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 24, height: 24)
-                        .frame(width: Size.minimumTapTarget, height: Size.minimumTapTarget)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text(playback?.isPlaying == true ? "Pause" : "Play", bundle: .module))
-                .accessibilityIdentifier("viewer.play")
+            // A narrow card (a slow-mo Review with its bar under it) drops the times, then the sound button, rather
+            // than wrap the times into a column under the play button (Andrew's device, 2026-12-08).
+            ViewThatFits(in: .horizontal) {
+                row(times: true, sound: true, time: time, duration: duration)
+                row(times: false, sound: true, time: time, duration: duration)
+                playButton
             }
         }
         .foregroundStyle(ColorToken.mediaFrame.color)
@@ -390,6 +365,58 @@ struct MemoryCardVideoControls: View {
             )
             .allowsHitTesting(false)
         }
+    }
+
+    /// The times at the ends, Play in the middle, the sound button before the total.
+    private func row(times: Bool, sound: Bool, time: Double, duration: Double) -> some View {
+        HStack(spacing: 0) {
+            if times {
+                Text(Duration.seconds(time.rounded()), format: .time(pattern: .minuteSecond))
+                    .fixedSize()
+            } else {
+                // Play stays in the middle.
+                Color.clear.frame(width: Size.minimumTapTarget, height: 1)
+            }
+            Spacer(minLength: 8)
+            // Play's room; the button itself sits on the row's middle, whatever the times' widths.
+            Color.clear.frame(width: Size.minimumTapTarget, height: Size.minimumTapTarget)
+            Spacer(minLength: 8)
+            if sound {
+                Button { playback?.isMuted.toggle() } label: {
+                    (playback?.isMuted == true ? Icon.glyphMute : .glyphSpeaker).image
+                        .resizable()
+                        .frame(width: 24, height: 24)
+                        .frame(width: Size.minimumTapTarget, height: Size.minimumTapTarget)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(playback?.isMuted == true ? "Sound off" : "Sound on", bundle: .module))
+            }
+            if times {
+                Text(Duration.seconds(duration.rounded()), format: .time(pattern: .minuteSecond))
+                    .fixedSize()
+                    .accessibilityHidden(true)
+            }
+        }
+        .textStyle(.scrubTime)
+        // U20: the total ends 32 pt from the card's edge, over the fold's crease.
+        .padding(.leading, foldOnRight == false ? 10 : 0)
+        .padding(.trailing, foldOnRight == true ? 10 : 0)
+        .overlay { playButton }
+    }
+
+    private var playButton: some View {
+        Button { playback?.toggle() } label: {
+            (playback?.isPlaying == true ? Icon.glyphPause : .glyphPlay).image
+                .resizable()
+                .scaledToFit()
+                .frame(width: 24, height: 24)
+                .frame(width: Size.minimumTapTarget, height: Size.minimumTapTarget)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(playback?.isPlaying == true ? "Pause" : "Play", bundle: .module))
+        .accessibilityIdentifier("viewer.play")
     }
 
     /// A 4 pt track, coral up to where it is, a 14 pt cream knob; drag anywhere on it to seek.

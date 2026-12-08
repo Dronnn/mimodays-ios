@@ -392,6 +392,21 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
     public func setSlowMotion(_ rate: Int?, on position: CameraPosition) async throws -> (setup: CameraSetup, rate: Int?) {
         try await onQueue {
             guard self.recording == nil else { throw CaptureError.alreadyRecording }
+            let began = Date()
+            defer {
+                Self.logger.notice("Slow motion \(rate ?? 0, privacy: .public) set in \(Date().timeIntervalSince(began), privacy: .public) s")
+            }
+            // 120 ⇄ 240 on the camera already filming slowly: only its format changes. Taking everything off and
+            // on again took 2-3 s (Andrew's device, 2026-12-08).
+            if let rate, self.session === self.slowSession, self.slowPosition == position, self.cameras[position] != nil {
+                self.session.beginConfiguration()
+                let set = try? self.setSlowFormat(rate, position)
+                self.session.commitConfiguration()
+                if let set {
+                    self.slowRate = set
+                    return (.single(position), set)
+                }
+            }
             let hadMicrophone = self.microphone != nil
             let wasRunning = self.session.isRunning
             // Everything off the session in use: the other one takes the cameras and the microphone.
@@ -856,7 +871,12 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
             session.beginConfiguration()
             for camera in cameras.values { camera.input.videoMinFrameDurationOverride = CMTime(value: 1, timescale: CMTimeScale(frameRate)) }
             session.commitConfiguration()
-            if setFrameRate(frameRate), multiCam.hardwareCost <= 1, multiCam.systemPressureCost <= 1 {
+            let took = setFrameRate(frameRate)
+            // Whether 60 fps really runs with two cameras, from a device's log (Andrew, 2026-12-08).
+            Self.logger.notice(
+                "Dual \(width, privacy: .public) wide at \(frameRate, privacy: .public) fps: took \(took, privacy: .public), hardware \(multiCam.hardwareCost, privacy: .public), pressure \(multiCam.systemPressureCost, privacy: .public)"
+            )
+            if took, multiCam.hardwareCost <= 1, multiCam.systemPressureCost <= 1 {
                 frameRateCap = frameRate
                 return true
             }

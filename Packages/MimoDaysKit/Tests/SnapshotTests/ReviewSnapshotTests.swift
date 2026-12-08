@@ -318,6 +318,21 @@ struct ReviewSnapshotTests {
         assertScreenSnapshots(of: screen(model), variants: [SnapshotVariant(.iPhone, .light)])
     }
 
+    /// A slow-mo take's card is narrow (its bar under it): the controls drop the times, then the sound button, with
+    /// Play in the middle (Andrew's device, 2026-12-08: the times wrapped into a column under Play).
+    @Test func videoControlsOnNarrowCards() {
+        let screen = VStack(spacing: 16) {
+            ForEach([340, 200, 150, 100] as [CGFloat], id: \.self) { width in
+                MemoryCardVideoControls(playback: nil, fallbackDuration: 79)
+                    .frame(width: width)
+                    .background(Color(hex: 0x6B5A52))
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(ColorToken.canvas.color)
+        assertScreenSnapshots(of: screen, variants: [SnapshotVariant(.iPhone, .light)])
+    }
+
     /// C12 over the canvas, as it shows on Today.
     @Test func savedToast() {
         let screen = ZStack(alignment: .bottom) {

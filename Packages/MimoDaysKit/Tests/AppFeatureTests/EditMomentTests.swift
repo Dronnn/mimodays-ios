@@ -44,8 +44,8 @@ struct EditMomentTests {
         return try await MomentSaver(context: container.mainContext, store: store, clock: TestDateProvider(), freeBytes: { nil }).save(draft).id
     }
 
-    private func edit(_ id: UUID) throws -> EditMomentModel {
-        try #require(EditMomentModel(id: id, library: library, voice: .simulated, places: .simulated))
+    private func edit(_ id: UUID, voice: VoiceServices = .simulated) throws -> EditMomentModel {
+        try #require(EditMomentModel(id: id, library: library, voice: voice, places: .simulated))
     }
 
     private func moment() throws -> Moment {
@@ -158,7 +158,16 @@ struct EditMomentTests {
 
     /// Save waits for the transcript; Discard while it waits writes nothing, and a second Save doesn't pass as done.
     @Test func discardingWhileSaveWaitsWritesNothing() async throws {
-        let edit = try edit(try await save())
+        // Transcribes until it's cancelled: on a slow machine a quick one is done, and saved, before Discard.
+        struct EndlessTranscriber: VoiceTranscriber {
+            func prepare() async {}
+
+            func transcribe(_: URL) async -> String? {
+                try? await Task.sleep(for: .seconds(3600))
+                return nil
+            }
+        }
+        let edit = try edit(try await save(), voice: VoiceServices(makeRecorder: { SimulatedVoiceRecorder() }, transcriber: EndlessTranscriber()))
         edit.caption = "Changed"
         edit.addVoice(at: try tone(seconds: 2), recordedAt: .now)
         let saving = Task { try await edit.save() }

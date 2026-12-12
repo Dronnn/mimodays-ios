@@ -204,7 +204,7 @@ struct MovieEditorView: View {
             .scrollBounceBehavior(.basedOnSize)
             // As tall as drawn where the screen has room (the stage gives way first); a short screen (iPhone Duo's
             // outer display) shortens it, and it scrolls.
-            .frame(minHeight: 96, idealHeight: panelHeight, maxHeight: panelHeight)
+            .frame(minHeight: 80, idealHeight: panelHeight, maxHeight: panelHeight)
             .layoutPriority(1)
             .padding(.top, 8)
             toolBar
@@ -346,7 +346,7 @@ struct MovieEditorView: View {
             .onTapGesture { previewing = true }
         }
         // iPad's taller screen goes to the stage; on iPhone it is as tall as drawn at most.
-        .frame(minHeight: 140, maxHeight: sizeClass == .regular ? .infinity : 330)
+        .frame(minHeight: 96, maxHeight: sizeClass == .regular ? .infinity : 330)
         .background(Color(hex: 0x2A1B21))
     }
 

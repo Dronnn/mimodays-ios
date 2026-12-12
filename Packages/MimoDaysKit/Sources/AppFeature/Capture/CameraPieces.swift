@@ -17,8 +17,6 @@ final class CameraPieces {
 
     /// Until the recording ends: the video's length cuts it at save.
     static let untilTheEnd = 3_600.0
-    /// Confetti and fireworks play this long, as in the editor.
-    static let effectLength = 3.0
 
     /// The ones on the picture now.
     var shown: [MoviePlan.Overlay] { all.filter { !ended.contains($0.id) } }
@@ -31,7 +29,7 @@ final class CameraPieces {
         let step = Double(shown.count(where: { !$0.kind.fillsTheFrame }) % 4)
         let piece = MoviePlan.Overlay(
             id: UUID(), kind: kind, text: word?.text ?? "", sticker: sticker, font: word?.font ?? .bold, color: word?.color ?? .cream,
-            backing: word?.backing ?? .outline, start: seconds ?? 0, duration: kind.fillsTheFrame ? Self.effectLength : Self.untilTheEnd,
+            backing: word?.backing ?? .outline, start: seconds ?? 0, duration: Self.untilTheEnd,
             centerX: 0.5, centerY: 0.42 + step * 0.06, scale: 1, rotation: 0
         )
         all.append(piece)
@@ -106,7 +104,7 @@ final class CameraPieces {
         all = shown.map { piece in
             var piece = piece
             piece.start = 0
-            if !piece.kind.fillsTheFrame { piece.duration = Self.untilTheEnd }
+            piece.duration = Self.untilTheEnd
             return piece
         }
         ended = []

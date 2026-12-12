@@ -140,6 +140,36 @@ public struct Typefaces: Equatable, Sendable {
         }
     }
 
+    /// The faces for `text` written in `role`'s face: these when that face has every letter, else those of the
+    /// alphabet the first letter it lacks belongs to. Words over videos (TX03) are typed in any alphabet, whatever the
+    /// app's language: a Russian word in Patrick Hand fell back to a plain system face (Andrew, 2026-12-07).
+    public func covering(_ text: String, role: Typeface.Role) -> Typefaces {
+        let font = self[role].font(weight: 400, pointSize: 17)
+        let missing = text.unicodeScalars.first { scalar in
+            guard scalar.properties.isAlphabetic else { return false }
+            var glyphs: [CGGlyph] = [0, 0]
+            let units = Array(String(scalar).utf16)
+            return !CTFontGetGlyphsForCharacters(font, units, &glyphs, units.count)
+        }
+        guard let missing, let language = Self.language(of: missing) else { return self }
+        return Typefaces(language: language == "zh" ? (self == Typefaces(language: "zh-Hant") ? "zh-Hant" : "zh-Hans") : language)
+    }
+
+    /// The language whose faces write `scalar`'s alphabet; nil: Latin or one with no faces of its own.
+    private static func language(of scalar: Unicode.Scalar) -> String? {
+        switch scalar.value {
+        case 0x0400...0x052F, 0x1C80...0x1C8F, 0xA640...0xA69F: "ru"
+        case 0x0530...0x058F: "hy"
+        case 0x0590...0x05FF, 0xFB1D...0xFB4F: "he"
+        case 0x0600...0x06FF, 0x0750...0x077F, 0x08A0...0x08FF, 0xFB50...0xFDFF, 0xFE70...0xFEFF: "ar"
+        case 0x10A0...0x10FF, 0x1C90...0x1CBF, 0x2D00...0x2D2F: "ka"
+        case 0x1100...0x11FF, 0x3130...0x318F, 0xAC00...0xD7AF: "ko"
+        case 0x3040...0x30FF, 0x31F0...0x31FF: "ja"
+        case 0x3400...0x4DBF, 0x4E00...0x9FFF, 0xF900...0xFAFF: "zh"
+        default: nil
+        }
+    }
+
     /// The face for a role.
     public subscript(role: Typeface.Role) -> Typeface {
         switch role {

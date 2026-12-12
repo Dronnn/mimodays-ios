@@ -37,7 +37,28 @@ struct MomentTrimView: View {
             preview
                 .padding(.horizontal, 64)
                 .padding(.top, 12)
-                .frame(maxHeight: .infinity)
+                .frame(minHeight: 120, maxHeight: .infinity)
+            // Large text on a short screen: the picture gives way first, then the controls scroll.
+            ViewThatFits(in: .vertical) {
+                controls
+                ScrollView { controls }.scrollBounceBehavior(.basedOnSize)
+            }
+            .layoutPriority(1)
+        }
+        .background(ColorToken.canvas.color.ignoresSafeArea())
+        .task { await load() }
+        // Off the selfie's own ends, the preview hides it outside them, as the card will.
+        .task(id: model.camera == .selfie ? nil : model.edits(MomentEdits()).selfieTrim) { await compose() }
+        .onDisappear(perform: stop)
+        .confirmationDialog(Text("Delete the cut seconds?", bundle: .module), isPresented: $asksToCut, titleVisibility: .visible) {
+            Button(role: .destructive) { finish(cut: true) } label: { Text("Cut the video", bundle: .module) }
+        } message: {
+            Text("They can't be brought back. To trim again later, keep the whole video.", bundle: .module)
+        }
+    }
+
+    private var controls: some View {
+        VStack(spacing: 0) {
             Text(label)
                 .textStyle(.rowTitle)
                 .monospacedDigit()
@@ -75,16 +96,6 @@ struct MomentTrimView: View {
             .padding(.horizontal, 24)
             .padding(.top, 16)
             .padding(.bottom, 12)
-        }
-        .background(ColorToken.canvas.color.ignoresSafeArea())
-        .task { await load() }
-        // Off the selfie's own ends, the preview hides it outside them, as the card will.
-        .task(id: model.camera == .selfie ? nil : model.edits(MomentEdits()).selfieTrim) { await compose() }
-        .onDisappear(perform: stop)
-        .confirmationDialog(Text("Delete the cut seconds?", bundle: .module), isPresented: $asksToCut, titleVisibility: .visible) {
-            Button(role: .destructive) { finish(cut: true) } label: { Text("Cut the video", bundle: .module) }
-        } message: {
-            Text("They can't be brought back. To trim again later, keep the whole video.", bundle: .module)
         }
     }
 
@@ -125,7 +136,8 @@ struct MomentTrimView: View {
 
     private var preview: some View {
         let size = uprightSize ?? video.pixelSize
-        let ratio = size.height > 0 ? size.width / size.height : 9.0 / 16.0
+        // The format's frame, as it is composed and as the card shows it.
+        let ratio = video.timing.format?.aspectRatio ?? (size.height > 0 ? size.width / size.height : 9.0 / 16.0)
         return PlayerLayerView(player: player)
             .aspectRatio(ratio, contentMode: .fit)
             .clipShape(MemoryCardOutline())
@@ -174,10 +186,10 @@ struct MomentTrimView: View {
         player.seek(to: CMTime(seconds: seconds, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
     }
 
-    /// The video as filmed, with the selfie's own ends once they're set apart; the place kept.
+    /// The whole video in its look, with its pieces and the selfie's own ends once they're set apart; the place kept.
     private func compose() async {
         var timing = video.timing
-        if model.camera != .selfie, let selfieTrim = model.edits(MomentEdits()).selfieTrim { timing.edits = MomentEdits(selfieTrim: selfieTrim) }
+        if model.camera != .selfie, let selfieTrim = model.edits(MomentEdits()).selfieTrim { timing.edits = MomentEdits(selfieTrim: selfieTrim, look: timing.edits?.look) }
         guard let composed = try? await VideoComposer.compose(mainURL: video.mainURL, selfieURL: video.selfieURL, timing: timing),
               !Task.isCancelled else { return }
         let at = player.currentItem == nil ? model.span.start : time
@@ -207,9 +219,10 @@ struct MomentTrimView: View {
                 if (note.object as? AVPlayerItem) === player.currentItem { loop() }
             }
         }
-        frames = await Self.frames(of: video.mainURL, length: model.duration, offset: 0)
+        let look = video.timing.edits?.look
+        frames = await Self.frames(of: video.mainURL, length: model.duration, offset: 0, look: look)
         if let selfie = video.selfieURL {
-            selfieFrames = await Self.frames(of: selfie, length: model.duration, offset: video.timing.selfieOffset)
+            selfieFrames = await Self.frames(of: selfie, length: model.duration, offset: video.timing.selfieOffset, look: look)
         }
     }
 
@@ -228,14 +241,14 @@ struct MomentTrimView: View {
     }
 
     /// Eight frames across the main video's seconds; a selfie's at the same moments of its own file.
-    nonisolated private static func frames(of url: URL, length: Double, offset: Double) async -> [UIImage] {
+    nonisolated private static func frames(of url: URL, length: Double, offset: Double, look: VideoLook?) async -> [UIImage] {
         let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
         generator.appliesPreferredTrackTransform = true
         generator.maximumSize = CGSize(width: 160, height: 160)
         var images: [UIImage] = []
         for index in 0..<8 {
             let seconds = max(length * (Double(index) + 0.5) / 8 - offset, 0)
-            if let image = try? await generator.image(at: CMTime(seconds: seconds, preferredTimescale: 600)).image { images.append(UIImage(cgImage: image)) }
+            if let image = try? await generator.image(at: CMTime(seconds: seconds, preferredTimescale: 600)).image { images.append(UIImage(cgImage: LookFilter.image(image, look: look))) }
         }
         return images
     }

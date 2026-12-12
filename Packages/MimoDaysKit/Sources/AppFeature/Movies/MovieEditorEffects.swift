@@ -49,7 +49,7 @@ struct EffectsPanel: View {
                 comment: "TX01: how a picked word or sticker is moved"
             )
             : LocalizedStringResource(
-                "Each lands at the playhead for 3 seconds. Tap one on the lane to pick it; hold and drag to move it in time.", bundle: .module,
+                "Each lands at the playhead. Tap one on the lane to pick it; hold and drag to move it in time.", bundle: .module,
                 comment: "TX01: how pieces over the movie are placed in time"
             )
     }
@@ -132,7 +132,8 @@ struct PiecePlacement: Equatable {
 }
 
 /// A word or sticker drawn over a picture as the movie and the camera draw it, in a dashed frame with corner dots
-/// while it's edited. One finger drags it; two turn and resize it (on the whole picture); a tap beside it lets it go.
+/// while it's edited. One finger on it drags it; two anywhere on the picture drag, turn and resize it at once; a tap
+/// beside it lets it go.
 /// What the finger shows is kept inside the picture and the sizes allowed, and is what's kept when it lifts.
 struct PieceHandle: View {
     let piece: MoviePlan.Overlay
@@ -145,30 +146,25 @@ struct PieceHandle: View {
     let place: (PiecePlacement) -> Void
     let letGo: () -> Void
     @Environment(\.displayScale) private var displayScale
-    @GestureState private var moved: CGSize = .zero
-    @GestureState private var pinched = Pinch()
-
-    struct Pinch: Equatable {
-        var zoom: CGFloat = 1
-        var turn: Angle = .zero
-    }
+    @State private var gesture = PieceGestureSurface.Change()
 
     var body: some View {
-        let placed = placement(moved: moved, pinch: pinched)
+        let placed = placement(gesture)
+        // Kept while it's dragged, turned and pinched: only its place and zoom change (P15.7).
+        let image = isShown ? OverlayArt.cachedImage(piece, unit: min(size.width, size.height) / 402 * displayScale) : nil
+        let side = image.map { CGSize(width: CGFloat($0.width) / displayScale, height: CGFloat($0.height) / displayScale) } ?? .zero
+        let zoom = placed.scale / piece.scale
         ZStack(alignment: .topLeading) {
             Color.clear
                 .contentShape(Rectangle())
                 .onTapGesture(perform: letGo)
-            if isShown, let image = OverlayArt.image(piece, unit: min(size.width, size.height) / 402 * displayScale) {
-                let side = CGSize(width: CGFloat(image.width) / displayScale, height: CGFloat(image.height) / displayScale)
-                let zoom = placed.scale / piece.scale
+            if let image {
                 Image(decorative: image, scale: displayScale)
                     .overlay { if isEditing { frame(zoom: zoom) } }
                     .frame(width: side.width, height: side.height)
                     .scaleEffect(zoom)
                     .rotationEffect(.degrees(placed.rotation))
                     .onTapGesture { tapped?() }
-                    .gesture(drag, including: isEditing ? .all : .none)
                     .position(x: placed.center.x * size.width, y: placed.center.y * size.height)
                     .accessibilityElement()
                     .accessibilityLabel(label)
@@ -185,20 +181,33 @@ struct PieceHandle: View {
                         commit(PiecePlacement(center: placed.center, scale: placed.scale, rotation: placed.rotation - 15))
                     }
                     .accessibilityIdentifier("piece.handle")
+                // Only while the piece is there to see.
+                if isEditing {
+                    PieceGestureSurface(
+                        piece: PieceGestureSurface.Piece(
+                            center: CGPoint(x: placed.center.x * size.width, y: placed.center.y * size.height),
+                            size: CGSize(width: side.width * zoom, height: side.height * zoom), rotation: .degrees(placed.rotation)
+                        )
+                    ) { gesture = $0 } ended: { done in
+                        commit(placement(done))
+                        gesture = PieceGestureSurface.Change()
+                    } tapped: { onPiece in
+                        if onPiece { tapped?() } else { letGo() }
+                    }
+                }
             }
         }
         .frame(width: size.width, height: size.height)
-        .coordinateSpace(.named(Self.space))
         .clipped()
-        // Only while the piece is there to see.
-        .simultaneousGesture(pinch, including: isShown && isEditing ? .all : .subviews)
     }
 
-    private func placement(moved: CGSize, pinch: Pinch) -> PiecePlacement {
+    private func placement(_ gesture: PieceGestureSurface.Change) -> PiecePlacement {
         PiecePlacement(
-            center: CGPoint(x: piece.centerX + moved.width / max(size.width, 1), y: piece.centerY + moved.height / max(size.height, 1)),
-            scale: piece.scale * Double(pinch.zoom),
-            rotation: piece.rotation + pinch.turn.degrees
+            center: CGPoint(
+                x: piece.centerX + gesture.moved.width / max(size.width, 1), y: piece.centerY + gesture.moved.height / max(size.height, 1)
+            ),
+            scale: piece.scale * Double(gesture.zoom),
+            rotation: piece.rotation + gesture.turn.degrees
         )
     }
 
@@ -226,25 +235,6 @@ struct PieceHandle: View {
             .allowsHitTesting(false)
     }
 
-    private static let space = "pieceStage"
-
-    private var drag: some Gesture {
-        // On the picture, not the turned piece: the finger's way is the piece's way.
-        DragGesture(minimumDistance: 2, coordinateSpace: .named(Self.space))
-            .updating($moved) { value, moved, _ in moved = value.translation }
-            .onEnded { commit(placement(moved: $0.translation, pinch: Pinch())) }
-    }
-
-    private var pinch: some Gesture {
-        MagnifyGesture()
-            .simultaneously(with: RotateGesture())
-            .updating($pinched) { value, pinch, _ in
-                pinch = Pinch(zoom: value.first?.magnification ?? 1, turn: value.second?.rotation ?? .zero)
-            }
-            .onEnded { value in
-                commit(placement(moved: .zero, pinch: Pinch(zoom: value.first?.magnification ?? 1, turn: value.second?.rotation ?? .zero)))
-            }
-    }
 }
 
 // MARK: - Add over the picture (TX02)
@@ -312,7 +302,7 @@ struct AddOverSheet: View {
                     effect(.hearts, title: OverlayKind.hearts.effectName, sky: Color(hex: 0xF6D3DC), height: 56)
                 }
                 .padding(.top, 10)
-                Text("Each lands at the playhead for 3 seconds; drag its ends on the Effects lane to change that.", bundle: .module)
+                Text("Each lands at the playhead; drag its ends on the Effects lane to change how long it shows.", bundle: .module)
                     .textStyle(TextStyle(.body, size: 13, weight: 500, relativeTo: .footnote))
                     .foregroundStyle(ColorToken.textSecondary.color)
                     .fixedSize(horizontal: false, vertical: true)
@@ -428,7 +418,7 @@ struct WordSheet: View {
             TextField(text: $text, axis: .vertical) {
                 Text("A word or two", bundle: .module, comment: "TX03: the empty word's placeholder")
             }
-            .font(Font(OverlayArt.font(font, size: 52, typefaces: .current)))
+            .font(Font(OverlayArt.font(font, size: 52, typefaces: .current, for: text)))
             .foregroundStyle(Color(uiColor: OverlayArt.color(color)))
             .tint(ColorToken.actionCoral.color)
             .multilineTextAlignment(.center)
@@ -443,7 +433,7 @@ struct WordSheet: View {
             HStack(spacing: 8) {
                 ForEach(OverlayFont.allCases, id: \.self) { face in
                     chip(face.title, isOn: face == font, id: "word.font.\(face)") { font = face }
-                        .font(Font(OverlayArt.font(face, size: 16, typefaces: .current)))
+                        .font(Font(OverlayArt.font(face, size: 16, typefaces: .current, for: text)))
                 }
             }
             .padding(.horizontal, 20)

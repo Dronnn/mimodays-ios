@@ -62,7 +62,7 @@ struct OnThisDayTests {
         #expect(model.years.map(\.year) == [2025, 2023])
         #expect(model.years.map(\.yearsAgo) == [1, 3])
         #expect(model.ids == [morning, evening, older])
-        #expect(model.image(model.years.first?.moments.first?.mainPath) != nil)
+        #expect(model.image(model.years.first?.moments.first?.picture) != nil)
     }
 
     /// rev-library: kept open past midnight, the next refresh shows the new day's earlier years.

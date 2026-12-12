@@ -187,7 +187,7 @@ public final class AppDependencies {
         }
         momentSaver.store.setEraseStage(.drafts)
         momentSaver.store.finishPendingErase()
-        OrphanFiles.remove(context: modelContainer.mainContext, store: momentSaver.store)
+        OrphanFiles.removeLater(container: modelContainer, store: momentSaver.store)
         OrphanFiles.removeScratch()
         MovieExportModel.reconcileJobs(in: modelContainer.mainContext, now: Date())
         if !configuration.isUITesting { ImportedFormats.repairOnce(context: modelContainer.mainContext, defaults: .standard) }

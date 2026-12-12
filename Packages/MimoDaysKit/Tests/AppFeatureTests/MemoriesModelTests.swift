@@ -264,7 +264,7 @@ struct MemoriesModelTests {
         await day.refresh()
         #expect(day.moments.map(\.id) == [morning, evening])
         #expect(day.places(locksOpen: true).isEmpty)
-        #expect(day.image(day.moments.first?.mainPath) != nil)
+        #expect(day.image(day.moments.first?.picture) != nil)
     }
 
     /// V8: the viewer replaces a thumbnail (window moved, halves chosen); the tile shows the new file.

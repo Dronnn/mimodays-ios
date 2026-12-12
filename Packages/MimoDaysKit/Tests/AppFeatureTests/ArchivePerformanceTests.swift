@@ -103,6 +103,15 @@ struct ArchivePerformanceTests {
         #expect(places < .seconds(1), "Places took \(places)")
     }
 
+    /// P15.7: read after every save and on every return to the app.
+    @Test func theWidgetsAreReadQuickly() {
+        let publisher = WidgetPublisher(context: context, store: store, shelf: nil, reload: {})
+        var random = 0
+        let reading = time { random = publisher.payload(showsPhotos: false, language: "en", now: Self.now, calendar: Self.utc).random.count }
+        #expect(random == WidgetPublisher.randomPool)
+        #expect(reading < .seconds(0.5), "The widgets took \(reading)")
+    }
+
     @Test func onThisDayFindsEveryEarlierYear() async {
         let model = OnThisDayModel(library: library, clock: TestDateProvider(Self.now), calendar: Self.utc)
         let clock = ContinuousClock()

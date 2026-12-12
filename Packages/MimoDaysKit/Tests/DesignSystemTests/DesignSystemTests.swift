@@ -62,6 +62,22 @@ struct DesignSystemTests {
 struct TypefaceTests {
     static let languages = ["en", "de", "fr", "es", "it", "nl", "sv", "pl", "pt-BR", "tr", "ru", "uk", "be", "kk", "he", "ar", "hy", "ka", "ja", "ko", "zh-Hans", "zh-Hant"]
 
+    /// TX03: a word over a video takes the faces of the alphabet it's typed in, whatever the app's language
+    /// (Andrew, 2026-12-07: a Russian word in Hand came out in a plain face).
+    @Test func wordsTakeTheFacesOfTheirAlphabet() {
+        #expect(Typefaces.latin.covering("Привет!", role: .hand) == Typefaces(language: "ru"))
+        #expect(Typefaces.latin.covering("Our year", role: .hand) == .latin)
+        #expect(Typefaces.latin.covering("שלום", role: .hand) == Typefaces(language: "he"))
+        #expect(Typefaces.latin.covering("안녕", role: .hand) == Typefaces(language: "ko"))
+        #expect(Typefaces.latin.covering("こんにちは", role: .hand) == Typefaces(language: "ja"))
+        // A face that has the letters stays: Shantell writes Latin too.
+        #expect(Typefaces(language: "ru").covering("Hello", role: .hand) == Typefaces(language: "ru"))
+        // Numbers and signs are no alphabet.
+        #expect(Typefaces.latin.covering("2026 ♥", role: .hand) == .latin)
+        let font = TextStyle.hand.ctFont(pointSize: 20, typefaces: Typefaces.latin.covering("Наш год", role: .hand))
+        #expect(CTFontCopyFamilyName(font) as String == "Shantell Sans")
+    }
+
     @Test func languagesThatShareLettersShareFaces() {
         for language in ["de", "fr", "es", "it", "nl", "sv", "pl", "pt-BR", "tr", "xx"] {
             #expect(Typefaces(language: language) == .latin)

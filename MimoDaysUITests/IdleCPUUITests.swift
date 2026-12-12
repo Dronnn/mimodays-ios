@@ -90,7 +90,7 @@ final class IdleCPUUITests: XCTestCase {
     @MainActor
     func testMemories() {
         launch(.populated)
-        app.tabBars.firstMatch.buttons.element(boundBy: 1).tap()
+        app.tab(1).tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "mosaic.piece").firstMatch.waitForExistence(timeout: 10))
         idleCPU("memories")
     }
@@ -98,7 +98,7 @@ final class IdleCPUUITests: XCTestCase {
     @MainActor
     func testViewer() {
         launch(.populated)
-        app.tabBars.firstMatch.buttons.element(boundBy: 1).tap()
+        app.tab(1).tap()
         let tile = app.descendants(matching: .any).matching(identifier: "mosaic.piece").firstMatch
         XCTAssertTrue(tile.waitForExistence(timeout: 10))
         tile.tap()
@@ -111,7 +111,7 @@ final class IdleCPUUITests: XCTestCase {
         // A video among the pieces: its tile loops, which is what this measures.
         launch(.withVideo)
         // N28: the Mosaic is Memories' timeline.
-        let memories = app.tabBars.firstMatch.buttons.element(boundBy: 1)
+        let memories = app.tab(1)
         XCTAssertTrue(memories.waitForExistence(timeout: 10))
         memories.tap()
         let video = app.buttons.matching(NSPredicate(format: "identifier == 'mosaic.piece' AND label BEGINSWITH 'Video'")).firstMatch
@@ -122,7 +122,7 @@ final class IdleCPUUITests: XCTestCase {
     @MainActor
     func testMap() {
         launch(.populated)
-        app.tabBars.firstMatch.buttons.element(boundBy: 2).tap()
+        app.tab(2).tap()
         XCTAssertTrue(app.buttons["map.recentPlace"].waitForExistence(timeout: 20))
         idleCPU("map", settle: 5)
     }
@@ -134,7 +134,7 @@ final class IdleCPUUITests: XCTestCase {
         let movie = app.buttons["today.movie"]
         XCTAssertTrue(movie.waitForExistence(timeout: 10))
         wait(for: [expectation(for: NSPredicate(format: "label CONTAINS '8 moments'"), evaluatedWith: movie)], timeout: 30)
-        app.tabBars.firstMatch.buttons.element(boundBy: 3).tap()
+        app.tab(3).tap()
         XCTAssertTrue(app.buttons["movies.new"].waitForExistence(timeout: 10))
         idleCPU("movies")
     }
@@ -142,7 +142,7 @@ final class IdleCPUUITests: XCTestCase {
     @MainActor
     func testSettings() {
         launch(.populated)
-        app.tabBars.firstMatch.buttons.element(boundBy: 1).tap()
+        app.tab(1).tap()
         let settings = app.buttons["settings"]
         XCTAssertTrue(settings.waitForExistence(timeout: 10))
         settings.tap()

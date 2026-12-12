@@ -21,7 +21,7 @@ final class TodayUITests: XCTestCase {
     /// System tab bar buttons by position (Today, Memories, Map, Movies).
     @MainActor
     private func tab(_ index: Int) -> XCUIElement {
-        app.tabBars.firstMatch.buttons.element(boundBy: index)
+        app.tab(index)
     }
 
     @MainActor

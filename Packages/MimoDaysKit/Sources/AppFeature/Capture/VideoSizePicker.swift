@@ -5,10 +5,21 @@ import SwiftUI
 /// N23: normal video at 30 or 60 frames a second.
 struct FrameRatePicker: View {
     @Binding var rate: Int
+    /// P15.4: the rate the camera runs at now when the iPhone holds it below the one chosen.
+    var reducedRate: Int? = nil
 
     var body: some View {
-        SegmentedControl(selection: $rate, options: [30, 60]) { Text("\($0) fps", bundle: .module) }
-            .accessibilityIdentifier("cameraSettings.frameRate")
+        VStack(alignment: .leading, spacing: 8) {
+            SegmentedControl(selection: $rate, options: [30, 60]) { Text("\($0) fps", bundle: .module) }
+                .accessibilityIdentifier("cameraSettings.frameRate")
+            if let reducedRate, reducedRate < rate {
+                Text("Right now this iPhone films at \(Text("\(reducedRate) fps", bundle: .module)).", bundle: .module, comment: "Under the 30 / 60 fps picker (P15.4): heat, Low Power Mode or two cameras at once hold the camera below the chosen rate, e.g. 30 fps")
+                    .textStyle(.rowCaption)
+                    .foregroundStyle(ColorToken.textSecondary.color)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 4)
+            }
+        }
     }
 }
 

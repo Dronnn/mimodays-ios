@@ -40,7 +40,7 @@ struct ReminderSetupSnapshotTests {
         flow.step = .reminders(.denied)
         flow.inAppSurprise = first.promptID
         assertScreenSnapshots(
-            of: OnboardingView(flow: flow) { _ in },
+            of: OnboardingView(flow: flow) { _ in }.environment(\.playsArtLoops, false),
             variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .dark), SnapshotVariant(.iPhone, .light, .accessibilityExtraLarge), SnapshotVariant(.iPhone, .light, rightToLeft: true)]
                 + SnapshotVariant.languages
         )

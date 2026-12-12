@@ -25,7 +25,7 @@ final class SurpriseUITests: XCTestCase {
         // Not now: closing is safe and lands on Today.
         app.buttons["capture.close"].tap()
         XCTAssertTrue(app.buttons["capture"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.tabBars.firstMatch.buttons.element(boundBy: 0).isSelected)
+        XCTAssertTrue(app.tab(0).isSelected)
     }
 
     /// 7.7: from the notification a photo is kept in two taps, shutter and Save, with nothing in between (after

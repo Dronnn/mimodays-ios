@@ -21,9 +21,9 @@ struct MomentSummary: Equatable, Identifiable {
     /// H.8: the two cameras share the frame in halves, so tiles show the composed picture with no window.
     var isHalves = false
     /// What a tile shows full size: the main stream, or for halves the composed picture.
-    var picturePath: String?
+    var picture: TilePicture?
     /// What a tile shows in its selfie window; nil for halves.
-    var windowPath: String?
+    var window: TilePicture?
     /// The one-line caption, if any.
     var title: String?
     /// Videos: the clip's length.
@@ -48,13 +48,16 @@ struct MomentSummary: Equatable, Identifiable {
         mainPath = sources.first { $0.role != windowRole }?.relativePath
         thumbnailPath = moment.media.first { $0.role == .thumbnail }?.relativePath
         isHalves = selfiePath != nil && moment.pipLayout?.isHalves == true && moment.captureFormat != .square
-        // N25: a look is in the composed pictures only (the selfie window drawn in), not in the camera files.
-        let hasLook = moment.edits.look?.isNone == false
-        if isHalves || hasLook {
-            picturePath = moment.media.first { $0.role == .composedPreview }?.relativePath ?? thumbnailPath ?? mainPath
+        if isHalves {
+            picture = (moment.media.first { $0.role == .composedPreview }?.relativePath ?? thumbnailPath ?? mainPath).map { TilePicture(path: $0) }
         } else {
-            picturePath = mainPath
-            windowPath = selfiePath
+            // N25, TX04: a look and pieces aren't in the camera's files; the window keeps its own place on the tile.
+            let edits = moment.edits
+            let look = edits.look.flatMap { $0.isNone ? nil : $0 }
+            let start = edits.trim?.start ?? 0
+            picture = mainPath.map { TilePicture(path: $0, look: look, pieces: moment.pieces, format: moment.captureFormat, start: start) }
+            let offset = sources.first { $0.relativePath == selfiePath }?.startOffset ?? 0
+            window = selfiePath.map { TilePicture(path: $0, look: look, start: start == 0 ? 0 : max(0, start - offset)) }
         }
         title = moment.title
         duration = moment.mediaType == .video ? moment.media.compactMap(\.duration).max() : nil
@@ -108,7 +111,7 @@ final class TodayModel {
     private var imageLoad = 0
 
     struct ImageKey: Hashable {
-        var path: String
+        var picture: TilePicture
         var maxPixelSize: Int
     }
 
@@ -186,7 +189,11 @@ final class TodayModel {
     }
 
     func image(_ path: String?, _ maxPixelSize: Int) -> UIImage? {
-        path.flatMap { images[ImageKey(path: $0, maxPixelSize: maxPixelSize)] }
+        image(path.map { TilePicture(path: $0) }, maxPixelSize)
+    }
+
+    func image(_ picture: TilePicture?, _ maxPixelSize: Int) -> UIImage? {
+        picture.flatMap { images[ImageKey(picture: $0, maxPixelSize: maxPixelSize)] }
     }
 
     func refresh() async {
@@ -312,10 +319,12 @@ final class TodayModel {
         let load = imageLoad
         var wanted: [ImageKey] = []
         if let latest {
-            wanted += [latest.picturePath.map { ImageKey(path: $0, maxPixelSize: Self.heroPixels) }, latest.windowPath.map { ImageKey(path: $0, maxPixelSize: Self.selfiePixels) }].compactMap(\.self)
+            wanted += [
+                latest.picture.map { ImageKey(picture: $0, maxPixelSize: Self.heroPixels) }, latest.window.map { ImageKey(picture: $0, maxPixelSize: Self.selfiePixels) },
+            ].compactMap(\.self)
         }
-        wanted += month.compactMap { $0.thumbnailPath.map { ImageKey(path: $0, maxPixelSize: Self.tilePixels) } }
-        if let cover = onThisDay?.cover.picturePath { wanted.append(ImageKey(path: cover, maxPixelSize: Self.heroPixels)) }
+        wanted += month.compactMap { $0.thumbnailPath.map { ImageKey(picture: TilePicture(path: $0), maxPixelSize: Self.tilePixels) } }
+        if let cover = onThisDay?.cover.picture { wanted.append(ImageKey(picture: cover, maxPixelSize: Self.heroPixels)) }
 
         var loaded: [ImageKey: UIImage] = [:]
         for key in wanted {
@@ -323,9 +332,7 @@ final class TodayModel {
                 loaded[key] = image
                 continue
             }
-            guard let url = try? store.url(for: key.path),
-                  let image = try? await thumbnails.thumbnail(for: url, maxPixelSize: key.maxPixelSize) else { continue }
-            loaded[key] = UIImage(cgImage: image)
+            loaded[key] = try? await key.picture.load(store, thumbnails, maxPixelSize: key.maxPixelSize)
         }
         guard load == imageLoad else { return }
         images = loaded

@@ -36,6 +36,8 @@ enum MosaicLayout {
         let tiles: [Tile]
         let height: CGFloat
         var blocks: [BlockSlot] = []
+        /// Where each block starts, its label included, in their order.
+        var starts: [CGFloat] = []
     }
 
     static let margin: CGFloat = 12
@@ -110,6 +112,7 @@ enum MosaicLayout {
         let unit = max(0, (lane - 2 * gap) / 3)
         var tiles: [Tile] = []
         var slots: [BlockSlot] = []
+        var starts: [CGFloat] = []
         var tops = [CGFloat](repeating: 0, count: count)
         var index = 0
         var previousDays: Set<Int> = []
@@ -125,6 +128,7 @@ enum MosaicLayout {
             }
             let days = Set(members.map(\.day))
             defer { previousDays = days }
+            starts.append(tops[column])
             if labelHeight > 0, !days.isSubset(of: previousDays) {
                 slots.append(BlockSlot(ids: members.map(\.id), label: CGRect(x: left, y: tops[column], width: lane, height: labelHeight)))
                 tops[column] += labelHeight
@@ -135,7 +139,7 @@ enum MosaicLayout {
             }
             tops[column] += height + blockGap
         }
-        return Chapter(tiles: tiles, height: max(0, (tops.max() ?? 0) - blockGap), blocks: slots)
+        return Chapter(tiles: tiles, height: max(0, (tops.max() ?? 0) - blockGap), blocks: slots, starts: starts)
     }
 
     /// The block's cells, larger piece first, and its height.

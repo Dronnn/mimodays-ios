@@ -41,8 +41,7 @@ struct SelfieWindowSheet: View {
         .padding(.horizontal, 20)
         .padding(.top, 24)
         .padding(.bottom, 26)
-        .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { height = $0 }
-        .presentationDetents([.height(height)])
+        .fittedSheet(height: $height)
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(28)
         .presentationBackground(ColorToken.surfaceSheet.color)

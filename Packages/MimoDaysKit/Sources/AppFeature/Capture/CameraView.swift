@@ -95,7 +95,9 @@ struct CameraView: View {
         // P8.20: a minute's recording outlasts the auto-lock, which would stop it.
         .keepsScreenOn(model.isRecording)
         .sheet(isPresented: $showsSettings, onDismiss: explainMicrophone) {
-            CameraSettingsSheet(settings: $model.settings, lenses: model.lenses, chooseLens: model.chooseBackLens, reducedWidth: model.reducedWidth, hasSelfie: model.canToggleSelfie)
+            CameraSettingsSheet(settings: $model.settings, lenses: model.lenses, chooseLens: model.chooseBackLens, reducedWidth: model.reducedWidth, reducedFrameRate: model.reducedFrameRate, hasSelfie: model.hasSelfieCamera)
+                // Heat or Low Power Mode may have changed it since.
+                .task { await model.refreshReduced() }
         }
         .sheet(isPresented: $adjustsSelfie, onDismiss: explainMicrophone) {
             SelfieWindowSheet(placement: $model.settings.selfieWindow)
@@ -213,6 +215,7 @@ struct CameraView: View {
                     isEnabled: !model.isRecording, turn: turn.angle, id: "camera.selfieWindow"
                 ) {
                     CameraPreview(engine: model.engine, position: selfie)
+                        .modifier(LiveLookModifier(look: model.look))
                 }
                 .turned(windowArea, turn, direction: .leftToRight)
             }
@@ -896,10 +899,15 @@ struct CameraPreview: UIViewRepresentable {
 
         private var started: (any NSObjectProtocol)?
 
+        /// The camera's own preview inside what the engine hands over; nil in the simulator.
+        static func cameraLayer(_ layer: CALayer?) -> AVCaptureVideoPreviewLayer? {
+            (layer as? CameraPreviewContainer)?.preview ?? layer as? AVCaptureVideoPreviewLayer
+        }
+
         /// B1 (Andrew, 2026-12-05): a camera that is still starting shows its picture with a short fade, not a jump.
         private func fadeInWhenRunning(_ layer: CALayer) {
             stopWaiting()
-            guard let session = (layer as? AVCaptureVideoPreviewLayer)?.session, !session.isRunning else {
+            guard let session = Self.cameraLayer(layer)?.session, !session.isRunning else {
                 layer.opacity = 1
                 return
             }

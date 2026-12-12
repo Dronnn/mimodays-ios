@@ -27,9 +27,9 @@ enum ThenNow {
     /// From a repeat: its first with every repeat of it, this one shown. From a first: the newest repeat. Nil when
     /// the moment has neither. N27 R12: while the locks are closed, locked moments (on their own, by their day or
     /// collection) are left out.
-    static func comparison(for moment: Moment, in context: ModelContext, locksOpen: Bool = false) -> Comparison? {
+    static func comparison(for moment: Moment, in context: ModelContext, locksOpen: Bool = false, locks known: MomentLocks? = nil) -> Comparison? {
         let thenID = moment.repeatOfMomentID ?? moment.id
-        let locks = locksOpen ? nil : MomentLocks(context: context)
+        let locks = locksOpen ? nil : known ?? MomentLocks(context: context)
         let shown = { (moment: Moment) in locks.map { !$0.isLocked(moment) } ?? true }
         let repeats = ((try? context.fetch(FetchDescriptor<Moment>(
             predicate: #Predicate { $0.repeatOfMomentID == thenID && $0.deletedAt == nil && !$0.isInVault },

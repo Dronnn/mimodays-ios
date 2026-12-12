@@ -49,6 +49,22 @@ extension DevicePreference<MemoriesSettings> {
 /// Each moment's stored day (`localDay`, which Memories, the calendar, On this day and movies all go by) for
 /// the S09 time zone choice.
 enum MomentDays {
+    /// Whether `relabel` has anything to do, read off the main thread: the whole archive, on a return to the app (P15.7).
+    static func differ(_ container: ModelContainer, days: MemoriesSettings.Days, deviceZone: TimeZone = .current) async -> Bool {
+        await Task.detached(priority: .utility) {
+            var all = FetchDescriptor<Moment>()
+            all.propertiesToFetch = [\.capturedAt, \.timeZoneID, \.localDay]
+            // A read that failed is tried again, and reported, by `relabel`.
+            guard let moments = try? ModelContext(container).fetch(all) else { return true }
+            return moments.contains { day($0, days: days, deviceZone: deviceZone) != $0.localDay }
+        }.value
+    }
+
+    private static func day(_ moment: Moment, days: MemoriesSettings.Days, deviceZone: TimeZone) -> Int {
+        let zone = days == .thisIPhone ? deviceZone : TimeZone(identifier: moment.timeZoneID) ?? .gmt
+        return LocalDay(moment.capturedAt, in: zone).key
+    }
+
     /// Rewrites the days that differ; returns how many did. `deviceZone` is the iPhone's zone now.
     @MainActor
     @discardableResult
@@ -56,8 +72,7 @@ enum MomentDays {
         var changed = 0
         var oldDays: [UUID: Int] = [:]
         for moment in try context.fetch(FetchDescriptor<Moment>()) {
-            let zone = days == .thisIPhone ? deviceZone : TimeZone(identifier: moment.timeZoneID) ?? .gmt
-            let day = LocalDay(moment.capturedAt, in: zone).key
+            let day = day(moment, days: days, deviceZone: deviceZone)
             if moment.localDay != day {
                 oldDays[moment.id] = moment.localDay
                 moment.localDay = day

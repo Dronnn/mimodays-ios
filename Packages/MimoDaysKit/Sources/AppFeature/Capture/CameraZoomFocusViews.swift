@@ -45,6 +45,7 @@ struct InteractivePreview: View {
             press: { point, layerPoint in Task { await model.focus(at: point, layerPoint: layerPoint, on: position, lock: true) } },
             pinch: { scale, ended in model.pinch(scale, on: position, ended: ended) }
         ))
+        .modifier(LiveLookModifier(look: model.look))
         .overlay {
             if let mark = model.focusMark, mark.position == position {
                 FocusMarkView(mark: mark) { model.focusMarkFaded(mark) }
@@ -151,7 +152,7 @@ extension CameraPreview.PreviewView {
     /// The camera's own point for a point in this view: the preview layer converts it, taking its fill and mirroring
     /// into account; a layer that isn't a camera's (the simulator) just scales it.
     func devicePoint(_ point: CGPoint) -> CGPoint {
-        if let preview = previewLayer as? AVCaptureVideoPreviewLayer {
+        if let preview = Self.cameraLayer(previewLayer) {
             return preview.captureDevicePointConverted(fromLayerPoint: layer.convert(point, to: preview))
         }
         return CGPoint(x: point.x / max(bounds.width, 1), y: point.y / max(bounds.height, 1))

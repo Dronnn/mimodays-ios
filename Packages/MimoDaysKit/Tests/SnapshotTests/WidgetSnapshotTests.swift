@@ -77,7 +77,7 @@ import WidgetFeature
                 ThisMonthRectangularView(content: .moments(0)).frame(width: 172, height: 72)
             }
         }
-        assertScreenSnapshots(of: board, variants: [SnapshotVariant(.iPhone, .dark)] + SnapshotVariant.languages)
+        assertScreenSnapshots(of: board, variants: [SnapshotVariant(.iPhone, .dark)] + SnapshotVariant.languages, fitsSmallScreens: false)
     }
 
     private static let surpriseStart = Date(timeIntervalSince1970: 1_796_000_000)
@@ -103,7 +103,7 @@ import WidgetFeature
     }
 
     @Test func surpriseLiveActivityLanguages() {
-        assertScreenSnapshots(of: LockScreen { surprise("ru"); surprise("ar"); surprise("ja") }, variants: [SnapshotVariant(.iPhone, .light)])
+        assertScreenSnapshots(of: LockScreen { surprise("ru"); surprise("ar"); surprise("ja") }, variants: [SnapshotVariant(.iPhone, .light)], fitsSmallScreens: false)
     }
 
     @Test func wordsEmptyAndLocked() {

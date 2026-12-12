@@ -7,7 +7,7 @@ import TestSupport
 @Suite(.tags(.snapshot))
 struct FirstCaptureSnapshotTests {
     @Test func invitation() {
-        assertScreenSnapshots(of: FirstCaptureView(capture: {}, later: {}))
+        assertScreenSnapshots(of: FirstCaptureView(capture: {}, later: {}).environment(\.playsArtLoops, false))
     }
 
     /// 2026-11-13 16:12 UTC: "Today, 4:12 PM" in the pinned snapshot locale.

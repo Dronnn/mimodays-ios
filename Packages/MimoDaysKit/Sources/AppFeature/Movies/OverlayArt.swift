@@ -34,7 +34,7 @@ enum OverlayArt {
         let onPlate = piece.backing == .plate
         let ink = onPlate ? (isLight(piece.color) ? color(.plum) : color(.cream)) : colour
         let edge = isLight(piece.color) ? color(.plum) : color(.cream)
-        let face = font(piece.font, size: size, typefaces: typefaces)
+        let face = font(piece.font, size: size, typefaces: typefaces, for: text)
         let string = NSAttributedString(string: text, attributes: [.font: face, .foregroundColor: ink])
         // The outline is drawn first and the letters over it, so it rings them without crossing their strokes.
         let outline = NSAttributedString(string: text, attributes: [.font: face, .strokeColor: edge, .strokeWidth: 16])
@@ -59,8 +59,15 @@ enum OverlayArt {
 
     /// TX03's faces: Bold is the heading face, Round the body face at its heaviest, Hand the handwriting face, Type a
     /// typewriter.
-    static func font(_ font: OverlayFont, size: CGFloat, typefaces: Typefaces) -> UIFont {
-        switch font {
+    static func font(_ font: OverlayFont, size: CGFloat, typefaces: Typefaces, for text: String = "") -> UIFont {
+        let role: Typeface.Role = switch font {
+        case .bold: .heading
+        case .round: .body
+        case .hand: .hand
+        case .type: .body
+        }
+        let typefaces = typefaces.covering(text, role: role)
+        return switch font {
         case .bold: TextStyle(.heading, size: size, weight: 700, relativeTo: .largeTitle).ctFont(pointSize: size, typefaces: typefaces) as UIFont
         case .round: TextStyle(.body, size: size, weight: 900, relativeTo: .largeTitle).ctFont(pointSize: size, typefaces: typefaces) as UIFont
         case .hand: TextStyle(.hand, size: size, relativeTo: .largeTitle).ctFont(pointSize: size * 1.15, typefaces: typefaces) as UIFont
@@ -228,11 +235,15 @@ enum OverlayArt {
         }
     }
 
-    /// The frame `time` seconds into a confetti or fireworks piece `length` seconds long, `size` in pixels: clear
-    /// where nothing flies. Both fade out over their last half second.
-    static func particles(_ kind: OverlayKind, time: Double, length: Double, size: CGSize, seed: UInt64) -> CGImage? {
-        guard kind.fillsTheFrame, size.width >= 1, size.height >= 1, time >= 0, time <= length else { return nil }
-        let fade = min(max((length - time) / 0.5, 0), 1)
+    /// An effect plays this long, then starts again, for as long as its piece lasts (Andrew, 2026-12-12).
+    static let effectRound = 3.0
+
+    /// The frame `seconds` into a confetti or fireworks piece `length` seconds long, `size` in pixels: clear where
+    /// nothing flies. Round after round, each fading out over its last half second.
+    static func particles(_ kind: OverlayKind, time seconds: Double, length: Double, size: CGSize, seed: UInt64) -> CGImage? {
+        guard kind.fillsTheFrame, size.width >= 1, size.height >= 1, seconds >= 0, seconds <= length else { return nil }
+        let time = seconds.truncatingRemainder(dividingBy: effectRound)
+        let fade = min(max(min(effectRound - time, length - seconds) / 0.5, 0), 1)
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         format.opaque = false
@@ -495,6 +506,11 @@ extension OverlayArt {
         look.centerX = 0
         look.centerY = 0
         look.rotation = 0
+        // Another language's faces: every word is drawn again.
+        if screenFaces != .current {
+            screenFaces = .current
+            screenImages.removeAll()
+        }
         let key = ScreenKey(look: look, unit: unit)
         if let image = screenImages[key] { return image }
         let image = OverlayArt.image(look, unit: unit)
@@ -509,6 +525,12 @@ extension OverlayArt {
     }
 
     @MainActor private static var screenImages: [ScreenKey: CGImage?] = [:]
+    @MainActor private static var screenFaces: Typefaces?
+}
+
+extension [MoviePlan.Overlay] {
+    /// A moment's pieces as they lie: the effects under the words and stickers, whichever was added first.
+    var layered: [MoviePlan.Overlay] { filter(\.kind.fillsTheFrame) + filter { !$0.kind.fillsTheFrame } }
 }
 
 /// TX04: a moment's words, stickers, confetti and fireworks over its card, as its composed video and picture show
@@ -541,9 +563,19 @@ struct MomentPiecesLayer: View {
 
     private var particles: some View {
         let effects = pieces.filter(\.kind.fillsTheFrame)
-        return TimelineView(.animation(minimumInterval: 1 / 30, paused: effects.isEmpty || playback?.isPlaying != true)) { _ in
+        // The body follows the player's clock, so it starts and stops with each effect.
+        let flies = playback.map { player in player.isPlaying && effects.contains { $0.isShown(at: player.sourceTime) } } ?? false
+        return TimelineView(.animation(minimumInterval: 1 / 30, paused: !flies)) { timeline in
+            // The canvas reads the player's clock, so it must use the tick too: a canvas that doesn't is drawn once
+            // and never again (Andrew's device, 2026-12-07: no confetti in Review or a played moment).
+            let tick = timeline.date
             Canvas { canvas, area in
-                let now = playback.map { $0.main.currentTime().seconds } ?? (isVideo ? 0 : nil)
+                _ = tick
+                // Played seconds to the video's own, as the pieces are timed (a trimmed or slow clip).
+                let now = playback.map { player in
+                    let played = player.main.currentTime().seconds
+                    return player.timeline?.source(played) ?? played
+                } ?? (isVideo ? 0 : nil)
                 let half = CGSize(width: area.width / 2, height: area.height / 2)
                 for piece in effects {
                     // A photo's are as its picture has them.

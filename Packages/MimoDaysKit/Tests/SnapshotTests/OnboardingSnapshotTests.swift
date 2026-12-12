@@ -9,7 +9,7 @@ struct OnboardingSnapshotTests {
     @Test(arguments: OnboardingPage.allCases)
     func page(_ page: OnboardingPage) {
         assertScreenSnapshots(
-            of: OnboardingIntroView(page: .constant(page), onFinish: {}),
+            of: OnboardingIntroView(page: .constant(page), onFinish: {}).environment(\.playsArtLoops, false),
             variants: SnapshotVariant.standard + SnapshotVariant.languages, testName: "\(page)"
         )
     }

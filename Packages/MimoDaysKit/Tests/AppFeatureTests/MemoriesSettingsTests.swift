@@ -48,12 +48,15 @@ struct MemoriesSettingsTests {
         #expect(settings.opensIn == .timeline && settings.onThisDayOnToday && settings.days == .whereTaken)
     }
 
-    @Test func daysFollowWhereTheMomentWasTakenOrThisIPhone() throws {
+    @Test func daysFollowWhereTheMomentWasTakenOrThisIPhone() async throws {
         let moment = insert(Self.lateInNewYork, zone: "America/New_York")
         #expect(moment.localDay == 2026_11_11)
         let tbilisi = try #require(TimeZone(identifier: "Asia/Tbilisi"))
+        try context.save()
+        #expect(await MomentDays.differ(context.container, days: .thisIPhone, deviceZone: tbilisi))
         #expect(try MomentDays.relabel(context, days: .thisIPhone, deviceZone: tbilisi) == 1)
         #expect(moment.localDay == 2026_11_12)
+        #expect(await !MomentDays.differ(context.container, days: .thisIPhone, deviceZone: tbilisi))
         // Nothing moves twice.
         #expect(try MomentDays.relabel(context, days: .thisIPhone, deviceZone: tbilisi) == 0)
         #expect(try MomentDays.relabel(context, days: .whereTaken, deviceZone: tbilisi) == 1)

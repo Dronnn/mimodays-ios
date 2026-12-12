@@ -48,6 +48,8 @@ struct MovieEditorView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
     @State private var previewing = false
+    @State private var stageMinimum: CGFloat = 60
+    @Environment(\.statusBarOnTop) private var statusBarOnTop
     /// U52: the window while a finger moves it on the stage, in movie pixels.
     @State private var movingWindow: CGRect?
     @State private var isLandscape = false
@@ -203,14 +205,21 @@ struct MovieEditorView: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             // As tall as drawn where the screen has room (the stage gives way first); a short screen (iPhone Duo's
-            // outer display) shortens it, and it scrolls.
-            .frame(minHeight: 96, idealHeight: panelHeight, maxHeight: panelHeight)
+            // outer display, iPhone SE) shortens it, and it scrolls.
+            .frame(minHeight: 48, idealHeight: panelHeight, maxHeight: panelHeight)
             .layoutPriority(1)
             .padding(.top, 8)
             toolBar
+                .fixedSize(horizontal: false, vertical: true)
                 .overlay(alignment: .top) { Color(hex: 0x4B2938).opacity(0.14).frame(height: 1) }
                 .background(ColorToken.canvas.color.ignoresSafeArea(edges: .bottom))
         }
+        .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { stageMinimum = Self.stageMinimum(height: $0 - (statusBarOnTop ? 0 : 16)) }
+    }
+
+    /// The picture keeps 140 points; on a screen too short for that, what the bars and a short panel leave it.
+    static func stageMinimum(height: CGFloat) -> CGFloat {
+        min(max(height - 540, 60), 140)
     }
 
     /// X04: the stage and transport with the tools beside them, the tool's panel under the tools; the timeline runs
@@ -346,7 +355,7 @@ struct MovieEditorView: View {
             .onTapGesture { previewing = true }
         }
         // iPad's taller screen goes to the stage; on iPhone it is as tall as drawn at most.
-        .frame(minHeight: 140, maxHeight: sizeClass == .regular ? .infinity : 330)
+        .frame(minHeight: stageMinimum, maxHeight: sizeClass == .regular ? .infinity : 330)
         .background(Color(hex: 0x2A1B21))
     }
 
@@ -534,7 +543,8 @@ struct MovieEditorView: View {
                         tool.icon.image
                             .resizable()
                             .frame(width: 24, height: 24)
-                            .frame(width: 60, height: 32)
+                            .frame(height: 32)
+                            .frame(minWidth: 44, maxWidth: 60)
                             .background { if isOn { Capsule().fill(ColorToken.accentPeach.color) } }
                         tool.title
                             .textStyle(TextStyle(.body, size: 12, weight: 700, relativeTo: .caption2, maximumScale: 1.35))
@@ -759,24 +769,19 @@ struct ShapePanel: View {
     }
 }
 
-/// FX01: the whole movie's look or the picked clip's own, its strength, and what wins.
+/// FX01: the picked clip's own look and its strength. Each clip has its own: one look for the whole movie made every
+/// clip the same (Andrew, 2026-12-07).
 struct LookPanel: View {
     let model: MovieEditorModel
-    @State private var forClip = false
     @State private var dragging = false
     @State private var picture: UIImage?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            SegmentedControl(selection: $forClip, options: [false, true], labelSize: 15) { clip in
-                clip ? Text("This clip", bundle: .module) : Text("Whole movie", bundle: .module)
-            }
-            .padding(.horizontal, 20)
-            .accessibilityIdentifier("editor.lookScope")
             LookPicker(
                 look: Binding(
-                    get: { forClip ? model.clipLook : model.movieLook },
-                    set: { model.setLook($0, forClip: forClip, dragging: dragging) }
+                    get: { model.clipLook },
+                    set: { model.setLook($0, forClip: true, dragging: dragging) }
                 ),
                 picture: picture, compact: true
             ) { began in
@@ -785,8 +790,8 @@ struct LookPanel: View {
             }
             .padding(.top, 10)
             // A written moment or a text card is paper: no look on it.
-            .disabled(forClip && model.selectedPlan?.isCard != false)
-            Text("A clip's own look wins over the whole movie's. Captions, stickers and effects keep their colours.", bundle: .module)
+            .disabled(model.selectedPlan?.isCard != false)
+            Text("Each clip has its own look. Captions, stickers and effects keep their colours.", bundle: .module, comment: "FX01: under the looks in the movie editor")
                 .textStyle(.rowCaption)
                 .foregroundStyle(ColorToken.textSecondary.color)
                 .fixedSize(horizontal: false, vertical: true)

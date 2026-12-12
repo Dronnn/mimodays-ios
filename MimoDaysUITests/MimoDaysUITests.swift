@@ -21,7 +21,7 @@ final class MimoDaysUITests: XCTestCase {
     /// System tab bar buttons by position (Today, Memories, Map, Movies); identifiers don't reach them.
     @MainActor
     private func tab(_ index: Int) -> XCUIElement {
-        app.tabBars.firstMatch.buttons.element(boundBy: index)
+        app.tab(index)
     }
 
     @MainActor

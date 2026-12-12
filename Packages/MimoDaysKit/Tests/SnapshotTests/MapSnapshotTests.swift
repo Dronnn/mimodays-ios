@@ -109,7 +109,8 @@ struct MapSnapshotTests {
                     .padding(.top, 44)
                     .background(ColorToken.canvas.color.ignoresSafeArea())
             },
-            variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .dark), SnapshotVariant(.iPhone, .light, .accessibilityExtraLarge)]
+            variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .dark), SnapshotVariant(.iPhone, .light, .accessibilityExtraLarge)],
+            fitsSmallScreens: false // on the map the card scrolls
         )
     }
 

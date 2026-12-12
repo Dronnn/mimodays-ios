@@ -28,6 +28,11 @@ final class VoiceRecording: Identifiable {
         self.limit = limit
     }
 
+    /// Before `start`; the audio session is changed off the main thread. Not started after all: `finish`.
+    func prepare() async {
+        await recorder.prepare()
+    }
+
     /// False when the microphone can't start.
     func start() -> Bool {
         (try? recorder.start(to: url, limit: limit)) != nil
@@ -133,8 +138,7 @@ struct VoiceRecordingSheet: View {
                 .accessibilityHidden(true)
         }
         .padding(.top, 24)
-        .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { height = $0 }
-        .presentationDetents([.height(height)])
+        .fittedSheet(height: $height)
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(28)
         .presentationBackground(ColorToken.surfaceSheet.color)

@@ -13,7 +13,7 @@ final class SettingsUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = LaunchConfiguration(isUITesting: true, skipsOnboarding: true, seed: .populated, permissions: .granted).arguments
         app.launch()
-        app.tabBars.firstMatch.buttons.element(boundBy: 1).tap()
+        app.tab(1).tap()
         let settings = app.buttons["settings"]
         XCTAssertTrue(settings.waitForExistence(timeout: 10))
         settings.tap()
@@ -27,7 +27,7 @@ final class SettingsUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = LaunchConfiguration(isUITesting: true, skipsOnboarding: true, seed: .populated, permissions: .granted).arguments
         app.launch()
-        app.tabBars.firstMatch.buttons.element(boundBy: 1).tap()
+        app.tab(1).tap()
         let settings = app.buttons["settings"]
         XCTAssertTrue(settings.waitForExistence(timeout: 10))
         settings.tap()
@@ -59,7 +59,7 @@ final class SettingsUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = LaunchConfiguration(isUITesting: true, skipsOnboarding: true, seed: .populated, permissions: .granted).arguments
         app.launch()
-        app.tabBars.firstMatch.buttons.element(boundBy: 1).tap()
+        app.tab(1).tap()
         let tile = app.descendants(matching: .any).matching(identifier: "mosaic.piece").firstMatch
         XCTAssertTrue(tile.waitForExistence(timeout: 20))
         tile.tap()

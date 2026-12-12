@@ -63,6 +63,7 @@ struct ArtCanvas: View {
     /// Photo frames play their clips: on the page in view, not with Reduce Motion or in Low Power Mode.
     var playsLoops = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.playsArtLoops) private var playsArtLoops
     @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
 
     var body: some View {
@@ -104,7 +105,7 @@ struct ArtCanvas: View {
                 .resizable()
                 .scaledToFill()
                 .overlay {
-                    if playsLoops, !reduceMotion, !lowPower, let clip = ArtLoop.clip(for: photo) {
+                    if playsLoops, playsArtLoops, !reduceMotion, !lowPower, let clip = ArtLoop.clip(for: photo) {
                         ArtLoop(url: clip)
                     }
                 }
@@ -167,6 +168,12 @@ struct ArtCanvas: View {
         case .brandGradient: AnyShapeStyle(LinearGradient(colors: [Color(hex: 0xF27650), Color(hex: 0xE2582F)], startPoint: .top, endPoint: .bottom))
         }
     }
+}
+
+extension EnvironmentValues {
+    /// False in snapshots: they show the stills, and hundreds of players at once took every system thread and hung the
+    /// tests (2026-12-12).
+    @Entry var playsArtLoops = true
 }
 
 /// A muted clip looping over a photo frame's still, which shows until the first frame is ready. The clips have no

@@ -25,7 +25,7 @@ final class BackupUITests: XCTestCase {
             isUITesting: true, skipsOnboarding: true, seed: .movie, permissions: .granted
         ).arguments
         app.launch()
-        app.tabBars.firstMatch.buttons.element(boundBy: 1).tap()
+        app.tab(1).tap()
 
         let settings = app.buttons["settings"]
         XCTAssertTrue(settings.waitForExistence(timeout: 10))

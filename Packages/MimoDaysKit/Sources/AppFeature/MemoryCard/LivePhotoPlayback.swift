@@ -17,6 +17,8 @@ struct LivePhotoPlayback: View {
     let isCurrent: Bool
     /// N25: the moment's look, on the motion as on the still.
     var look: VideoLook?
+    /// TX04: over the motion as over the still.
+    var pieces: [MoviePlan.Overlay] = []
     @State private var player: AVPlayer?
     @State private var ended: (any NSObjectProtocol)?
 
@@ -24,6 +26,9 @@ struct LivePhotoPlayback: View {
         ZStack {
             if let player {
                 PlayerLayerView(player: player)
+                    .overlay {
+                        if !pieces.isEmpty, let item = player.currentItem { PlayingPieces(pieces: wholeMotion, item: item) }
+                    }
                     .clipShape(MemoryCardOutline())
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
@@ -47,6 +52,16 @@ struct LivePhotoPlayback: View {
         .environment(\.layoutDirection, .leftToRight)
         .onChange(of: isCurrent) { _, current in if !current { stop() } }
         .onDisappear { stop() }
+    }
+
+    /// A photo's pieces are all there at once, however long the motion.
+    private var wholeMotion: [MoviePlan.Overlay] {
+        pieces.map { piece in
+            var piece = piece
+            piece.start = 0
+            piece.duration = 60
+            return piece
+        }
     }
 
     private var button: some View {

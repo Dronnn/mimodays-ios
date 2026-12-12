@@ -43,7 +43,7 @@ final class OnboardingUITests: XCTestCase {
         tap("reminders.continue")
         tap("firstCapture.later")
         XCTAssertTrue(app.buttons["capture"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.tabBars.firstMatch.buttons.element(boundBy: 0).isSelected)
+        XCTAssertTrue(app.tab(0).isSelected)
     }
 
     /// §V17 LL03: over Today once for someone who updated; Continue closes it.

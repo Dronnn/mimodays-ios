@@ -69,6 +69,13 @@ struct CollectionsSnapshotTests {
         ])
     }
 
+    /// The sheets no snapshot draws, half up as they open on the smallest phone.
+    @Test func sheetsFitSmallScreens() async throws {
+        _ = try await save(3)
+        assertFitsSmallScreens(AddMomentsSheet(library: library, excluded: []) { _ in }, sheetHeight: 320)
+        assertFitsSmallScreens(CollectionPickerSheet(library: library, selection: .constant([])), sheetHeight: 320)
+    }
+
     /// N31 CL01: a locked collection keeps its name; its cover and count stay closed.
     @Test func listWithALockedCollection() async throws {
         let ids = try await save(3)

@@ -167,7 +167,7 @@ struct MemoriesView: View {
         isStale = false
         model.refresh()
         mosaic.newestFirst = model.newestFirst
-        mosaic.refresh()
+        mosaic.refresh(as: model)
     }
 
     /// The timeline or the calendar.

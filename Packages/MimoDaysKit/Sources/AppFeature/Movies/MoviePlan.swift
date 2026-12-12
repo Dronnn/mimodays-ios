@@ -296,6 +296,8 @@ struct MoviePlan: Sendable, Equatable {
             mainURL = motion.1
             selfieURL = nil
         }
+        // Decoded once: each read of `edits` decodes it anew.
+        let edits = moment.edits
         let media: Clip.Media
         var duration: Double
         var shown: Double?
@@ -305,7 +307,7 @@ struct MoviePlan: Sendable, Equatable {
             let selfie = motion == nil ? moment.media.first { $0.relativePath == summary.selfiePath } : nil
             let length = main?.duration ?? MovieSelection.longestVideoSeconds
             // N13: inside the moment's own ends, when it has them.
-            let kept = motion == nil ? EditTimeline(edits: moment.edits, duration: length).kept : TimeSpan(start: 0, end: length)
+            let kept = motion == nil ? EditTimeline(edits: edits, duration: length).kept : TimeSpan(start: 0, end: length)
             let start = min(max(clip.trimStart ?? kept.start, kept.start), max(kept.end - 0.1, kept.start))
             // A clip's length stays when its start moves up into the kept seconds (a day's 0-1 s, kept from 3 s).
             let wanted = clip.trimEnd.map { $0 - (clip.trimStart ?? 0) } ?? MovieSelection.longestVideoSeconds
@@ -315,7 +317,7 @@ struct MoviePlan: Sendable, Equatable {
             duration = isOneSecond ? OneSecondPerDay.seconds : max(end - start, 0.1)
             if isOneSecond { shown = min(max(end - start, 0.1), duration) }
             // N23: the slow part plays slowly here too and counts at its played length; a day's second doesn't.
-            let timeline = EditTimeline(edits: moment.edits, duration: length)
+            let timeline = EditTimeline(edits: edits, duration: length)
             if !isOneSecond, motion == nil, let part = timeline.slow {
                 let from = max(part.start, start), to = min(part.end, end)
                 if to - from >= 0.05 {
@@ -345,13 +347,13 @@ struct MoviePlan: Sendable, Equatable {
             },
             format: moment.captureFormat
         )
-        if motion == nil, selfieURL != nil { planned.selfieSpan = moment.edits.selfieSpan }
+        if motion == nil, selfieURL != nil { planned.selfieSpan = edits.selfieSpan }
         if let slow {
             planned.slow = slow.span
             planned.slowFactor = slow.factor
         }
         // N25: the clip's own look, else the movie's, else the moment's own; None on the clip wins.
-        let look = clip.videoLook ?? clip.project?.videoLook ?? moment.edits.look
+        let look = clip.videoLook ?? clip.project?.videoLook ?? edits.look
         planned.look = look?.isNone == false ? look : nil
         return planned
     }

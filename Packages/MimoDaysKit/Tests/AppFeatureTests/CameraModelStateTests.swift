@@ -1,6 +1,7 @@
 @testable import AppFeature
 @testable import Core
 import Foundation
+import Persistence
 import Testing
 
 /// 6.10: the camera's state machine on the simulated engine.
@@ -97,8 +98,10 @@ struct CameraModelStateTests {
         let result = try #require(captures.results.first)
         guard case let .video(video) = result.media else { Issue.record("not a video"); return }
         #expect(video.selfieURL == nil && result.window == nil)
+        // It doesn't run unseen: one camera, with the switch still there to bring the other back.
+        #expect(model.setup == .single(.back) && model.hasSelfieCamera && !model.showsSingleCameraNote)
         model.settings.usesSelfie = true
-        #expect(model.selfiePosition == .front)
+        try await eventually { model.selfiePosition == .front }
     }
 
     @Test func recordingStopsOnTheSecondTapAndLocksTheControls() async throws {
@@ -185,5 +188,17 @@ struct CameraModelStateTests {
         model.mode = .video
         try await eventually { model.slowRate == nil && model.setup == .dual }
         #expect(model.setup == .dual && model.slowRate == nil)
+    }
+
+    /// P15.8: a look on at the shutter comes to Review as the moment's edit, there to change; none leaves no edit.
+    @Test func theLookOnTheCameraComesToReview() async throws {
+        let captures = Captures()
+        let model = await camera(SimulatedCaptureEngine(), mode: .photo, captures: captures)
+        await model.shutter()
+        model.look = .warm
+        await model.shutter()
+        try await eventually { captures.results.count == 2 }
+        #expect(ReviewModel(capture: try #require(captures.results.first)).edits == nil)
+        #expect(ReviewModel(capture: try #require(captures.results.last)).look == VideoLook(kind: .warm))
     }
 }

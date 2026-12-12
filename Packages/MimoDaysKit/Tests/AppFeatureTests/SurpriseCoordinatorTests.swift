@@ -234,7 +234,8 @@ struct SurpriseCoordinatorTests {
         func book(_ plan: SurpriseActivityPlan?, language: String) async { booked.append(plan) }
     }
 
-    /// LA04: only the next surprise is booked; caught, it goes and the one after is booked; turned off, none.
+    /// LA04: none until it's turned on; then only the next surprise is booked; caught, it goes and the one after is
+    /// booked; turned off, none.
     @Test func theNextSurpriseIsBookedAsALiveActivity() async throws {
         let activities = FakeActivities()
         let device = device
@@ -244,6 +245,9 @@ struct SurpriseCoordinatorTests {
             activities: activities, language: { "en" }
         )
         await coordinator.refresh()
+        #expect(!coordinator.showsLiveActivity)
+        #expect(activities.booked.allSatisfy { $0 == nil })
+        await coordinator.setShowsLiveActivity(true)
         let planned = try prompts(.pending)
         let first = try #require(planned.first), second = planned[1]
         #expect(activities.booked.last == SurpriseActivityPlan(promptID: first.id, start: first.plannedAt, end: first.expiresAt))
@@ -462,6 +466,7 @@ struct SurpriseCoordinatorTests {
             clock: clock, calendar: { device.calendar }, generator: SeededRandomNumberGenerator(seed: 1), defaults: nil,
             activities: activities, language: { "en" }
         )
+        await coordinator.setShowsLiveActivity(true)
         await coordinator.refresh()
         await notifications.setScheduleError(.unavailable)
         #expect(await !coordinator.sendNow())

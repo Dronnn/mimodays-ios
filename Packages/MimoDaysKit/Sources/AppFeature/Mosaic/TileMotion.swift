@@ -218,8 +218,9 @@ extension View {
     /// `still` is the composed picture under it, whose selfie stays as it is.
     /// `plays` false: only the hold, for a tile that plays its video inside itself (Today's hero, under its frame
     /// and caption); `holds` false: only the playing.
-    func tileMotion(_ id: UUID, isVideo: Bool, still: UIImage?, plays: Bool = true, holds: Bool = true) -> some View {
-        modifier(TileMotionTile(id: id, isVideo: isVideo, still: still, plays: plays, holds: holds))
+    /// `slot`: where the tile counts on its own, apart from the moment's other tiles (Today's hero).
+    func tileMotion(_ id: UUID, isVideo: Bool, still: UIImage?, plays: Bool = true, holds: Bool = true, slot: UUID? = nil) -> some View {
+        modifier(TileMotionTile(id: id, isVideo: isVideo, still: still, plays: plays, holds: holds, place: slot ?? id))
     }
 }
 
@@ -260,6 +261,7 @@ private struct TileMotionTile: ViewModifier {
     let still: UIImage?
     let plays: Bool
     let holds: Bool
+    let place: UUID
     @Environment(\.tileMotion) private var motion
     @Environment(\.mediaLibrary) private var library
     @Environment(\.tileOpen) private var open
@@ -289,14 +291,14 @@ private struct TileMotionTile: ViewModifier {
         if let motion, isVideo, let library {
             content
                 .overlay {
-                    if plays, isOnScreen, motion.slot(id).plays { TileLoop(id: id, still: still, library: library) }
+                    if plays, isOnScreen, motion.slot(place).plays { TileLoop(id: id, still: still, library: library) }
                 }
                 .onScrollVisibilityChange(threshold: 0.3) { visible in
-                    register(visible ? id : nil, motion)
+                    register(visible ? place : nil, motion)
                 }
                 .onDisappear { register(nil, motion) }
                 // The same tile showing another moment (Today's hero after a new one): the slot moves with it.
-                .onChange(of: id) { _, new in
+                .onChange(of: place) { _, new in
                     if registered != nil { register(new, motion) }
                 }
         } else {
@@ -332,11 +334,13 @@ extension MediaLibrary {
 struct TileLoop: View {
     let id: UUID
     /// The composed picture under the loop: its window is laid over the stream. Nil when the tile draws its selfie
-    /// itself (the Mosaic).
+    /// itself (the Mosaic, a day).
     let still: UIImage?
     let library: MediaLibrary
     @State private var video: ViewerMoment.VideoSource?
     @State private var player: ViewerVideoPlayer?
+    /// The selfie alone, where the composed picture has an effect standing still in it.
+    @State private var selfie: UIImage?
 
     var body: some View {
         GeometryReader { proxy in
@@ -346,6 +350,10 @@ struct TileLoop: View {
                     // The tile fills with the format's frame; the main stream has the first half.
                     let canvas = MomentComposition.fitted(aspect: format.aspectRatio, in: bounds, fit: .fill)
                     let half = HalvesArt.halves(canvas.size).first.offsetBy(dx: canvas.minX, dy: canvas.minY)
+                    if let selfie {
+                        let other = HalvesArt.halves(canvas.size).second.offsetBy(dx: canvas.minX, dy: canvas.minY)
+                        Image(uiImage: selfie).filling().frame(width: other.width, height: other.height).clipped().position(x: other.midX, y: other.midY)
+                    }
                     PlayerLayerView(player: player.main, fadesIn: true)
                         .frame(width: half.width, height: half.height)
                         .clipped()
@@ -358,15 +366,22 @@ struct TileLoop: View {
                             .position(x: canvas.midX, y: canvas.midY)
                         if let still, let window = video.timing.window, video.selfiePath != nil {
                             let rect = PhotoComposer.placement(of: window, in: canvas.size).rect.offsetBy(dx: canvas.minX, dy: canvas.minY)
-                            Image(uiImage: still)
-                                .filling()
-                                .frame(width: proxy.size.width, height: proxy.size.height)
-                                .mask { WindowShape(rect: rect) }
-                                .shadow(color: .black.opacity(SelfieWindowStyle.shadowOpacity), radius: 3, y: 1)
+                            if let selfie {
+                                SelfieWindow(media: .image(Image(uiImage: selfie)))
+                                    .frame(width: rect.width, height: rect.height)
+                                    .position(x: rect.midX, y: rect.midY)
+                            } else {
+                                Image(uiImage: still)
+                                    .filling()
+                                    .frame(width: proxy.size.width, height: proxy.size.height)
+                                    .mask { WindowShape(rect: rect) }
+                                    .shadow(color: .black.opacity(SelfieWindowStyle.shadowOpacity), radius: 3, y: 1)
+                            }
                         }
                     }
                     .frame(width: proxy.size.width, height: proxy.size.height)
                 }
+                VideoPieces(video: video, player: player, size: proxy.size)
             }
         }
         .allowsHitTesting(false)
@@ -375,6 +390,11 @@ struct TileLoop: View {
             guard let loaded = await library.loop(id, small: true), !Task.isCancelled else { return }
             let player = ViewerVideoPlayer(duration: loaded.video.timing.duration, silent: true)
             await player.load(main: loaded.main, selfie: nil)
+            if loaded.video.timing.pieces?.contains(where: \.kind.fillsTheFrame) == true, still != nil || loaded.video.timing.halves != nil, let path = loaded.video.selfiePath {
+                let timing = loaded.video.timing, start = timing.timeline.kept.start
+                let picture = TilePicture(path: path, look: timing.edits?.look, start: start == 0 ? 0 : max(0, start - timing.selfieOffset))
+                selfie = try? await picture.load(library.store, library.thumbnails, maxPixelSize: MemoriesModel.selfiePixels, skipsCancelled: true)
+            }
             guard !Task.isCancelled else { return player.stop() }
             video = loaded.video
             self.player = player
@@ -391,12 +411,12 @@ struct TileLoop: View {
 /// hero's window, or in its half.
 struct HeroVideo: View {
     let player: ViewerVideoPlayer
-    let halves: CaptureFormat?
+    let video: ViewerMoment.VideoSource
 
     var body: some View {
         GeometryReader { proxy in
             let bounds = CGRect(origin: .zero, size: proxy.size)
-            if let halves {
+            if let halves = video.timing.halves {
                 let canvas = MomentComposition.fitted(aspect: halves.aspectRatio, in: bounds, fit: .fill)
                 let (first, second) = HalvesArt.halves(canvas.size)
                 ZStack(alignment: .topLeading) {
@@ -406,6 +426,7 @@ struct HeroVideo: View {
             } else {
                 PlayerLayerView(player: player.main, fadesIn: true)
             }
+            VideoPieces(video: video, player: player, size: proxy.size)
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
@@ -416,6 +437,24 @@ struct HeroVideo: View {
             .frame(width: rect.width, height: rect.height)
             .clipped()
             .position(x: rect.midX, y: rect.midY)
+    }
+}
+
+/// TX04: the words, stickers and effects of a video filling a tile of `size`, on the frame they were placed on.
+private struct VideoPieces: View {
+    let video: ViewerMoment.VideoSource
+    let player: ViewerVideoPlayer
+    let size: CGSize
+
+    var body: some View {
+        if let pieces = video.timing.pieces, !pieces.isEmpty, let item = player.main.currentItem {
+            let aspect = video.timing.halves?.aspectRatio ?? video.aspectRatio
+            let canvas = MomentComposition.fitted(aspect: aspect, in: CGRect(origin: .zero, size: size), fit: .fill)
+            let frame = MomentComposition.piecesFrame(video.timing.format, in: canvas)
+            PlayingPieces(pieces: pieces, item: item, timeline: video.timing.timeline)
+                .frame(width: frame.width, height: frame.height)
+                .position(x: frame.midX, y: frame.midY)
+        }
     }
 }
 

@@ -94,10 +94,10 @@ struct MovieEditorSnapshotTests {
         assertScreenSnapshots(of: page(MovieEditorView(model: model, export: {})), variants: [SnapshotVariant(.iPhone, .light)])
     }
 
-    /// N25 (FX01): Old film on the whole movie.
+    /// N25 (FX01): Old film on the picked clip.
     @Test func look() async throws {
         let model = try await editor(.look)
-        model.setLook(VideoLook(kind: .oldFilm), forClip: false, dragging: false)
+        model.setLook(VideoLook(kind: .oldFilm), forClip: true, dragging: false)
         assertScreenSnapshots(of: page(MovieEditorView(model: model, export: {})), variants: [SnapshotVariant(.iPhone, .light)])
     }
 
@@ -194,6 +194,15 @@ struct MovieEditorSnapshotTests {
         let model = try await editor(.clips)
         model.setTransition(.atmosphere, at: 2)
         assertScreenSnapshots(of: sheet(TransitionSheet(model: model, index: 2)), variants: variants)
+    }
+
+    /// The editor's sheets no snapshot draws, at the height they open with, and the full-screen preview.
+    @Test func sheetsFitSmallScreens() async throws {
+        let model = try await editor(.clips)
+        assertFitsSmallScreens(page(TrimSheet(model: model)), sheetHeight: 260)
+        assertFitsSmallScreens(page(TitleSheet(model: model)), sheetHeight: 320)
+        assertFitsSmallScreens(page(ReplaceSheet(model: model)))
+        assertFitsSmallScreens(page(MoviePreviewView(model: model, export: {})))
     }
 
     /// F11.

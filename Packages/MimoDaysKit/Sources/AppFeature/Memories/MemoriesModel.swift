@@ -116,7 +116,7 @@ final class MemoriesModel {
     private var imageOrder: [UUID] = []
     /// The files each picture was read from: a moment whose files change (the viewer moved its window or chose
     /// halves) is read again.
-    private var imagePaths: [UUID: [String]] = [:]
+    private var shownPictures: [UUID: Pictures] = [:]
     private var loading: Set<UUID> = []
     private let logger = Logger(subsystem: "MimoDays", category: "Memories")
 
@@ -274,7 +274,28 @@ final class MemoriesModel {
         MomentLocks(context: context).isDayLocked(day)
     }
 
-    func refresh() {
+    /// The moments again; `other`: a model that has just read the same ones in the same order, so the whole library
+    /// isn't read twice (P15.7).
+    func refresh(as other: MemoriesModel? = nil) {
+        if let other, other.showsVault == showsVault, other.newestFirst == newestFirst {
+            rows = other.rows
+            days = other.days
+            allIDs = other.allIDs
+        } else {
+            readMoments()
+        }
+        // An edit can change a voice note or a video's length: shown tiles read them again here, in place. Emptied,
+        // a tile already on screen would keep its badges off, as its load ran once.
+        let shown = Array(details.keys)
+        if !shown.isEmpty {
+            let fresh = (try? context.fetch(FetchDescriptor<Moment>(predicate: #Predicate { shown.contains($0.id) }))) ?? []
+            details.replaceAll(with: Dictionary(uniqueKeysWithValues: fresh.map { ($0.id, Self.detail(of: $0)) }))
+        }
+        isLoaded = true
+        reloading = Task { await reloadChangedImages() }
+    }
+
+    private func readMoments() {
         let vault = showsVault
         var descriptor = FetchDescriptor<Moment>(
             predicate: #Predicate { $0.deletedAt == nil && $0.isInVault == vault },
@@ -299,13 +320,6 @@ final class MemoriesModel {
         } catch {
             logger.error("Reading moments failed: \(error.localizedDescription, privacy: .public)")
         }
-        // An edit can change a voice note or a video's length: shown tiles read them again here, in place. Emptied,
-        // a tile already on screen would keep its badges off, as its load ran once.
-        let shown = Array(details.keys)
-        let fresh = (try? context.fetch(FetchDescriptor<Moment>(predicate: #Predicate { shown.contains($0.id) }))) ?? []
-        details.replaceAll(with: Dictionary(uniqueKeysWithValues: fresh.map { ($0.id, Self.detail(of: $0)) }))
-        isLoaded = true
-        reloading = Task { await reloadChangedImages() }
     }
 
     /// The pictures read again after the last refresh (tests wait for it).
@@ -317,7 +331,7 @@ final class MemoriesModel {
         guard !ids.isEmpty else { return }
         // One read for all the decoded tiles, not one each.
         let moments = (try? context.fetch(FetchDescriptor<Moment>(predicate: #Predicate { ids.contains($0.id) }))) ?? []
-        for moment in moments where imagePaths[moment.id] != Self.pictures(of: moment, separatesWindow: separatesWindow)?.all {
+        for moment in moments where shownPictures[moment.id] != Self.pictures(of: moment, separatesWindow: separatesWindow) {
             await loadImage(moment.id)
         }
     }
@@ -346,6 +360,8 @@ final class MemoriesModel {
 
     /// The tile's details and picture, once.
     func load(_ id: UUID) async {
+        // Scrolled away and back at once: the first load, cancelled, may still be on its way out without a picture.
+        while loading.contains(id), (try? await Task.sleep(for: .milliseconds(50))) != nil {}
         guard details[id] == nil || images[id] == nil, loading.insert(id).inserted else { return }
         defer { loading.remove(id) }
         let detail = details[id] ?? fetchDetail(id)
@@ -357,43 +373,48 @@ final class MemoriesModel {
 
     /// The tile's picture (and its selfie, where the moment shows a window), read from `pictures(id)`.
     private func loadImage(_ id: UUID) async {
-        guard let pictures = pictures(id), let url = try? store.url(for: pictures.main),
-              let image = try? await thumbnails.thumbnail(for: url, maxPixelSize: Self.tilePixels) else { return }
-        var window: UIImage?
-        if let selfie = pictures.selfie, let url = try? store.url(for: selfie),
-           let picture = try? await thumbnails.thumbnail(for: url, maxPixelSize: Self.selfiePixels) {
-            window = UIImage(cgImage: picture)
-        }
+        guard let pictures = pictures(id),
+              let image = try? await pictures.main.load(store, thumbnails, maxPixelSize: Self.tilePixels, skipsCancelled: true), !Task.isCancelled else { return }
+        let window = try? await pictures.selfie?.load(store, thumbnails, maxPixelSize: Self.selfiePixels, skipsCancelled: true)
+        // Scrolled past meanwhile: it reads again when it comes back.
+        guard !Task.isCancelled else { return }
         // Replaced while it was read (the viewer saved a new layout meanwhile): the new one instead.
-        guard self.pictures(id)?.all == pictures.all else { return await loadImage(id) }
+        guard self.pictures(id) == pictures else { return await loadImage(id) }
         selfies[id] = window
-        if images.updateValue(UIImage(cgImage: image), forKey: id) == nil { imageOrder.append(id) }
-        imagePaths[id] = pictures.all
+        if images.updateValue(image, forKey: id) == nil { imageOrder.append(id) }
+        shownPictures[id] = pictures
         if imageOrder.count > Self.imageLimit {
             let oldest = imageOrder.removeFirst()
             images[oldest] = nil
             selfies[oldest] = nil
-            imagePaths[oldest] = nil
+            shownPictures[oldest] = nil
+            // Its details too: every refresh reads the kept ones again.
+            details[oldest] = nil
         }
+    }
+
+    private struct Pictures: Equatable {
+        var main: TilePicture
+        var selfie: TilePicture?
     }
 
     /// Which files a tile shows now: the main picture and the selfie where it has its own window, otherwise the
     /// thumbnail.
-    private func pictures(_ id: UUID) -> (main: String, selfie: String?, all: [String])? {
+    private func pictures(_ id: UUID) -> Pictures? {
         var descriptor = FetchDescriptor<Moment>(predicate: #Predicate { $0.id == id })
         descriptor.fetchLimit = 1
         return (try? context.fetch(descriptor).first).flatMap { Self.pictures(of: $0, separatesWindow: separatesWindow) }
     }
 
-    private static func pictures(of moment: Moment, separatesWindow: Bool) -> (main: String, selfie: String?, all: [String])? {
+    private static func pictures(of moment: Moment, separatesWindow: Bool) -> Pictures? {
         if separatesWindow {
             let summary = MomentSummary(moment)
-            if let main = summary.picturePath {
-                return (main, summary.windowPath, [main] + (summary.windowPath.map { [$0] } ?? []))
+            if let main = summary.picture {
+                return Pictures(main: main, selfie: summary.window)
             }
         }
         guard let path = moment.media.first(where: { $0.role == .thumbnail })?.relativePath else { return nil }
-        return (path, nil, [path])
+        return Pictures(main: TilePicture(path: path))
     }
 
     private func fetchDetail(_ id: UUID) -> TileDetail? {

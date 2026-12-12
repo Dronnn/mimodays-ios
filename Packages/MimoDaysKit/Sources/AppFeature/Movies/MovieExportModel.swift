@@ -312,7 +312,7 @@ final class MovieExportModel {
         defer { progress.cancel() }
         try await session.export(to: output, as: .mp4)
         try Task.checkCancellation()
-        let file = try library.store.store(copyOf: output, in: .derived, fileExtension: "mp4")
+        let file = try await library.store.storeDetached(copyOf: output, in: .derived, fileExtension: "mp4")
         return MovieRender(
             relativePath: file.relativePath, renderedAt: clock.now(), duration: plan.duration, resolution: resolution,
             byteCount: file.byteCount

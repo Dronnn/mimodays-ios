@@ -1,6 +1,14 @@
 import XCTest
 
 extension XCUIApplication {
+    /// Today, Memories, Map or Movies. iPhone Duo's outer display has the tabs on a strip at the side, not in a tab bar.
+    func tab(_ index: Int) -> XCUIElement {
+        let bar = tabBars.firstMatch
+        return bar.waitForExistence(timeout: 5)
+            ? bar.buttons.element(boundBy: index)
+            : buttons[["Today", "Memories", "Map", "Movies"][index]].firstMatch
+    }
+
     /// The element with `id` on screen: the pager's neighbours off screen are skipped, as asking whether one is
     /// hittable fails the test.
     func shown(_ id: String, timeout: TimeInterval = 10) -> XCUIElement? {

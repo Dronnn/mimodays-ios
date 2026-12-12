@@ -69,7 +69,7 @@ public actor SimulatedCaptureEngine: CaptureEngine {
     }
 
     public func start() -> CameraSetup {
-        let setup = setup ?? (multiCam ? .dual : .single(.back))
+        let setup = setup ?? normalSetup
         self.setup = setup
         isRunning = true
         // As on a device: starting again clears what an error stopped.
@@ -85,6 +85,19 @@ public actor SimulatedCaptureEngine: CaptureEngine {
         signalStop()
     }
 
+    private var usesSelfie = true
+    private var normalSetup: CameraSetup { multiCam && usesSelfie ? .dual : .single(.back) }
+
+    public nonisolated var pairsCameras: Bool { multiCam }
+
+    public func setUsesSelfie(_ uses: Bool) {
+        guard uses != usesSelfie else { return }
+        usesSelfie = uses
+        guard multiCam, setup != nil, slowRate == nil else { return }
+        setup = normalSetup
+        eventSink.yield(.setupChanged(normalSetup))
+    }
+
     public func slowMotionRates(for _: CameraPosition) -> [Int] { slowRates }
 
     public func setSlowMotion(_ rate: Int?, on position: CameraPosition) throws -> (setup: CameraSetup, rate: Int?) {
@@ -95,7 +108,7 @@ public actor SimulatedCaptureEngine: CaptureEngine {
             setup = .single(position)
         } else {
             slowRate = nil
-            setup = multiCam ? .dual : .single(.back)
+            setup = normalSetup
         }
         return (setup!, slowRate)
     }
@@ -123,6 +136,11 @@ public actor SimulatedCaptureEngine: CaptureEngine {
     public var simulatedReducedWidth: Int32?
     public func setSimulatedReducedWidth(_ width: Int32?) { simulatedReducedWidth = width }
     public func reducedWidth() -> Int32? { simulatedReducedWidth }
+
+    /// P15.4: what `reducedFrameRate()` says.
+    public var simulatedReducedFrameRate: Int?
+    public func setSimulatedReducedFrameRate(_ rate: Int?) { simulatedReducedFrameRate = rate }
+    public func reducedFrameRate() -> Int? { simulatedReducedFrameRate }
 
     public func setBackLens(_ lens: BackLens) {
         backLens = lenses.contains(lens) ? lens : .wide

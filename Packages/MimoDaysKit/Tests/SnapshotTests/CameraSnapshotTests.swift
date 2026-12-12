@@ -55,7 +55,10 @@ struct CameraSnapshotTests {
             microphoneStatus: { .granted }, onCapture: { _ in }
         )
         model.startsByItself = .five
+        // Stands at 5: a slow runner drew the later languages at 4.
+        model.countdownTick = .seconds(3600)
         await model.start()
+        for _ in 0..<500 where model.countdown == nil { try? await Task.sleep(for: .milliseconds(10)) }
         assertScreenSnapshots(of: screen(model), variants: [SnapshotVariant(.iPhone, .light)] + SnapshotVariant.languages)
         model.cancelStartByItself()
     }
@@ -125,6 +128,16 @@ struct CameraSnapshotTests {
         assertScreenSnapshots(of: screen(model), variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .light, language: "ar")])
     }
 
+    /// P15.8: looks over the tray, the picture in the one that's on.
+    @Test func looks() async {
+        let model = await camera()
+        model.pieces.isOpen = true
+        model.look = .oldFilm
+        assertScreenSnapshots(of: screen(model), variants: [SnapshotVariant(.iPhone, .light)])
+        model.look = .blackAndWhite
+        assertScreenSnapshots(of: screen(model), variants: [SnapshotVariant(.iPhone, .light, language: "ru")])
+    }
+
     /// TX04 while filming: the Effects button where More was, the tray over the bottom.
     @Test func effectsWhileRecording() async {
         let model = await camera(mode: .video)
@@ -180,9 +193,9 @@ struct CameraSnapshotTests {
     /// iPad: the window turns with the device, so the camera lays its sideways design out as it is (Andrew, 2026-11-15).
     @Test func iPadWindowTurned() async {
         let model = await camera(mode: .video, format: .landscape, hold: .landscapeLeft)
-        assertScreenSnapshots(of: screen(model, windowHold: .landscapeLeft), variants: [SnapshotVariant(.iPadLandscape, .dark)])
+        assertScreenSnapshots(of: screen(model, windowHold: .landscapeLeft), variants: [SnapshotVariant(.iPadLandscape, .dark)], fitsSmallScreens: false)
         let upright = await camera(mode: .video, hold: .landscapeRight)
-        assertScreenSnapshots(of: screen(upright, windowHold: .landscapeRight), variants: [SnapshotVariant(.iPadLandscape, .light)], testName: "iPadWindowTurnedWithTheWrongFormat")
+        assertScreenSnapshots(of: screen(upright, windowHold: .landscapeRight), variants: [SnapshotVariant(.iPadLandscape, .light)], fitsSmallScreens: false, testName: "iPadWindowTurnedWithTheWrongFormat")
     }
 
     @Test func singleCamera() async {

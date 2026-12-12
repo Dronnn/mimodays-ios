@@ -109,7 +109,8 @@ enum VideoComposer {
         let videoComposition = AVMutableVideoComposition()
         videoComposition.customVideoCompositorClass = SelfieWindowCompositor.self
         videoComposition.renderSize = art.canvas
-        videoComposition.frameDuration = CMTime(value: 1, timescale: 30)
+        // P15.4: a video filmed at 60 fps or faster stays smooth with its window, look and pieces drawn in.
+        videoComposition.frameDuration = CMTime(value: 1, timescale: try await mainVideo.load(.nominalFrameRate) > 45 ? 60 : 30)
         videoComposition.instructions = [instruction]
         return Composed(asset: composition, videoComposition: videoComposition)
     }
@@ -245,7 +246,7 @@ final class SelfieWindowInstruction: NSObject, AVVideoCompositionInstructionProt
         self.mainOrientation = mainOrientation
         self.selfieOrientation = selfieOrientation
         self.art = art
-        self.pieces = pieces
+        self.pieces = pieces.layered
         self.look = look
         self.timeline = timeline
         requiredSourceTrackIDs = ([mainTrackID] + (selfieTrackID.map { [$0] } ?? [])).map { NSNumber(value: $0) }

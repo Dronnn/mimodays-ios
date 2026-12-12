@@ -12,6 +12,7 @@ struct CameraSettingsSheet: View {
     var chooseLens: (BackLens) -> Void = { _ in }
     /// P3.3: both cameras record narrower than the size right now.
     var reducedWidth: Int32?
+    var reducedFrameRate: Int?
     /// The phone films with both cameras: the selfie camera can be switched off (N30).
     var hasSelfie = false
     @Environment(\.dismiss) private var dismiss
@@ -76,7 +77,7 @@ struct CameraSettingsSheet: View {
                         VideoSizePicker(size: $settings.videoSize, reducedWidth: reducedWidth)
                     }
                     section(frameRateTitle) {
-                        FrameRatePicker(rate: $settings.videoFrameRate)
+                        FrameRatePicker(rate: $settings.videoFrameRate, reducedRate: reducedFrameRate)
                     }
                     VStack(spacing: 0) {
                         toggle(Text("Record sound", bundle: .module), isOn: $settings.recordsSound, id: "cameraSettings.sound")

@@ -61,14 +61,8 @@ enum PhotoComposer {
         }
         // A render that failed is a failure, never the main photo passed off as the composite (rev-capture 14).
         guard let composed = draw(main, selfie) else { throw Failure.renderFailed }
-        return try await withCheckedThrowingContinuation { continuation in
-            encoding.async { continuation.resume(with: Result { try write(composed) }) }
-        }
+        return try await ImageEncoding.run { try write(composed) }
     }
-
-    /// Encoding blocks its thread until the HEVC encoder is done. Several at once on Swift's cooperative threads
-    /// stalled the encoder and with it every one of those threads, so encodes run here, one at a time.
-    private static let encoding = DispatchQueue(label: "MimoDays.PhotoComposer.encoding", qos: .userInitiated)
 
     /// The window's frame in photo pixels and the points-to-pixels factor. The preview shows the photo
     /// aspect-filled and centred, so this inverts that.
@@ -97,7 +91,7 @@ enum PhotoComposer {
     private static func render(_ art: some FrameArt, main: CGImage, selfie: CGImage?, pieces: [MoviePlan.Overlay] = []) -> CGImage? {
         var image = art.compose(main: CIImage(cgImage: main), selfie: selfie.map { CIImage(cgImage: $0) })
         let renderer = PieceRenderer()
-        for piece in pieces {
+        for piece in pieces.layered {
             let at = piece.kind.fillsTheFrame ? min(piece.start + pieceMoment, piece.end - 0.01) : piece.start
             image = renderer.draw(piece, at: at, over: image, canvas: art.canvas, typefaces: .current)
         }

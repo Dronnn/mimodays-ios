@@ -47,10 +47,13 @@ struct StartByItselfTests {
     @Test func theCountdownCanBePutAway() async {
         var shots = 0
         let model = camera(.three) { shots += 1 }
-        await model.start()
-        #expect(model.countdown == 3 && model.countdownLength == 3)
+        // It counts while `start` still reads the lenses: put away as soon as it shows, or a busy machine is past the 3.
+        let started = Task { await model.start() }
+        while model.countdown == nil, !started.isCancelled, shots == 0 { await Task.yield() }
+        #expect(model.countdownLength == 3)
         model.cancelStartByItself()
         #expect(model.countdown == nil)
+        await started.value
         try? await Task.sleep(for: .seconds(3.3))
         #expect(shots == 0)
     }

@@ -42,8 +42,8 @@ struct MosaicMonths: View {
                     model: model, row: row, items: items, width: width, selection: $selection, isLive: isLive, zoom: zoom, direction: direction
                 )
                 // yyyymm and the block: the month at the top reads back as yyyymm.
-                .modifier(RowPlace(id: month.id * 100 + row.index, blocks: rows.count))
-                .id(month.id * 100 + row.index)
+                .modifier(RowPlace(id: month.id * ScrollProgress.blocksPerMonth + row.index, blocks: rows.count))
+                .id(month.id * ScrollProgress.blocksPerMonth + row.index)
             }
         }
     }
@@ -101,7 +101,7 @@ struct MosaicMonths: View {
         return String(text.characters)
     }
 
-    /// A block of days as one row of the list: its label and pieces moved up so the row starts at its label.
+    /// A block as one row of the list: its label, where it has one, and its pieces moved up so the row starts at 0.
     struct BlockRow {
         let index: Int
         let label: CGRect?
@@ -131,21 +131,26 @@ struct MosaicMonths: View {
         return rows
     }
 
-    /// Each labelled block of days from its label down to the next label, with the unlabelled blocks under it; the
-    /// last one to the month's end. Lanes side by side (iPad) interleave, so there the month stays one row.
+    /// Each block of pieces as a row, its label on top where it brings a new day: a busy day is many rows, made as they
+    /// come near the screen (P15.7). Lanes side by side (iPad) interleave, so there the month stays one row.
     static func blockRows(_ layout: MosaicLayout.Chapter, lanes: Int) -> [BlockRow] {
-        let labels = layout.blocks.map(\.label).filter { $0.height > 0 }.sorted { $0.minY < $1.minY }
-        guard lanes == 1, !labels.isEmpty else {
+        let labels = layout.blocks.map(\.label)
+        guard lanes == 1, !layout.starts.isEmpty else {
             return [BlockRow(index: 0, label: labels.first, tiles: layout.tiles, height: layout.height)]
         }
+        // One lane: the blocks, their tiles and their labels all go down in the same order.
         var rows: [BlockRow] = []
-        for (index, label) in labels.enumerated() {
-            let top = index == 0 ? 0 : label.minY
-            let bottom = index + 1 < labels.count ? labels[index + 1].minY : layout.height
-            let tiles = layout.tiles.filter { $0.frame.minY >= top && ($0.frame.minY < bottom || index + 1 == labels.count) }.map {
-                MosaicLayout.Tile(id: $0.id, frame: $0.frame.offsetBy(dx: 0, dy: -top), tilt: $0.tilt)
+        var tile = 0
+        for (index, top) in layout.starts.enumerated() {
+            let bottom = index + 1 < layout.starts.count ? layout.starts[index + 1] : layout.height
+            var tiles: [MosaicLayout.Tile] = []
+            while tile < layout.tiles.count, layout.tiles[tile].frame.minY < bottom || index + 1 == layout.starts.count {
+                let next = layout.tiles[tile]
+                tiles.append(MosaicLayout.Tile(id: next.id, frame: next.frame.offsetBy(dx: 0, dy: -top), tilt: next.tilt))
+                tile += 1
             }
-            rows.append(BlockRow(index: index, label: label.offsetBy(dx: 0, dy: -top), tiles: tiles, height: bottom - top))
+            let label = labels.first { $0.minY == top }
+            rows.append(BlockRow(index: index, label: label?.offsetBy(dx: 0, dy: -top), tiles: tiles, height: bottom - top))
         }
         return rows
     }

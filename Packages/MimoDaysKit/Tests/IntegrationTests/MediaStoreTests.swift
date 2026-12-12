@@ -56,6 +56,23 @@ struct MediaStoreTests {
         #expect(orphans == [lost.relativePath])
     }
 
+    /// P15.7: the sweep runs beside a save: a file put in place since it began isn't left over, however old its source.
+    @Test func aFilePutInPlaceMeanwhileIsNotAnOrphan() throws {
+        let lost = try store.store(copyOf: Fixture.voiceNote.url, in: .originals)
+        Thread.sleep(forTimeInterval: 0.05)
+        let launch = Date()
+        Thread.sleep(forTimeInterval: 0.05)
+        let source = directory.url.appendingPathComponent("old.jpg")
+        for action in ["copy", "move"] {
+            try Data([1]).write(to: source)
+            try FileManager.default.setAttributes([.creationDate: Date.distantPast, .modificationDate: Date(timeIntervalSince1970: 0)], ofItemAtPath: source.path)
+            _ = action == "copy" ? try store.store(copyOf: source, in: .originals) : try store.store(moving: source, in: .originals)
+            try? FileManager.default.removeItem(at: source)
+        }
+        #expect(try store.orphans(referenced: [], before: launch) == [lost.relativePath])
+        #expect(try store.orphans(referenced: []).count == 3)
+    }
+
     @Test func interruptedWriteLeftoverIsAnOrphan() throws {
         let folder = store.root.appendingPathComponent("originals/ab", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

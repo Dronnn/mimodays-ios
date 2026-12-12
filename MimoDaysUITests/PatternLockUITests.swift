@@ -23,7 +23,7 @@ final class PatternLockUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = LaunchConfiguration(isUITesting: true, skipsOnboarding: true, seed: .populated, permissions: .granted).arguments
         app.launch()
-        app.tabBars.firstMatch.buttons.element(boundBy: 1).tap()
+        app.tab(1).tap()
 
         // PL01-PL03: Set pattern, 4 × 4, drawn twice.
         let settings = app.buttons["settings"]

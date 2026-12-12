@@ -14,14 +14,15 @@ struct CameraPiecesTests {
         #expect(taken.map(\.start) == [0] && taken.map(\.duration) == [8])
     }
 
-    @Test func placedWhileFilmingShowsFromThenAndAnEffectForThreeSeconds() {
+    /// An effect too: it goes round and round until the video ends (Andrew, 2026-12-12).
+    @Test func placedWhileFilmingShowsFromThenToTheEnd() {
         let pieces = CameraPieces()
         pieces.add(.sticker, sticker: .heart, at: 2)
         pieces.add(.confetti, at: 6)
         #expect(pieces.selectedID != nil)
-        let taken = pieces.taken(length: 7)
+        let taken = pieces.taken(length: 20)
         #expect(taken.map(\.start) == [2, 6])
-        #expect(taken.map(\.duration) == [5, 1])
+        #expect(taken.map(\.duration) == [18, 14])
     }
 
     @Test func takenAwayWhileFilmingEndsThereAndBeforeItIsGone() {

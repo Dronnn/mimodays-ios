@@ -11,7 +11,8 @@ import SwiftUI
 @Observable
 final class ViewerVideoPlayer {
     let main = AVPlayer()
-    let selfie = AVPlayer()
+    /// Made when a selfie stream comes: a Mosaic tile's loop has none (P15.7).
+    @ObservationIgnored private(set) lazy var selfie = makeSelfie()
     private(set) var hasSelfie = false
     private(set) var isReady = false
     private(set) var time: Double = 0
@@ -49,10 +50,15 @@ final class ViewerVideoPlayer {
         self.duration = duration
         isSilent = silent
         main.isMuted = silent
-        selfie.isMuted = true
         // Started together at one host time, which needs players that don't wait on their own.
         main.automaticallyWaitsToMinimizeStalling = false
-        selfie.automaticallyWaitsToMinimizeStalling = false
+    }
+
+    private func makeSelfie() -> AVPlayer {
+        let player = AVPlayer()
+        player.isMuted = true
+        player.automaticallyWaitsToMinimizeStalling = false
+        return player
     }
 
     private func applySound() {
@@ -62,17 +68,23 @@ final class ViewerVideoPlayer {
 
     func load(main item: AVPlayerItem, selfie selfieItem: AVPlayerItem?) async {
         main.replaceCurrentItem(with: item)
-        selfie.replaceCurrentItem(with: selfieItem)
+        if hasSelfie || selfieItem != nil { selfie.replaceCurrentItem(with: selfieItem) }
         hasSelfie = selfieItem != nil
         await Self.ready(item)
         if let selfieItem { await Self.ready(selfieItem) }
+        // Scrolled away meanwhile: nothing to watch for a player that's about to stop.
+        guard !Task.isCancelled else { return }
         // The file's own length: a moment saved before 1.0.7 with its streams swapped kept the other stream's.
         if item.status == .readyToPlay, item.duration.seconds.isFinite, item.duration.seconds > 0 { duration = item.duration.seconds }
         // A tile's silent loop shows no time: twenty calls a second for each of a dozen tiles would land on the main
         // thread while scrolling (B4).
         if !isSilent {
             timeObserver = main.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 20), queue: .main) { [weak self] time in
-                MainActor.assumeIsolated { self?.time = time.seconds }
+                MainActor.assumeIsolated {
+                    // On its way to where the finger is: `time` is that place already.
+                    guard let self, !self.isSeeking else { return }
+                    self.time = time.seconds
+                }
             }
         }
         endObserver = NotificationCenter.default.addObserver(forName: AVPlayerItem.didPlayToEndTimeNotification, object: item, queue: .main) { [weak self] _ in
@@ -97,8 +109,11 @@ final class ViewerVideoPlayer {
     func play() {
         guard isReady else { return }
         willPlay?()
-        if !isSilent { try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback) }
-        start(at: main.currentTime())
+        // Still on its way to where the finger let go: from there.
+        let from = isSeeking ? CMTime(seconds: time, preferredTimescale: 600) : main.currentTime()
+        wantedSeek = nil
+        if !isSilent { SoundSession.play(.moviePlayback) }
+        start(at: from)
         isPlaying = true
     }
 
@@ -110,16 +125,37 @@ final class ViewerVideoPlayer {
 
     func pause() {
         main.pause()
-        selfie.pause()
         isPlaying = false
-        if hasSelfie { selfie.seek(to: main.currentTime(), toleranceBefore: .zero, toleranceAfter: .zero) }
+        guard hasSelfie else { return }
+        selfie.pause()
+        selfie.seek(to: main.currentTime(), toleranceBefore: .zero, toleranceAfter: .zero)
     }
 
     func seek(to seconds: Double) {
         time = seconds
+        wantedSeek = seconds
+        if !isSeeking { seekOn() }
+    }
+
+    /// Where a scrub wants to be, while the player is still getting to an earlier place: a drag asks for far more places
+    /// than can be decoded, and each one asked for would cost a decode in both streams (P15.7).
+    @ObservationIgnored private var wantedSeek: Double?
+    @ObservationIgnored private var isSeeking = false
+
+    private func seekOn() {
+        guard let seconds = wantedSeek else { return }
+        wantedSeek = nil
         let target = CMTime(seconds: seconds, preferredTimescale: 600)
-        main.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero)
         if hasSelfie { selfie.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero) }
+        // An item that isn't ready takes no completion handler.
+        guard isReady else { return main.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero) }
+        isSeeking = true
+        main.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
+            Task { @MainActor in
+                self?.isSeeking = false
+                self?.seekOn()
+            }
+        }
     }
 
     func stop() {
@@ -129,14 +165,17 @@ final class ViewerVideoPlayer {
         timeObserver = nil
         endObserver = nil
         main.replaceCurrentItem(with: nil)
-        selfie.replaceCurrentItem(with: nil)
+        if hasSelfie { selfie.replaceCurrentItem(with: nil) }
         isReady = false
+        isSeeking = false
+        wantedSeek = nil
     }
 
     /// Until the item is ready or failed, at most a few seconds (local files are ready almost at once).
     private static func ready(_ item: AVPlayerItem) async {
         for _ in 0..<150 where item.status == .unknown {
-            try? await Task.sleep(for: .milliseconds(20))
+            // Cancelled, a sleep returns at once: without this the rest of the turns would spin on the main thread.
+            guard (try? await Task.sleep(for: .milliseconds(20))) != nil else { return }
         }
     }
 }

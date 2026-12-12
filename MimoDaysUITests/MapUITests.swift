@@ -16,7 +16,7 @@ final class MapUITests: XCTestCase {
             isUITesting: true, skipsOnboarding: true, seed: .populated, permissions: .granted
         ).arguments
         app.launch()
-        app.tabBars.firstMatch.buttons.element(boundBy: 2).tap()
+        app.tab(2).tap()
     }
 
     @MainActor

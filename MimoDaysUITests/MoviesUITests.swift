@@ -26,7 +26,7 @@ final class MoviesUITests: XCTestCase {
             isUITesting: true, skipsOnboarding: true, seed: .movie, permissions: .granted
         ).arguments
         app.launch()
-        app.tabBars.firstMatch.buttons.element(boundBy: 3).tap()
+        app.tab(3).tap()
 
         let new = app.buttons["movies.new"]
         XCTAssertTrue(new.waitForExistence(timeout: 10))
@@ -122,7 +122,7 @@ final class MoviesUITests: XCTestCase {
             isUITesting: true, skipsOnboarding: true, seed: .empty, permissions: .granted
         ).arguments
         app.launch()
-        app.tabBars.firstMatch.buttons.element(boundBy: 3).tap()
+        app.tab(3).tap()
         let new = app.buttons["movies.new"]
         XCTAssertTrue(new.waitForExistence(timeout: 10))
         new.tap()

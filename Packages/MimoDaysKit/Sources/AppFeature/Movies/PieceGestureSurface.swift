@@ -162,8 +162,9 @@ struct PieceGestureSurface: UIViewRepresentable {
             }
         }
 
-        func gestureRecognizer(_: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith _: UIGestureRecognizer) -> Bool {
-            true
+        /// Together with each other only: a tap on the piece isn't a tap on the stage under it too.
+        func gestureRecognizer(_ first: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith second: UIGestureRecognizer) -> Bool {
+            first.view === second.view
         }
     }
 }

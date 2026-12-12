@@ -150,7 +150,7 @@ struct MemoryCardPage: View {
                             LivePhotoPlayback(
                                 url: model.url(path).flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil },
                                 isCurrent: isCurrent && !showsBack,
-                                look: moment.look
+                                look: moment.look, pieces: moment.photo?.pieces ?? []
                             )
                         }
                     }

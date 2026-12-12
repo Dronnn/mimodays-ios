@@ -517,7 +517,9 @@ final class ReviewModel {
     func trimSession() -> TrimSession? {
         guard let video else { return nil }
         var asFilmed = timing(video)
-        asFilmed.pieces = nil
+        asFilmed.edits = edits?.look.map { MomentEdits(look: $0) }
+        // Its pieces were placed on the format's frame.
+        asFilmed.format = capture.format
         let model = TrimModel(duration: video.duration, hasSelfie: video.selfieURL != nil, edits: edits)
         // Opened again, the switch is as it was left.
         model.keepsWhole = !cutsOnSave

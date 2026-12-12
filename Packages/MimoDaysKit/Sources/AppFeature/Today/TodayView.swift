@@ -30,7 +30,7 @@ struct TodayView: View {
     @State private var heroPlayer: ViewerVideoPlayer?
     @State private var asker = PermissionAsker()
     @Environment(\.permissions) private var permissions
-    @State private var heroHalves: CaptureFormat?
+    @State private var heroVideo: ViewerMoment.VideoSource?
     /// P8.5: the day Find moments in Photos is open for.
     @State private var photosDay: Int?
     /// The window Today is in, for the rating ask.
@@ -354,7 +354,7 @@ struct TodayView: View {
             MomentTileLink(MemoriesRoute.moment(pager(from: latest.id))) {
                 MomentHero(
                     photo: heroPicture(latest),
-                    selfie: latest.windowPath.map { heroSelfie($0) },
+                    selfie: latest.window.map { heroSelfie($0) },
                     caption: model.timeText(latest.captured),
                     place: latest.place.map { Text($0) },
                     tag: latest.origin == .randomPrompt ? Text("surprise", bundle: .module) : nil,
@@ -474,8 +474,7 @@ struct TodayView: View {
                     MomentTileLink(MemoriesRoute.moment(pager(from: moment.id))) {
                         StripTile(
                             image: model.image(moment.thumbnailPath, TodayModel.tilePixels), style: style,
-                            // Playing in the hero: its tile doesn't play it a second time.
-                            id: moment.id, isVideo: moment.mediaType == .video && moment.id != heroPlaying,
+                            id: moment.id, isVideo: moment.mediaType == .video,
                             paper: moment.mediaType == .text ? .some(moment.excerpt) : nil, paperFace: moment.paperFace,
                             isCovered: moment.isLocked && !locksOpen
                         )
@@ -510,8 +509,7 @@ struct TodayView: View {
                                 Image(uiImage: image).filling()
                             }
                         }
-                        // The hero already plays this one: one slot, one player (rev-app 20).
-                        .tileMotion(moment.id, isVideo: moment.mediaType == .video && !(moment.isLocked && !locksOpen), still: image, plays: moment.id != heroPlaying)
+                        .tileMotion(moment.id, isVideo: moment.mediaType == .video && !(moment.isLocked && !locksOpen), still: image)
                         .clipShape(StripTile.shape(moment.captured.instant))
                         .background(StripTile.shadow(StripTile.shape(moment.captured.instant)))
                 }
@@ -533,7 +531,7 @@ struct TodayView: View {
                 .padding(.leading, isWide ? 0 : 6)
             NavigationLink(value: MemoriesRoute.onThisDay) {
                 OnThisDayCard(
-                    image: model.image(day.cover.picturePath, TodayModel.heroPixels),
+                    image: model.image(day.cover.picture, TodayModel.heroPixels),
                     // Fewer lines than the hero: the card is lower and its caption takes the bottom.
                     paper: day.cover.mediaType == .text
                         ? PaperHero(
@@ -659,19 +657,19 @@ struct TodayView: View {
         if latest.mediaType == .text {
             return .view(AnyView(PaperHero(title: latest.paperFace == nil ? latest.title : nil, excerpt: latest.excerpt, face: latest.paperFace)))
         }
-        guard latest.mediaType == .video, let image = model.image(latest.picturePath, TodayModel.heroPixels) else {
-            return media(latest.picturePath, TodayModel.heroPixels)
+        guard latest.mediaType == .video, let image = model.image(latest.picture, TodayModel.heroPixels) else {
+            return media(latest.picture, TodayModel.heroPixels)
         }
         return .view(AnyView(
             Image(uiImage: image).filling()
-                .overlay { if let heroPlayer, heroPlayer.isReady { HeroVideo(player: heroPlayer, halves: heroHalves) } }
+                .overlay { if let heroPlayer, heroPlayer.isReady, let heroVideo { HeroVideo(player: heroPlayer, video: heroVideo) } }
         ))
     }
 
     /// The hero's selfie window: its still, with the selfie stream playing over it while the hero plays.
-    private func heroSelfie(_ path: String) -> HeroMedia {
-        guard let heroPlayer, heroPlayer.isReady, heroPlayer.hasSelfie, let image = model.image(path, TodayModel.selfiePixels) else {
-            return media(path, TodayModel.selfiePixels)
+    private func heroSelfie(_ picture: TilePicture) -> HeroMedia {
+        guard let heroPlayer, heroPlayer.isReady, heroPlayer.hasSelfie, let image = model.image(picture, TodayModel.selfiePixels) else {
+            return media(picture, TodayModel.selfiePixels)
         }
         return .view(AnyView(Image(uiImage: image).filling().overlay { PlayerLayerView(player: heroPlayer.selfie, fadesIn: true).allowsHitTesting(false) }))
     }
@@ -692,7 +690,7 @@ struct TodayView: View {
         let player = ViewerVideoPlayer(duration: loaded.video.timing.duration, silent: true)
         await player.load(main: loaded.main, selfie: loaded.selfie)
         guard !Task.isCancelled else { return player.stop() }
-        heroHalves = loaded.video.timing.halves
+        heroVideo = loaded.video
         heroPlayer = player
         player.play()
     }
@@ -702,8 +700,8 @@ struct TodayView: View {
         heroPlayer = nil
     }
 
-    private func media(_ path: String?, _ size: Int) -> HeroMedia {
-        model.image(path, size).map { .image(Image(uiImage: $0)) } ?? .placeholder
+    private func media(_ picture: TilePicture?, _ size: Int) -> HeroMedia {
+        model.image(picture, size).map { .image(Image(uiImage: $0)) } ?? .placeholder
     }
 
     /// "Photo, Today, 2:37 PM, Yerevan, with selfie" (A07).

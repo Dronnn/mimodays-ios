@@ -143,7 +143,7 @@ struct MomentSaverTests {
         let composed = try #require(moment.media.first { $0.role == .composedPreview })
         #expect(composed.pixelWidth == 674 && composed.pixelHeight == 1200)
         let summary = MomentSummary(moment)
-        #expect(summary.isHalves && summary.windowPath == nil && summary.picturePath == composed.relativePath)
+        #expect(summary.isHalves && summary.window == nil && summary.picture == TilePicture(path: composed.relativePath))
         #expect(summary.selfiePath != nil)
     }
 

@@ -377,6 +377,8 @@ struct MemoryCardVideoControls: View {
                 // Play stays in the middle.
                 Color.clear.frame(width: Size.minimumTapTarget, height: 1)
             }
+            // As wide as the sound button across from it, or a row that just fits puts Play on top of it.
+            if times, sound { Color.clear.frame(width: Size.minimumTapTarget, height: 1) }
             Spacer(minLength: 8)
             // Play's room; the button itself sits on the row's middle, whatever the times' widths.
             Color.clear.frame(width: Size.minimumTapTarget, height: Size.minimumTapTarget)

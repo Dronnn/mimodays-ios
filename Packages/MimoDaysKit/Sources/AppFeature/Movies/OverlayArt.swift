@@ -528,6 +528,11 @@ extension OverlayArt {
     @MainActor private static var screenFaces: Typefaces?
 }
 
+extension [MoviePlan.Overlay] {
+    /// A moment's pieces as they lie: the effects under the words and stickers, whichever was added first.
+    var layered: [MoviePlan.Overlay] { filter(\.kind.fillsTheFrame) + filter { !$0.kind.fillsTheFrame } }
+}
+
 /// TX04: a moment's words, stickers, confetti and fireworks over its card, as its composed video and picture show
 /// them: a video's in their seconds as it plays, a photo's all at once. Only drawn; touches go through.
 struct MomentPiecesLayer: View {

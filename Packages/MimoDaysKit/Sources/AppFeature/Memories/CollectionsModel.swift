@@ -112,7 +112,7 @@ struct CollectionSummary: Equatable, Identifiable {
     var title: String
     var count: Int
     /// The cover's thumbnail: the chosen cover, else the newest moment.
-    var coverPath: String?
+    var cover: TilePicture?
     /// N31: closed by the pattern; its card is covered until the locks are open.
     var isLocked = false
 }
@@ -126,7 +126,7 @@ final class CollectionsModel {
     /// Moments in Recently deleted (M16's row at the bottom of M11).
     private(set) var deletedCount = 0
     /// By the cover's file: a collection whose cover moment was removed or trashed shows its new cover, not the old one.
-    private(set) var covers: [String: UIImage] = [:]
+    private(set) var covers: [TilePicture: UIImage] = [:]
 
     let library: MediaLibrary
     private let logger = Logger(subsystem: "MimoDays", category: "Collections")
@@ -144,7 +144,7 @@ final class CollectionsModel {
                 predicate: #Predicate { !$0.isInVault }, sortBy: [SortDescriptor(\.sortOrder)]
             )).map(Self.summary)
             deletedCount = try library.context.fetchCount(FetchDescriptor<Moment>(predicate: #Predicate { $0.deletedAt != nil && !$0.isInVault }))
-            let paths = Set(collections.compactMap(\.coverPath))
+            let paths = Set(collections.compactMap(\.cover))
             covers = covers.filter { paths.contains($0.key) }
         } catch {
             logger.error("Reading collections failed: \(error.localizedDescription, privacy: .public)")
@@ -161,15 +161,14 @@ final class CollectionsModel {
         return CollectionSummary(
             id: collection.id, title: collection.title, count: alive.count,
             // The picture alone, as designed: a composed thumbnail's window would be cut by the wide crop.
-            coverPath: cover.flatMap { MomentSummary($0).mainPath ?? $0.media.first { $0.role == .thumbnail }?.relativePath },
+            cover: cover.flatMap { MomentSummary($0).picture ?? $0.media.first { $0.role == .thumbnail }.map { TilePicture(path: $0.relativePath) } },
             isLocked: collection.isLocked
         )
     }
 
     func loadCover(_ summary: CollectionSummary) async {
-        guard let path = summary.coverPath, covers[path] == nil, let url = try? library.store.url(for: path),
-              let image = try? await library.thumbnails.thumbnail(for: url, maxPixelSize: 480) else { return }
-        covers[path] = UIImage(cgImage: image)
+        guard let cover = summary.cover, covers[cover] == nil, let image = try? await cover.load(library.store, library.thumbnails, maxPixelSize: 480) else { return }
+        covers[cover] = image
     }
 
     @discardableResult
@@ -200,7 +199,7 @@ final class CollectionModel {
     private(set) var isLocked = false
 
     let library: MediaLibrary
-    private var coverPath: String?
+    private var coverPicture: TilePicture?
     private let logger = Logger(subsystem: "MimoDays", category: "Collections")
 
     init(id: UUID, library: MediaLibrary) {
@@ -241,9 +240,9 @@ final class CollectionModel {
                 excerpt: $0.paperExcerpt(limit: TextMoment.tileExcerptLimit)
             ))
         })
-        let path = CollectionsModel.summary(collection).coverPath
-        if path != coverPath { cover = nil }
-        coverPath = path
+        let picture = CollectionsModel.summary(collection).cover
+        if picture != coverPicture { cover = nil }
+        coverPicture = picture
     }
 
     func image(_ id: UUID) -> UIImage? {
@@ -257,11 +256,10 @@ final class CollectionModel {
     }
 
     func loadCover() async {
-        guard cover == nil, let path = coverPath, let url = try? library.store.url(for: path),
-              let image = try? await library.thumbnails.thumbnail(for: url, maxPixelSize: 1000),
+        guard cover == nil, let picture = coverPicture, let image = try? await picture.load(library.store, library.thumbnails, maxPixelSize: 1000),
               // The cover changed while this one was drawn.
-              path == coverPath else { return }
-        cover = UIImage(cgImage: image)
+              picture == coverPicture else { return }
+        cover = image
     }
 
     func rename(_ title: String) {

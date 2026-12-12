@@ -55,7 +55,10 @@ struct CameraSnapshotTests {
             microphoneStatus: { .granted }, onCapture: { _ in }
         )
         model.startsByItself = .five
+        // Stands at 5: a slow runner drew the later languages at 4.
+        model.countdownTick = .seconds(3600)
         await model.start()
+        for _ in 0..<500 where model.countdown == nil { try? await Task.sleep(for: .milliseconds(10)) }
         assertScreenSnapshots(of: screen(model), variants: [SnapshotVariant(.iPhone, .light)] + SnapshotVariant.languages)
         model.cancelStartByItself()
     }

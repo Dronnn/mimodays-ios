@@ -473,7 +473,8 @@ final class MovieEditorModel {
 
     /// The picked clip's look as it plays: its own, else the movie's, else its moment's.
     var clipLook: VideoLook? {
-        guard let clip = selectedClip else { return nil }
+        // During a strength drag the clip it started on, as `setLook`: played on to the next one, its look isn't read.
+        guard let clip = lookClip ?? selectedClip else { return nil }
         let look = clip.videoLook ?? project.videoLook ?? clip.moment?.edits.look
         return look?.isNone == false ? look : nil
     }

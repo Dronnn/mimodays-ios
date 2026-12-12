@@ -246,7 +246,7 @@ final class SelfieWindowInstruction: NSObject, AVVideoCompositionInstructionProt
         self.mainOrientation = mainOrientation
         self.selfieOrientation = selfieOrientation
         self.art = art
-        self.pieces = pieces
+        self.pieces = pieces.layered
         self.look = look
         self.timeline = timeline
         requiredSourceTrackIDs = ([mainTrackID] + (selfieTrackID.map { [$0] } ?? [])).map { NSNumber(value: $0) }

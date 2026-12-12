@@ -22,7 +22,7 @@ struct OnThisDayYear: Equatable, Identifiable {
 final class OnThisDayModel {
     private(set) var years: [OnThisDayYear] = []
     private(set) var isLoaded = false
-    private(set) var images: [String: UIImage] = [:]
+    private(set) var images: [TilePicture: UIImage] = [:]
     /// yyyymmdd of today, in the device's zone; read again on every refresh, so a screen kept open past midnight
     /// moves on to the new day (rev-library).
     private(set) var today: Int
@@ -60,20 +60,21 @@ final class OnThisDayModel {
             logger.error("Reading On this day failed: \(error.localizedDescription, privacy: .public)")
         }
         isLoaded = true
-        for moment in years.flatMap(\.moments) {
-            await load(moment.picturePath, DayModel.photoPixels)
-            await load(moment.windowPath, DayModel.selfiePixels)
+        let shown = years.flatMap(\.moments)
+        images = images.filter { picture, _ in shown.contains { $0.picture == picture || $0.window == picture } }
+        for moment in shown {
+            await load(moment.picture, DayModel.photoPixels)
+            await load(moment.window, DayModel.selfiePixels)
         }
     }
 
-    func image(_ path: String?) -> UIImage? {
-        path.flatMap { images[$0] }
+    func image(_ picture: TilePicture?) -> UIImage? {
+        picture.flatMap { images[$0] }
     }
 
-    private func load(_ path: String?, _ size: Int) async {
-        guard let path, images[path] == nil, let url = try? library.store.url(for: path),
-              let image = try? await library.thumbnails.thumbnail(for: url, maxPixelSize: size) else { return }
-        images[path] = UIImage(cgImage: image)
+    private func load(_ picture: TilePicture?, _ size: Int) async {
+        guard let picture, images[picture] == nil, let image = try? await picture.load(library.store, library.thumbnails, maxPixelSize: size) else { return }
+        images[picture] = image
     }
 }
 
@@ -173,14 +174,14 @@ struct OnThisDayView: View {
                 .overlay {
                     if moment.mediaType == .text {
                         PaperTileFace(excerpt: moment.excerpt, face: moment.paperFace, glyphSize: 20, isLarge: true)
-                    } else if let image = model.image(moment.picturePath) {
+                    } else if let image = model.image(moment.picture) {
                         Image(uiImage: image).filling()
                     }
                 }
                 .aspectRatio(370 / 210, contentMode: .fit)
                 .clipShape(DayCardBlob())
                 .overlay(alignment: .topTrailing) {
-                    if let selfie = moment.windowPath {
+                    if let selfie = moment.window {
                         SelfieWindow(media: model.image(selfie).map { .image(Image(uiImage: $0)) } ?? .placeholder)
                             .frame(width: 48, height: SelfieWindowStyle.height(forWidth: 48))
                             .padding(.top, 10)

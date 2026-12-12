@@ -602,7 +602,7 @@ public struct RootView: View {
         guard let latest = today.latest else { return nil }
         // R12: a locked one shows no picture while the locks are closed.
         let hidden = latest.isLocked && !appLock.session.isOpen && appLock.pattern?.isSet == true
-        let image = hidden ? nil : today.image(latest.thumbnailPath, TodayModel.tilePixels) ?? today.image(latest.picturePath, TodayModel.heroPixels)
+        let image = hidden ? nil : today.image(latest.thumbnailPath, TodayModel.tilePixels) ?? today.image(latest.picture, TodayModel.heroPixels)
         return LastCapture(image: image) { [router, today] in
             // A tap on the last capture wins over a link that waited for the camera to close.
             router.held = nil

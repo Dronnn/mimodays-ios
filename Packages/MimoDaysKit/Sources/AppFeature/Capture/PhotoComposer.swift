@@ -91,7 +91,7 @@ enum PhotoComposer {
     private static func render(_ art: some FrameArt, main: CGImage, selfie: CGImage?, pieces: [MoviePlan.Overlay] = []) -> CGImage? {
         var image = art.compose(main: CIImage(cgImage: main), selfie: selfie.map { CIImage(cgImage: $0) })
         let renderer = PieceRenderer()
-        for piece in pieces {
+        for piece in pieces.layered {
             let at = piece.kind.fillsTheFrame ? min(piece.start + pieceMoment, piece.end - 0.01) : piece.start
             image = renderer.draw(piece, at: at, over: image, canvas: art.canvas, typefaces: .current)
         }

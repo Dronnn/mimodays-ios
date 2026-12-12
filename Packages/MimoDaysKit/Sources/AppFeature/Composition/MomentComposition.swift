@@ -119,6 +119,11 @@ struct MomentComposition: Equatable, Sendable {
         return CGRect(x: bounds.midX - size.width / 2, y: bounds.midY - size.height / 2, width: size.width, height: size.height)
     }
 
+    /// The part of a main picture filling `canvas` that the camera showed, which its pieces (TX04) were placed on.
+    static func piecesFrame(_ format: CaptureFormat?, in canvas: CGRect) -> CGRect {
+        format.map { fitted(aspect: $0.aspectRatio, in: canvas, fit: .showAll) } ?? canvas
+    }
+
     private static func picture(_ stream: Stream, _ size: CGSize, aspect: CGFloat, in bounds: CGRect, fit: MovieFit) -> Picture {
         Picture(stream: stream, crop: crop(size, to: aspect), frame: fitted(aspect: aspect, in: bounds, fit: fit))
     }

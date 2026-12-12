@@ -16,9 +16,9 @@ final class ThenNowModel {
     private(set) var repeats: [MomentSummary] = []
     var selected: UUID?
     private(set) var isLoaded = false
-    private(set) var images: [String: UIImage] = [:]
+    private(set) var images: [TilePicture: UIImage] = [:]
     /// Pictures that wouldn't read: "Preview unavailable".
-    private(set) var failed: Set<String> = []
+    private(set) var failed: Set<TilePicture> = []
 
     private let library: MediaLibrary
     private let momentID: UUID
@@ -46,9 +46,11 @@ final class ThenNowModel {
         repeats = comparison.repeats.map(MomentSummary.init)
         if selected == nil || !repeats.contains(where: { $0.id == selected }) { selected = comparison.selected }
         isLoaded = true
-        for summary in [then].compactMap(\.self) + repeats {
-            await load(summary.picturePath, DayModel.photoPixels)
-            await load(summary.windowPath, DayModel.selfiePixels)
+        let shown = [then].compactMap(\.self) + repeats
+        images = images.filter { picture, _ in shown.contains { $0.picture == picture || $0.window == picture } }
+        for summary in shown {
+            await load(summary.picture, DayModel.photoPixels)
+            await load(summary.window, DayModel.selfiePixels)
         }
     }
 
@@ -57,13 +59,25 @@ final class ThenNowModel {
         return try? library.store.url(for: path)
     }
 
-    private func load(_ path: String?, _ size: Int) async {
-        guard let path, images[path] == nil, !failed.contains(path) else { return }
+    /// The video as its card plays it: trimmed, in its look, with its words, stickers and effects; its window too
+    /// where the picture under it has it.
+    func playerItem(_ summary: MomentSummary) async -> AVPlayerItem? {
+        guard let video = library.moment(summary.id).flatMap({ ViewerMoment($0).video }), let main = try? library.store.url(for: video.mainPath) else { return nil }
+        var timing = video.timing
+        var selfie = video.layout == nil ? nil : video.selfiePath.flatMap { try? library.store.url(for: $0) }
+        if summary.window != nil {
+            timing.window = nil
+            selfie = nil
+        }
+        return try? await VideoComposer.compose(mainURL: main, selfieURL: selfie, timing: timing).playerItem()
+    }
+
+    private func load(_ picture: TilePicture?, _ size: Int) async {
+        guard let picture, images[picture] == nil, !failed.contains(picture) else { return }
         do {
-            let url = try library.store.url(for: path)
-            images[path] = UIImage(cgImage: try await library.thumbnails.thumbnail(for: url, maxPixelSize: size))
+            images[picture] = try await picture.load(library.store, library.thumbnails, maxPixelSize: size)
         } catch {
-            failed.insert(path)
+            failed.insert(picture)
             logger.error("Reading a Then & Now picture failed: \(error.localizedDescription, privacy: .public)")
         }
     }
@@ -201,9 +215,9 @@ private struct ThenNowCard: View {
                 if let summary {
                     if summary.mediaType == .text {
                         PaperTileFace(excerpt: summary.excerpt, face: summary.paperFace, glyphSize: 20, isLarge: true)
-                    } else if let image = summary.picturePath.flatMap({ model.images[$0] }) {
+                    } else if let image = summary.picture.flatMap({ model.images[$0] }) {
                         Image(uiImage: image).filling()
-                    } else if let path = summary.picturePath, model.failed.contains(path) {
+                    } else if let picture = summary.picture, model.failed.contains(picture) {
                         notice(Text("Preview unavailable", bundle: .module))
                     }
                     if let player { PlayerLayerView(player: player) }
@@ -212,8 +226,8 @@ private struct ThenNowCard: View {
                 }
             }
             .overlay(alignment: .topTrailing) {
-                if let path = summary?.windowPath {
-                    SelfieWindow(media: model.images[path].map { .image(Image(uiImage: $0)) } ?? .placeholder)
+                if let window = summary?.window {
+                    SelfieWindow(media: model.images[window].map { .image(Image(uiImage: $0)) } ?? .placeholder)
                         .frame(width: 64, height: SelfieWindowStyle.height(forWidth: 64))
                         .padding(14)
                 }
@@ -236,8 +250,8 @@ private struct ThenNowCard: View {
                 }
             }
             .overlay(alignment: .bottomTrailing) {
-                if let summary, let url = model.videoURL(summary) {
-                    Button { player == nil ? play(url) : stop() } label: {
+                if let summary, model.videoURL(summary) != nil {
+                    Button { player == nil ? play(summary) : stop() } label: {
                         (player == nil ? Icon.glyphPlay : .glyphPause).image
                             .resizable()
                             .frame(width: 16, height: 16)
@@ -261,10 +275,17 @@ private struct ThenNowCard: View {
             .padding(20)
     }
 
-    private func play(_ url: URL) {
-        let player = AVPlayer(url: url)
+    private func play(_ summary: MomentSummary) {
+        let player = AVPlayer()
         self.player = player
-        player.play()
+        Task {
+            let item = await model.playerItem(summary)
+            // Stopped, or another moment, meanwhile.
+            guard self.player === player else { return }
+            guard let item else { return stop() }
+            player.replaceCurrentItem(with: item)
+            player.play()
+        }
     }
 
     private func stop() {

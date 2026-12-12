@@ -107,6 +107,8 @@ final class CameraModel {
     /// N14.2 AR02: the seconds left before it starts by itself, out of `countdownLength`.
     private(set) var countdown: Int?
     private(set) var countdownLength = 0
+    /// A second of the countdown; snapshots stop it.
+    @ObservationIgnored var countdownTick = Duration.seconds(1)
     private var startingByItself: Task<Void, Never>?
     private(set) var setup: CameraSetup?
     var mode: CameraSettings.Mode {
@@ -469,10 +471,10 @@ final class CameraModel {
         startsByItself = .off
         guard start != .off else { return }
         countdownLength = start.seconds
-        startingByItself = Task { [weak self] in
+        startingByItself = Task { [weak self, countdownTick] in
             for left in stride(from: start.seconds, to: 0, by: -1) {
                 self?.countdown = left
-                try? await Task.sleep(for: .seconds(1))
+                try? await Task.sleep(for: countdownTick)
                 guard !Task.isCancelled else { return }
             }
             guard let self else { return }

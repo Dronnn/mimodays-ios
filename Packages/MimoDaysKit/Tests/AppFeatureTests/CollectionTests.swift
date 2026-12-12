@@ -92,11 +92,11 @@ struct CollectionTests {
         // The cover is the newest moment's own picture, without the selfie window.
         let newerMoment = try #require(try context.fetch(FetchDescriptor<Moment>(predicate: #Predicate { $0.id == newer })).first)
         let newerCover = try #require(MomentSummary(newerMoment).mainPath)
-        #expect(model.collections.first?.count == 2 && model.collections.first?.coverPath == newerCover)
+        #expect(model.collections.first?.count == 2 && model.collections.first?.cover?.path == newerCover)
         try context.fetch(FetchDescriptor<Moment>(predicate: #Predicate { $0.id == newer })).first?.deletedAt = .now
         try context.save()
         model.refresh()
-        #expect(model.collections.first?.count == 1 && model.collections.first?.coverPath != newerCover)
+        #expect(model.collections.first?.count == 1 && model.collections.first?.cover?.path != newerCover)
 
         let detail = CollectionModel(id: id, library: library)
         detail.refresh()
@@ -112,14 +112,14 @@ struct CollectionTests {
         model.refresh()
         let first = try #require(model.collections.first)
         await model.loadCover(first)
-        let oldCover = try #require(first.coverPath.flatMap { model.covers[$0] })
+        let oldCover = try #require(first.cover.flatMap { model.covers[$0] })
         try collections.remove([newer], from: id)
         model.refresh()
         let second = try #require(model.collections.first)
-        #expect(second.coverPath != first.coverPath)
-        #expect(second.coverPath.flatMap { model.covers[$0] } == nil)
+        #expect(second.cover != first.cover)
+        #expect(second.cover.flatMap { model.covers[$0] } == nil)
         await model.loadCover(second)
-        let newCover = try #require(second.coverPath.flatMap { model.covers[$0] })
+        let newCover = try #require(second.cover.flatMap { model.covers[$0] })
         #expect(newCover !== oldCover)
     }
 

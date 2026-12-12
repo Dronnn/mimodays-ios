@@ -19,7 +19,7 @@ final class DayModel {
     private(set) var movieMoments = 0
     /// A hide or show of the day that couldn't be saved, for "Try again".
     private(set) var failedVisibility: Bool?
-    private(set) var images: [String: UIImage] = [:]
+    private(set) var images: [TilePicture: UIImage] = [:]
 
     static let photoPixels = 1000
     static let selfiePixels = 240
@@ -61,9 +61,11 @@ final class DayModel {
         } catch {
             logger.error("Reading the day failed: \(error.localizedDescription, privacy: .public)")
         }
+        // A picture with an older look or pieces isn't kept.
+        images = images.filter { picture, _ in moments.contains { $0.picture == picture || $0.window == picture } }
         for moment in moments {
-            await load(moment.picturePath, Self.photoPixels)
-            await load(moment.windowPath, Self.selfiePixels)
+            await load(moment.picture, Self.photoPixels)
+            await load(moment.window, Self.selfiePixels)
         }
     }
 
@@ -90,14 +92,13 @@ final class DayModel {
         failedVisibility = nil
     }
 
-    func image(_ path: String?) -> UIImage? {
-        path.flatMap { images[$0] }
+    func image(_ picture: TilePicture?) -> UIImage? {
+        picture.flatMap { images[$0] }
     }
 
-    private func load(_ path: String?, _ size: Int) async {
-        guard let path, images[path] == nil, let url = try? store.url(for: path),
-              let image = try? await thumbnails.thumbnail(for: url, maxPixelSize: size) else { return }
-        images[path] = UIImage(cgImage: image)
+    private func load(_ picture: TilePicture?, _ size: Int) async {
+        guard let picture, images[picture] == nil, let image = try? await picture.load(store, thumbnails, maxPixelSize: size) else { return }
+        images[picture] = image
     }
 }
 
@@ -282,17 +283,17 @@ struct DayView: View {
             .overlay {
                 if moment.mediaType == .text {
                     PaperTileFace(excerpt: moment.excerpt, face: moment.paperFace, glyphSize: 20, isLarge: true)
-                } else if let image = model.image(moment.picturePath) {
+                } else if let image = model.image(moment.picture) {
                     Image(uiImage: image).filling()
                 }
             }
             .aspectRatio(370 / 250, contentMode: .fit)
             // Videos play here as on Memories' other tiles (Andrew, 2026-11-23); held, the card lifts in its own shape.
             .contentShape(.contextMenuPreview, DayCardBlob())
-            .tileMotion(moment.id, isVideo: moment.mediaType == .video, still: model.image(moment.picturePath))
+            .tileMotion(moment.id, isVideo: moment.mediaType == .video, still: nil)
             .clipShape(DayCardBlob())
             .overlay(alignment: .topTrailing) {
-                if let selfie = moment.windowPath {
+                if let selfie = moment.window {
                     SelfieWindow(media: model.image(selfie).map { .image(Image(uiImage: $0)) } ?? .placeholder)
                         .frame(width: 48, height: SelfieWindowStyle.height(forWidth: 48))
                         .padding(.top, 10)

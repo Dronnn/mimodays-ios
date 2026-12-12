@@ -190,6 +190,21 @@ struct MemoryCardBack: View {
         }
     }
 
+    /// TX04: over the small front as over the large one.
+    @ViewBuilder
+    private var pieces: some View {
+        let all = moment.video?.timing.pieces ?? moment.photo?.pieces ?? []
+        if !all.isEmpty {
+            let size = MomentComposition.fitted(aspect: moment.format.aspectRatio, in: CGRect(x: 0, y: 0, width: 80, height: 104), fit: .fill).size
+            // Only while the back is in front: the card's front draws its own.
+            if let playback, playback.isReady, playback.isOnBack, let item = playback.main.currentItem {
+                PlayingPieces(pieces: all, item: item, timeline: playback.timeline).frame(width: size.width, height: size.height)
+            } else {
+                MomentPiecesLayer(pieces: all, isVideo: false, playback: nil, size: size)
+            }
+        }
+    }
+
     /// The front, small, tilted and hand-cut, still playing on a video (U30).
     private var livePreview: some View {
         HStack(spacing: 14) {
@@ -200,6 +215,7 @@ struct MemoryCardBack: View {
                 if let playback {
                     PlayerLayerView(player: playback.main)
                 }
+                pieces
             }
             .frame(width: 80, height: 104)
             .clipShape(CardSelfieBlob())

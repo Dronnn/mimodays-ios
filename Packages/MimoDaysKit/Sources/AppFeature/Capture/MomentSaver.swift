@@ -256,15 +256,16 @@ struct MomentSaver {
         guard let main = await ReviewModel.still(mainURL, maxPixelSize: size, at: start)?.cgImage.map({ LookFilter.image($0, look: look) }) else { return nil }
         guard let selfieURL, window != nil || halves != nil,
               let selfie = await ReviewModel.still(selfieURL, maxPixelSize: size, at: max(0, start - selfieOffset))?.cgImage.map({ LookFilter.image($0, look: look) }) else {
-            return withPieces(main, pieces, format: format)
+            return withPieces(main, pieces, format: format, at: start)
         }
-        if let halves { return withPieces(PhotoComposer.compose(main: main, selfie: selfie, halves: halves), pieces, format: format) }
-        return withPieces(window.map { PhotoComposer.compose(main: main, selfie: selfie, window: $0) } ?? main, pieces, format: format)
+        if let halves { return withPieces(PhotoComposer.compose(main: main, selfie: selfie, halves: halves), pieces, format: format, at: start) }
+        return withPieces(window.map { PhotoComposer.compose(main: main, selfie: selfie, window: $0) } ?? main, pieces, format: format, at: start)
     }
 
-    /// TX04: the words and stickers on a video's first frame, on the format's part of the picture.
-    static func withPieces(_ image: CGImage, _ pieces: [MoviePlan.Overlay], format: CaptureFormat) -> CGImage {
-        let first = pieces.filter { !$0.kind.fillsTheFrame && $0.start < 0.05 }
+    /// TX04: the words, stickers and effects a video opens with (from its first kept second, `start`), on the format's
+    /// part of the picture; an effect as it is once it's in the air, like a photo's.
+    nonisolated static func withPieces(_ image: CGImage, _ pieces: [MoviePlan.Overlay], format: CaptureFormat, at start: Double = 0) -> CGImage {
+        let first = pieces.filter { $0.start < start + 0.05 && $0.end > start }.layered
         guard !first.isEmpty else { return image }
         let size = CGSize(width: image.width, height: image.height)
         let crop = MomentComposition.formatCrop(size, format)
@@ -274,6 +275,14 @@ struct MomentSaver {
         let drawn = UIGraphicsImageRenderer(size: size, format: rendererFormat).image { context in
             UIImage(cgImage: image).draw(in: CGRect(origin: .zero, size: size))
             for piece in first {
+                if piece.kind.fillsTheFrame {
+                    // In a short clip, before it fades.
+                    let time = min(max(min(PhotoComposer.pieceMoment, piece.duration * 0.6), start - piece.start), piece.duration - 0.01)
+                    if let art = OverlayArt.particles(piece.kind, time: time, length: piece.duration, size: crop.size, seed: piece.seed) {
+                        UIImage(cgImage: art).draw(in: crop)
+                    }
+                    continue
+                }
                 guard let art = OverlayArt.image(piece, unit: unit) else { continue }
                 let cg = context.cgContext
                 cg.saveGState()

@@ -15,6 +15,7 @@ public actor ThumbnailPipeline {
     private struct Key: Hashable {
         var path: String
         var maxPixelSize: Int
+        var start: Double
     }
 
     private var cache: [Key: CGImage] = [:]
@@ -28,15 +29,15 @@ public actor ThumbnailPipeline {
     }
 
     /// A thumbnail whose longer side is at most `maxPixelSize`, keeping the aspect ratio and orientation.
-    /// `skipsCancelled`: see `ImageDecoding.thumbnail`.
-    public func thumbnail(for url: URL, maxPixelSize: Int, skipsCancelled: Bool = false) async throws -> CGImage {
-        let key = Key(path: url.standardizedFileURL.path, maxPixelSize: maxPixelSize)
+    /// `start`: a video's first kept second. `skipsCancelled`: see `ImageDecoding.thumbnail`.
+    public func thumbnail(for url: URL, maxPixelSize: Int, start: Double = 0, skipsCancelled: Bool = false) async throws -> CGImage {
+        let key = Key(path: url.standardizedFileURL.path, maxPixelSize: maxPixelSize, start: start)
         if let cached = cache[key] {
             order.removeAll { $0 == key }
             order.append(key)
             return cached
         }
-        let image = try await Self.render(url, maxPixelSize: maxPixelSize, skipsCancelled: skipsCancelled)
+        let image = try await Self.render(url, maxPixelSize: maxPixelSize, start: start, skipsCancelled: skipsCancelled)
         renderCount += 1
         cache[key] = image
         order.append(key)
@@ -59,10 +60,10 @@ public actor ThumbnailPipeline {
 
     // MARK: Rendering
 
-    private static func render(_ url: URL, maxPixelSize: Int, skipsCancelled: Bool) async throws -> CGImage {
+    private static func render(_ url: URL, maxPixelSize: Int, start: Double, skipsCancelled: Bool) async throws -> CGImage {
         let type = UTType(filenameExtension: url.pathExtension)
         if type?.conforms(to: .movie) == true || type?.conforms(to: .audiovisualContent) == true {
-            return try await videoFrame(url, maxPixelSize: maxPixelSize)
+            return try await videoFrame(url, maxPixelSize: maxPixelSize, start: start)
         }
         return try await imageThumbnail(url, maxPixelSize: maxPixelSize, skipsCancelled: skipsCancelled)
     }
@@ -75,14 +76,19 @@ public actor ThumbnailPipeline {
     }
 
     /// A frame a little into the clip, so fades from black don't become the poster.
-    private static func videoFrame(_ url: URL, maxPixelSize: Int) async throws -> CGImage {
+    private static func videoFrame(_ url: URL, maxPixelSize: Int, start: Double) async throws -> CGImage {
         let asset = AVURLAsset(url: url)
         let generator = AVAssetImageGenerator(asset: asset)
         generator.appliesPreferredTrackTransform = true
         generator.maximumSize = CGSize(width: maxPixelSize, height: maxPixelSize)
         do {
             let duration = try await asset.load(.duration)
-            let time = CMTime(seconds: min(0.5, duration.seconds / 2), preferredTimescale: 600)
+            if start > 0 {
+                // Never a frame cut away before it: left alone, the generator takes the nearest key frame.
+                generator.requestedTimeToleranceBefore = .zero
+                generator.requestedTimeToleranceAfter = CMTime(value: 1, timescale: 10)
+            }
+            let time = CMTime(seconds: start + min(0.5, max(0, duration.seconds - start) / 2), preferredTimescale: 600)
             return try await generator.image(at: time).image
         } catch {
             throw ThumbnailError.unreadable(url.lastPathComponent)

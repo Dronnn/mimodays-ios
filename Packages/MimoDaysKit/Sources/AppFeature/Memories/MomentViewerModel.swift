@@ -649,8 +649,7 @@ struct TrimSession: Identifiable {
     init?(_ viewed: ViewerMoment, store: MediaStore) {
         guard !viewed.isInVault, let video = viewed.video, let mainURL = try? store.url(for: video.mainPath) else { return nil }
         var asFilmed = video.timing
-        asFilmed.edits = nil
-        asFilmed.pieces = nil
+        asFilmed.edits = viewed.look.map { MomentEdits(look: $0) }
         let selfieURL = video.layout == nil ? nil : video.selfiePath.flatMap { try? store.url(for: $0) }
         self.init(
             id: viewed.id,

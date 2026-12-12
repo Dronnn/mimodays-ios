@@ -123,7 +123,8 @@ enum MovieComposer {
                 var selfieTrackID: CMPersistentTrackID?
                 // Each asset stays in a local: a track holds its asset weakly, and inserting from a track whose
                 // asset has gone fails (-12780).
-                let selfieAsset = clip.selfieURL.map { AVURLAsset(url: $0) }
+                // The main camera alone: the selfie's frames aren't even decoded.
+                let selfieAsset = clip.layout == .mainOnly ? nil : clip.selfieURL.map { AVURLAsset(url: $0) }
                 // rev-library: a selfie, voice or music file that can't be read is left out, the clip plays on without
                 // it, in the preview and the export alike.
                 if let selfieAsset, let selfie = (try? await selfieAsset.loadTracks(withMediaType: .video))?.first,

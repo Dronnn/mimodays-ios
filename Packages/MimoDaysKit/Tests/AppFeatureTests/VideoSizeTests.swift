@@ -55,4 +55,20 @@ struct VideoSizeTests {
         for _ in 0..<50 where model.reducedWidth != nil { try? await Task.sleep(for: .milliseconds(20)) }
         #expect(model.reducedWidth == nil)
     }
+
+    /// P15.4: 60 fps chosen but held at 30 shows in the ••• sheet.
+    @Test func aReducedFrameRateIsShown() async {
+        let engine = SimulatedCaptureEngine()
+        await engine.setSimulatedReducedFrameRate(30)
+        let model = CameraModel(
+            engine: engine, store: InMemoryCameraSettingsStore(), isSurprise: false,
+            microphoneStatus: { .granted }, onCapture: { _ in }
+        )
+        await model.start()
+        #expect(model.reducedFrameRate == 30)
+        await engine.setSimulatedReducedFrameRate(nil)
+        model.settings.videoFrameRate = model.settings.videoFrameRate == 60 ? 30 : 60
+        for _ in 0..<50 where model.reducedFrameRate != nil { try? await Task.sleep(for: .milliseconds(20)) }
+        #expect(model.reducedFrameRate == nil)
+    }
 }

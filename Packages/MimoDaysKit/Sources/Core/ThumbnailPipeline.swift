@@ -28,14 +28,15 @@ public actor ThumbnailPipeline {
     }
 
     /// A thumbnail whose longer side is at most `maxPixelSize`, keeping the aspect ratio and orientation.
-    public func thumbnail(for url: URL, maxPixelSize: Int) async throws -> CGImage {
+    /// `skipsCancelled`: see `ImageDecoding.thumbnail`.
+    public func thumbnail(for url: URL, maxPixelSize: Int, skipsCancelled: Bool = false) async throws -> CGImage {
         let key = Key(path: url.standardizedFileURL.path, maxPixelSize: maxPixelSize)
         if let cached = cache[key] {
             order.removeAll { $0 == key }
             order.append(key)
             return cached
         }
-        let image = try await Self.render(url, maxPixelSize: maxPixelSize)
+        let image = try await Self.render(url, maxPixelSize: maxPixelSize, skipsCancelled: skipsCancelled)
         renderCount += 1
         cache[key] = image
         order.append(key)
@@ -58,16 +59,16 @@ public actor ThumbnailPipeline {
 
     // MARK: Rendering
 
-    private static func render(_ url: URL, maxPixelSize: Int) async throws -> CGImage {
+    private static func render(_ url: URL, maxPixelSize: Int, skipsCancelled: Bool) async throws -> CGImage {
         let type = UTType(filenameExtension: url.pathExtension)
         if type?.conforms(to: .movie) == true || type?.conforms(to: .audiovisualContent) == true {
             return try await videoFrame(url, maxPixelSize: maxPixelSize)
         }
-        return try await imageThumbnail(url, maxPixelSize: maxPixelSize)
+        return try await imageThumbnail(url, maxPixelSize: maxPixelSize, skipsCancelled: skipsCancelled)
     }
 
-    private static func imageThumbnail(_ url: URL, maxPixelSize: Int) async throws -> CGImage {
-        guard let image = await ImageDecoding.thumbnail(url, maxPixelSize: maxPixelSize, cacheImmediately: true) else {
+    private static func imageThumbnail(_ url: URL, maxPixelSize: Int, skipsCancelled: Bool) async throws -> CGImage {
+        guard let image = await ImageDecoding.thumbnail(url, maxPixelSize: maxPixelSize, cacheImmediately: true, skipsCancelled: skipsCancelled) else {
             throw ThumbnailError.unreadable(url.lastPathComponent)
         }
         return image
@@ -86,6 +87,11 @@ public actor ThumbnailPipeline {
         } catch {
             throw ThumbnailError.unreadable(url.lastPathComponent)
         }
+    }
+
+    /// Encoded and written off the caller's actor.
+    public static func writeJPEG(_ image: CGImage, to url: URL) async throws {
+        try await ImageEncoding.run { try jpegData(image).write(to: url) }
     }
 
     public static func jpegData(_ image: CGImage, quality: Double = 0.8) throws -> Data {

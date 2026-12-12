@@ -49,7 +49,7 @@ struct EffectsPanel: View {
                 comment: "TX01: how a picked word or sticker is moved"
             )
             : LocalizedStringResource(
-                "Each lands at the playhead for 3 seconds. Tap one on the lane to pick it; hold and drag to move it in time.", bundle: .module,
+                "Each lands at the playhead. Tap one on the lane to pick it; hold and drag to move it in time.", bundle: .module,
                 comment: "TX01: how pieces over the movie are placed in time"
             )
     }
@@ -150,7 +150,8 @@ struct PieceHandle: View {
 
     var body: some View {
         let placed = placement(gesture)
-        let image = isShown ? OverlayArt.image(piece, unit: min(size.width, size.height) / 402 * displayScale) : nil
+        // Kept while it's dragged, turned and pinched: only its place and zoom change (P15.7).
+        let image = isShown ? OverlayArt.cachedImage(piece, unit: min(size.width, size.height) / 402 * displayScale) : nil
         let side = image.map { CGSize(width: CGFloat($0.width) / displayScale, height: CGFloat($0.height) / displayScale) } ?? .zero
         let zoom = placed.scale / piece.scale
         ZStack(alignment: .topLeading) {
@@ -301,7 +302,7 @@ struct AddOverSheet: View {
                     effect(.hearts, title: OverlayKind.hearts.effectName, sky: Color(hex: 0xF6D3DC), height: 56)
                 }
                 .padding(.top, 10)
-                Text("Each lands at the playhead for 3 seconds; drag its ends on the Effects lane to change that.", bundle: .module)
+                Text("Each lands at the playhead; drag its ends on the Effects lane to change how long it shows.", bundle: .module)
                     .textStyle(TextStyle(.body, size: 13, weight: 500, relativeTo: .footnote))
                     .foregroundStyle(ColorToken.textSecondary.color)
                     .fixedSize(horizontal: false, vertical: true)

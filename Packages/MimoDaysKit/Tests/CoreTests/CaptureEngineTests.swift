@@ -137,7 +137,7 @@ struct CapturePressurePolicyTests {
         #expect(Policy.response(to: .nominal, setup: .dual, isRecording: false, frameRateCap: 24).frameRate == 24)
         #expect(Policy.response(to: .nominal, setup: .dual, isRecording: false).frameRate == 30)
         #expect(Policy.response(to: .fair, setup: .single(.back), isRecording: false, frameRateCap: 60).frameRate == 60)
-        #expect(Policy.response(to: .serious, setup: .single(.back), isRecording: false, frameRateCap: 60).frameRate == 24)
+        #expect(Policy.response(to: .serious, setup: .single(.back), isRecording: false, frameRateCap: 60).frameRate == 30)
         #expect(Policy.response(to: .critical, setup: .dual, isRecording: false, frameRateCap: 24).frameRate == 15)
     }
 
@@ -155,15 +155,28 @@ struct CapturePressurePolicyTests {
     }
 
     /// P1.1: the virtual rear camera at every width first, then the lens's own camera; never wider than the size.
+    /// 60 fps on two cameras costs 2.27 of system pressure on an iPhone 16 Pro: held to 1, it never ran (2026-12-12).
+    @Test func sixtyFramesMayWarmThePhoneAndHalveWhenItIsWarm() {
+        #expect(Policy.pressureLimit(frameRate: 60) > 2.27)
+        #expect(Policy.pressureLimit(frameRate: 30) == 1)
+        #expect(Policy.response(to: .fair, setup: .dual, isRecording: false, frameRateCap: 60).frameRate == 60)
+        #expect(Policy.response(to: .serious, setup: .dual, isRecording: false, frameRateCap: 60).frameRate == 30)
+        #expect(Policy.response(to: .serious, setup: .dual, isRecording: false).frameRate == 24)
+    }
+
     @Test func dualTiersTryTheVirtualCameraFirst() {
         #expect(Policy.dualTiers(hasVirtualPair: true, maxWidth: 1920) == [
             .init(virtualBack: true, width: 1920), .init(virtualBack: true, width: 1280), .init(virtualBack: true, width: 640),
             .init(virtualBack: false, width: 1920), .init(virtualBack: false, width: 1280), .init(virtualBack: false, width: 640),
         ])
         #expect(Policy.dualTiers(hasVirtualPair: false, maxWidth: 1280) == [.init(virtualBack: false, width: 1280), .init(virtualBack: false, width: 640)])
-        #expect(Policy.dualFrameRates(upTo: 30) == [30, 24, 15])
-        // N23: 60 fps first where it's asked for, then the usual rates.
-        #expect(Policy.dualFrameRates(upTo: 60) == [60, 30, 24, 15])
+        #expect(Policy.dualTiers(hasVirtualPair: true, maxWidth: 1920).allSatisfy { $0.frameRates == [30, 24, 15] })
+        // P15.4: 60 fps asked for goes before the size, down to 720p; then the usual order.
+        let usual = Policy.dualTiers(hasVirtualPair: true, maxWidth: 1920)
+        #expect(Policy.dualTiers(hasVirtualPair: true, maxWidth: 1920, frameRate: 60) == [
+            .init(virtualBack: true, width: 1920, frameRates: [60]), .init(virtualBack: true, width: 1280, frameRates: [60]),
+            .init(virtualBack: false, width: 1920, frameRates: [60]), .init(virtualBack: false, width: 1280, frameRates: [60]),
+        ] + usual)
     }
 
     @Test func dualFormatsStepDown() {

@@ -5,13 +5,11 @@ import Persistence
 import SwiftData
 
 /// Files in the store's originals and derived areas that no record points to: left by a save, an edit or a deletion
-/// that iOS ended between writing the files and saving the records (or the other way round). Run once at launch,
-/// before any screen exists, so no save is half-way through.
+/// that iOS ended between writing the files and saving the records (or the other way round). Looked for once at launch.
 enum OrphanFiles {
     private static let logger = Logger(subsystem: "MimoDays", category: "Storage")
 
     /// Every path a record keeps: moments' media (Recently Deleted too), voice notes, movie music and renders.
-    @MainActor
     static func referenced(in context: ModelContext) throws -> Set<String> {
         var paths = Set<String>()
         var media = FetchDescriptor<MomentMedia>()
@@ -40,6 +38,24 @@ enum OrphanFiles {
         }
     }
 
+    /// At launch, off the main thread: a big archive takes seconds to go through (P15.7). What's put in place from now on
+    /// is left alone, so a save half-way through loses nothing.
+    static func removeLater(container: ModelContainer, store: MediaStore) {
+        // No restore runs yet: what one unpacked before the app was stopped goes too.
+        try? store.removeStaging()
+        let launch = Date()
+        Task.detached(priority: .utility) {
+            do {
+                // The files first: a record is saved after its files.
+                let paths = try store.storedPaths()
+                let records = try referenced(in: ModelContext(container))
+                remove(try store.orphans(among: paths, referenced: records, before: launch), from: store)
+            } catch {
+                logger.error("Looking for files no record points to failed: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+    }
+
     /// Removes them; how many went. A failed read of the records removes nothing.
     @MainActor
     @discardableResult
@@ -48,15 +64,19 @@ enum OrphanFiles {
         try? store.removeStaging()
         do {
             let orphans = try store.orphans(referenced: try referenced(in: context))
-            // One that won't go doesn't keep the rest.
-            for path in orphans {
-                do { try store.remove(path) } catch { logger.error("Removing a file no record points to failed: \(error.localizedDescription, privacy: .public)") }
-            }
-            if !orphans.isEmpty { logger.notice("Removed \(orphans.count) files no record points to") }
+            remove(orphans, from: store)
             return orphans.count
         } catch {
             logger.error("Looking for files no record points to failed: \(error.localizedDescription, privacy: .public)")
             return 0
         }
+    }
+
+    private static func remove(_ orphans: [String], from store: MediaStore) {
+        // One that won't go doesn't keep the rest.
+        for path in orphans {
+            do { try store.remove(path) } catch { logger.error("Removing a file no record points to failed: \(error.localizedDescription, privacy: .public)") }
+        }
+        if !orphans.isEmpty { logger.notice("Removed \(orphans.count) files no record points to") }
     }
 }

@@ -154,31 +154,41 @@ public enum CapturePressurePolicy {
     ) -> Response {
         var response = switch lowPower ? max(level, .serious) : level {
         case .nominal, .fair: Response(frameRate: 60, dropsSelfie: false)
-        case .serious: Response(frameRate: 24, dropsSelfie: false)
+        // 60 fps halves first: 24 right after it shows as a jerk.
+        case .serious: Response(frameRate: frameRateCap > 30 ? 30 : 24, dropsSelfie: false)
         case .critical, .shutdown: Response(frameRate: 15, dropsSelfie: setup == .dual && !isRecording)
         }
         response.frameRate = min(response.frameRate, frameRateCap)
         return response
     }
 
+    /// How high a dual setup's system pressure cost may be at `frameRate`. Up to 1 runs without end; above it the phone
+    /// warms up and stops the cameras after minutes. 60 fps on two cameras costs 2.27 on an iPhone 16 Pro (Andrew's
+    /// device, 2026-12-12): it's asked for in Settings, clips are short, and `response` lowers the rate once it's warm.
+    public static func pressureLimit(frameRate: Int) -> Float { frameRate > 30 ? 3 : 1 }
+
     /// Format widths tried for each camera of a dual setup, largest first, before keeping one camera.
     public static let dualFormatWidths: [Int32] = [1920, 1280, 640]
-    /// Frame rates tried at each width, highest first, up to normal video's rate (N23: 30 or 60).
-    public static func dualFrameRates(upTo rate: Int) -> [Int] { [60, 30, 24, 15].filter { $0 <= max(rate, 30) } }
+    /// Frame rates tried at each width, highest first, for normal video at 30 fps.
+    public static let dualFrameRates = [30, 24, 15]
 
     /// P1.1: one way to set up both cameras.
     public struct DualTier: Equatable, Sendable {
         /// The phone's virtual rear camera (switching lenses as it zooms), else the chosen lens's own camera.
         public var virtualBack: Bool
         public var width: Int32
+        /// Tried in turn.
+        public var frameRates = CapturePressurePolicy.dualFrameRates
     }
 
     /// P1.1: the order a dual setup is tried in, before the rear camera alone: the virtual rear camera at each width
-    /// the size allows, largest first, then the lens's own camera at the same widths. Each tier tries
-    /// `dualFrameRates` in turn.
-    public static func dualTiers(hasVirtualPair: Bool, maxWidth: Int32) -> [DualTier] {
+    /// the size allows, largest first, then the lens's own camera at the same widths. Asked for 60 fps
+    /// (N23, P15.4), every tier down to 720p is tried at 60 before any at 30: a smaller picture rather than fewer frames.
+    public static func dualTiers(hasVirtualPair: Bool, maxWidth: Int32, frameRate: Int = 30) -> [DualTier] {
         let widths = dualFormatWidths.filter { $0 <= maxWidth }
-        return (hasVirtualPair ? [true, false] : [false]).flatMap { virtual in widths.map { DualTier(virtualBack: virtual, width: $0) } }
+        let tiers = (hasVirtualPair ? [true, false] : [false]).flatMap { virtual in widths.map { DualTier(virtualBack: virtual, width: $0) } }
+        guard frameRate > 30 else { return tiers }
+        return tiers.filter { $0.width >= 1280 }.map { DualTier(virtualBack: $0.virtualBack, width: $0.width, frameRates: [frameRate]) } + tiers
     }
 }
 
@@ -269,9 +279,17 @@ public protocol CaptureEngine: AnyObject, Sendable {
     func setVideoSize(_ size: VideoSize) async
     /// N23: normal video's frame rate from now on, 30 or 60; like a new size, after the recording when one is running.
     func setFrameRate(_ rate: Int) async
+    /// N30, P15.7: off, the rear camera films alone and the selfie camera doesn't run at all; before `start()`, what it
+    /// starts with. Like a new size, after the recording when one is running.
+    func setUsesSelfie(_ uses: Bool) async
+    /// This iPhone can film with both cameras at once.
+    var pairsCameras: Bool { get }
     /// P3.3: how wide both cameras record now, when the hardware budget held them below the video size's width; nil
     /// when they record at it, or with one camera.
     func reducedWidth() async -> Int32?
+    /// P15.4: the rate normal video runs at now, when the budget, heat or Low Power Mode holds it below the one asked
+    /// for; nil when it runs at that one, and in slow motion.
+    func reducedFrameRate() async -> Int?
     /// Switches to the other camera. Single-camera setups only; a dual setup is returned unchanged.
     func flip() async throws -> CameraSetup
     /// Adds or removes the microphone. Only with permission, and only for video.
@@ -315,6 +333,8 @@ public protocol CaptureEngine: AnyObject, Sendable {
 public extension CaptureEngine {
     func slowMotionRates(for _: CameraPosition) async -> [Int] { [] }
     func setFrameRate(_: Int) async {}
+    func setUsesSelfie(_: Bool) async {}
+    var pairsCameras: Bool { false }
     func setSlowMotion(_: Int?, on _: CameraPosition) async throws -> (setup: CameraSetup, rate: Int?) { throw CaptureError.configurationFailed }
     func zoom(on _: CameraPosition) async -> CameraZoom? { nil }
     func setZoom(_: Double, on _: CameraPosition, smoothly _: Bool) async {}
@@ -351,6 +371,7 @@ final class CaptureEventRelay: Sendable {
 
 public extension CaptureEngine {
     func reducedWidth() async -> Int32? { nil }
+    func reducedFrameRate() async -> Int? { nil }
 }
 
 public extension CaptureEngine {

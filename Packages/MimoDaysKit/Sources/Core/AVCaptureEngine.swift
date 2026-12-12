@@ -25,6 +25,7 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
     private var maxFormatWidth: Int32 { videoSize.maxFormatWidth }
     /// A size asked for during a recording: the cameras change once it ends.
     private var resizesAfterRecording = false
+    private var usesSelfie = true
     /// The main session's previews, for good.
     private let previews: [CameraPosition: AVCaptureVideoPreviewLayer]
     /// N23: the slow session's own preview, for good. One: a plain session keeps a single preview layer, a second one
@@ -62,6 +63,8 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
     private let captureAngle = Mutex<CGFloat>(90)
     /// The frame rate the current setup needed to fit the system pressure budget; pressure relief stays below it.
     private var frameRateCap = 30
+    /// The rate the cameras were last asked to run at: the cap, or less for heat and Low Power Mode.
+    private var runningRate = 30
     /// N23: normal video's rate, 30 or 60; two cameras get it only where the budget holds.
     private var normalRate: Int
     private var pressureObservations: [CameraPosition: NSKeyValueObservation] = [:]
@@ -230,6 +233,11 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
             let setup = try self.configureWithinBudget()
             self.setup = setup
             self.session.startRunning()
+            if self.session.isRunning, !self.session.isInterrupted, self.lastInterruption != nil {
+                self.lastInterruption = nil
+                self.eventSink.yield(.setupChanged(setup))
+                self.eventSink.yield(.resumed)
+            }
             return setup
         }
     }
@@ -376,6 +384,7 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
                 }
                 throw error
             }
+            self.runningRate = self.frameRateCap
             return flipped
         }
     }
@@ -458,21 +467,26 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
         }
     }
 
-    /// The camera's largest format up to 1080p that films `rate`, else the fastest it has of at least 120; returns
-    /// the rate set. Inside a session configuration, on `queue`.
+    /// One format for 120 and 240, the widest up to 1080p that films the camera's fastest rate: another format frames
+    /// the picture closer (Andrew's device, 2026-12-12). The rate asked for, else 120; returns the rate set. Inside a
+    /// session configuration, on `queue`.
     private func setSlowFormat(_ rate: Int, _ position: CameraPosition) throws -> Int {
         guard let device = cameras[position]?.input.device else { throw CaptureError.configurationFailed }
         let formats = device.formats.filter { Self.size($0).width <= 1920 }
-        // The rate asked for, else 120: the widest format that films it.
+        func widest(_ rate: Int) -> AVCaptureDevice.Format? {
+            formats.filter { Self.films($0, rate) }.max { Self.size($0).width < Self.size($1).width }
+        }
+        let fastest = [240, 120].lazy.compactMap(widest).first
         let chosen = [rate, 120].filter { $0 <= rate }.lazy.compactMap { set in
-            formats.filter { Self.films($0, set) }.max { Self.size($0).width < Self.size($1).width }.map { ($0, set) }
+            (fastest.flatMap { Self.films($0, set) ? $0 : nil } ?? widest(set)).map { ($0, set) }
         }.first
         guard let (format, set) = chosen else { throw CaptureError.configurationFailed }
         try device.lockForConfiguration()
-        device.activeFormat = format
+        if device.activeFormat != format { device.activeFormat = format }
         device.activeVideoMinFrameDuration = CMTime(value: 1, timescale: CMTimeScale(set))
         device.activeVideoMaxFrameDuration = CMTime(value: 1, timescale: CMTimeScale(set))
         device.unlockForConfiguration()
+        Self.logger.notice("Slow format \(Self.size(format).width, privacy: .public)x\(Self.size(format).height, privacy: .public) at \(set, privacy: .public) fps, field of view \(format.videoFieldOfView, privacy: .public), zoom \(device.videoZoomFactor, privacy: .public)")
         frameRateCap = set
         return set
     }
@@ -501,7 +515,10 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
         let input = try deviceInput(device)
         session.beginConfiguration()
         defer { session.commitConfiguration() }
-        guard session.canAddInput(input) else { throw CaptureError.configurationFailed }
+        guard session.canAddInput(input) else {
+            Self.logger.error("Microphone: the session takes no input, slow \(self.session === self.slowSession, privacy: .public)")
+            throw CaptureError.configurationFailed
+        }
         session.addInputWithNoConnections(input)
         microphone = input
         do {
@@ -669,11 +686,12 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
                     do { try self.addMicrophone() } catch { Self.logger.error("Microphone at the shutter: \(error.localizedDescription, privacy: .public)") }
                 }
                 // Sound off records none: any sound connection left on an output is switched off for this recording.
-                let hasAudio = self.microphone != nil
+                func isSound(_ connection: AVCaptureConnection) -> Bool { connection.inputPorts.contains { $0.mediaType == .audio } }
+                let hasAudio = self.microphone != nil && outputs.contains { $0.1.connections.contains(where: isSound) }
                 // Sound on, yet no microphone: the take goes on silent rather than being lost, and review says so.
                 let soundLost = self.wantsMicrophone && !hasAudio
                 for (_, movie) in outputs {
-                    for connection in movie.connections where connection.inputPorts.contains(where: { $0.mediaType == .audio }) {
+                    for connection in movie.connections where isSound(connection) {
                         connection.isEnabled = hasAudio
                     }
                 }
@@ -768,6 +786,25 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
         }
     }
 
+    public var pairsCameras: Bool { AVCaptureMultiCamSession.isMultiCamSupported }
+
+    public func setUsesSelfie(_ uses: Bool) async {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            queue.async {
+                defer { continuation.resume() }
+                guard uses != self.usesSelfie else { return }
+                self.usesSelfie = uses
+                guard self.isMultiCam, self.setup != nil, self.slowRate == nil else { return }
+                if self.recording != nil {
+                    self.resizesAfterRecording = true
+                } else {
+                    // Back with both: also from the selfie camera alone.
+                    self.reconfigureForSize(keepsFront: !uses)
+                }
+            }
+        }
+    }
+
     public func reducedWidth() async -> Int32? {
         await withCheckedContinuation { (continuation: CheckedContinuation<Int32?, Never>) in
             queue.async {
@@ -778,15 +815,24 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
         }
     }
 
+    public func reducedFrameRate() async -> Int? {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Int?, Never>) in
+            queue.async {
+                let reduced = self.setup != nil && self.slowRate == nil && self.runningRate < self.normalRate
+                continuation.resume(returning: reduced ? self.runningRate : nil)
+            }
+        }
+    }
+
     /// The cameras again at the video size's width, keeping what the setup can (P3.3).
-    private func reconfigureForSize() {
+    private func reconfigureForSize(keepsFront: Bool = true) {
         guard let setup else { return }
         removeAllCameras()
         if !isMultiCam { session.sessionPreset = maxFormatWidth < 1920 ? .hd1280x720 : .high }
         do {
             // The selfie camera alone (flipped where one camera runs at a time) stays the selfie camera.
             let changed: CameraSetup
-            if setup == .single(.front) {
+            if setup == .single(.front), keepsFront {
                 frameRateCap = normalRate
                 do {
                     try configure(setup, formatWidth: maxFormatWidth)
@@ -804,9 +850,12 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
             // Also the same setup: its cameras are new, at their first zoom and with no lock (rev-camera 2).
             eventSink.yield(.setupChanged(changed))
         } catch {
-            // No camera left: no setup, so captures fail instead of waiting for outputs that are gone.
+            // No camera left: no setup, so captures fail instead of waiting for outputs that are gone. The screen says so,
+            // and the next start (back in the app, or the camera opened again) sets it up anew.
             Self.logger.error("Video size: no camera fits, \(error.localizedDescription, privacy: .public)")
             self.setup = nil
+            lastInterruption = .other
+            eventSink.yield(.interrupted(.other))
         }
     }
 
@@ -831,9 +880,15 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
     /// system pressure cost is too high; the rear camera alone when nothing fits.
     private func configureWithinBudget() throws -> CameraSetup {
         frameRateCap = normalRate
+        defer { runningRate = frameRateCap }
         usesVirtualBack = true
         guard let multiCam = session as? AVCaptureMultiCamSession else {
             try configureSingleBack(formatWidth: nil)
+            return .single(.back)
+        }
+        // N30: the selfie camera off doesn't run unseen: it would cost battery and hold the rear one to the pair's sizes.
+        guard usesSelfie else {
+            try configureSingleBack(formatWidth: maxFormatWidth)
             return .single(.back)
         }
         // The virtual rear camera with the front one; then the lens's own camera with it, at the same tiers; then one
@@ -843,9 +898,9 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
         let hasVirtualPair = backDevice(backLens, paired: true).map {
             $0.isVirtualDevice && (Self.lenses(of: $0).contains(backLens) || physicalBackDevice(backLens, paired: true) == nil)
         } == true
-        for tier in CapturePressurePolicy.dualTiers(hasVirtualPair: hasVirtualPair, maxWidth: maxFormatWidth) {
+        for tier in CapturePressurePolicy.dualTiers(hasVirtualPair: hasVirtualPair, maxWidth: maxFormatWidth, frameRate: normalRate) {
             usesVirtualBack = tier.virtualBack
-            if negotiateDual(multiCam, width: tier.width) { return .dual }
+            if negotiateDual(multiCam, tier) { return .dual }
         }
         try configureSingleBack(formatWidth: maxFormatWidth)
         return .single(.back)
@@ -854,18 +909,22 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
     /// The rear camera alone: the virtual one, else the lens's own camera when the virtual one can't run here.
     private func configureSingleBack(formatWidth: Int32?) throws {
         usesVirtualBack = true
+        // A pair that didn't come up may have held the rate down.
+        frameRateCap = normalRate
         do {
             try configure(.single(.back), formatWidth: formatWidth)
         } catch where backDevice(backLens, paired: false)?.isVirtualDevice == true {
             usesVirtualBack = false
+            frameRateCap = normalRate
             try configure(.single(.back), formatWidth: formatWidth)
         }
     }
 
-    /// Both cameras at `width`, at the highest frame rate within the budget; false leaves no camera added.
-    private func negotiateDual(_ multiCam: AVCaptureMultiCamSession, width: Int32) -> Bool {
-        guard (try? configure(.dual, formatWidth: width)) != nil else { return false }
-        for frameRate in CapturePressurePolicy.dualFrameRates(upTo: normalRate) {
+    /// Both cameras at the tier's width, at the highest of its frame rates within the budget; false leaves no camera
+    /// added.
+    private func negotiateDual(_ multiCam: AVCaptureMultiCamSession, _ tier: CapturePressurePolicy.DualTier) -> Bool {
+        guard (try? configure(.dual, formatWidth: tier.width, rate: tier.frameRates[0])) != nil else { return false }
+        for frameRate in tier.frameRates {
             // The session prices a camera at its format's top rate unless the input caps it; both costs count,
             // and both cameras must take the rate.
             session.beginConfiguration()
@@ -874,9 +933,9 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
             let took = setFrameRate(frameRate)
             // Whether 60 fps really runs with two cameras, from a device's log (Andrew, 2026-12-08).
             Self.logger.notice(
-                "Dual \(width, privacy: .public) wide at \(frameRate, privacy: .public) fps: took \(took, privacy: .public), hardware \(multiCam.hardwareCost, privacy: .public), pressure \(multiCam.systemPressureCost, privacy: .public)"
+                "Dual \(tier.width, privacy: .public) wide, virtual \(tier.virtualBack, privacy: .public), at \(frameRate, privacy: .public) fps: took \(took, privacy: .public), hardware \(multiCam.hardwareCost, privacy: .public), pressure \(multiCam.systemPressureCost, privacy: .public)"
             )
-            if took, multiCam.hardwareCost <= 1, multiCam.systemPressureCost <= 1 {
+            if took, multiCam.hardwareCost <= 1, multiCam.systemPressureCost <= CapturePressurePolicy.pressureLimit(frameRate: frameRate) {
                 frameRateCap = frameRate
                 return true
             }
@@ -885,15 +944,16 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
         return false
     }
 
-    private func configure(_ setup: CameraSetup, formatWidth: Int32?) throws {
+    /// `rate`: what the formats must film; nil: normal video's rate.
+    private func configure(_ setup: CameraSetup, formatWidth: Int32?, rate: Int? = nil) throws {
         session.beginConfiguration()
         defer { session.commitConfiguration() }
         if !isMultiCam { session.sessionPreset = maxFormatWidth < 1920 ? .hd1280x720 : .high }
         do {
             // Both cameras record at one size: the views swap, and Halves shows them side by side (P1.0a).
-            let shared = setup == .dual ? formatWidth.flatMap(sharedDimensions) : nil
+            let shared = setup == .dual ? formatWidth.flatMap { sharedDimensions($0, rate: rate ?? normalRate) } : nil
             for position in setup.positions {
-                try addCamera(position, formatWidth: formatWidth, paired: setup == .dual, dimensions: shared)
+                try addCamera(position, formatWidth: formatWidth, paired: setup == .dual, dimensions: shared, rate: rate)
             }
         } catch {
             removeAllCameras()
@@ -941,7 +1001,12 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
             to: pressure.values.max() ?? .nominal, lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled,
             setup: setup, isRecording: recording != nil, frameRateCap: frameRateCap
         )
-        setFrameRate(response.frameRate)
+        // A camera that hasn't the rate keeps its own.
+        let took = setFrameRate(response.frameRate)
+        if took, response.frameRate != runningRate {
+            Self.logger.notice("Runs at \(response.frameRate, privacy: .public) fps: cap \(self.frameRateCap, privacy: .public), pressure \(self.pressure.values.max()?.rawValue ?? 0, privacy: .public), low power \(ProcessInfo.processInfo.isLowPowerModeEnabled, privacy: .public)")
+        }
+        if took { runningRate = response.frameRate }
         guard response.dropsSelfie else { return }
         session.beginConfiguration()
         removeCamera(.front)
@@ -962,10 +1027,10 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
         return chosen ?? AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: avPosition)
     }
 
-    private func addCamera(_ position: CameraPosition, formatWidth: Int32?, paired: Bool, dimensions: CMVideoDimensions? = nil) throws {
+    private func addCamera(_ position: CameraPosition, formatWidth: Int32?, paired: Bool, dimensions: CMVideoDimensions? = nil, rate: Int? = nil) throws {
         guard let device = device(for: position, paired: paired) else { throw CaptureError.cameraUnavailable }
         if isMultiCam, let formatWidth { try selectMultiCamFormat(device, maxWidth: formatWidth, dimensions: dimensions) }
-        if normalRate > 30, slowRate == nil { selectNormalRate(device, formatWidth: formatWidth) }
+        if rate ?? normalRate > 30, slowRate == nil { selectNormalRate(device, formatWidth: formatWidth) }
         let input = try deviceInput(device)
         guard session.canAddInput(input) else { throw CaptureError.configurationFailed }
         session.addInputWithNoConnections(input)
@@ -1050,10 +1115,16 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
         guard let microphone else { return }
         let isFirst = position == setup?.positions.first ?? .back
         let avPosition: AVCaptureDevice.Position = position == .back ? .back : .front
-        let port = microphone.ports(for: .audio, sourceDeviceType: microphone.device.deviceType, sourceDevicePosition: avPosition).first
-            ?? (isFirst ? microphone.ports.first { $0.mediaType == .audio } : nil)
-        let connection = port.map { AVCaptureConnection(inputPorts: [$0], output: movie) }
-        guard let connection, session.canAddConnection(connection) else {
+        func ports(_ position: AVCaptureDevice.Position) -> [AVCaptureInput.Port] {
+            microphone.ports(for: .audio, sourceDeviceType: microphone.device.deviceType, sourceDevicePosition: position)
+        }
+        // Slow motion's plain session refuses the microphones that face one way ("references an input port from a
+        // constituent device", Andrew's device, 2026-12-12): its clips had no sound. There it's the plain one.
+        let facing = isMultiCam ? ports(avPosition) : []
+        let plain = ports(.unspecified) + microphone.ports.filter { $0.mediaType == .audio }
+        let connection = (facing + plain).lazy.map { AVCaptureConnection(inputPorts: [$0], output: movie) }.first { self.session.canAddConnection($0) }
+        guard let connection else {
+            Self.logger.error("Microphone: no connection to the \(position.rawValue, privacy: .public) camera, ports \(facing.count + plain.count, privacy: .public), slow \(self.session === self.slowSession, privacy: .public)")
             if isFirst { throw CaptureError.configurationFailed }
             return
         }
@@ -1097,8 +1168,9 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
         }
         let current = Self.size(device.activeFormat)
         let candidates = device.formats.filter(films)
+        // Of formats this size, the one that sees the most: 60 fps frames the picture as 30 does.
         let format = isMultiCam
-            ? candidates.first { Self.same(Self.size($0), current) }
+            ? candidates.filter { Self.same(Self.size($0), current) }.max { $0.videoFieldOfView < $1.videoFieldOfView }
             : Self.largest(candidates, upTo: formatWidth ?? maxFormatWidth)
         guard let format, (try? device.lockForConfiguration()) != nil else {
             // Pressure relief never asks this camera for a rate it doesn't have.
@@ -1129,11 +1201,14 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
     }
 
     /// The size both cameras of a pair record at: the rear camera's usual choice when the front one has it, else the
-    /// biggest size both have up to `maxWidth`; nil leaves each to its own (P1.0a).
-    private func sharedDimensions(_ maxWidth: Int32) -> CMVideoDimensions? {
+    /// biggest size both have up to `maxWidth`, among formats that film `rate`; nil leaves each to its own (P1.0a).
+    private func sharedDimensions(_ maxWidth: Int32, rate: Int) -> CMVideoDimensions? {
         guard let back = device(for: .back, paired: true), let front = device(for: .front, paired: true) else { return nil }
-        let backFormats = back.formats.filter(\.isMultiCamSupported)
-        let frontSizes = front.formats.filter(\.isMultiCamSupported).map(Self.size)
+        func usable(_ device: AVCaptureDevice) -> [AVCaptureDevice.Format] {
+            device.formats.filter { $0.isMultiCamSupported && Self.films($0, rate) }
+        }
+        let backFormats = usable(back)
+        let frontSizes = usable(front).map(Self.size)
         func frontHas(_ size: CMVideoDimensions) -> Bool { frontSizes.contains { Self.same($0, size) } }
         if let usual = Self.largest(backFormats, upTo: maxWidth).map(Self.size), frontHas(usual) { return usual }
         return backFormats.map(Self.size)

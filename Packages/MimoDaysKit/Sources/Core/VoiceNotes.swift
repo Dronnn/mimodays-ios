@@ -1,9 +1,12 @@
 import AVFoundation
 import Speech
+import Synchronization
 
 /// Records a voice note: AAC in an .m4a, mono. Kept apart from a clip's own sound (doc 01 §Voice).
 @MainActor
 public protocol VoiceRecorder: AnyObject {
+    /// The iPhone's sound made ready to record, off the main thread; `start` follows. `stop()` gives it back.
+    func prepare() async
     /// Starts a new recording at `url`; it stops by itself at `limit` seconds.
     func start(to url: URL, limit: TimeInterval) throws
     /// Seconds recorded so far; keeps the last value once stopped.
@@ -21,6 +24,7 @@ public protocol VoiceRecorder: AnyObject {
 }
 
 public extension VoiceRecorder {
+    func prepare() async {}
     var isPaused: Bool { false }
     func pause() {}
     func resume() {}
@@ -30,21 +34,90 @@ public enum VoiceRecorderError: Error {
     case couldNotStart
 }
 
+/// The app's audio session, changed on one queue of its own and in order: a change waits for the audio server and held
+/// the main thread up for it (Andrew's device, 2026-12-12).
+public enum SoundSession {
+    private static let queue = DispatchQueue(label: "MimoDays.sound-session", qos: .userInitiated)
+    /// Counts what needs the session: a release asked for before the last one is dropped.
+    private static let claims = Mutex(0)
+
+    private static func claim() { claims.withLock { $0 += 1 } }
+
+    /// Heard with the ring/silent switch on silent too: it's something the person asked to play. The player activates it.
+    public static func play(_ mode: AVAudioSession.Mode) {
+        claim()
+        queue.async { playNow(mode) }
+    }
+
+    /// The same, done when this returns.
+    public static func play(_ mode: AVAudioSession.Mode) async {
+        claim()
+        await withCheckedContinuation { continuation in
+            queue.async {
+                playNow(mode)
+                continuation.resume()
+            }
+        }
+    }
+
+    private static func playNow(_ mode: AVAudioSession.Mode) {
+        let session = AVAudioSession.sharedInstance()
+        guard session.category != .playback || session.mode != mode else { return }
+        try? session.setCategory(.playback, mode: mode)
+    }
+
+    public static func record() async {
+        claim()
+        await withCheckedContinuation { continuation in
+            queue.async {
+                let session = AVAudioSession.sharedInstance()
+                try? session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker])
+                try? session.setActive(true)
+                continuation.resume()
+            }
+        }
+    }
+
+    /// Other apps' sound resumes.
+    public static func release() {
+        let claim = claims.withLock { $0 }
+        queue.async {
+            guard claims.withLock({ $0 }) == claim else { return }
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        }
+    }
+
+    /// What the session was before a take.
+    public static func restore(_ category: AVAudioSession.Category, mode: AVAudioSession.Mode) {
+        queue.async { try? AVAudioSession.sharedInstance().setCategory(category, mode: mode) }
+    }
+}
+
 @MainActor
 public final class AVVoiceRecorder: VoiceRecorder {
     private var recorder: AVAudioRecorder?
+    private var isPrepared = false
     private var lastElapsed: TimeInterval = 0
     private var limit: TimeInterval = 0
     public private(set) var isPaused = false
 
     public init() {}
 
+    public func prepare() async {
+        guard AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else { return }
+        isPrepared = true
+        await SoundSession.record()
+    }
+
+    private func release() {
+        guard isPrepared else { return }
+        isPrepared = false
+        SoundSession.release()
+    }
+
     /// Only once the microphone is allowed: recording before would raise the system prompt without our explainer.
     public func start(to url: URL, limit: TimeInterval) throws {
         guard AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else { throw VoiceRecorderError.couldNotStart }
-        let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker])
-        try session.setActive(true)
         do {
             let recorder = try AVAudioRecorder(url: url, settings: [
                 AVFormatIDKey: kAudioFormatMPEG4AAC,
@@ -62,7 +135,7 @@ public final class AVVoiceRecorder: VoiceRecorder {
             isPaused = false
         } catch {
             // Nothing recorded: the session goes back, so other audio resumes, and no partial file is left (rev-capture).
-            try? session.setActive(false, options: .notifyOthersOnDeactivation)
+            release()
             try? FileManager.default.removeItem(at: url)
             throw error
         }
@@ -109,12 +182,13 @@ public final class AVVoiceRecorder: VoiceRecorder {
     }
 
     public func stop() {
+        // Prepared but never started: the session goes back all the same.
+        defer { release() }
         guard let recorder else { return }
         if recorder.isRecording { lastElapsed = min(limit, recorder.currentTime) }
         isPaused = false
         recorder.stop()
         self.recorder = nil
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 }
 

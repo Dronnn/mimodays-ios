@@ -32,6 +32,16 @@ struct EditTimelineTests {
         #expect(EditTimeline(edits: MomentEdits(slowPart: TimeSpan(start: 1, end: 2)), duration: 4).slow == nil)
     }
 
+    /// P15.2: 2, 4 or 8 times, never fewer than 30 new pictures a second.
+    @Test func theSlowdownIsChosenAfterFilming() {
+        func factor(_ rate: Double, _ times: Int?) -> Double { EditTimeline(edits: MomentEdits(frameRate: rate, slowTimes: times), duration: 8).factor }
+        #expect(MomentEdits(frameRate: 240).slowChoices == [2, 4, 8] && MomentEdits(frameRate: 120).slowChoices == [2, 4])
+        #expect(MomentEdits(frameRate: 60).slowChoices.isEmpty)
+        #expect(factor(240, nil) == 8 && factor(240, 4) == 4 && factor(240, 2) == 2)
+        #expect(factor(120, nil) == 4 && factor(120, 2) == 2 && factor(120, 8) == 4)
+        #expect(EditTimeline(edits: MomentEdits(frameRate: 240, slowTimes: 2), duration: 8).duration == 12)
+    }
+
     @Test func compositionsAreCutAndStretched() async throws {
         let url = try await SimulatedMedia.writeClip(.back, seconds: 4, sideways: false)
         defer { try? FileManager.default.removeItem(at: url) }

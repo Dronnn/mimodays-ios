@@ -89,6 +89,33 @@ struct MomentSaverTests {
         #expect(Set(moment.media.map(\.role)) == [.rearSource, .composedPreview, .thumbnail])
     }
 
+    /// P15.8: filmed in a look on the camera, also on the Lock Screen: the picture grids show has it, the source doesn't.
+    @Test func aPhotoInALookShowsItWhereverItComesFrom() async throws {
+        let engine = SimulatedCaptureEngine(multiCam: false)
+        _ = await engine.start()
+        var capture = CaptureResult(media: .photo(try await engine.capturePhoto(flash: .off, silent: true)), window: .init(), capturedAt: time)
+        capture.look = .blackAndWhite
+        let moment = try await saver().save(LockedCaptures.draft(capture, id: UUID()))
+        #expect(moment.edits.look?.kind == .blackAndWhite)
+        #expect(Set(moment.media.map(\.role)) == [.rearSource, .composedPreview, .thumbnail])
+        func colour(_ role: MediaRole) async throws -> Int {
+            let path = try #require(moment.media.first { $0.role == role }).relativePath
+            let image = try #require(await ImageDecoding.thumbnail(try store.url(for: path), maxPixelSize: 16))
+            var pixels = [UInt8](repeating: 0, count: 16 * 16 * 4)
+            let context = try #require(CGContext(
+                data: &pixels, width: 16, height: 16, bitsPerComponent: 8, bytesPerRow: 64, space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: 16, height: 16))
+            return stride(from: 0, to: pixels.count, by: 4).reduce(0) { $0 + abs(Int(pixels[$1]) - Int(pixels[$1 + 2])) }
+        }
+        // A look starts at 70 %: most of the colour goes.
+        let source = try await colour(.rearSource)
+        #expect(source > 1000)
+        #expect(try await colour(.composedPreview) < source / 2)
+        #expect(try await colour(.thumbnail) < source / 2)
+    }
+
     /// TX04: a video's thumbnail shows the stickers on its first frame, not the ones that come later.
     @Test func aVideosThumbnailShowsItsFirstFramesStickers() throws {
         let black = try #require(CGContext(

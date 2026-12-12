@@ -29,6 +29,8 @@ struct VoiceMomentView: View {
     @State private var saveFailed = false
     /// Off once the sheet is gone: a microphone answer that comes later starts nothing.
     @State private var isShown = false
+    /// A take on its way: one at a time.
+    @State private var preparesVoice = false
     @FocusState private var writesWords: Bool
 
     private var take: VoiceTake? { model.take }
@@ -257,9 +259,11 @@ struct VoiceMomentView: View {
 
     /// Our explainer and the system prompt the first time; once it is off, the way to Settings.
     private func record() {
-        guard !isSaving, recording == nil, !asker.isAsking, let take else { return }
+        guard !isSaving, recording == nil, !preparesVoice, !asker.isAsking, let take else { return }
+        preparesVoice = true
         writesWords = false
         Task {
+            defer { preparesVoice = false }
             let status = await asker.request(.microphone, using: permissions)
             guard isShown, scenePhase == .active, recording == nil, !isSaving else { return }
             guard status.isUsable else {
@@ -267,7 +271,9 @@ struct VoiceMomentView: View {
                 return
             }
             take.stopVoice()
-            guard let recording = try? take.makeRecording(), recording.start() else { return }
+            guard let recording = try? take.makeRecording() else { return }
+            await recording.prepare()
+            guard isShown, scenePhase == .active, self.recording == nil, !isSaving, recording.start() else { return recording.finish() }
             self.recording = recording
         }
     }

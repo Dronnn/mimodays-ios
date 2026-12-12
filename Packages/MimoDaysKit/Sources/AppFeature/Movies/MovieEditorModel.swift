@@ -145,7 +145,9 @@ final class MovieEditorModel {
     }
     /// The clips and text cards as the movie plays them, and what the composer made of each (same order).
     private(set) var items: [Item] = []
-    private(set) var plan: MoviePlan
+    private(set) var plan: MoviePlan {
+        didSet { measure() }
+    }
     private(set) var selected = 0
     private(set) var canUndo = false
     let player = AVPlayer()
@@ -201,15 +203,18 @@ final class MovieEditorModel {
 
     // MARK: Timeline
 
-    var duration: Double { plan.duration }
-
+    /// Counted when the plan changes: the playhead asks for both thirty times a second.
+    private(set) var duration = 0.0
     /// Where each item starts in the movie.
-    var starts: [Double] {
+    private(set) var starts: [Double] = []
+
+    private func measure() {
         var cursor = 0.0
-        return plan.clips.map { clip in
+        starts = plan.clips.map { clip in
             defer { cursor += clip.duration }
             return cursor
         }
+        duration = cursor
     }
 
     /// The clip playing at `time`, and how far into it (0...1).
@@ -279,7 +284,39 @@ final class MovieEditorModel {
 
     func seek(to seconds: Double) {
         time = min(max(seconds, 0), duration)
-        player.seek(to: CMTime(seconds: time, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+        wantedSeek = time
+        if !isSeeking { seekPlayer() }
+    }
+
+    /// A scrub asks for far more places than can be composed: one at a time, then the last one asked for (P15.7).
+    @ObservationIgnored private var isSeeking = false
+    @ObservationIgnored private var wantedSeek: Double?
+
+    @ObservationIgnored private var seekTurn = 0
+
+    private func forgetSeeks() {
+        seekTurn += 1
+        isSeeking = false
+        wantedSeek = nil
+    }
+
+    private func seekPlayer() {
+        guard let wanted = wantedSeek else { return }
+        wantedSeek = nil
+        let target = CMTime(seconds: wanted, preferredTimescale: 600)
+        // An item that isn't ready takes no completion handler.
+        guard player.currentItem?.status == .readyToPlay else {
+            return player.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero)
+        }
+        isSeeking = true
+        let turn = seekTurn
+        player.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, turn == self.seekTurn else { return }
+                self.isSeeking = false
+                self.seekPlayer()
+            }
+        }
     }
 
     private func tick(_ seconds: Double) {
@@ -731,6 +768,13 @@ final class MovieEditorModel {
         time = 0
         guard duration > 0 else { return abandon(take) }
         guard await wait(for: take, until: { player.currentItem?.status == .readyToPlay }) else { return abandon(take) }
+        // The microphone made ready before the movie moves: that takes a while.
+        let session = AVAudioSession.sharedInstance()
+        playbackSession = (session.category, session.mode)
+        await take.prepare()
+        guard voiceover === take else { return false }
+        // A scrub just before must not move the movie under the recording.
+        forgetSeeks()
         guard await player.seek(to: .zero, toleranceBefore: .zero, toleranceAfter: .zero), voiceover === take
         else { return abandon(take) }
         selected = 0
@@ -740,12 +784,7 @@ final class MovieEditorModel {
         // At most what's left of the movie; the movie's end stops it anyway.
         take.limit = duration - max(player.currentTime().seconds, 0)
         guard take.limit > 0 else { return abandon(take) }
-        let session = AVAudioSession.sharedInstance()
-        playbackSession = (session.category, session.mode)
-        guard take.start() else {
-            try? session.setActive(false, options: .notifyOthersOnDeactivation)
-            return abandon(take)
-        }
+        guard take.start() else { return abandon(take) }
         // Where the movie is now the microphone has really started: the voice goes there. Already at its end, there's
         // nothing to record over.
         voiceoverStart = max(player.currentTime().seconds, 0)
@@ -807,7 +846,7 @@ final class MovieEditorModel {
     private func restorePlayback() {
         player.isMuted = false
         guard let playbackSession else { return }
-        try? AVAudioSession.sharedInstance().setCategory(playbackSession.category, mode: playbackSession.mode)
+        SoundSession.restore(playbackSession.category, mode: playbackSession.mode)
         self.playbackSession = nil
     }
 
@@ -901,14 +940,15 @@ final class MovieEditorModel {
     /// The shortest a piece can be: half a second, or the whole of a shorter movie.
     private var shortest: Double { min(Self.shortestOverlay, duration) }
 
-    /// TX02: a piece lands at the playhead for three seconds, picked, made whole (`configure`) before it's saved.
+    /// TX02: a piece lands at the playhead for three seconds, an effect until the movie's end (Andrew, 2026-12-12), picked, made whole (`configure`) before it's saved.
     /// Nothing in a movie with nothing to play.
     @discardableResult
     func addOverlay(_ kind: OverlayKind, sticker: OverlaySticker? = nil, configure: (MovieOverlay) -> Void = { _ in }) -> MovieOverlay? {
         guard duration > 0 else { return nil }
         pushUndo()
         let start = max(0, min(time, duration - shortest))
-        let overlay = MovieOverlay(project: project, kind: kind, start: start, duration: max(shortest, min(Self.overlayLength, duration - start)))
+        let length = kind.fillsTheFrame ? duration - start : min(Self.overlayLength, duration - start)
+        let overlay = MovieOverlay(project: project, kind: kind, start: start, duration: max(shortest, length))
         overlay.sticker = sticker
         configure(overlay)
         library.context.insert(overlay)
@@ -1152,13 +1192,12 @@ final class MovieEditorModel {
         // The piece picked on the Effects tab is drawn live on the stage while it's moved, not in the movie under it.
         if let editing = editingOverlayID { plan.overlays.removeAll { $0.id == editing } }
         // The plan has the same order: each of its entries is a card by its id or the next clip of that moment.
-        var clips = MovieStore.liveClips(of: project)
+        var clips = Dictionary(grouping: MovieStore.liveClips(of: project).reversed()) { $0.moment?.id }
         let cards = Dictionary(project.textCards.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         items = plan.clips.compactMap { planned in
             if planned.isCard, let card = cards[planned.momentID] { return .card(card) }
             // A written moment is a paper card in the plan but a clip here, like any other moment (rev-movies 1).
-            guard let index = clips.firstIndex(where: { $0.moment?.id == planned.momentID }) else { return nil }
-            return .clip(clips.remove(at: index))
+            return clips[planned.momentID]?.popLast().map(Item.clip)
         }
         selected = min(selected, max(items.count - 1, 0))
         time = min(time, duration)
@@ -1178,6 +1217,7 @@ final class MovieEditorModel {
                 guard !Task.isCancelled else { return }
                 failed = false
                 player.replaceCurrentItem(with: composed.playerItem())
+                forgetSeeks()
                 await player.seek(to: CMTime(seconds: time, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
                 if isPlaying { player.play() }
             } catch {

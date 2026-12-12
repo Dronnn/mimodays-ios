@@ -49,6 +49,18 @@ struct MosaicLayoutTests {
         #expect(Set(wide.blocks.map(\.label.minX)).count == MosaicLayout.lanes(width: 1024))
     }
 
+    /// P15.7: a busy day is many short rows, so only those near the screen are made; every piece once, the label once.
+    @MainActor @Test func aBusyDayIsManyRows() {
+        let month = moments(100, sameDay: true)
+        let layout = MosaicLayout.chapter(month, width: 402, labelHeight: 20)
+        let rows = MosaicMonths.blockRows(layout, lanes: 1)
+        #expect(rows.count == MosaicLayout.blocks(month).count && rows.allSatisfy { (1...3).contains($0.tiles.count) })
+        #expect(rows.flatMap(\.tiles).map(\.id) == layout.tiles.map(\.id))
+        #expect(rows.compactMap(\.label).count == 1 && rows[0].label != nil)
+        #expect(abs(rows.map(\.height).reduce(0, +) - layout.height) < 0.01)
+        #expect(rows.allSatisfy { row in row.tiles.allSatisfy { $0.frame.minY >= 0 && $0.frame.maxY <= row.height } })
+    }
+
     /// A day's label once: blocks that bring no new day go without one and take no room for it.
     @Test func aDayIsLabeledOnce() {
         let month = moments(9, sameDay: true)
@@ -234,16 +246,16 @@ struct MosaicDaysLabelTests {
         progress.months = [202612, 202611, 202610, 202609]
         #expect(progress.value == 0)
         // The second of November's two blocks, halfway through.
-        progress.row(202611_00, blocks: 2, at: CGRect(x: 0, y: -400, width: 400, height: 200))
-        progress.row(202611_01, blocks: 2, at: CGRect(x: 0, y: -100, width: 400, height: 200))
-        progress.row(202610_00, blocks: 1, at: CGRect(x: 0, y: 100, width: 400, height: 300))
+        progress.row(202611 * ScrollProgress.blocksPerMonth + 0, blocks: 2, at: CGRect(x: 0, y: -400, width: 400, height: 200))
+        progress.row(202611 * ScrollProgress.blocksPerMonth + 1, blocks: 2, at: CGRect(x: 0, y: -100, width: 400, height: 200))
+        progress.row(202610 * ScrollProgress.blocksPerMonth + 0, blocks: 1, at: CGRect(x: 0, y: 100, width: 400, height: 300))
         progress.scrolled(toBottom: 5000, visible: 800)
         #expect(progress.month == 202611)
         #expect(abs(progress.value - (1 + 1.5 / 2) / 4) < 0.002)
         var last = progress.value
         for y in stride(from: 100.0, through: -290, by: -15) {
-            progress.row(202611_01, blocks: 2, at: CGRect(x: 0, y: y - 200, width: 400, height: 200))
-            progress.row(202610_00, blocks: 1, at: CGRect(x: 0, y: y, width: 400, height: 300))
+            progress.row(202611 * ScrollProgress.blocksPerMonth + 1, blocks: 2, at: CGRect(x: 0, y: y - 200, width: 400, height: 200))
+            progress.row(202610 * ScrollProgress.blocksPerMonth + 0, blocks: 1, at: CGRect(x: 0, y: y, width: 400, height: 300))
             #expect(progress.value >= last)
             last = progress.value
         }

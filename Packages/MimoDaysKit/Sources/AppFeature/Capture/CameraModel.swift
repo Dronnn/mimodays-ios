@@ -24,6 +24,13 @@ struct CaptureResult: Codable, Equatable, Sendable {
     var pieces: [MoviePlan.Overlay]?
     /// N23: frames a second a Slow-mo clip was filmed at; nil for anything else.
     var frameRate: Int?
+    /// P15.8: the look on at the shutter; nil: none.
+    var look: VideoLookKind?
+    /// What the capture starts with: its look, and a Slow-mo clip's middle half played slowly (N23).
+    var edits: MomentEdits? {
+        guard frameRate != nil || look != nil else { return nil }
+        return MomentEdits(look: look.map { VideoLook(kind: $0) }, frameRate: frameRate.map(Double.init))
+    }
 
     /// Both cameras in halves: only with a selfie, and never on 1:1.
     var isHalves: Bool { arrangement == .halves && selfieURL != nil && format != .square }
@@ -143,20 +150,32 @@ final class CameraModel {
     private(set) var recordingHold: DeviceHold?
     /// P3.3: both cameras record narrower than the chosen size on this iPhone now (the ••• sheet says so).
     private(set) var reducedWidth: Int32?
+    /// P15.4: normal video runs at fewer frames a second than chosen now (the ••• sheet says so).
+    private(set) var reducedFrameRate: Int?
     var settings: CameraSettings {
         didSet {
             store.save(settings)
-            if settings.usesSelfie != oldValue.usesSelfie { showsSelfie = settings.usesSelfie }
+            if settings.usesSelfie != oldValue.usesSelfie {
+                showsSelfie = settings.usesSelfie
+                Task { [weak self, engine, uses = settings.usesSelfie] in
+                    await engine.setUsesSelfie(uses)
+                    let lenses = await engine.backLenses()
+                    self?.lenses = lenses
+                }
+            }
             if settings.recordsSound != oldValue.recordsSound { Task { await refreshMicrophone() } }
             // P3.4: from the next take, between takes.
             if settings.videoSize != oldValue.videoSize {
                 Task { [weak self, engine, size = settings.videoSize] in
                     await engine.setVideoSize(size)
-                    await self?.refreshReducedWidth()
+                    await self?.refreshReduced()
                 }
             }
             if settings.videoFrameRate != oldValue.videoFrameRate {
-                Task { [engine, rate = settings.videoFrameRate] in await engine.setFrameRate(rate) }
+                Task { [weak self, engine, rate = settings.videoFrameRate] in
+                    await engine.setFrameRate(rate)
+                    await self?.refreshReduced()
+                }
             }
             if isRecording, settings.flash != oldValue.flash { setTorch(settings.flash) }
             if settings.backLens != oldValue.backLens, phase != .starting {
@@ -225,6 +244,9 @@ final class CameraModel {
 
     var canToggleSelfie: Bool { setup == .dual }
 
+    /// The selfie camera can be switched off in the ••• sheet, or back on.
+    var hasSelfieCamera: Bool { setup == .dual || !settings.usesSelfie && engine.pairsCameras }
+
     /// The shutter works: the camera is idle, not interrupted, and held the way the format needs.
     var canCapture: Bool { phase == .ready && interruption == nil && formatFitsHold }
 
@@ -284,6 +306,7 @@ final class CameraModel {
         do {
             // The saved lens is for the first start only: Retake keeps the framing the shot was taken with.
             if setup == nil {
+                await engine.setUsesSelfie(settings.usesSelfie)
                 try? await engine.setBackLens(settings.backLens)
                 // The microphone joins before the cameras start: added to a running camera, it held the first
                 // recording up to 0.8 s on an iPhone 16 Pro (P8.18).
@@ -307,12 +330,14 @@ final class CameraModel {
                 return
             }
             if setupChanges == changes { setup = started }
+            // The shutter first: lenses, zoom and Slow-mo are read while it already works (P15.7).
+            // By choice with one camera (N30): nothing to say.
+            showsSingleCameraNote = setup != .dual && !hasSelfieCamera
+            phase = .ready
             slowRates = await engine.slowMotionRates(for: .back)
             lenses = await engine.backLenses()
             await refreshZoom()
-            await refreshReducedWidth()
-            showsSingleCameraNote = setup != .dual
-            phase = .ready
+            await refreshReduced()
             await refreshMicrophone()
             listenForHolds()
         } catch {
@@ -327,8 +352,9 @@ final class CameraModel {
         _ = try? await engine.start()
     }
 
-    func refreshReducedWidth() async {
+    func refreshReduced() async {
         reducedWidth = await engine.reducedWidth()
+        reducedFrameRate = await engine.reducedFrameRate()
     }
 
     /// The camera screen went away (closed, or Review took its place): a photo or clip still finishing is thrown
@@ -526,7 +552,7 @@ final class CameraModel {
             let only = selfiePosition == nil ? mainPosition : nil
             await engine.setCaptureHold(hold)
             let captured = arranged(try await engine.capturePhoto(flash: settings.flash, silent: !settings.cameraSounds, only: only), as: shot)
-            guard let photo = MediaCheck.checked(captured) else { throw CaptureError.photoFailed }
+            guard let photo = try await ImageEncoding.run({ MediaCheck.checked(captured) }) else { throw CaptureError.photoFailed }
             phase = .ready
             deliver(result(.photo(photo), selfie: photo.selfieURL, at: capturedAt, as: shot))
         } catch {
@@ -538,7 +564,7 @@ final class CameraModel {
     private func record(length: CameraSettings.VideoLength? = nil) async {
         let capturedAt = now
         // The big camera as it was at the shutter: heat dropping the front camera as the clip ends resets the swap.
-        let shot = shot
+        var shot = shot
         // The length chosen at the shutter, not one picked while the torch and microphone start.
         recordingLength = length ?? settings.videoLength
         let limit = recordingLength.duration
@@ -563,6 +589,8 @@ final class CameraModel {
             // A hidden selfie window records nothing (rev-capture 9).
             let only = shot.showsSelfie ? nil : mainPosition
             let recorded = arranged(try await engine.record(limit: limit, only: only), as: shot)
+            // One look for the whole clip: the one it was filmed in at the end.
+            shot.look = look
             await setTorch(.off).value
             guard let video = await MediaCheck.checked(recorded) else { throw CaptureError.recordingFailed }
             phase = .ready
@@ -610,10 +638,11 @@ final class CameraModel {
         var halves: Bool
         var format: CaptureFormat
         var window: CameraSettings.SelfieWindow
+        var look: VideoLookKind
     }
 
     private var shot: Shot {
-        Shot(swapped: isSwapped, showsSelfie: showsSelfie, halves: showsHalves, format: format, window: settings.selfieWindow)
+        Shot(swapped: isSwapped, showsSelfie: showsSelfie, halves: showsHalves, format: format, window: settings.selfieWindow, look: look)
     }
 
     /// Big camera first; a hidden selfie window is never kept.
@@ -640,12 +669,14 @@ final class CameraModel {
         return CaptureResult(
             media: media, window: selfie == nil ? nil : shot.window, capturedAt: time, format: shot.format,
             arrangement: selfie != nil && shot.halves ? .halves : nil, pieces: taken.isEmpty ? nil : taken,
-            frameRate: mode == .slowMo ? slowRate : nil
+            frameRate: mode == .slowMo ? slowRate : nil, look: shot.look == .none ? nil : shot.look
         )
     }
 
     /// TX04: what's placed over the picture.
     let pieces = CameraPieces()
+    /// P15.8: the look the picture shows live; the shot is kept as filmed, with the look as its edit.
+    var look = VideoLookKind.none
 
     /// Seconds into the recording now; nil when not recording.
     var pieceSeconds: Double? { recordingSeconds(at: clock.now()) }
@@ -778,7 +809,7 @@ final class CameraModel {
                     lockedPositions = []
                     Task {
                         await self.refreshZoom()
-                        await self.refreshReducedWidth()
+                        await self.refreshReduced()
                     }
                 case let .interrupted(reason):
                     interruption = reason

@@ -14,6 +14,8 @@ public struct RootView: View {
     @State private var router: AppRouter
     /// The widgets' next write after a save, once a burst (an import) has settled.
     @State private var widgetRefresh: Task<Void, Never>?
+    /// The zone every moment's day was last found right for; nil once something was saved.
+    @State private var daysCheckedIn: String?
     /// Set while onboarding runs; nil once it is finished or skipped.
     @State private var onboarding: OnboardingFlow?
     private let permissions: any PermissionService
@@ -300,8 +302,8 @@ public struct RootView: View {
             // A fresh install or update, or a day turned meanwhile: the widgets get their shelf now, while the app is
             // in front, where WidgetKit reloads them at once.
             publishWidgets()
-            // The iPhone may be in another zone now.
-            if memoriesPreferences.value.days == .thisIPhone { relabelDays(.thisIPhone) }
+            // The iPhone may be in another zone now, or a moment came in from another one.
+            checkDays()
         }
         .onReceive(NotificationCenter.default.publisher(for: CameraShortcut.requested)) { _ in openCameraShortcut() }
         // P6.1: what was taken on the Lock Screen comes in as moments.
@@ -309,6 +311,8 @@ public struct RootView: View {
         // A new, edited, deleted or hidden moment reaches the widgets at once, not only when the app leaves (a reload
         // asked for in the background waits for iOS); a burst of saves writes the shelf once.
         .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { _ in
+            daysCheckedIn = nil
+            WidgetPublisher.invalidate(WidgetShelf.shared)
             widgetRefresh?.cancel()
             widgetRefresh = Task {
                 try? await Task.sleep(for: .seconds(1))
@@ -325,7 +329,7 @@ public struct RootView: View {
         .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in
             NSTimeZone.resetSystemTimeZone()
             refreshSurprises()
-            if memoriesPreferences.value.days == .thisIPhone { relabelDays(.thisIPhone) }
+            checkDays()
         }
     }
 
@@ -424,6 +428,18 @@ public struct RootView: View {
         let flow = Self.onboardingFlow(context: memories.library.context, permissions: permissions, surprises: surprises, celebrations: celebrations)
         flow.restart()
         onboarding = flow
+    }
+
+    /// S09's This iPhone: the days go by the zone the iPhone is in now.
+    private func checkDays() {
+        let zone = TimeZone.current
+        guard memoriesPreferences.value.days == .thisIPhone, daysCheckedIn != zone.identifier else { return }
+        daysCheckedIn = zone.identifier
+        Task {
+            guard await MomentDays.differ(memories.library.context.container, days: .thisIPhone, deviceZone: zone),
+                  memoriesPreferences.value.days == .thisIPhone else { return }
+            relabelDays(.thisIPhone)
+        }
     }
 
     /// S09: every moment's day for the chosen time zone; Memories reads them again when any moved.
@@ -812,11 +828,7 @@ struct CaptureFlowView: View {
                 try await MomentTrimmer(library: library).cut(moment, to: edits)
             } catch {
                 Logger(subsystem: "MimoDays", category: "Trim").error("Cutting on save failed: \(error.localizedDescription, privacy: .public)")
-                if review.look != nil { await MomentPictures(library: library).refresh(ViewerMoment(moment)) }
             }
-        } else if review.look != nil, let library {
-            // N25: the pictures grids and sharing show, in the look.
-            await MomentPictures(library: library).refresh(ViewerMoment(moment))
         }
         if moment.voiceNotes.first?.transcript == nil, !moment.voiceNotes.isEmpty {
             let id = moment.id, transcriber = (services ?? .simulated).voice.transcriber

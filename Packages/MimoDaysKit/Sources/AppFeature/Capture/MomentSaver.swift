@@ -68,21 +68,34 @@ struct MomentSaver {
         try checkSpace(for: [capture.mainURL, capture.selfieURL, capture.motionURL, draft.voice?.url].compactMap(\.self))
         var written: [String] = []
         var composedPhoto: URL?
+        // N25: a photo's cameras in its look, under the words and stickers; what grids and sharing show is made of these.
+        var looked: [URL] = []
+        defer { for url in looked { try? FileManager.default.removeItem(at: url) } }
         do {
             let isPhoto = if case .photo = capture.media { true } else { false }
             let window = capture.selfieURL == nil ? nil : draft.window
             let halves = capture.isHalves ? capture.format : nil
             let pieces = capture.pieces ?? []
-            if isPhoto, let selfieURL = capture.selfieURL {
+            var mainURL = capture.mainURL, selfieURL = capture.selfieURL
+            if isPhoto, let look = draft.edits?.look, !look.isNone, let main = try? await LookFilter.fileDetached(mainURL, look: look) {
+                looked.append(main)
+                mainURL = main
+                composedPhoto = main
+                if let url = selfieURL, let selfie = try? await LookFilter.fileDetached(url, look: look) {
+                    looked.append(selfie)
+                    selfieURL = selfie
+                }
+            }
+            if isPhoto, let selfieURL {
                 if let halves {
-                    composedPhoto = try? await PhotoComposer.compose(mainURL: capture.mainURL, selfieURL: selfieURL, halves: halves, pieces: pieces)
+                    composedPhoto = try? await PhotoComposer.compose(mainURL: mainURL, selfieURL: selfieURL, halves: halves, pieces: pieces)
                 } else if let window {
                     composedPhoto = try? await PhotoComposer.compose(
-                        mainURL: capture.mainURL, selfieURL: selfieURL, window: window, format: capture.format, pieces: pieces
+                        mainURL: mainURL, selfieURL: selfieURL, window: window, format: capture.format, pieces: pieces
                     )
                 }
             } else if isPhoto, !pieces.isEmpty {
-                composedPhoto = try? await PhotoComposer.compose(mainURL: capture.mainURL, format: capture.format, pieces: pieces)
+                composedPhoto = try? await PhotoComposer.compose(mainURL: mainURL, format: capture.format, pieces: pieces)
             }
             let mainRole = role(capture.mainPosition)
             var media = [try await stored(capture.mainURL, role: mainRole, isVideo: !isPhoto, written: &written)]
@@ -221,14 +234,14 @@ struct MomentSaver {
             image = await Self.videoThumbnail(
                 mainURL: video.mainURL, selfieURL: video.selfieURL, selfieOffset: video.selfieOffset, window: window, halves: halves,
                 pieces: capture.pieces ?? [], format: capture.format,
-                start: EditTimeline(edits: edits, duration: video.duration).kept.start
+                start: EditTimeline(edits: edits, duration: video.duration).kept.start, look: edits?.look
             )
         } else {
             image = await ReviewModel.still(composedPhoto ?? capture.mainURL, maxPixelSize: size, at: 0)?.cgImage
         }
         guard let image else { throw SaveError.failed }
         let url = try CaptureFiles.temporaryURL("jpg")
-        try ThumbnailPipeline.jpegData(image).write(to: url)
+        try await ThumbnailPipeline.writeJPEG(image, to: url)
         return url
     }
 

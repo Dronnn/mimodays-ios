@@ -125,6 +125,16 @@ struct CameraSnapshotTests {
         assertScreenSnapshots(of: screen(model), variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .light, language: "ar")])
     }
 
+    /// P15.8: looks over the tray, the picture in the one that's on.
+    @Test func looks() async {
+        let model = await camera()
+        model.pieces.isOpen = true
+        model.look = .oldFilm
+        assertScreenSnapshots(of: screen(model), variants: [SnapshotVariant(.iPhone, .light)])
+        model.look = .blackAndWhite
+        assertScreenSnapshots(of: screen(model), variants: [SnapshotVariant(.iPhone, .light, language: "ru")])
+    }
+
     /// TX04 while filming: the Effects button where More was, the tray over the bottom.
     @Test func effectsWhileRecording() async {
         let model = await camera(mode: .video)

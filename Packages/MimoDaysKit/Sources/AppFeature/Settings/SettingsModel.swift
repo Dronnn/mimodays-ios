@@ -125,7 +125,7 @@ final class SettingsModel {
 
     /// Turned off, the time stays for the next time it's on.
     /// N14.5: an open surprise on the Lock Screen and in the Dynamic Island.
-    private(set) var showsLiveActivity = true
+    private(set) var showsLiveActivity = false
 
     func setShowsLiveActivity(_ isOn: Bool) async {
         showsLiveActivity = isOn

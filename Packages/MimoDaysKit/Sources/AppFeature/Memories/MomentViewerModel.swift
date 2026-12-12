@@ -17,6 +17,18 @@ struct MediaLibrary {
     var use: MediaUse? = nil
     /// P3.6: what was moved to the person's folder.
     var archive: OriginalArchive? = nil
+    /// A context doesn't keep its container: work still going in the background (a moment's pictures made again) would
+    /// read a closed store.
+    private let container: ModelContainer
+
+    init(context: ModelContext, store: MediaStore, thumbnails: ThumbnailPipeline, use: MediaUse? = nil, archive: OriginalArchive? = nil) {
+        self.context = context
+        self.store = store
+        self.thumbnails = thumbnails
+        self.use = use
+        self.archive = archive
+        container = context.container
+    }
 }
 
 extension EnvironmentValues {
@@ -155,7 +167,9 @@ struct ViewerMoment: Equatable, Identifiable {
         mainPath = summary.mainPath
         selfiePath = summary.selfiePath
         composedPath = moment.media.first { $0.role == .composedPreview }?.relativePath
-        look = moment.edits.look.flatMap { $0.isNone ? nil : $0 }
+        // Decoded once: each read of `edits` decodes it anew.
+        let edits = moment.edits
+        look = edits.look.flatMap { $0.isNone ? nil : $0 }
         motionPath = moment.mediaType == .photo ? moment.livePhotoMotion?.relativePath : nil
         collections = moment.memberships.compactMap { $0.collection.map { CollectionLink(id: $0.id, title: $0.title) } }
             .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
@@ -180,7 +194,7 @@ struct ViewerMoment: Equatable, Identifiable {
                     mainPosition: main.role == .frontSource ? .front : .back,
                     window: layout?.windowFrame(in: MomentComposition.formatCrop(pixelSize, moment.captureFormat).size),
                     halves: layout?.isHalves == true ? moment.captureFormat : nil, format: moment.captureFormat,
-                    pieces: moment.pieces, edits: moment.edits.isEmpty ? nil : moment.edits
+                    pieces: moment.pieces, edits: edits.isEmpty ? nil : edits
                 ),
                 pixelSize: pixelSize, layout: layout
             )
@@ -203,7 +217,7 @@ final class MomentViewerModel {
             guard locksOpen != oldValue else { return }
             for id in moments.keys {
                 guard let moment = try? library.context.fetch(FetchDescriptor<Moment>(predicate: #Predicate { $0.id == id })).first else { continue }
-                moments[id]?.thenNowRepeats = ThenNow.comparison(for: moment, in: library.context, locksOpen: locksOpen)?.repeats.count ?? 0
+                moments[id]?.thenNowRepeats = ThenNow.comparison(for: moment, in: library.context, locksOpen: locksOpen, locks: visibility?.locks)?.repeats.count ?? 0
             }
         }
     }
@@ -254,21 +268,25 @@ final class MomentViewerModel {
         // One moved into the vault meanwhile (its collection, from another viewer) shows only in the vault.
         guard let moment = fetch(id), moment.deletedAt == nil, !moment.isInVault || origin == .vault else {
             moments[id] = nil
+            // Deleted meanwhile: its page goes too, not left empty.
+            if fetch(id)?.deletedAt != nil || fetch(id) == nil { removeFromPager(id) }
             return
         }
         var viewed = ViewerMoment(moment)
-        viewed.isHiddenWithDay = MemoryVisibility(context: library.context).isDayHidden(moment.localDay)
+        let visibility = visibility ?? MemoryVisibility(context: library.context)
+        self.visibility = visibility
+        viewed.isHiddenWithDay = visibility.isDayHidden(moment.localDay)
         // A locked collection it's in covers it the same way (N31).
-        let locks = MomentLocks(context: library.context)
+        let locks = visibility.locks
         viewed.isLockedWithDay = locks.isDayLocked(moment.localDay) || locks.isLockedWithItsCollection(moment)
         // Shown only on a card that's open; Then & Now leaves out what's locked while the locks are closed.
-        viewed.thenNowRepeats = ThenNow.comparison(for: moment, in: library.context, locksOpen: locksOpen)?.repeats.count ?? 0
+        viewed.thenNowRepeats = ThenNow.comparison(for: moment, in: library.context, locksOpen: locksOpen, locks: locks)?.repeats.count ?? 0
         moments[id] = viewed
         // rev-library: decoded pictures stay for the pages around the one on screen only; a page further away
         // reads them again when it comes back into view.
         let near = nearbyIDs
         images = images.filter { path, _ in near.contains { moments[$0]?.picturePaths.contains(path) == true } }
-        guard near.contains(id) else { return loadVoiceLevels(id, viewed) }
+        guard near.contains(id) else { return await loadVoiceLevels(id, viewed) }
         // The selfie as big as the main picture: swapped, it fills the card (U23).
         for (path, size) in [(viewed.mainPath, Self.photoPixels), (viewed.selfiePath, Self.photoPixels)] {
             // N25: read again when the look changed.
@@ -281,12 +299,19 @@ final class MomentViewerModel {
             images[path] = UIImage(cgImage: looked)
             imageLooks[path] = look
         }
-        loadVoiceLevels(id, viewed)
+        await loadVoiceLevels(id, viewed)
     }
 
-    private func loadVoiceLevels(_ id: UUID, _ viewed: ViewerMoment) {
-        if let voice = viewed.voice, voiceLevels[id] == nil, let url = url(voice.path) {
-            voiceLevels[id] = VoiceWaveform.read(url, bars: Self.voiceBars)?.levels ?? []
+    /// One recording at a time, each read whole: not on the main thread nor on Swift's own threads.
+    private static let waveforms = DispatchQueue(label: "MimoDays.waveforms", qos: .userInitiated)
+    @ObservationIgnored private var readingVoices: Set<UUID> = []
+
+    private func loadVoiceLevels(_ id: UUID, _ viewed: ViewerMoment) async {
+        guard let voice = viewed.voice, voiceLevels[id] == nil, let url = url(voice.path), readingVoices.insert(id).inserted else { return }
+        defer { readingVoices.remove(id) }
+        let bars = Self.voiceBars
+        voiceLevels[id] = await withCheckedContinuation { continuation in
+            Self.waveforms.async { continuation.resume(returning: VoiceWaveform.read(url, bars: bars)?.levels ?? []) }
         }
     }
 
@@ -319,9 +344,24 @@ final class MomentViewerModel {
 
     /// Moments deleted elsewhere meanwhile (another viewer opened from this one) leave the pager too.
     func reload() async {
+        visibility = nil
         for id in moments.keys { await load(id) }
-        for id in ids where fetch(id).map({ $0.deletedAt != nil }) ?? true { removeFromPager(id) }
+        // Only when the number of moments changed, and then in one read: the pager can hold the whole library, and
+        // every save comes here (P15.7).
+        var kept = FetchDescriptor<Moment>(predicate: #Predicate { $0.deletedAt == nil })
+        let count = try? library.context.fetchCount(kept)
+        guard count == nil || count != keptCount else { return }
+        kept.propertiesToFetch = [\.id]
+        guard let found = try? library.context.fetch(kept) else { return }
+        keptCount = count
+        let existing = Set(found.map(\.id))
+        for id in ids where !existing.contains(id) { removeFromPager(id) }
     }
+
+    /// Moments not deleted at the last `reload`.
+    @ObservationIgnored private var keptCount: Int?
+    /// The hidden and locked days and collections, read once for all the pages until something is saved.
+    @ObservationIgnored private var visibility: MemoryVisibility?
 
     func toggleFavorite(_ id: UUID) {
         guard let moment = fetch(id) else { return }
@@ -455,11 +495,11 @@ final class MomentViewerModel {
         voiceClock = voicePlayer.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 20), queue: .main) { [weak self] time in
             MainActor.assumeIsolated { self?.voiceTime = time.seconds }
         }
-        // Heard with the ring/silent switch on silent too: it's something the person asked to play.
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
-        try? AVAudioSession.sharedInstance().setActive(true)
         playingVoice = id
-        voicePlayer.play()
+        Task {
+            await SoundSession.play(.spokenAudio)
+            if playingVoice == id { voicePlayer.play() }
+        }
     }
 
     func stopVoice() {

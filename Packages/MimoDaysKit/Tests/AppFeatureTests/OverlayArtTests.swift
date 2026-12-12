@@ -37,6 +37,18 @@ struct OverlayArtTests {
         #expect(OverlayArt.particles(.text, time: 1, length: 3, size: size, seed: 7) == nil)
     }
 
+    /// Round after round for as long as the piece lasts (Andrew, 2026-12-12).
+    @Test func anEffectStartsAgainUntilItsPieceEnds() throws {
+        let size = CGSize(width: 90, height: 160)
+        let bytes = { (image: CGImage) in image.dataProvider?.data as Data? }
+        for kind in OverlayKind.allCases where kind.fillsTheFrame {
+            let first = try #require(OverlayArt.particles(kind, time: 1.5, length: 20, size: size, seed: 7))
+            let fifth = try #require(OverlayArt.particles(kind, time: 1.5 + 4 * OverlayArt.effectRound, length: 20, size: size, seed: 7))
+            #expect(bytes(first) == bytes(fifth), "\(kind)")
+            #expect(bytes(fifth)?.contains { $0 != 0 } == true, "\(kind)")
+        }
+    }
+
     /// N26 (FX03): the same frame every time it's drawn, and something in it.
     @Test func sparklersSnowAndHeartsAreTheSameEveryTime() throws {
         let size = CGSize(width: 90, height: 160)

@@ -15,9 +15,11 @@ final class ScrollProgress {
     private(set) var month: Int?
     /// yyyymm in the order shown.
     @ObservationIgnored var months: [Int] = []
-    /// Each block row shown (yyyymm * 100 + block), where it is in the visible area, and its month's block count.
+    /// Each block row shown (yyyymm * blocksPerMonth + block), where it is in the visible area, and its month's block count.
     @ObservationIgnored private var rows: [Int: (frame: CGRect, blocks: Int)] = [:]
     @ObservationIgnored private var toBottom: CGFloat = .infinity
+    /// More blocks than a month can hold: a row's id is its month and its block.
+    static let blocksPerMonth = 100_000
     @ObservationIgnored private var visible: CGFloat = 1
 
     func row(_ id: Int, blocks: Int, at frame: CGRect?) {
@@ -37,10 +39,10 @@ final class ScrollProgress {
         let above = rows.filter { $0.value.frame.minY <= 0 }
         var position: CGFloat = 0
         var top = months.first
-        if let (id, row) = above.max(by: { $0.value.frame.minY < $1.value.frame.minY }), let index = months.firstIndex(of: id / 100) {
+        if let (id, row) = above.max(by: { $0.value.frame.minY < $1.value.frame.minY }), let index = months.firstIndex(of: id / Self.blocksPerMonth) {
             let through = row.frame.height > 0 ? min(1, -row.frame.minY / row.frame.height) : 1
-            position = CGFloat(index) + (CGFloat(id % 100) + through) / CGFloat(row.blocks)
-            top = id / 100
+            position = CGFloat(index) + (CGFloat(id % Self.blocksPerMonth) + through) / CGFloat(row.blocks)
+            top = id / Self.blocksPerMonth
         }
         var progress = min(1, position / CGFloat(months.count))
         // The last screen of scrolling takes the tab the rest of the way: the last months never reach the top.

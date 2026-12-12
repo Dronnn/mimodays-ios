@@ -61,8 +61,13 @@ final class ReviewModel {
     /// N13 (TR01): the ends from Trim; N25 (FX02) the look; nil: as taken.
     var edits: MomentEdits? {
         didSet {
-            keepDraft()
-            if edits?.look != oldValue?.look { showLook() }
+            if edits?.look != oldValue?.look {
+                // The strength slider changes it many times a second: the draft is written once it rests.
+                keepDraftSoon()
+                showLook()
+            } else {
+                keepDraft()
+            }
             // The preview plays the new seconds.
             let duration = video?.duration ?? 0
             if EditTimeline(edits: edits, duration: duration) != EditTimeline(edits: oldValue, duration: duration), playback != nil {
@@ -88,35 +93,65 @@ final class ReviewModel {
     var shownMain: UIImage? { look == nil ? main : lookedMain ?? main }
     var shownSelfie: UIImage? { look == nil ? selfie : lookedSelfie ?? selfie }
     @ObservationIgnored let liveLook = LiveLook()
-    @ObservationIgnored private var lookTask: Task<Void, Never>?
+    @ObservationIgnored private var isDrawingLook = false
+    @ObservationIgnored private var drawsAgain = false
 
     private func showLook() {
         liveLook.current = look
-        // A paused video draws its frame again in the new look.
-        if let playback, !playback.isPlaying {
+        drawStills()
+        guard let playback else { return }
+        Task {
+            await addLook(to: playback)
+            redrawPaused(playback)
+        }
+    }
+
+    /// A video plays plain until its first look: drawn through Core Image, every frame costs battery (P15.7).
+    private func addLook(to player: ViewerVideoPlayer) async {
+        guard look != nil, let duration = video?.duration else { return }
+        for item in [player.main.currentItem, player.hasSelfie ? player.selfie.currentItem : nil].compactMap(\.self) where item.videoComposition == nil {
+            let composition = await VideoComposer.liveLookComposition(for: item.asset, edits: edits, duration: duration, look: liveLook)
+            if item.videoComposition == nil { item.videoComposition = composition }
+        }
+    }
+
+    /// A paused video draws its frame again in the new look.
+    private func redrawPaused(_ playback: ViewerVideoPlayer) {
+        if !playback.isPlaying {
             // A fresh composition: the player can't keep the frame it drew in the old look.
-            for item in [playback.main.currentItem, playback.selfie.currentItem].compactMap(\.self) {
+            for item in [playback.main.currentItem, playback.hasSelfie ? playback.selfie.currentItem : nil].compactMap(\.self) {
                 item.videoComposition = item.videoComposition?.mutableCopy() as? AVVideoComposition
             }
             playback.main.seek(to: playback.main.currentTime(), toleranceBefore: .zero, toleranceAfter: .zero)
-            playback.selfie.seek(to: playback.selfie.currentTime(), toleranceBefore: .zero, toleranceAfter: .zero)
-        }
-        lookTask?.cancel()
-        guard let look else {
-            lookedMain = nil
-            lookedSelfie = nil
-            return
-        }
-        let main = main?.cgImage, selfie = selfie?.cgImage
-        lookTask = Task {
-            let (lookedMain, lookedSelfie) = await Task.detached(priority: .userInitiated) {
-                (main.map { LookFilter.image($0, look: look) }, selfie.map { LookFilter.image($0, look: look) })
-            }.value
-            guard !Task.isCancelled else { return }
-            self.lookedMain = lookedMain.map { UIImage(cgImage: $0) }
-            self.lookedSelfie = lookedSelfie.map { UIImage(cgImage: $0) }
+            if playback.hasSelfie { playback.selfie.seek(to: playback.selfie.currentTime(), toleranceBefore: .zero, toleranceAfter: .zero) }
         }
     }
+
+    /// The stills in the look, one drawing at a time: a drag of the slider draws the place it's at when the last one
+    /// is done, not every place on the way.
+    private func drawStills() {
+        drawsAgain = true
+        guard !isDrawingLook else { return }
+        isDrawingLook = true
+        Task {
+            defer { isDrawingLook = false }
+            // Asked for again meanwhile: another place of the slider, or the selfie was read.
+            while drawsAgain, let look {
+                drawsAgain = false
+                let main = main?.cgImage, selfie = selfie?.cgImage
+                let (lookedMain, lookedSelfie) = await Task.detached(priority: .userInitiated) {
+                    (main.map { LookFilter.image($0, look: look) }, selfie.map { LookFilter.image($0, look: look) })
+                }.value
+                self.lookedMain = lookedMain.map { UIImage(cgImage: $0) }
+                self.lookedSelfie = lookedSelfie.map { UIImage(cgImage: $0) }
+            }
+            if look == nil {
+                lookedMain = nil
+                lookedSelfie = nil
+            }
+        }
+    }
+
     /// N13: Keep the whole video was off: Save cuts the files to the ends.
     var cutsOnSave = false {
         didSet { keepDraft() }
@@ -187,7 +222,7 @@ final class ReviewModel {
         momentID = UUID()
         window = capture.window ?? CameraSettings.SelfieWindow()
         // N23: a Slow-mo clip plays its middle half slowly until the person moves the ends.
-        edits = capture.frameRate.map { MomentEdits(frameRate: Double($0)) }
+        edits = capture.edits
         drafts?.claim.writer = self
         keepDraft()
     }
@@ -233,6 +268,7 @@ final class ReviewModel {
     /// Only the newest Review writes the draft: one left open behind a link, its draft reopened (or retaken and
     /// followed by the next capture) since, mustn't write over it when a late lookup lands.
     private func keepDraft() {
+        draftTask?.cancel()
         guard !isFinished, let drafts, drafts.claim.writer === self else { return }
         // Nor bring back one whose files are gone.
         guard FileManager.default.fileExists(atPath: capture.mainURL.path) else { return }
@@ -242,6 +278,16 @@ final class ReviewModel {
             momentID: momentID, edits: edits, cutsOnSave: cutsOnSave ? true : nil
         ))
     }
+
+    private func keepDraftSoon() {
+        draftTask?.cancel()
+        draftTask = Task {
+            guard (try? await Task.sleep(for: .milliseconds(300))) != nil else { return }
+            keepDraft()
+        }
+    }
+
+    @ObservationIgnored private var draftTask: Task<Void, Never>?
 
     /// The pending draft is done with: the moment was saved.
     func clearDraft() {
@@ -362,9 +408,11 @@ final class ReviewModel {
             }
             voicePlayer.replaceCurrentItem(with: item)
         }
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
-        voicePlayer.play()
         playsVoice = true
+        Task {
+            await SoundSession.play(.spokenAudio)
+            if playsVoice { voicePlayer.play() }
+        }
     }
 
     private func pauseVoice() {
@@ -427,16 +475,15 @@ final class ReviewModel {
         if let selfieURL = video.selfieURL, let duration = try? await main.load(.duration),
            let stream = try? await VideoComposer.selfieStream(selfieURL, offset: video.selfieOffset, mainDuration: duration, edits: edits) {
             selfie = AVPlayerItem(asset: stream)
-            selfie?.videoComposition = await VideoComposer.liveLookComposition(for: stream, edits: edits, duration: duration.seconds, look: liveLook)
         }
         // The voice note pauses whenever the video starts, however it was started.
         player.willPlay = { [weak self] in self?.pauseVoice() }
         // N13: the kept seconds.
         let played = (try? await VideoComposer.mainStream(video.mainURL, edits: edits)) ?? main
         let mainItem = AVPlayerItem(asset: played)
-        // N25: the look as Look sets it, without starting again.
-        mainItem.videoComposition = await VideoComposer.liveLookComposition(for: played, edits: edits, duration: video.duration, look: liveLook)
         await player.load(main: mainItem, selfie: selfie)
+        // N25: the look as Look sets it, without starting again.
+        await addLook(to: player)
         // Saved or retaken meanwhile: this player is done with.
         guard playback === player else { return player.stop() }
         // Not over a voice note playing or being recorded: its audio session stays as it is.

@@ -133,6 +133,15 @@ struct MovieEditorModelTests {
         #expect(model.project.overlays.isEmpty && model.selectedOverlayID == nil && model.plan.overlays.isEmpty)
     }
 
+    /// Andrew, 2026-12-12: an effect goes on until the movie ends.
+    @Test func anEffectLastsFromThePlayheadToTheMoviesEnd() async throws {
+        let model = try editor(try await save(5))
+        model.seek(to: 1)
+        let snow = try #require(model.addOverlay(.snow))
+        #expect(snow.start == 1 && abs(snow.start + snow.duration - model.duration) < 0.001)
+        #expect(snow.duration > MovieEditorModel.overlayLength)
+    }
+
     @Test func aPieceNearTheEndIsShortenedToFit() async throws {
         let model = try editor(try await save(2))
         model.seek(to: model.duration - 1)

@@ -45,6 +45,7 @@ struct InteractivePreview: View {
             press: { point, layerPoint in Task { await model.focus(at: point, layerPoint: layerPoint, on: position, lock: true) } },
             pinch: { scale, ended in model.pinch(scale, on: position, ended: ended) }
         ))
+        .modifier(LiveLookModifier(look: model.look))
         .overlay {
             if let mark = model.focusMark, mark.position == position {
                 FocusMarkView(mark: mark) { model.focusMarkFaded(mark) }

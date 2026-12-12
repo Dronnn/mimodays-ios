@@ -4293,276 +4293,276 @@
         }
       }
     },
-    "Each lands at the playhead for 3 seconds. Tap one on the lane to pick it; hold and drag to move it in time." : {
+    "Each lands at the playhead. Tap one on the lane to pick it; hold and drag to move it in time." : {
       "comment" : "movie editor hint: added pieces appear at the playhead (timeline cursor) for 3 seconds",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "يظهر كل منها عند مؤشر التشغيل لمدة 3 ثوانٍ. اضغط على واحد في المسار لاختياره؛ اضغط مطولاً واسحبه لنقله في الوقت."
+            "value" : "يظهر كل منها عند مؤشر التشغيل. اضغط على واحد في المسار لاختياره؛ اضغط مطولاً واسحبه لنقله في الوقت."
           }
         },
         "be" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Кожны з’яўляецца ля паказальніка на 3 секунды. Націсні на адзін у дарожцы, каб выбраць; утрымлівай і цягні, каб перамясціць у часе."
+            "value" : "Кожны з’яўляецца ля паказальніка. Націсні на адзін у дарожцы, каб выбраць; утрымлівай і цягні, каб перамясціць у часе."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jedes landet 3 Sekunden lang am Abspielkopf. Tippe eins auf der Spur an, um es zu wählen; halten und ziehen, um es zu verschieben."
+            "value" : "Jedes landet am Abspielkopf. Tippe eins auf der Spur an, um es zu wählen; halten und ziehen, um es zu verschieben."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Each lands at the playhead for 3 seconds. Tap one on the lane to pick it; hold and drag to move it in time."
+            "value" : "Each lands at the playhead. Tap one on the lane to pick it; hold and drag to move it in time."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cada uno aparece en el cursor durante 3 segundos. Toca uno en la pista para elegirlo; mantén pulsado y arrastra para moverlo en el tiempo."
+            "value" : "Cada uno aparece en el cursor. Toca uno en la pista para elegirlo; mantén pulsado y arrastra para moverlo en el tiempo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chacun arrive au curseur pour 3 secondes. Touche-en un sur la piste pour le choisir ; maintiens et fais glisser pour le décaler."
+            "value" : "Chacun arrive au curseur. Touche-en un sur la piste pour le choisir ; maintiens et fais glisser pour le décaler."
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "כל אחד מופיע בסמן למשך 3 שניות. הקש על אחד בפס כדי לבחור אותו; החזק וגרור כדי להזיז בזמן."
+            "value" : "כל אחד מופיע בסמן. הקש על אחד בפס כדי לבחור אותו; החזק וגרור כדי להזיז בזמן."
           }
         },
         "hy" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Յուրաքանչյուրը 3 վայրկյանով հայտնվում է սլաքի մոտ։ Հպիր ուղու վրա գտնվողներից մեկին՝ ընտրելու համար, պահիր և քաշիր՝ ժամանակում տեղափոխելու համար։"
+            "value" : "Յուրաքանչյուրը հայտնվում է սլաքի մոտ։ Հպիր ուղու վրա գտնվողներից մեկին՝ ընտրելու համար, պահիր և քաշիր՝ ժամանակում տեղափոխելու համար։"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ognuno arriva sul cursore per 3 secondi. Tocca un elemento sulla traccia per sceglierlo; tieni premuto e trascina per spostarlo nel tempo."
+            "value" : "Ognuno arriva sul cursore. Tocca un elemento sulla traccia per sceglierlo; tieni premuto e trascina per spostarlo nel tempo."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "追加したものは再生ヘッドの位置に3秒間表示されます。レーン上のものをタップして選択し、長押ししてドラッグすると時間を移動できます。"
+            "value" : "追加したものは再生ヘッドの位置に表示されます。レーン上のものをタップして選択し、長押ししてドラッグすると時間を移動できます。"
           }
         },
         "ka" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "თითოეული 3 წამით ჩნდება დამკვრელის ადგილას. შეეხე ერთს ზოლზე, რომ აირჩიო; დააჭირე და გადაათრიე დროში გადასატანად."
+            "value" : "თითოეული ჩნდება დამკვრელის ადგილას. შეეხე ერთს ზოლზე, რომ აირჩიო; დააჭირე და გადაათრიე დროში გადასატანად."
           }
         },
         "kk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Әрқайсысы 3 секундқа ойнату маркерінде пайда болады. Таңдау үшін жолдағы біреуін түртіңіз; уақыт бойынша жылжыту үшін басып ұстап, сүйреңіз."
+            "value" : "Әрқайсысы ойнату маркерінде пайда болады. Таңдау үшін жолдағы біреуін түртіңіз; уақыт бойынша жылжыту үшін басып ұстап, сүйреңіз."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "각 항목은 재생 헤드 위치에 3초 동안 나타납니다. 레인에서 하나를 탭해 선택하고, 길게 눌러 드래그하면 시간을 옮길 수 있습니다."
+            "value" : "각 항목은 재생 헤드 위치에 나타납니다. 레인에서 하나를 탭해 선택하고, 길게 눌러 드래그하면 시간을 옮길 수 있습니다."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Elk item verschijnt 3 seconden bij de afspeelkop. Tik er een aan op de baan om het te kiezen; houd vast en sleep om het in tijd te verplaatsen."
+            "value" : "Elk item verschijnt bij de afspeelkop. Tik er een aan op de baan om het te kiezen; houd vast en sleep om het in tijd te verplaatsen."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Każdy element pojawia się przy głowicy odtwarzania na 3 sekundy. Dotknij go na ścieżce, aby wybrać; przytrzymaj i przeciągnij, aby przesunąć w czasie."
+            "value" : "Każdy element pojawia się przy głowicy odtwarzania. Dotknij go na ścieżce, aby wybrać; przytrzymaj i przeciągnij, aby przesunąć w czasie."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cada um aparece no cursor por 3 segundos. Toque em um na faixa para escolher; mantenha pressionado e arraste para mover no tempo."
+            "value" : "Cada um aparece no cursor. Toque em um na faixa para escolher; mantenha pressionado e arraste para mover no tempo."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Каждый появляется у курсора на 3 секунды. Коснись одного на дорожке, чтобы выбрать; удерживай и тяни, чтобы сдвинуть во времени."
+            "value" : "Каждый появляется у курсора. Коснись одного на дорожке, чтобы выбрать; удерживай и тяни, чтобы сдвинуть во времени."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Varje objekt hamnar vid spelhuvudet i 3 sekunder. Tryck på ett på spåret för att välja det; håll och dra för att flytta det i tiden."
+            "value" : "Varje objekt hamnar vid spelhuvudet. Tryck på ett på spåret för att välja det; håll och dra för att flytta det i tiden."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Her biri oynatma başlığında 3 saniye görünür. Şeritte birine dokunarak seç; basılı tutup sürükleyerek zamanda taşı."
+            "value" : "Her biri oynatma başlığında görünür. Şeritte birine dokunarak seç; basılı tutup sürükleyerek zamanda taşı."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Кожен з’являється біля курсора на 3 секунди. Торкнись одного на доріжці, щоб вибрати; утримуй і тягни, щоб зсунути в часі."
+            "value" : "Кожен з’являється біля курсора. Торкнись одного на доріжці, щоб вибрати; утримуй і тягни, щоб зсунути в часі."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "每个都会在播放头处出现 3 秒。点按轨道上的一个即可选中；按住并拖动可调整时间。"
+            "value" : "每个都会在播放头处出现。点按轨道上的一个即可选中；按住并拖动可调整时间。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "每個都會在播放頭處出現 3 秒。點按軌道上的一個即可選取；按住並拖曳可調整時間。"
+            "value" : "每個都會在播放頭處出現。點按軌道上的一個即可選取；按住並拖曳可調整時間。"
           }
         }
       }
     },
-    "Each lands at the playhead for 3 seconds; drag its ends on the Effects lane to change that." : {
+    "Each lands at the playhead; drag its ends on the Effects lane to change how long it shows." : {
       "comment" : "footnote in the add sheet; 'Effects lane' is the timeline row named Effects",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "يظهر كل منها عند مؤشر التشغيل لمدة 3 ثوانٍ؛ اسحب طرفيه على مسار المؤثرات لتغيير ذلك."
+            "value" : "يظهر كل منها عند مؤشر التشغيل؛ اسحب طرفيه على مسار المؤثرات لتغيير مدة ظهوره."
           }
         },
         "be" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Кожны з’яўляецца ля паказальніка на 3 секунды; перацягніце яго канцы на дарожцы «Эфекты», каб гэта змяніць."
+            "value" : "Кожны з’яўляецца ля паказальніка; перацягні яго канцы на дарожцы «Эфекты», каб змяніць, колькі ён паказваецца."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jedes landet 3 Sekunden lang am Abspielkopf; zieh die Enden auf der Effekte-Spur, um das zu ändern."
+            "value" : "Jedes landet am Abspielkopf; zieh die Enden auf der Effekte-Spur, um zu ändern, wie lange es zu sehen ist."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Each lands at the playhead for 3 seconds; drag its ends on the Effects lane to change that."
+            "value" : "Each lands at the playhead; drag its ends on the Effects lane to change how long it shows."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cada uno aparece en el cursor durante 3 segundos; arrastra sus extremos en la pista Efectos para cambiarlo."
+            "value" : "Cada uno aparece en el cursor; arrastra sus extremos en la pista Efectos para cambiar cuánto dura."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chacun arrive au curseur pour 3 secondes ; fais glisser ses extrémités sur la piste Effets pour changer ça."
+            "value" : "Chacun arrive au curseur ; fais glisser ses extrémités sur la piste Effets pour changer sa durée."
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "כל אחד מופיע בסמן למשך 3 שניות; גרור את קצותיו בפס האפקטים כדי לשנות זאת."
+            "value" : "כל אחד מופיע בסמן; גרור את קצותיו בפס האפקטים כדי לשנות את משך ההצגה."
           }
         },
         "hy" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Յուրաքանչյուրը 3 վայրկյանով հայտնվում է սլաքի մոտ․ Փոխելու համար քաշիր ծայրերը «Էֆեկտներ» ուղու վրա։"
+            "value" : "Յուրաքանչյուրը հայտնվում է սլաքի մոտ․ տևողությունը փոխելու համար քաշիր ծայրերը «Էֆեկտներ» ուղու վրա։"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ognuno arriva sul cursore per 3 secondi; trascina le estremità sulla traccia Effetti per cambiarlo."
+            "value" : "Ognuno arriva sul cursore; trascina le estremità sulla traccia Effetti per cambiarne la durata."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "再生ヘッドの位置に3秒間表示されます。変更するには「エフェクト」レーンで端をドラッグします。"
+            "value" : "再生ヘッドの位置に表示されます。表示時間を変えるには「エフェクト」レーンで端をドラッグします。"
           }
         },
         "ka" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "თითოეული 3 წამით ჩნდება დამკვრელის ადგილას; შესაცვლელად გადაათრიე ბოლოები „ეფექტების“ ზოლზე."
+            "value" : "თითოეული ჩნდება დამკვრელის ადგილას; ხანგრძლივობის შესაცვლელად გადაათრიე ბოლოები „ეფექტების“ ზოლზე."
           }
         },
         "kk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Әрқайсысы 3 секундқа ойнату маркерінде пайда болады; өзгерту үшін ұштарын «Эффектілер» жолында сүйреңіз."
+            "value" : "Әрқайсысы ойнату маркерінде пайда болады; ұзақтығын өзгерту үшін ұштарын «Эффектілер» жолында сүйреңіз."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "각 항목은 재생 헤드 위치에 3초 동안 나타납니다. 바꾸려면 ‘효과’ 레인에서 양 끝을 드래그하세요."
+            "value" : "각 항목은 재생 헤드 위치에 나타납니다. 표시 시간을 바꾸려면 ‘효과’ 레인에서 양 끝을 드래그하세요."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Elk item verschijnt 3 seconden bij de afspeelkop; sleep de uiteinden op de Effecten-baan om dat te wijzigen."
+            "value" : "Elk item verschijnt bij de afspeelkop; sleep de uiteinden op de Effecten-baan om te wijzigen hoelang het te zien is."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Każdy element pojawia się przy głowicy na 3 sekundy; przeciągnij jego końce na ścieżce Efekty, aby to zmienić."
+            "value" : "Każdy element pojawia się przy głowicy; przeciągnij jego końce na ścieżce Efekty, aby zmienić czas wyświetlania."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cada um aparece no cursor por 3 segundos; arraste as pontas na faixa Efeitos para mudar isso."
+            "value" : "Cada um aparece no cursor; arraste as pontas na faixa Efeitos para mudar a duração."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Каждый появляется у курсора на 3 секунды; потяни за края на дорожке «Эффекты», чтобы это изменить."
+            "value" : "Каждый появляется у курсора; потяни за края на дорожке «Эффекты», чтобы изменить длительность."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Varje objekt hamnar vid spelhuvudet i 3 sekunder; dra i ändarna på Effekter-spåret för att ändra det."
+            "value" : "Varje objekt hamnar vid spelhuvudet; dra i ändarna på Effekter-spåret för att ändra hur länge det visas."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Her biri oynatma başlığında 3 saniye görünür; bunu değiştirmek için uçlarını Efektler şeridinde sürükle."
+            "value" : "Her biri oynatma başlığında görünür; ne kadar süreceğini değiştirmek için uçlarını Efektler şeridinde sürükle."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Кожен з’являється біля курсора на 3 секунди; потягни за краї на доріжці «Ефекти», щоб це змінити."
+            "value" : "Кожен з’являється біля курсора; потягни за краї на доріжці «Ефекти», щоб змінити тривалість."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "每个都会在播放头处出现 3 秒；拖动「效果」轨道上的两端即可更改。"
+            "value" : "每个都会在播放头处出现；拖动「效果」轨道上的两端即可更改显示时长。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "每個都會在播放頭處出現 3 秒；拖曳「效果」軌道上的兩端即可更改。"
+            "value" : "每個都會在播放頭處出現；拖曳「效果」軌道上的兩端即可更改顯示長度。"
           }
         }
       }
@@ -38181,6 +38181,143 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "%lld× slower" : {
+      "comment" : "Review (SM02): how many times slower a Slow-mo clip's slow part plays: 2, 4 or 8",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أبطأ %lld×"
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld× павольней"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld× langsamer"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld× slower"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld× más lento"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld× plus lent"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "איטי פי %lld"
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld× դանդաղ"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld× più lento"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld倍スロー"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld× ნელა"
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld× баяу"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld배 느리게"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld× trager"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld× wolniej"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld× mais lento"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld× медленнее"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld× långsammare"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld kat yavaş"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld× повільніше"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "慢 %lld 倍"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "慢 %lld 倍"
           }
         }
       }
@@ -163084,6 +163221,143 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "目前這部 iPhone 只能以 %@ 同時錄製兩個相機。"
+          }
+        }
+      }
+    },
+    "Right now this iPhone films at %@." : {
+      "comment" : "Under the 30 / 60 fps picker (P15.4): heat, Low Power Mode or two cameras at once hold the camera below the chosen rate, e.g. 30 fps",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حاليًا يصوّر هذا الـ iPhone بمعدل %@."
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Зараз гэты iPhone здымае з частатой %@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gerade filmt dieses iPhone mit %@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Right now this iPhone films at %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ahora mismo este iPhone graba a %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour l’instant, cet iPhone filme à %@."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "כרגע ה-iPhone הזה מצלם ב-%@."
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Այս պահին այս iPhone-ը նկարում է %@-ով։"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In questo momento questo iPhone riprende a %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "現在、このiPhoneは%@で撮影しています。"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ახლა ეს iPhone იღებს %@ სიხშირით."
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Қазір бұл iPhone %@ жиілікпен түсіреді."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지금 이 iPhone은 %@로 촬영하고 있어요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Op dit moment filmt deze iPhone met %@."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "W tej chwili ten iPhone nagrywa z prędkością %@."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No momento, este iPhone grava a %@."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сейчас этот iPhone снимает с частотой %@."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Just nu filmar den här iPhonen med %@."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Şu anda bu iPhone %@ ile çekiyor."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Зараз цей iPhone знімає з частотою %@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前这台 iPhone 以 %@ 拍摄。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前這部 iPhone 以 %@ 拍攝。"
           }
         }
       }

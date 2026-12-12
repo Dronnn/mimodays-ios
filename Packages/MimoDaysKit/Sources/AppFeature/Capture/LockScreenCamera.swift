@@ -141,7 +141,7 @@ enum LockedCaptures {
         let window = capture.selfieURL == nil ? nil : capture.window.map {
             MemoryCardGeometry.windowLayout(format: capture.format, screenWidth: 402).windowFrame($0)
         }
-        return MomentDraft(capture: capture, caption: "", window: window, momentID: id)
+        return MomentDraft(capture: capture, caption: "", window: window, momentID: id, edits: capture.edits)
     }
 }
 

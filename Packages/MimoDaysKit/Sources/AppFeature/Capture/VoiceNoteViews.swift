@@ -28,6 +28,11 @@ final class VoiceRecording: Identifiable {
         self.limit = limit
     }
 
+    /// Before `start`; the audio session is changed off the main thread. Not started after all: `finish`.
+    func prepare() async {
+        await recorder.prepare()
+    }
+
     /// False when the microphone can't start.
     func start() -> Bool {
         (try? recorder.start(to: url, limit: limit)) != nil

@@ -579,10 +579,10 @@ final class SurpriseCoordinator {
 
     private static let liveActivityKey = "surpriseLiveActivity"
 
-    /// Settings › Surprises › Show on the Lock Screen; on at first, device-local.
+    /// Settings › Surprises › Show on the Lock Screen; off until the person turns it on, device-local.
     var showsLiveActivity: Bool {
-        if let defaults { return defaults.object(forKey: Self.liveActivityKey) as? Bool ?? true }
-        return liveActivityInMemory ?? true
+        if let defaults { return defaults.bool(forKey: Self.liveActivityKey) }
+        return liveActivityInMemory ?? false
     }
 
     func setShowsLiveActivity(_ isOn: Bool) async {
@@ -635,6 +635,8 @@ final class SurpriseCoordinator {
         defaults?.removeObject(forKey: Self.fallbackKey)
         defaults?.removeObject(forKey: Self.focusKey)
         focusInMemory = nil
+        defaults?.removeObject(forKey: Self.liveActivityKey)
+        liveActivityInMemory = nil
         defaults?.removeObject(forKey: Self.retryNoteKey)
         fallbackInMemory = nil
         retryNoteInMemory = nil

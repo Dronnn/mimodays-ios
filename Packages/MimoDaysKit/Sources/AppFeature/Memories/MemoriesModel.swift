@@ -274,7 +274,28 @@ final class MemoriesModel {
         MomentLocks(context: context).isDayLocked(day)
     }
 
-    func refresh() {
+    /// The moments again; `other`: a model that has just read the same ones in the same order, so the whole library
+    /// isn't read twice (P15.7).
+    func refresh(as other: MemoriesModel? = nil) {
+        if let other, other.showsVault == showsVault, other.newestFirst == newestFirst {
+            rows = other.rows
+            days = other.days
+            allIDs = other.allIDs
+        } else {
+            readMoments()
+        }
+        // An edit can change a voice note or a video's length: shown tiles read them again here, in place. Emptied,
+        // a tile already on screen would keep its badges off, as its load ran once.
+        let shown = Array(details.keys)
+        if !shown.isEmpty {
+            let fresh = (try? context.fetch(FetchDescriptor<Moment>(predicate: #Predicate { shown.contains($0.id) }))) ?? []
+            details.replaceAll(with: Dictionary(uniqueKeysWithValues: fresh.map { ($0.id, Self.detail(of: $0)) }))
+        }
+        isLoaded = true
+        reloading = Task { await reloadChangedImages() }
+    }
+
+    private func readMoments() {
         let vault = showsVault
         var descriptor = FetchDescriptor<Moment>(
             predicate: #Predicate { $0.deletedAt == nil && $0.isInVault == vault },
@@ -299,13 +320,6 @@ final class MemoriesModel {
         } catch {
             logger.error("Reading moments failed: \(error.localizedDescription, privacy: .public)")
         }
-        // An edit can change a voice note or a video's length: shown tiles read them again here, in place. Emptied,
-        // a tile already on screen would keep its badges off, as its load ran once.
-        let shown = Array(details.keys)
-        let fresh = (try? context.fetch(FetchDescriptor<Moment>(predicate: #Predicate { shown.contains($0.id) }))) ?? []
-        details.replaceAll(with: Dictionary(uniqueKeysWithValues: fresh.map { ($0.id, Self.detail(of: $0)) }))
-        isLoaded = true
-        reloading = Task { await reloadChangedImages() }
     }
 
     /// The pictures read again after the last refresh (tests wait for it).
@@ -346,6 +360,8 @@ final class MemoriesModel {
 
     /// The tile's details and picture, once.
     func load(_ id: UUID) async {
+        // Scrolled away and back at once: the first load, cancelled, may still be on its way out without a picture.
+        while loading.contains(id), (try? await Task.sleep(for: .milliseconds(50))) != nil {}
         guard details[id] == nil || images[id] == nil, loading.insert(id).inserted else { return }
         defer { loading.remove(id) }
         let detail = details[id] ?? fetchDetail(id)
@@ -358,12 +374,14 @@ final class MemoriesModel {
     /// The tile's picture (and its selfie, where the moment shows a window), read from `pictures(id)`.
     private func loadImage(_ id: UUID) async {
         guard let pictures = pictures(id), let url = try? store.url(for: pictures.main),
-              let image = try? await thumbnails.thumbnail(for: url, maxPixelSize: Self.tilePixels) else { return }
+              let image = try? await thumbnails.thumbnail(for: url, maxPixelSize: Self.tilePixels, skipsCancelled: true), !Task.isCancelled else { return }
         var window: UIImage?
         if let selfie = pictures.selfie, let url = try? store.url(for: selfie),
-           let picture = try? await thumbnails.thumbnail(for: url, maxPixelSize: Self.selfiePixels) {
+           let picture = try? await thumbnails.thumbnail(for: url, maxPixelSize: Self.selfiePixels, skipsCancelled: true) {
             window = UIImage(cgImage: picture)
         }
+        // Scrolled past meanwhile: it reads again when it comes back.
+        guard !Task.isCancelled else { return }
         // Replaced while it was read (the viewer saved a new layout meanwhile): the new one instead.
         guard self.pictures(id)?.all == pictures.all else { return await loadImage(id) }
         selfies[id] = window
@@ -374,6 +392,8 @@ final class MemoriesModel {
             images[oldest] = nil
             selfies[oldest] = nil
             imagePaths[oldest] = nil
+            // Its details too: every refresh reads the kept ones again.
+            details[oldest] = nil
         }
     }
 

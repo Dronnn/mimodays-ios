@@ -21,6 +21,9 @@ struct EditMomentView: View {
     @State private var editsTags = false
     @State private var choosesMood = false
     @State private var recording: VoiceRecording?
+    /// A take on its way: one at a time, and none once the editor is gone.
+    @State private var preparesVoice = false
+    @State private var isGone = false
     @State private var microphoneOff = false
     @State private var saveFailed = false
     @State private var confirmsDelete = false
@@ -66,7 +69,11 @@ struct EditMomentView: View {
         .background(ColorToken.canvas.color.ignoresSafeArea())
         .interactiveDismissDisabled(model.hasChanges)
         .task { await model.loadThumbnail() }
-        .onDisappear { model.stopVoice() }
+        .onAppear { isGone = false }
+        .onDisappear {
+            isGone = true
+            model.stopVoice()
+        }
         .confirmationDialog(Text("Discard your changes?", bundle: .module), isPresented: $confirmsDiscard, titleVisibility: .visible) {
             Button(role: .destructive) {
                 model.discard()
@@ -462,15 +469,19 @@ struct EditMomentView: View {
 
     /// Our explainer and the system prompt the first time; once it is off, the way to Settings.
     private func recordVoice() {
-        guard !asker.isAsking else { return }
+        guard !asker.isAsking, !preparesVoice else { return }
+        preparesVoice = true
         model.stopVoice()
         Task {
+            defer { preparesVoice = false }
             let status = await asker.request(.microphone, using: permissions)
             guard status.isUsable else {
                 microphoneOff = true
                 return
             }
-            guard let recording = try? model.makeVoiceRecording(), recording.start() else { return }
+            guard let recording = try? model.makeVoiceRecording() else { return }
+            await recording.prepare()
+            guard !isGone, !model.isSaving, self.recording == nil, recording.start() else { return recording.finish() }
             self.recording = recording
         }
     }

@@ -112,10 +112,25 @@ public struct MediaStore: Sendable {
 
     /// Files in originals and derived that no record points to, e.g. after an interrupted save (leftover staging
     /// files among them). A file a record points to is never one, whatever its name.
-    public func orphans(referenced: Set<String>) throws -> [String] {
+    /// `before`: only files put there earlier, so one a save is writing now isn't taken for left over.
+    public func orphans(referenced: Set<String>, before: Date = .distantFuture) throws -> [String] {
+        try orphans(among: storedPaths(), referenced: referenced, before: before)
+    }
+
+    /// Every file in originals and derived.
+    public func storedPaths() throws -> [String] {
         try [Area.originals, .derived].flatMap { try relativePaths(in: $0) }
-            .filter { !referenced.contains($0) }
-            .sorted()
+    }
+
+    public func orphans(among paths: [String], referenced: Set<String>, before: Date) throws -> [String] {
+        paths.filter { path in
+            guard !referenced.contains(path) else { return false }
+            guard before < .distantFuture else { return true }
+            // When the file took its place here: a copy keeps its source's creation and modification dates, not this one.
+            let placed = try? url(forUnchecked: path).resourceValues(forKeys: [.attributeModificationDateKey]).attributeModificationDate
+            return placed.map { $0 < before } ?? false
+        }
+        .sorted()
     }
 
     /// Every stored file goes, unpacked restores left by a stopped app too; the empty areas stay (S08 Delete all data).

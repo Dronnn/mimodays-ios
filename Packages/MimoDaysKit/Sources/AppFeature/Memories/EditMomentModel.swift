@@ -284,10 +284,11 @@ final class EditMomentModel: Identifiable, PlaceChoosing {
         voiceClock = voicePlayer.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 10), queue: .main) { [weak self] time in
             MainActor.assumeIsolated { self?.voiceTime = time.seconds }
         }
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
-        try? AVAudioSession.sharedInstance().setActive(true)
         isPlayingVoice = true
-        voicePlayer.play()
+        Task {
+            await SoundSession.play(.spokenAudio)
+            if isPlayingVoice { voicePlayer.play() }
+        }
     }
 
     func stopVoice() {

@@ -318,6 +318,14 @@ struct ReviewSnapshotTests {
         assertScreenSnapshots(of: screen(model), variants: [SnapshotVariant(.iPhone, .light)])
     }
 
+    /// SM02, P15.2: a 240 fps take - the part that plays slowly and how many times slower.
+    @Test func slowMotion() async throws {
+        let model = try await review(video: true)
+        defer { model.discard() }
+        model.edits = MomentEdits(frameRate: 240, slowTimes: 4)
+        assertScreenSnapshots(of: screen(model), variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .light, .accessibilityExtraLarge)])
+    }
+
     /// A slow-mo take's card is narrow (its bar under it): the controls drop the times, then the sound button, with
     /// Play in the middle (Andrew's device, 2026-12-08: the times wrapped into a column under Play).
     @Test func videoControlsOnNarrowCards() {

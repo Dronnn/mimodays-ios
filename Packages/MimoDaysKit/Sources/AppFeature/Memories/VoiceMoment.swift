@@ -103,9 +103,11 @@ final class VoiceTake: VoiceNotePlaying {
             }
             player.replaceCurrentItem(with: item)
         }
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
-        player.play()
         playsVoice = true
+        Task {
+            await SoundSession.play(.spokenAudio)
+            if playsVoice { player.play() }
+        }
     }
 
     func stopVoice() {

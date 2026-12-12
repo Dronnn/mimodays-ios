@@ -132,7 +132,10 @@ struct MomentTrimmer {
             return span.duration > 0.1 ? span : nil
         }
         // Cut away whole, it doesn't come back as the middle half of what's left: the video plays at its speed.
-        if edits.isSlowMotion, left.slowPart == nil { left.frameRate = nil }
+        if edits.isSlowMotion, left.slowPart == nil {
+            left.frameRate = nil
+            left.slowTimes = nil
+        }
         moment.edits = left
         for clip in moment.movieClips {
             let oldStart = clip.trimStart ?? 0

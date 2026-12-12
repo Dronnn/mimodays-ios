@@ -95,7 +95,9 @@ struct CameraView: View {
         // P8.20: a minute's recording outlasts the auto-lock, which would stop it.
         .keepsScreenOn(model.isRecording)
         .sheet(isPresented: $showsSettings, onDismiss: explainMicrophone) {
-            CameraSettingsSheet(settings: $model.settings, lenses: model.lenses, chooseLens: model.chooseBackLens, reducedWidth: model.reducedWidth, hasSelfie: model.canToggleSelfie)
+            CameraSettingsSheet(settings: $model.settings, lenses: model.lenses, chooseLens: model.chooseBackLens, reducedWidth: model.reducedWidth, reducedFrameRate: model.reducedFrameRate, hasSelfie: model.hasSelfieCamera)
+                // Heat or Low Power Mode may have changed it since.
+                .task { await model.refreshReduced() }
         }
         .sheet(isPresented: $adjustsSelfie, onDismiss: explainMicrophone) {
             SelfieWindowSheet(placement: $model.settings.selfieWindow)
@@ -213,6 +215,7 @@ struct CameraView: View {
                     isEnabled: !model.isRecording, turn: turn.angle, id: "camera.selfieWindow"
                 ) {
                     CameraPreview(engine: model.engine, position: selfie)
+                        .modifier(LiveLookModifier(look: model.look))
                 }
                 .turned(windowArea, turn, direction: .leftToRight)
             }

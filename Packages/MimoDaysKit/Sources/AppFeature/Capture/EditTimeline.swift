@@ -1,4 +1,5 @@
 @preconcurrency import AVFoundation
+import Core
 import CoreImage
 import ImageIO
 import Persistence
@@ -6,9 +7,6 @@ import Persistence
 /// N13/N23: a moment's video as it plays - only its kept seconds (§X8), the slow part stretched (§X13). Times are
 /// either the video's own seconds (0 = the main video's first frame) or played seconds (0 = the first kept frame).
 struct EditTimeline: Equatable, Sendable {
-    /// Slow motion plays at 30 frames a second: 240 fps is 8 times slower, 120 fps 4 times.
-    static let playbackFrameRate = 30.0
-
     /// In the video's seconds.
     let kept: TimeSpan
     /// In the video's seconds, inside `kept`.
@@ -34,7 +32,7 @@ struct EditTimeline: Equatable, Sendable {
         }
         self.slow = slow
         selfie = edits?.selfieSpan
-        factor = slow == nil ? 1 : max(1, (edits?.frameRate ?? Self.playbackFrameRate) / Self.playbackFrameRate)
+        factor = slow == nil ? 1 : Double(edits?.slowFactor ?? 1)
     }
 
     /// Played length.
@@ -93,11 +91,19 @@ struct EditTimeline: Equatable, Sendable {
 
 /// N25 (§X12): the looks, drawn with Core Image on photos and video frames alike.
 enum LookFilter {
+    /// One for every still: making one compiles its kernels again.
+    private static let context = CIContext()
+
     /// A still in the look.
     nonisolated static func image(_ image: CGImage, look: VideoLook?) -> CGImage {
         guard let look, !look.isNone else { return image }
         let filtered = apply(look, to: CIImage(cgImage: image), at: 0.5)
-        return CIContext().createCGImage(filtered, from: filtered.extent) ?? image
+        return context.createCGImage(filtered, from: filtered.extent) ?? image
+    }
+
+    /// `file` off the main thread: a full-size photo is read, drawn and written.
+    static func fileDetached(_ url: URL, look: VideoLook) async throws -> URL {
+        try await ImageEncoding.run { try file(url, look: look) }
     }
 
     /// A photo file in the look, upright, as a new temporary JPEG.
@@ -105,7 +111,7 @@ enum LookFilter {
         guard let source = CIImage(contentsOf: url, options: [.applyOrientationProperty: true]) else { throw CocoaError(.fileReadCorruptFile) }
         let filtered = apply(look, to: source.transformed(by: CGAffineTransform(translationX: -source.extent.minX, y: -source.extent.minY)), at: 0.5)
         let output = FileManager.default.temporaryDirectory.appending(path: "look-\(UUID().uuidString).jpg")
-        try CIContext().writeJPEGRepresentation(
+        try context.writeJPEGRepresentation(
             of: filtered, to: output, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!,
             options: [kCGImageDestinationLossyCompressionQuality as CIImageRepresentationOption: 0.9]
         )

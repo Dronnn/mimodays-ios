@@ -63,7 +63,8 @@ struct TodayView: View {
             guard !Task.isCancelled else { return }
             await model.refresh()
         }
-        .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { _ in
+        // A burst of saves (an import, a surprise planned ahead) reads Today once.
+        .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave).debounce(for: .milliseconds(150), scheduler: RunLoop.main)) { _ in
             Task { await model.refresh() }
         }
         // N14.6: a Focus began or ended while Today is open.
@@ -362,7 +363,7 @@ struct TodayView: View {
                 // H.9: held, the whole hero lifts; its video plays inside it, under the frame and caption.
                 .tileMotion(
                     latest.id, isVideo: latest.mediaType == .video,
-                    still: model.image(latest.thumbnailPath, TodayModel.tilePixels), plays: false
+                    still: model.image(latest.thumbnailPath, TodayModel.tilePixels), plays: false, slot: Self.heroSlot
                 )
             }
             .task(id: heroPlaying) { await playHero() }
@@ -473,7 +474,8 @@ struct TodayView: View {
                     MomentTileLink(MemoriesRoute.moment(pager(from: moment.id))) {
                         StripTile(
                             image: model.image(moment.thumbnailPath, TodayModel.tilePixels), style: style,
-                            id: moment.id, isVideo: moment.mediaType == .video,
+                            // Playing in the hero: its tile doesn't play it a second time.
+                            id: moment.id, isVideo: moment.mediaType == .video && moment.id != heroPlaying,
                             paper: moment.mediaType == .text ? .some(moment.excerpt) : nil, paperFace: moment.paperFace,
                             isCovered: moment.isLocked && !locksOpen
                         )
@@ -674,9 +676,12 @@ struct TodayView: View {
         return .view(AnyView(Image(uiImage: image).filling().overlay { PlayerLayerView(player: heroPlayer.selfie, fadesIn: true).allowsHitTesting(false) }))
     }
 
+    /// The hero's own place among the playing ones: its tile in the month has the moment's.
+    private static let heroSlot = UUID()
+
     /// H.9: the latest moment's video while Today's motion plays it (on screen, among the four, motion on).
     private var heroPlaying: UUID? {
-        guard let latest = model.latest, latest.mediaType == .video, motion?.plays(latest.id) == true else { return nil }
+        guard let latest = model.latest, latest.mediaType == .video, motion?.plays(Self.heroSlot) == true else { return nil }
         return latest.id
     }
 

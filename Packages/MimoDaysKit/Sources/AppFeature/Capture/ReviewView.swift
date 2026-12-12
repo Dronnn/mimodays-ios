@@ -239,7 +239,11 @@ struct ReviewView: View {
             }
             model.playback?.pause()
             model.stopVoice()
-            guard let recording = try? model.makeVoiceRecording(), recording.start() else { return }
+            guard let recording = try? model.makeVoiceRecording() else { return }
+            opensTool = true
+            await recording.prepare()
+            opensTool = false
+            guard isShown, !isSaving, !editsNote, !choosesPlace, self.recording == nil, recording.start() else { return recording.finish() }
             self.recording = recording
         }
     }
@@ -366,13 +370,16 @@ struct ReviewView: View {
     private var panel: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let video = model.video, let slow = model.edits?.slowSpan(duration: video.duration) {
-                SlowPartBar(duration: video.duration, slow: slow) { span in
-                    var edits = model.edits ?? MomentEdits()
-                    edits.slowPart = span
-                    model.edits = edits
-                }
+                SlowPartBar(duration: video.duration, slow: slow) { model.edits?.slowPart = $0 }
+                    .disabled(isSaving)
+                    .padding(.top, 16)
+                SegmentedControl(
+                    selection: Binding { model.edits?.slowFactor ?? 1 } set: { model.edits?.slowTimes = $0 },
+                    options: model.edits?.slowChoices ?? []
+                ) { Text("\($0)× slower", bundle: .module, comment: "Review (SM02): how many times slower a Slow-mo clip's slow part plays: 2, 4 or 8") }
                 .disabled(isSaving)
-                .padding(.top, 16)
+                .padding(.top, 10)
+                .accessibilityIdentifier("review.slowTimes")
             }
             CaptionField(text: $model.caption, isFocused: $editsCaption)
                 // What is typed while the moment saves would be dropped with Review: nothing changes until it fails.

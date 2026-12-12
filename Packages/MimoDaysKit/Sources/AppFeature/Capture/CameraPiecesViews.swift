@@ -53,7 +53,7 @@ struct CameraPiecesLayer: View {
             Canvas { canvas, area in
                 let seconds = model.recordingSeconds(at: context.date)
                 for piece in effects {
-                    let time = seconds.map { $0 - piece.start } ?? context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: piece.duration)
+                    let time = seconds.map { $0 - piece.start } ?? context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: OverlayArt.effectRound)
                     guard time >= 0, time < piece.duration else { continue }
                     // Drawn at half size: it moves too fast to tell, and every frame is drawn anew.
                     let half = CGSize(width: area.width / 2, height: area.height / 2)
@@ -73,7 +73,7 @@ struct CameraPiecesTray: View {
     let addWord: () -> Void
     @Environment(\.displayScale) private var displayScale
 
-    static let height: CGFloat = 112
+    static let height: CGFloat = 112 + 8 + CameraLookRow.height
     private static let removeID = "remove"
 
     private var pieces: CameraPieces { model.pieces }
@@ -89,6 +89,7 @@ struct CameraPiecesTray: View {
                 .frame(height: 26)
                 .frame(maxWidth: .infinity)
                 .background(CameraPalette.controlScrim, in: Capsule())
+            CameraLookRow(look: Binding { model.look } set: { model.look = $0 })
             ScrollViewReader { scroller in
                 ScrollView(.horizontal) {
                     HStack(spacing: 8) {

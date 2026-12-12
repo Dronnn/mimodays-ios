@@ -218,8 +218,9 @@ extension View {
     /// `still` is the composed picture under it, whose selfie stays as it is.
     /// `plays` false: only the hold, for a tile that plays its video inside itself (Today's hero, under its frame
     /// and caption); `holds` false: only the playing.
-    func tileMotion(_ id: UUID, isVideo: Bool, still: UIImage?, plays: Bool = true, holds: Bool = true) -> some View {
-        modifier(TileMotionTile(id: id, isVideo: isVideo, still: still, plays: plays, holds: holds))
+    /// `slot`: where the tile counts on its own, apart from the moment's other tiles (Today's hero).
+    func tileMotion(_ id: UUID, isVideo: Bool, still: UIImage?, plays: Bool = true, holds: Bool = true, slot: UUID? = nil) -> some View {
+        modifier(TileMotionTile(id: id, isVideo: isVideo, still: still, plays: plays, holds: holds, place: slot ?? id))
     }
 }
 
@@ -260,6 +261,7 @@ private struct TileMotionTile: ViewModifier {
     let still: UIImage?
     let plays: Bool
     let holds: Bool
+    let place: UUID
     @Environment(\.tileMotion) private var motion
     @Environment(\.mediaLibrary) private var library
     @Environment(\.tileOpen) private var open
@@ -289,14 +291,14 @@ private struct TileMotionTile: ViewModifier {
         if let motion, isVideo, let library {
             content
                 .overlay {
-                    if plays, isOnScreen, motion.slot(id).plays { TileLoop(id: id, still: still, library: library) }
+                    if plays, isOnScreen, motion.slot(place).plays { TileLoop(id: id, still: still, library: library) }
                 }
                 .onScrollVisibilityChange(threshold: 0.3) { visible in
-                    register(visible ? id : nil, motion)
+                    register(visible ? place : nil, motion)
                 }
                 .onDisappear { register(nil, motion) }
                 // The same tile showing another moment (Today's hero after a new one): the slot moves with it.
-                .onChange(of: id) { _, new in
+                .onChange(of: place) { _, new in
                     if registered != nil { register(new, motion) }
                 }
         } else {

@@ -55,19 +55,31 @@ public struct MomentEdits: Codable, Equatable, Hashable, Sendable {
     public var frameRate: Double?
     /// N23 (SM02): the part that plays slowly, in the video's own seconds; nil with `frameRate`: the middle half.
     public var slowPart: TimeSpan?
+    /// P15.2: how many times slower it plays, one of `slowChoices`; nil: the slowest of them.
+    public var slowTimes: Int?
 
-    public init(trim: TimeSpan? = nil, selfieTrim: TimeSpan? = nil, look: VideoLook? = nil, frameRate: Double? = nil, slowPart: TimeSpan? = nil) {
+    public init(
+        trim: TimeSpan? = nil, selfieTrim: TimeSpan? = nil, look: VideoLook? = nil, frameRate: Double? = nil, slowPart: TimeSpan? = nil,
+        slowTimes: Int? = nil
+    ) {
         self.trim = trim
         self.selfieTrim = selfieTrim
         self.look = look
         self.frameRate = frameRate
         self.slowPart = slowPart
+        self.slowTimes = slowTimes
     }
 
     public var isEmpty: Bool { self == MomentEdits() }
 
     /// Filmed fast enough to play slowly.
     public var isSlowMotion: Bool { (frameRate ?? 0) >= 100 }
+
+    /// The slowdowns that still show 30 new pictures a second: 2, 4 and 8 times for 240 fps, 2 and 4 for 120.
+    public var slowChoices: [Int] { isSlowMotion ? [2, 4, 8].filter { Double($0) * 30 <= frameRate ?? 0 } : [] }
+
+    /// How many times slower the slow part plays.
+    public var slowFactor: Int { slowTimes.flatMap { slowChoices.contains($0) ? $0 : nil } ?? slowChoices.last ?? 1 }
 
     /// The selfie camera's kept seconds.
     public var selfieSpan: TimeSpan? { selfieTrim ?? trim }

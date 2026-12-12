@@ -37,7 +37,28 @@ struct MomentTrimView: View {
             preview
                 .padding(.horizontal, 64)
                 .padding(.top, 12)
-                .frame(maxHeight: .infinity)
+                .frame(minHeight: 120, maxHeight: .infinity)
+            // Large text on a short screen: the picture gives way first, then the controls scroll.
+            ViewThatFits(in: .vertical) {
+                controls
+                ScrollView { controls }.scrollBounceBehavior(.basedOnSize)
+            }
+            .layoutPriority(1)
+        }
+        .background(ColorToken.canvas.color.ignoresSafeArea())
+        .task { await load() }
+        // Off the selfie's own ends, the preview hides it outside them, as the card will.
+        .task(id: model.camera == .selfie ? nil : model.edits(MomentEdits()).selfieTrim) { await compose() }
+        .onDisappear(perform: stop)
+        .confirmationDialog(Text("Delete the cut seconds?", bundle: .module), isPresented: $asksToCut, titleVisibility: .visible) {
+            Button(role: .destructive) { finish(cut: true) } label: { Text("Cut the video", bundle: .module) }
+        } message: {
+            Text("They can't be brought back. To trim again later, keep the whole video.", bundle: .module)
+        }
+    }
+
+    private var controls: some View {
+        VStack(spacing: 0) {
             Text(label)
                 .textStyle(.rowTitle)
                 .monospacedDigit()
@@ -75,16 +96,6 @@ struct MomentTrimView: View {
             .padding(.horizontal, 24)
             .padding(.top, 16)
             .padding(.bottom, 12)
-        }
-        .background(ColorToken.canvas.color.ignoresSafeArea())
-        .task { await load() }
-        // Off the selfie's own ends, the preview hides it outside them, as the card will.
-        .task(id: model.camera == .selfie ? nil : model.edits(MomentEdits()).selfieTrim) { await compose() }
-        .onDisappear(perform: stop)
-        .confirmationDialog(Text("Delete the cut seconds?", bundle: .module), isPresented: $asksToCut, titleVisibility: .visible) {
-            Button(role: .destructive) { finish(cut: true) } label: { Text("Cut the video", bundle: .module) }
-        } message: {
-            Text("They can't be brought back. To trim again later, keep the whole video.", bundle: .module)
         }
     }
 

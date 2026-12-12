@@ -138,8 +138,7 @@ struct VoiceRecordingSheet: View {
                 .accessibilityHidden(true)
         }
         .padding(.top, 24)
-        .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { height = $0 }
-        .presentationDetents([.height(height)])
+        .fittedSheet(height: $height)
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(28)
         .presentationBackground(ColorToken.surfaceSheet.color)

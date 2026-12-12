@@ -16,7 +16,7 @@ final class MemoriesUITests: XCTestCase {
             isUITesting: true, skipsOnboarding: true, seed: seed, permissions: .granted
         ).arguments
         app.launch()
-        app.tabBars.firstMatch.buttons.element(boundBy: 1).tap()
+        app.tab(1).tap()
     }
 
     /// The element `id` on the card on screen; the pager keeps its neighbours too.

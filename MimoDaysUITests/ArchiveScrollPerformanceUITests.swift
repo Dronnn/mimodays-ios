@@ -18,7 +18,7 @@ final class ArchiveScrollPerformanceUITests: XCTestCase {
         app = XCUIApplication()
         app.launchArguments = LaunchConfiguration(isUITesting: true, skipsOnboarding: true, seed: .year, permissions: .granted).arguments
         app.launch()
-        app.tabBars.firstMatch.buttons.element(boundBy: 1).tap()
+        app.tab(1).tap()
         let scrubber = app.descendants(matching: .any)["memories.scrubber"]
         XCTAssertTrue(scrubber.waitForExistence(timeout: 120))
         let formatter = DateFormatter()
@@ -46,7 +46,7 @@ final class ArchiveScrollPerformanceUITests: XCTestCase {
             isUITesting: true, skipsOnboarding: true, permissions: .granted, demoFootage: URL(filePath: footage)
         ).arguments + ["-demo-repeat", "90"]
         app.launch()
-        app.tabBars.firstMatch.buttons.element(boundBy: 1).tap()
+        app.tab(1).tap()
         // Seeded once the oldest day's label is there: "SEPTEMBER 7" or "SEPTEMBER 6, 7" (this year's months have no year).
         let first = Calendar.current.date(byAdding: .day, value: -89, to: Date())!
         let month = first.formatted(Date.FormatStyle(locale: Locale(identifier: "en_US")).month(.wide))

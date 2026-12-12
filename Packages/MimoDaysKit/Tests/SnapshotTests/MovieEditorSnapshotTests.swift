@@ -196,6 +196,15 @@ struct MovieEditorSnapshotTests {
         assertScreenSnapshots(of: sheet(TransitionSheet(model: model, index: 2)), variants: variants)
     }
 
+    /// The editor's sheets no snapshot draws, at the height they open with, and the full-screen preview.
+    @Test func sheetsFitSmallScreens() async throws {
+        let model = try await editor(.clips)
+        assertFitsSmallScreens(page(TrimSheet(model: model)), sheetHeight: 260)
+        assertFitsSmallScreens(page(TitleSheet(model: model)), sheetHeight: 320)
+        assertFitsSmallScreens(page(ReplaceSheet(model: model)))
+        assertFitsSmallScreens(page(MoviePreviewView(model: model, export: {})))
+    }
+
     /// F11.
     @Test func exportOptions() async throws {
         let model = MovieExportModel(project: try await project(), library: library, freeSpace: { 12_000_000_000 })

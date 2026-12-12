@@ -103,11 +103,13 @@ public struct SnapshotVariant: Sendable {
 }
 
 /// Snapshots a full-screen SwiftUI view in every variant.
+/// Also checks that every control fits the smallest displays (off for views drawn at their own size).
 /// Record references on the iPhone 18 Pro / iOS 27.2 simulator, the same one CI uses.
 @MainActor
 public func assertScreenSnapshots(
     of view: some View,
     variants: [SnapshotVariant] = SnapshotVariant.standard,
+    fitsSmallScreens: Bool = true,
     fileID: StaticString = #fileID,
     filePath: StaticString = #filePath,
     testName: String = #function,
@@ -116,18 +118,9 @@ public func assertScreenSnapshots(
 ) {
     for variant in variants {
         // The faces of the variant's alphabet, as the app's language environment sets them.
-        let typefaces = Typefaces(language: variant.language ?? "en")
-        Typefaces.current = typefaces
+        Typefaces.current = Typefaces(language: variant.language ?? "en")
         defer { Typefaces.current = .latin }
-        let controller = UIHostingController(
-            rootView: view
-                .environment(\.typefaces, typefaces)
-                .environment(\.livingMarks, false)
-                .environment(\.layoutDirection, variant.isRightToLeft ? .rightToLeft : .leftToRight)
-                .environment(\.locale, variant.language.map(Locale.init(identifier:)) ?? snapshotLocale)
-                .environment(\.calendar, snapshotCalendar)
-                .environment(\.timeZone, snapshotCalendar.timeZone)
-        )
+        let controller = screenController(view, language: variant.language, isRightToLeft: variant.isRightToLeft)
         assertSnapshot(
             of: controller,
             // 1x keeps reference images small in git (Andrew, 2026-11-13); layout and colour regressions still show.
@@ -140,6 +133,24 @@ public func assertScreenSnapshots(
             column: column
         )
     }
+    if fitsSmallScreens {
+        assertFitsSmallScreens(view, testName: testName, sourceLocation: SourceLocation(fileID: "\(fileID)", filePath: "\(filePath)", line: Int(line), column: Int(column)))
+    }
+}
+
+@MainActor
+func screenController(_ view: some View, language: String?, isRightToLeft: Bool, on screen: SmallScreen? = nil) -> UIViewController {
+    UIHostingController(
+        rootView: view
+            // RootView tells its screens whether the status bar is above them; here the display does.
+            .transformEnvironment(\.statusBarOnTop) { if let screen { $0 = screen.safeArea.top > 0 } }
+            .environment(\.typefaces, Typefaces.current)
+            .environment(\.livingMarks, false)
+            .environment(\.layoutDirection, isRightToLeft ? .rightToLeft : .leftToRight)
+            .environment(\.locale, language.map(Locale.init(identifier:)) ?? snapshotLocale)
+            .environment(\.calendar, snapshotCalendar)
+            .environment(\.timeZone, snapshotCalendar.timeZone)
+    )
 }
 
 /// Snapshots must not follow the Mac's region: US English, its Sunday-first week, UTC.

@@ -349,9 +349,9 @@ struct ViewerSnapshotTests {
         if let selfie = clip.selfieURL { try? FileManager.default.removeItem(at: selfie) }
         try await MomentSaver(context: context, store: store, clock: clock, freeBytes: { nil }).attachMotion(clip.mainURL, to: moment)
         try context.save()
-        assertScreenSnapshots(of: try await hiddenPage(id, angle: 0), variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .light, rightToLeft: true)])
+        assertScreenSnapshots(of: try await hiddenPage(id, angle: 0), variants: [SnapshotVariant(.iPhone, .light), SnapshotVariant(.iPhone, .light, rightToLeft: true)], fitsSmallScreens: false)
         try store.remove(try #require(moment.livePhotoMotion).relativePath)
-        assertScreenSnapshots(of: try await hiddenPage(id, angle: 0), variants: [SnapshotVariant(.iPhone, .light)], testName: "memoryCardLiveMotionUnavailable")
+        assertScreenSnapshots(of: try await hiddenPage(id, angle: 0), variants: [SnapshotVariant(.iPhone, .light)], fitsSmallScreens: false, testName: "memoryCardLiveMotionUnavailable")
     }
 
     private func hiddenPage(_ id: UUID, angle: Double = 180) async throws -> some View {

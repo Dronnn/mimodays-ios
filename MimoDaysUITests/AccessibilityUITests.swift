@@ -100,7 +100,7 @@ final class AccessibilityUITests: XCTestCase {
     @MainActor
     func testEverySettingsPagePassesTheAudit() throws {
         launch(.populated)
-        app.tabBars.firstMatch.buttons.element(boundBy: 1).tap()
+        app.tab(1).tap()
         let settings = app.buttons["settings"]
         XCTAssertTrue(settings.waitForExistence(timeout: 10))
         settings.tap()
@@ -126,7 +126,7 @@ final class AccessibilityUITests: XCTestCase {
         launch(.populated)
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "today.hero").firstMatch.waitForExistence(timeout: 20))
         try audit("today")
-        app.tabBars.firstMatch.buttons.element(boundBy: 1).tap()
+        app.tab(1).tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "mosaic.piece").firstMatch.waitForExistence(timeout: 20))
         try audit("memories")
     }
@@ -135,7 +135,7 @@ final class AccessibilityUITests: XCTestCase {
     @MainActor
     func testTheCalendarPassesTheAudit() throws {
         launch(.populated)
-        app.tabBars.firstMatch.buttons.element(boundBy: 1).tap()
+        app.tab(1).tap()
         let calendar = app.buttons["Calendar"]
         XCTAssertTrue(calendar.waitForExistence(timeout: 20))
         calendar.tap()
@@ -151,7 +151,7 @@ final class AccessibilityUITests: XCTestCase {
     @MainActor
     func testTheMovieEditorPassesTheAudit() throws {
         launch(.movie)
-        app.tabBars.firstMatch.buttons.element(boundBy: 3).tap()
+        app.tab(3).tap()
         let new = app.buttons["movies.new"]
         XCTAssertTrue(new.waitForExistence(timeout: 10))
         new.tap()
@@ -173,7 +173,7 @@ final class AccessibilityUITests: XCTestCase {
     @MainActor
     func testMoviesAndTheWizardPassTheAudit() throws {
         launch(.movie)
-        app.tabBars.firstMatch.buttons.element(boundBy: 3).tap()
+        app.tab(3).tap()
         let new = app.buttons["movies.new"]
         XCTAssertTrue(new.waitForExistence(timeout: 10))
         try audit("movies")
@@ -185,7 +185,7 @@ final class AccessibilityUITests: XCTestCase {
     @MainActor
     func testSearchPassesTheAudit() throws {
         launch(.populated)
-        app.tabBars.firstMatch.buttons.element(boundBy: 1).tap()
+        app.tab(1).tap()
         let search = app.buttons["memories.search"]
         XCTAssertTrue(search.waitForExistence(timeout: 20))
         search.tap()

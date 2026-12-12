@@ -1,10 +1,5 @@
+import DesignSystem
 import SwiftUI
-
-extension EnvironmentValues {
-    /// Whether the status bar sits above the app's content. iPhone Duo's outer display puts it on the side, with the
-    /// tab bar (HIG, Designing for iPhone Duo), so nothing is above the content there.
-    @Entry var statusBarOnTop = true
-}
 
 extension View {
     /// Pulls a screen's top row up by `amount`, level with the status bar's bottom as drawn for iPhone. Without a

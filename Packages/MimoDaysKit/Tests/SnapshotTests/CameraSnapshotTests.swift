@@ -193,9 +193,9 @@ struct CameraSnapshotTests {
     /// iPad: the window turns with the device, so the camera lays its sideways design out as it is (Andrew, 2026-11-15).
     @Test func iPadWindowTurned() async {
         let model = await camera(mode: .video, format: .landscape, hold: .landscapeLeft)
-        assertScreenSnapshots(of: screen(model, windowHold: .landscapeLeft), variants: [SnapshotVariant(.iPadLandscape, .dark)])
+        assertScreenSnapshots(of: screen(model, windowHold: .landscapeLeft), variants: [SnapshotVariant(.iPadLandscape, .dark)], fitsSmallScreens: false)
         let upright = await camera(mode: .video, hold: .landscapeRight)
-        assertScreenSnapshots(of: screen(upright, windowHold: .landscapeRight), variants: [SnapshotVariant(.iPadLandscape, .light)], testName: "iPadWindowTurnedWithTheWrongFormat")
+        assertScreenSnapshots(of: screen(upright, windowHold: .landscapeRight), variants: [SnapshotVariant(.iPadLandscape, .light)], fitsSmallScreens: false, testName: "iPadWindowTurnedWithTheWrongFormat")
     }
 
     @Test func singleCamera() async {

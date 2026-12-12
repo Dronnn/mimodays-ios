@@ -48,6 +48,8 @@ struct MovieEditorView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
     @State private var previewing = false
+    @State private var stageMinimum: CGFloat = 60
+    @Environment(\.statusBarOnTop) private var statusBarOnTop
     /// U52: the window while a finger moves it on the stage, in movie pixels.
     @State private var movingWindow: CGRect?
     @State private var isLandscape = false
@@ -203,14 +205,21 @@ struct MovieEditorView: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             // As tall as drawn where the screen has room (the stage gives way first); a short screen (iPhone Duo's
-            // outer display) shortens it, and it scrolls.
-            .frame(minHeight: 80, idealHeight: panelHeight, maxHeight: panelHeight)
+            // outer display, iPhone SE) shortens it, and it scrolls.
+            .frame(minHeight: 48, idealHeight: panelHeight, maxHeight: panelHeight)
             .layoutPriority(1)
             .padding(.top, 8)
             toolBar
+                .fixedSize(horizontal: false, vertical: true)
                 .overlay(alignment: .top) { Color(hex: 0x4B2938).opacity(0.14).frame(height: 1) }
                 .background(ColorToken.canvas.color.ignoresSafeArea(edges: .bottom))
         }
+        .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { stageMinimum = Self.stageMinimum(height: $0 - (statusBarOnTop ? 0 : 16)) }
+    }
+
+    /// The picture keeps 140 points; on a screen too short for that, what the bars and a short panel leave it.
+    static func stageMinimum(height: CGFloat) -> CGFloat {
+        min(max(height - 540, 60), 140)
     }
 
     /// X04: the stage and transport with the tools beside them, the tool's panel under the tools; the timeline runs
@@ -346,7 +355,7 @@ struct MovieEditorView: View {
             .onTapGesture { previewing = true }
         }
         // iPad's taller screen goes to the stage; on iPhone it is as tall as drawn at most.
-        .frame(minHeight: 96, maxHeight: sizeClass == .regular ? .infinity : 330)
+        .frame(minHeight: stageMinimum, maxHeight: sizeClass == .regular ? .infinity : 330)
         .background(Color(hex: 0x2A1B21))
     }
 
@@ -534,7 +543,8 @@ struct MovieEditorView: View {
                         tool.icon.image
                             .resizable()
                             .frame(width: 24, height: 24)
-                            .frame(width: 60, height: 32)
+                            .frame(height: 32)
+                            .frame(minWidth: 44, maxWidth: 60)
                             .background { if isOn { Capsule().fill(ColorToken.accentPeach.color) } }
                         tool.title
                             .textStyle(TextStyle(.body, size: 12, weight: 700, relativeTo: .caption2, maximumScale: 1.35))

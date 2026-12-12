@@ -9,6 +9,8 @@ struct KeepOneCameraSheet: View {
     let onDelete: (CameraSplit.Camera) -> Void
     @State private var kept: CameraSplit.Camera = .main
     @State private var height: CGFloat = 520
+    /// iPhone SE with Display Zoom: 320 points across.
+    @State private var narrow = false
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -22,7 +24,7 @@ struct KeepOneCameraSheet: View {
                 .foregroundStyle(ColorToken.textBody.color)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 10)
-            HStack(alignment: .top, spacing: 26) {
+            HStack(alignment: .top, spacing: narrow ? 12 : 26) {
                 option(.main, image: main, title: Text("Main camera", bundle: .module, comment: "N2 DC02: the back (main) camera's picture"))
                 option(.selfie, image: selfie, title: Text("Selfie", bundle: .module, comment: "N2 DC02: the selfie camera's picture"))
             }
@@ -47,8 +49,8 @@ struct KeepOneCameraSheet: View {
         .padding(.horizontal, 20)
         .padding(.top, 28)
         .padding(.bottom, 8)
-        .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { height = $0 }
-        .presentationDetents([.height(height)])
+        .onGeometryChange(for: Bool.self, of: { $0.size.width < 340 }) { narrow = $0 }
+        .fittedSheet(height: $height)
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(28)
         .presentationBackground(ColorToken.surfaceSheet.color)
@@ -68,7 +70,7 @@ struct KeepOneCameraSheet: View {
                             ColorToken.surfaceChip.color
                         }
                     }
-                    .frame(width: 140, height: 186)
+                    .frame(width: narrow ? 124 : 140, height: narrow ? 165 : 186)
                     .clipShape(MemoryCardOutline())
                     .overlay { MemoryCardOutline().inset(by: 2).stroke(ColorToken.surfaceSheet.color, lineWidth: 4) }
                     .padding(5)
@@ -92,7 +94,7 @@ struct KeepOneCameraSheet: View {
                     .foregroundStyle(isKept ? ColorToken.textPrimary.color : ColorToken.textSecondary.color)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-                    .frame(width: 150)
+                    .frame(width: narrow ? 134 : 150)
             }
             .contentShape(Rectangle())
         }

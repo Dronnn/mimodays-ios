@@ -187,7 +187,7 @@ public struct RootView: View {
                     .accessibilityHidden(showsWhatsNew)
                     .environment(\.whatsNewShown, showsWhatsNew)
                     .overlay {
-                        if showsWhatsNew { WhatsNewView(onContinue: closeWhatsNew) }
+                        if showsWhatsNew { WhatsNewView(items: WhatsNewItem.unseen(since: whatsNew.value.seenRelease), onContinue: closeWhatsNew) }
                     }
             }
         }

@@ -868,6 +868,144 @@
         }
       }
     },
+    "Camera bug fixed" : {
+      "comment" : "What's new 1.0.10 row title",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إصلاح خطأ في الكاميرا"
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выпраўлена памылка камеры"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kamerafehler behoben"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Camera bug fixed"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Error de la cámara corregido"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bug de la caméra corrigé"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "תוקן באג במצלמה"
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Տեսախցիկի սխալն ուղղված է"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corretto un errore della fotocamera"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "カメラの不具合を修正"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "კამერის ხარვეზი გასწორდა"
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Камера қатесі түзетілді"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "카메라 버그 수정"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Camerabug opgelost"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naprawiony błąd aparatu"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erro da câmera corrigido"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Исправлена ошибка камеры"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kamerabugg fixad"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kamera hatası düzeltildi"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Виправлено помилку камери"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "修复了相机问题"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "修正了相機問題"
+          }
+        }
+      }
+    },
     "Each clip has its own look. Captions, stickers and effects keep their colours." : {
       "comment" : "Movie editor Look tab (FX01): under the strength",
       "localizations" : {
@@ -8810,6 +8948,144 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "底板"
+          }
+        }
+      }
+    },
+    "On some newer iPhones the camera picture could be on its side. It's upright now. Sorry about that!" : {
+      "comment" : "What's new 1.0.10 row: front camera picture sideways on newer iPhones, fixed; a short apology",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "على بعض أجهزة iPhone الأحدث، كان من الممكن أن تظهر صورة الكاميرا مائلة على جانبها. أصبحت الآن معتدلة. نعتذر عن هذا الخطأ!"
+          }
+        },
+        "be" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "На некаторых новых iPhone выява з камеры магла быць на баку. Цяпер усё роўна. Прабач за гэты баг!"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf manchen neueren iPhones konnte das Kamerabild auf der Seite liegen. Jetzt steht es gerade. Entschuldige den Fehler!"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On some newer iPhones the camera picture could be on its side. It's upright now. Sorry about that!"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En algunos iPhone nuevos, la imagen de la cámara podía salir de lado. Ya sale derecha. ¡Perdón por el error!"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sur certains iPhone récents, l’image de la caméra pouvait être couchée sur le côté. C’est réparé. Toutes nos excuses !"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "במכשירי iPhone חדשים מסוימים תמונת המצלמה יכלה להופיע על הצד. עכשיו היא ישרה. סליחה על הבאג!"
+          }
+        },
+        "hy" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Որոշ նոր iPhone-ներում տեսախցիկի պատկերը կարող էր կողքի շրջված լինել։ Այժմ ամեն ինչ ուղիղ է։ Ներողություն այս սխալի համար։"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su alcuni iPhone recenti l’immagine della fotocamera poteva apparire di lato. Ora è dritta. Ci scusiamo per l’errore!"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一部の新しいiPhoneで、カメラの映像が横向きになることがありました。正しい向きに直しました。ご迷惑をおかけして申し訳ありません。"
+          }
+        },
+        "ka" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ზოგიერთ ახალ iPhone-ზე კამერის გამოსახულება შეიძლებოდა გვერდულად ყოფილიყო. ახლა ყველაფერი სწორადაა. ბოდიში ამ ხარვეზისთვის!"
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Кейбір жаңа iPhone-дарда камера суреті бүйіріне жатып қалуы мүмкін еді. Енді бәрі түзу. Бұл қате үшін кешір!"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "일부 최신 iPhone에서 카메라 화면이 옆으로 누워 보일 수 있었어요. 이제 똑바로 나와요. 불편을 드려 죄송해요!"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Op sommige nieuwere iPhones kon het camerabeeld op zijn kant staan. Nu staat het rechtop. Sorry voor deze fout!"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Na niektórych nowszych iPhone’ach obraz z aparatu mógł być przekręcony na bok. Teraz jest prosto. Przepraszamy za ten błąd!"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Em alguns iPhones mais novos, a imagem da câmera podia aparecer de lado. Agora está certa. Desculpe pelo erro!"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "На некоторых новых iPhone картинка с камеры могла быть на боку. Теперь всё ровно. Извини за этот баг!"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "På vissa nyare iPhone-modeller kunde kamerabilden ligga på sidan. Nu är den rättvänd. Förlåt för felet!"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazı yeni iPhone’larda kamera görüntüsü yan dönmüş olabiliyordu. Artık düz. Bu hata için özür dileriz!"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "На деяких нових iPhone зображення з камери могло бути на боці. Тепер усе рівно. Вибач за цей баг!"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在部分新款 iPhone 上，相机画面可能是横着的。现在已经恢复正常。很抱歉出现这个问题！"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在部分新款 iPhone 上，相機畫面可能是橫的。現在已經恢復正常。很抱歉出現這個問題！"
           }
         }
       }

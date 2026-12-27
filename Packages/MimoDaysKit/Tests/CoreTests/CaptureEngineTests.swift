@@ -106,7 +106,7 @@ struct AVCaptureEngineTests {
     }
 
     /// The sideways selfie: a camera iOS says is upright at 0 instead of 90 (newer iPhones' front one) gets every
-    /// angle a quarter turn on, which for the front camera's recordings is the table measured on an iPhone 17 Pro Max
+    /// angle a quarter turn on, which for the front camera's movies is the table measured on an iPhone 17 Pro Max
     /// (portrait 0, sideways 90 and 270). Cameras that sit like the old ones keep their angles.
     @Test func newFrontCamerasTurnTheirAnglesAQuarterOn() {
         #expect(AVCaptureEngine.sensorTurn(portraitAngle: 90) == 0)

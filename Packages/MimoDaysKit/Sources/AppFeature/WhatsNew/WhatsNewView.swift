@@ -26,6 +26,7 @@ extension DevicePreference<WhatsNewSettings> {
 
 /// LL03/R03: once, over Today, for someone who used MimoDays before this release. Continue closes it for good.
 struct WhatsNewView: View {
+    var items = WhatsNewItem.releases[0].items
     let onContinue: () -> Void
     @Environment(\.openURL) private var openURL
 
@@ -38,7 +39,7 @@ struct WhatsNewView: View {
                     .accessibilityAddTraits(.isHeader)
                     .padding(.top, 38)
                 VStack(alignment: .leading, spacing: 30) {
-                    ForEach(WhatsNewItem.releases[0].items, id: \.self) { WhatsNewRow(item: $0) }
+                    ForEach(items, id: \.self) { WhatsNewRow(item: $0) }
                 }
                 .padding(.top, 36)
             }
@@ -92,12 +93,14 @@ struct WhatsNewRelease: Sendable {
 /// R03: what each release brought, newest first; the newest is the one shown after an update. P9.3 (§X10): Help keeps
 /// every release, back to the first one in the App Store, 1.0.5.
 enum WhatsNewItem: CaseIterable {
+    case cameraUpright
     case wordsOnVideos, movieSound, privateMoments, lockScreenCamera, moreWaysToTake, looksAndSlowMotion, trimLater, monthsOnTheMosaic
     case shortVideo, yearMovie, everyMoment, mosaicStill, celebrations
     case quickCamera, homeWidgets, wordMoments, fromPhotos, tagsAndMood, thenNow
     case surprises, bothCameras, dayByDay, movies, onlyYours
 
     static let releases: [WhatsNewRelease] = [
+        WhatsNewRelease(version: "1.0.10", year: 2026, month: 12, items: [.cameraUpright]),
         WhatsNewRelease(version: "1.0.9", year: 2026, month: 12, items: [
             .wordsOnVideos, .movieSound, .privateMoments, .lockScreenCamera, .moreWaysToTake, .looksAndSlowMotion, .trimLater, .monthsOnTheMosaic,
         ]),
@@ -106,8 +109,15 @@ enum WhatsNewItem: CaseIterable {
         WhatsNewRelease(version: "1.0.5", year: 2026, month: 11, items: [.surprises, .bothCameras, .dayByDay, .movies, .onlyYours]),
     ]
 
+    /// After an update: the newest release, and the one before it for someone who skipped that one (1.0.10 is a single
+    /// fix, days after 1.0.9).
+    static func unseen(since seenRelease: String?) -> [WhatsNewItem] {
+        releases.prefix(2).prefix { $0.version != seenRelease }.flatMap(\.items)
+    }
+
     var glyph: Icon {
         switch self {
+        case .cameraUpright: .glyphCamera
         case .wordsOnVideos: .glyphText
         case .movieSound: .glyphMusic
         case .privateMoments: .glyphLock
@@ -137,6 +147,7 @@ enum WhatsNewItem: CaseIterable {
 
     var title: LocalizedStringResource {
         switch self {
+        case .cameraUpright: Self.words("Camera bug fixed", comment: "What's new 1.0.10 row title")
         case .wordsOnVideos: Self.words("Words and stickers on your videos", comment: "What's new 1.0.9 row title")
         case .movieSound: Self.words("More music, more voice", comment: "What's new 1.0.9 row title")
         case .privateMoments: Self.words("Lock what's private", comment: "What's new 1.0.9 row title")
@@ -166,6 +177,7 @@ enum WhatsNewItem: CaseIterable {
 
     var line: LocalizedStringResource {
         switch self {
+        case .cameraUpright: Self.words("On some newer iPhones the camera picture could be on its side. It's upright now. Sorry about that!", comment: "What's new 1.0.10 row: front camera picture sideways on newer iPhones, fixed; a short apology")
         case .wordsOnVideos: Self.words("Text, stickers, confetti and fireworks: in the movie editor, or right on the camera while you film.", comment: "What's new 1.0.9 row: overlays in the editor and on the camera")
         case .movieSound: Self.words("Several songs and voice-overs in one movie, and each clip's sound with smooth fades.", comment: "What's new 1.0.9 row: movie music, voice-overs and sound levels")
         case .privateMoments: Self.words("Lock moments, days and collections with a pattern or Face ID. The hidden vault shows nowhere until you open it.", comment: "What's new 1.0.9 row: locks and the hidden vault")

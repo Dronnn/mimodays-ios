@@ -63,6 +63,9 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
     private let captureAngle = Mutex<CGFloat>(90)
     /// Each camera's `sensorTurn`, added to the angles of its preview and movies.
     private let sensorTurns = Mutex<[CameraPosition: CGFloat]>([:])
+    /// The same by camera (`uniqueID`), so iOS is asked once and a flip or slow motion takes no longer than before.
+    /// Touched on `queue` only.
+    private var knownTurns: [String: CGFloat] = [:]
     /// The frame rate the current setup needed to fit the system pressure budget; pressure relief stays below it.
     private var frameRateCap = 30
     /// The rate the cameras were last asked to run at: the cap, or less for heat and Low Power Mode.
@@ -574,20 +577,29 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
     }
 
     /// The selfie camera showed and recorded people sideways on an iPhone 18 Pro (screenshot, 2026-12-27; Kara wrote of
-    /// the same). Newer front cameras sit a quarter turn off the older ones the angles above were set for, so each
+    /// the same). Newer front cameras sit a quarter turn off the older ones the angles above were set for, so the front
     /// camera's angles are turned by how far its portrait angle is from 90. iOS tells it from 27 on; on 26 the angle a
     /// new connection starts at does. Cameras that sit like the old ones get 0 and nothing changes. Previews and movies
     /// only: photos iOS turns itself (`isCameraSensorOrientationCompensationEnabled`), and on that iPhone they were
     /// upright without the turn.
     private func sensorTurn(of device: AVCaptureDevice, _ port: AVCaptureInput.Port) -> CGFloat {
+        // Every back camera sits the way the angles were set for, and stays out of this.
+        guard device.position == .front else { return 0 }
+        if let known = knownTurns[device.uniqueID] { return known }
+        let turn: CGFloat
         if #available(iOS 27, *) {
             let portrait = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: nil)
                 .videoRotationAngleRelative(toDeviceOrientation: .portrait)
-            return Self.sensorTurn(portraitAngle: portrait)
+            turn = Self.sensorTurn(portraitAngle: portrait)
+        } else if #available(iOS 26, *) {
+            // The first iPhones with such a camera came with iOS 26. Not told this time: asked again the next.
+            guard let start = startAngle(of: port) else { return 0 }
+            turn = Self.sensorTurn(startAngle: start)
+        } else {
+            turn = 0
         }
-        // The first iPhones with such a camera came with iOS 26.
-        guard #available(iOS 26, *), device.position == .front, let start = startAngle(of: port) else { return 0 }
-        return Self.sensorTurn(startAngle: start)
+        knownTurns[device.uniqueID] = turn
+        return turn
     }
 
     /// The angle iOS gives a new video data connection of `port`: one added and taken out again in the same

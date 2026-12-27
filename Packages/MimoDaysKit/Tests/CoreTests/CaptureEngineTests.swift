@@ -105,6 +105,22 @@ struct AVCaptureEngineTests {
         for angle: CGFloat in [0, 90, 180] { #expect(AVCaptureEngine.recordingAngle(angle, for: .back) == angle) }
     }
 
+    /// The sideways selfie: a camera iOS says is upright at 0 instead of 90 (newer iPhones' front one) gets every
+    /// angle a quarter turn on, which for the front camera's recordings is the table measured on an iPhone 17 Pro Max
+    /// (portrait 0, sideways 90 and 270). Cameras that sit like the old ones keep their angles.
+    @Test func newFrontCamerasTurnTheirAnglesAQuarterOn() {
+        #expect(AVCaptureEngine.sensorTurn(portraitAngle: 90) == 0)
+        #expect(AVCaptureEngine.sensorTurn(portraitAngle: 0) == 270)
+        #expect(AVCaptureEngine.sensorTurn(portraitAngle: 180) == 90)
+        #expect(AVCaptureEngine.sensorTurn(portraitAngle: 45) == 0)
+        let turn = AVCaptureEngine.sensorTurn(portraitAngle: 0)
+        let recorded = { (angle: CGFloat) in AVCaptureEngine.turned(AVCaptureEngine.recordingAngle(angle, for: .front), by: turn) }
+        #expect(recorded(90) == 0)
+        #expect(recorded(0) == 90)
+        #expect(recorded(180) == 270)
+        for angle: CGFloat in [0, 90, 180] { #expect(AVCaptureEngine.turned(angle, by: 0) == angle) }
+    }
+
     /// The simulator has no cameras: starting reports it instead of crashing.
     @Test @MainActor func startWithoutCamerasFails() async {
         let engine = AVCaptureEngine()

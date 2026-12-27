@@ -61,6 +61,11 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
     /// The angles last asked for: connections made later (a lens change, a flip) start at them, not at portrait.
     private let previewAngle = Mutex<CGFloat>(90)
     private let captureAngle = Mutex<CGFloat>(90)
+    /// Each camera's `sensorTurn`, added to the angles of its preview and movies.
+    private let sensorTurns = Mutex<[CameraPosition: CGFloat]>([:])
+    /// The same by camera (`uniqueID`), so iOS is asked once and a flip or slow motion takes no longer than before.
+    /// Touched on `queue` only.
+    private var knownTurns: [String: CGFloat] = [:]
     /// The frame rate the current setup needed to fit the system pressure budget; pressure relief stays below it.
     private var frameRateCap = 30
     /// The rate the cameras were last asked to run at: the cap, or less for heat and Low Power Mode.
@@ -571,13 +576,73 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
         return 180 - angle
     }
 
+    /// The selfie camera showed and recorded people sideways on an iPhone 18 Pro (screenshot, 2026-12-27; Kara wrote of
+    /// the same). Newer front cameras sit a quarter turn off the older ones the angles above were set for, so each
+    /// camera's angles are turned by how far its portrait angle is from 90. iOS tells it from 27 on, for the back cameras
+    /// too, should an iPhone turn those; on 26 the angle a new front connection starts at does. Cameras that sit like
+    /// the old ones get 0 and nothing changes. Previews and movies only: photos iOS turns itself
+    /// (`isCameraSensorOrientationCompensationEnabled`), and on that iPhone they were upright without the turn.
+    private func sensorTurn(of device: AVCaptureDevice, _ port: AVCaptureInput.Port) -> CGFloat {
+        if let known = knownTurns[device.uniqueID] { return known }
+        let turn: CGFloat
+        if #available(iOS 27, *) {
+            let portrait = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: nil)
+                .videoRotationAngleRelative(toDeviceOrientation: .portrait)
+            turn = Self.sensorTurn(portraitAngle: portrait)
+        } else if #available(iOS 26, *), device.position == .front {
+            // The first iPhones with such a camera came with iOS 26. Not told this time: asked again the next.
+            guard let start = startAngle(of: port) else { return 0 }
+            turn = Self.sensorTurn(startAngle: start)
+        } else {
+            turn = 0
+        }
+        knownTurns[device.uniqueID] = turn
+        return turn
+    }
+
+    /// The angle iOS gives a new video data connection of `port`: one added and taken out again in the same
+    /// configuration, so nothing ever runs through it.
+    private func startAngle(of port: AVCaptureInput.Port) -> CGFloat? {
+        let output = AVCaptureVideoDataOutput()
+        guard session.canAddOutput(output) else { return nil }
+        session.addOutputWithNoConnections(output)
+        defer { session.removeOutput(output) }
+        let connection = AVCaptureConnection(inputPorts: [port], output: output)
+        guard session.canAddConnection(connection) else { return nil }
+        session.addConnection(connection)
+        defer { session.removeConnection(connection) }
+        return connection.videoRotationAngle
+    }
+
+    /// The turn for a front camera whose new connections start at `startAngle`: 270 on iPhone 17 and 17 Pro Max, upright
+    /// at 0 (measured by others on iOS 26). Older iPhones start at 0 and some iPads at 180: both stay as they were.
+    static func sensorTurn(startAngle: CGFloat) -> CGFloat {
+        startAngle == 270 ? sensorTurn(portraitAngle: 0) : 0
+    }
+
+    /// The turn for a camera whose portrait angle is `portraitAngle`: 0 for 90, 270 for 0. Anything not a quarter turn
+    /// is taken as 0.
+    static func sensorTurn(portraitAngle: CGFloat) -> CGFloat {
+        guard portraitAngle.truncatingRemainder(dividingBy: 90) == 0 else { return 0 }
+        return turned(portraitAngle, by: -90)
+    }
+
+    /// `angle` turned by `turn`, kept in 0..<360.
+    static func turned(_ angle: CGFloat, by turn: CGFloat) -> CGFloat {
+        let sum = (angle + turn).truncatingRemainder(dividingBy: 360)
+        return sum < 0 ? sum + 360 : sum
+    }
+
     @MainActor
     public func setPreviewHold(_ hold: DeviceHold) {
         let angle = Self.rotationAngle(hold)
         // Under the lock, so a connection made on the session queue at the same time can't apply an older angle after this.
         previewAngle.withLock { stored in
             stored = angle
-            for preview in Array(previews.values) + containers.values.map(\.preview) {
+            let turns = sensorTurns.withLock { $0 }
+            let shown = previews.map { ($0.key, $0.value) } + containers.map { ($0.key, $0.value.preview) }
+            for (position, preview) in shown {
+                let angle = Self.turned(angle, by: turns[position] ?? 0)
                 if let connection = preview.connection, connection.isVideoRotationAngleSupported(angle) {
                     connection.videoRotationAngle = angle
                 }
@@ -589,11 +654,12 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
         let angle = Self.rotationAngle(hold)
         captureAngle.withLock { $0 = angle }
         try? await onQueue {
+            let turns = self.sensorTurns.withLock { $0 }
             for (position, camera) in self.cameras {
-                let angle = Self.recordingAngle(angle, for: position)
-                for connection in [camera.photo.connection(with: .video), camera.movie.connection(with: .video)].compactMap(\.self)
-                where connection.isVideoRotationAngleSupported(angle) {
-                    connection.videoRotationAngle = angle
+                let photo = Self.recordingAngle(angle, for: position)
+                let movie = Self.turned(photo, by: turns[position] ?? 0)
+                for (connection, angle) in [(camera.photo.connection(with: .video), photo), (camera.movie.connection(with: .video), movie)] {
+                    if let connection, connection.isVideoRotationAngleSupported(angle) { connection.videoRotationAngle = angle }
                 }
             }
         }
@@ -1041,6 +1107,8 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
         do {
             guard let port = input.ports(for: .video, sourceDeviceType: device.deviceType, sourceDevicePosition: device.position).first
             else { throw CaptureError.configurationFailed }
+            let turn = sensorTurn(of: device, port)
+            sensorTurns.withLock { $0[position] = turn }
             for output in [photo, movie] as [AVCaptureOutput] {
                 guard session.canAddOutput(output) else { throw CaptureError.configurationFailed }
                 session.addOutputWithNoConnections(output)
@@ -1081,7 +1149,9 @@ public final class AVCaptureEngine: CaptureEngine, @unchecked Sendable {
     private func connect(_ connection: AVCaptureConnection, _ position: CameraPosition) throws {
         guard session.canAddConnection(connection) else { throw CaptureError.configurationFailed }
         session.addConnection(connection)
+        let turn = connection.output is AVCapturePhotoOutput ? 0 : sensorTurns.withLock { $0[position] ?? 0 }
         func rotate(_ angle: CGFloat) {
+            let angle = Self.turned(angle, by: turn)
             if connection.isVideoRotationAngleSupported(angle) { connection.videoRotationAngle = angle }
         }
         if connection.videoPreviewLayer == nil {

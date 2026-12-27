@@ -119,6 +119,9 @@ struct AVCaptureEngineTests {
         #expect(recorded(0) == 90)
         #expect(recorded(180) == 270)
         for angle: CGFloat in [0, 90, 180] { #expect(AVCaptureEngine.turned(angle, by: 0) == angle) }
+        // iOS 26: told by the angle a new connection starts at.
+        #expect(AVCaptureEngine.sensorTurn(startAngle: 270) == turn)
+        for angle: CGFloat in [0, 90, 180] { #expect(AVCaptureEngine.sensorTurn(startAngle: angle) == 0) }
     }
 
     /// The simulator has no cameras: starting reports it instead of crashing.
